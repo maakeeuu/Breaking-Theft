@@ -18,7 +18,8 @@ public static class Production
         PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;
         PlayerSettings.resizableWindow=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64,false);
-        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,new[]{GraphicsDeviceType.Direct3D12});
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
+            new[]{GraphicsDeviceType.Direct3D12,GraphicsDeviceType.Direct3D11});
         const string path="Assets/HDRPDefaultResources/Sandia.asset";
         var hd=AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(path);
         if (!hd) { hd=ScriptableObject.CreateInstance<HDRenderPipelineAsset>(); AssetDatabase.CreateAsset(hd,path); }

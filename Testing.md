@@ -4,6 +4,8 @@
 
 ## Автоматический прогон
 
+Сначала проверьте обычный выбор API. В журнале найдите `Renderer` и `Version: Direct3D`. На RX 580 с уровнем возможностей 12.0 ожидается D3D11. На RTX 2060 SUPER проверьте D3D12 и отдельно повторите с `-force-d3d11` без трассировки. Розовый кадр, `Kernel ... not found` или ошибка шейдеров означают провал даже при нулевом коде выхода.
+
 ```powershell
 $exe = (Resolve-Path '.\Windows\Breaking Theft.exe').Path
 $log = Join-Path $env:TEMP 'Breaking-Theft-Astra.log'

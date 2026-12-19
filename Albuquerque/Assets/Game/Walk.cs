@@ -43,10 +43,9 @@ namespace ABQ
             p.TryGet<ScreenSpaceAmbientOcclusion>(out var ao);
             ao.rayTracing.Override(dxr);
             ao.intensity.Override(dxr?1.18f:1.55f);
-            ao.fullResolution=g==2;
-            ao.rayLength=.92f;
-            ao.denoise=true;
-            ao.sampleCount=1;
+            // HDRP reads the quality table unless the volume uses custom settings.
+            // Sandia's first ray-traced preset uses one sample per pixel.
+            ao.quality.Override(dxr?0:g);
             p.TryGet<ScreenSpaceReflection>(out var reflections);
             reflections.enabled.Override(g>0);
             p.TryGet<GlobalIllumination>(out var gi);
@@ -57,7 +56,7 @@ namespace ABQ
             hd.customRenderingSettings=true;
             hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing]=true;
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
-            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?4096:g==1?2048:1024);
+            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
             QualitySettings.anisotropicFiltering=g==0?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
