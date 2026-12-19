@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using ABQ;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using Object=UnityEngine.Object;
+
+public static class Residence
+{
+    [Serializable] class Data { public Surface[] materials; }
+    [Serializable] class Surface
+    {
+        public string name,color,texture;
+        public float smoothness,metallic,glow;
+        public bool flat;
+    }
+    const string Generated="Assets/Materials/";
+    static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow"};
+    static T Asset<T>(string path) where T:Object => AssetDatabase.LoadAssetAtPath<T>(path);
+    static Dictionary<string,Material> Load(string folder,string data)
+    {
+        var dict=new Dictionary<string,Material>();
+        foreach(var s in JsonUtility.FromJson<Data>(File.ReadAllText(folder+data)).materials)
+        {
+            string file=Generated+s.name+".mat";
+            Material m=Asset<Material>(file);
+            bool create=m==null;
+            if(create)m=new Material(Shader.Find("HDRP/Lit"));
+            ColorUtility.TryParseHtmlString(s.color,out Color c);
+            m.SetColor("_BaseColor",c);
+            m.SetFloat("_Metallic",s.metallic);
+            m.SetFloat("_Smoothness",s.smoothness);
+            m.SetFloat("_DoubleSidedEnable",s.flat||s.name is "Woven" or "Leaf" or "Tip"?1:0);
+            Texture2D texture=null;
+            if(!string.IsNullOrEmpty(s.texture))
+            {
+                texture=Asset<Texture2D>(folder+s.texture);
+                if(!texture)Debug.LogWarning("Texture missing "+s.texture);
+                m.SetTexture("_BaseColorMap",texture);
+                string map=folder+Path.GetFileNameWithoutExtension(s.texture)+"_Normal"+Path.GetExtension(s.texture);
+                var normal=Asset<Texture2D>(map);
+                if(normal)
+                {
+                    m.SetTexture("_NormalMap",normal);
+                    m.SetFloat("_NormalScale",s.name.StartsWith("Brick")?.87f:.58f);
+                }
+            }
+            if(s.glow>0)
+            {
+                if(texture)m.SetTexture("_EmissiveColorMap",texture);
+                m.SetColor("_EmissiveColor",c.linear*s.glow);
+                m.SetFloat("_UseEmissiveIntensity",0);
+                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+            HDMaterial.ValidateMaterial(m);
+            if(create)AssetDatabase.CreateAsset(m,file);
+            else EditorUtility.SetDirty(m);
+            dict.Add(s.name,m);
+        }
+        return dict;
+    }
+
+    static GameObject Spawn(string path)
+    {
+        var original=Asset<GameObject>(path);
+        if(!original)throw new FileNotFoundException(path);
+        var obj=(GameObject)PrefabUtility.InstantiatePrefab(original);
+        PrefabUtility.UnpackPrefabInstance(obj,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
+        return obj;
+    }
+    static void Architecture()
+    {
+        var surfaces=Load("Assets/Art/","House.json");
+        var room=Spawn("Assets/Art/WhiteHouse.abq");
+        foreach(var mr in room.GetComponentsInChildren<MeshRenderer>())
+        {
+            mr.sharedMaterial=surfaces[mr.name];
+            if(NoShade.Contains(mr.name))
+            {
+                mr.shadowCastingMode=ShadowCastingMode.Off;
+                mr.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
+            }
+            mr.gameObject.isStatic=true;
+        }
+        var barriers=new GameObject("Collision");
+        void Box(string name,float x,float z,float w,float d,float h=3,float y=0,float angle=0)
+        {
+            var obj=new GameObject(name,typeof(BoxCollider));
+            obj.transform.SetParent(barriers.transform);
+            obj.transform.position=new Vector3(x,y+h/2,z);
+            obj.transform.rotation=Quaternion.Euler(0,angle,0);
+            obj.GetComponent<BoxCollider>().size=new Vector3(w,h,d);
+        }
+        Box("Carpet",0,-1.15f,6.6f,8.35f,.2f,-.2f);
+        Box("Dining threshold",0,2.7f,6.2f,.21f);
+        Box("South window",0,-5,6.2f,.23f);
+        Box("East",3,-1.15f,.23f,7.99f);
+        Box("West",-3,-1.15f,.24f,7.99f);
+        Box("Hearth",-2.58f,0,.79f,3.04f,1.19f);
+        Box("Chimney",-2.77f,.635f,.46f,1.66f);
+        Box("Couch",.78f,0,1.04f,2.4f,1);
+        Box("Coffee table",-.57f,0,.694f,1.443f,.546f);
+        Box("Rocker",-1.60f,-1.85f,.57f,1.09f,1.065f,0,53);
+        Box("Chair",-.7f,1.86f,1.094f,1.008f,.99f);
+        Box("South sofa",0,-4.29f,2.25f,.96f,1);
+        Box("Hutch",2.63f,0,.61f,2.06f,2.22f);
+        Box("Entry plant",2.54f,-4.39f,.53f,.56f,.91f);
+        Box("Lamp north",-1.89f,1.894f,.59f,.569f,1.33f);
+        Box("Lamp south",-1.89f,-3.92f,.59f,.569f,1.33f);
+        for(int i=-1;i<=1;i+=2)Box("Screen",-2.28f,2.04f*i,.31f,1.025f,2.03f);
+    }
+
+    static GameObject Walter()
+    {
+        var materials=Load("Assets/Actor/","WalterMaterials.json");
+        var root=new GameObject("Walter White");
+        var fb=Spawn("Assets/Actor/Walter.fbx");
+        fb.transform.SetParent(root.transform,false);
+        foreach(var t in root.GetComponentsInChildren<Transform>())t.gameObject.layer=8;
+        var bounds=new Bounds();bool first=true;
+        foreach(var r in fb.GetComponentsInChildren<Renderer>())
+        {
+            if(first){bounds=r.bounds;first=false;}else bounds.Encapsulate(r.bounds);
+            r.sharedMaterials=r.sharedMaterials.Select(m=>materials.TryGetValue(m.name,out Material found)?found:throw new Exception("Unmapped actor material: "+m.name)).ToArray();
+            if(r is SkinnedMeshRenderer sk)sk.updateWhenOffscreen=true;
+        }
+        var joints=fb.GetComponentsInChildren<Transform>().Where(t=>t.name.StartsWith("WW_")).ToArray();
+        Debug.Log("ABQ actor: "+bounds+" Joints: "+string.Join(",",joints.Select(t=>t.name)));
+        var ankle=joints.FirstOrDefault(t=>t.name.Contains("Foot"));
+        var hips=joints.First(t=>t.name=="WW_Hips");
+        if(ankle)Debug.Log($"ABQ hips={hips.position} ankle={ankle.position}");
+        fb.transform.localEulerAngles=new Vector3(0,0,0);
+        root.transform.SetPositionAndRotation(new Vector3(1.09f,.016f,-2.36f),Quaternion.Euler(0,-29,0));
+        var cc=root.AddComponent<CharacterController>();
+        cc.radius=.241f;cc.height=1.79f;cc.center=Vector3.up*.90f;
+        cc.stepOffset=.076f;cc.skinWidth=.019f;cc.minMoveDistance=0;
+        root.AddComponent<WalterMotion>();
+        return root;
+    }
+
+    static Light Lamp(string name,LightType type,Vector3 position,Vector3 forward,Color color,float energy,float range,bool shadows=false,float size=.14f,float width=1.9f,float height=1.5f)
+    {
+        var g=new GameObject(name);
+        g.transform.SetPositionAndRotation(position,Quaternion.LookRotation(forward));
+        var l=g.AddComponent<Light>();l.type=type;
+        var hd=g.AddComponent<HDAdditionalLightData>();
+        l.type=type;
+        l.color=color;
+        if(type==LightType.Rectangle)l.areaSize=new Vector2(width,height);
+        l.lightUnit=type==LightType.Rectangle?LightUnit.Nits:type==LightType.Directional?LightUnit.Lux:LightUnit.Candela;
+        l.intensity=energy;l.range=range;
+        if(type==LightType.Directional)hd.angularDiameter=1.4f;
+        else if(type==LightType.Point)l.shapeRadius=size;
+        hd.EnableShadows(shadows);
+        if(shadows)
+        {
+            hd.SetShadowResolutionOverride(true);
+            hd.SetShadowResolution(type==LightType.Directional?4096:1024);
+            hd.useContactShadow.useOverride=true;hd.useContactShadow.@override=true;
+        }
+        return l;
+    }
+    static Light Lights()
+    {
+        var honey=new Color(1,.82f,.624f);
+        var sun=Lamp("Late afternoon",LightType.Directional,new Vector3(-4,3,2),new Vector3(1,-.399f,-.405f),honey,1300,30,true);
+        RenderSettings.sun=sun;
+        for(int i=-1;i<=1;i+=2)
+            Lamp("Clerestory "+i,LightType.Rectangle,new Vector3(-2.797f,1.587f,1.94f*i),new Vector3(1,-.22f,-.26f),new Color(1,.894f,.716f),124,7,false,0,.695f,1.58f);
+        Lamp("Street skylight",LightType.Rectangle,new Vector3(0,1.644f,-4.57f),new Vector3(.18f,-.16f,1),new Color(.796f,.866f,1),76,8,false,0,3.2f,1.68f);
+        Lamp("Patio",LightType.Rectangle,new Vector3(-.2f,1.74f,5.763f),new Vector3(.18f,-.2f,-1),honey,138,9,false,0,3.31f,1.82f);
+        Lamp("Sunroom",LightType.Rectangle,new Vector3(-2.617f,1.45f,4.36f),Vector3.right,honey,151,7,false,0,1.72f,1.93f);
+        Lamp("Amber glass",LightType.Point,new Vector3(0,1.607f,4.25f),Vector3.forward,new Color(1,.687f,.39f),19,3.98f,true);
+        foreach(float z in new[]{1.894f,-3.92f})Lamp("Reading lamp",LightType.Point,new Vector3(-1.945f,1.223f,z),Vector3.right,new Color(1,.743f,.453f),10.4f,3.15f,true,.11f);
+        Lamp("Oak bounce",LightType.Rectangle,new Vector3(2.22f,1.98f,-.876f),new Vector3(-1,-.38f,0),honey,8.7f,5,false,0,3.65f,1.8f);
+        return sun;
+    }
+
+    static Volume Grade()
+    {
+        var vol=new GameObject("Albuquerque / Dusk",typeof(Volume)).GetComponent<Volume>();
+        vol.isGlobal=true;vol.priority=70;
+        const string profilePath="Assets/HDRPDefaultResources/Evening.asset";
+        var p=Asset<VolumeProfile>(profilePath);
+        if(!p){p=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(p,profilePath);}
+        T Part<T>()where T:VolumeComponent
+        {
+            if(p.TryGet<T>(out var x))return x;
+            x=p.Add<T>();x.name=typeof(T).Name;AssetDatabase.AddObjectToAsset(x,p);return x;
+        }
+        Part<VisualEnvironment>().skyType.Override((int)SkyType.Gradient);
+        var sky=Part<GradientSky>();
+        sky.top.Override(new Color(.49f,.665f,.902f));
+        sky.middle.Override(new Color(.923f,.804f,.655f));
+        sky.bottom.Override(new Color(.475f,.32f,.236f));
+        sky.exposure.Override(1.93f);
+        var exposure=Part<Exposure>();
+        exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(4.36f);
+        Part<Tonemapping>().mode.Override(TonemappingMode.ACES);
+        var occlusion=Part<ScreenSpaceAmbientOcclusion>();
+        occlusion.intensity.Override(1.47f);
+        occlusion.radius.Override(.65f);occlusion.directLightingStrength.Override(.71f);
+        occlusion.temporalAccumulation.Override(true);
+        var shadows=Part<HDShadowSettings>();
+        shadows.maxShadowDistance.Override(23);shadows.cascadeShadowSplitCount.Override(2);
+        var contacts=Part<ContactShadows>();
+        contacts.enable.Override(true);contacts.length.Override(.113f);
+        Part<ScreenSpaceReflection>().enabled.Override(true);
+        Part<GlobalIllumination>().enable.Override(true);
+        var bloom=Part<Bloom>();bloom.intensity.Override(.162f);bloom.threshold.Override(.92f);bloom.scatter.Override(.752f);
+        var ca=Part<ColorAdjustments>();ca.saturation.Override(-6);ca.contrast.Override(5);
+        var vig=Part<Vignette>();vig.intensity.Override(.233f);vig.smoothness.Override(.49f);
+        var grain=Part<FilmGrain>();grain.intensity.Override(.112f);
+        foreach(var v in p.components)EditorUtility.SetDirty(v);
+        EditorUtility.SetDirty(p);
+        vol.sharedProfile=p;return vol;
+    }
+
+    [MenuItem("ABQ/Recreate test room")]
+    public static void Compose()
+    {
+        Production.Setup();
+        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+        if(!AssetDatabase.IsValidFolder("Assets/Materials"))AssetDatabase.CreateFolder("Assets","Materials");
+        Architecture();
+        var hero=Walter();
+        var rig=new GameObject("Shoulder camera",typeof(Camera),typeof(AudioListener));
+        rig.tag="MainCamera";
+        var cam=rig.GetComponent<Camera>();cam.fieldOfView=61;cam.nearClipPlane=.042f;cam.farClipPlane=52;
+        rig.transform.SetPositionAndRotation(new Vector3(2.29f,1.725f,-3.76f),Quaternion.Euler(9,-28,0));
+        var additional=rig.AddComponent<HDAdditionalCameraData>();
+        additional.antialiasing=HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+        additional.volumeLayerMask=1;
+        var walk=hero.AddComponent<Walk>();
+        walk.view=cam;walk.menu=rig.AddComponent<PauseMenu>();walk.menu.player=hero.transform;
+        walk.sound=rig.AddComponent<RoomSound>();walk.sound.player=hero.transform;
+        walk.sun=Lights();walk.lighting=Grade();
+        AssetDatabase.SaveAssets();
+        EditorSceneManager.SaveScene(scene,Production.MainScene);
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Production.MainScene,true)};
+        AssetDatabase.SaveAssets();
+    }
+    public static void Ship(){Compose();Production.Build();}
+}
+

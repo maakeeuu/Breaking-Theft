@@ -10,6 +10,7 @@ namespace ABQ
         public bool rayTracingAvailable;
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
+        internal void PreviewTrace(bool enabled) => rayTracing=enabled;
         public bool RayTracing => rayTracingAvailable && rayTracing;
         public float Sensitivity => sensitivity / 100f;
         public bool HudVisible { get; private set; }
@@ -493,3 +494,4 @@ namespace ABQ
         }
     }
 }
+
