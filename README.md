@@ -1,5 +1,9 @@
 # Breaking Theft • Альбукерке
 
+**Для друга и GPT-6.3 Astra** — работайте в [astra/dev](https://github.com/maakeeuu/Breaking-Theft/tree/astra/dev). Ветка `main` остаётся у владельца.
+
+[Начало работы](Handoff.md) · [Прогресс](Progress.md) · [Проверка сборки](Testing.md) · [Правила для агента](AGENTS.md)
+
 Прототип прогулки по гостиной дома Уайтов. Проект в папке Albuquerque рассчитан на Unity 6000.7.1f1, HDRP 17.7 и Windows x64. Исходные сцены Blender хранятся отдельно в SourceArt.
 
 ## Запуск
