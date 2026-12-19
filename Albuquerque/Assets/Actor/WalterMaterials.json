@@ -1,0 +1,102 @@
+{
+  "materials": [
+    {
+      "name": "WW_Ear",
+      "color": "#a46650",
+      "texture": "",
+      "smoothness": 0.3,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Skin",
+      "color": "#FFFFFF",
+      "texture": "Dermis.png",
+      "smoothness": 0.39,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Sole",
+      "color": "#201d1b",
+      "texture": "",
+      "smoothness": 0.21,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Brown",
+      "color": "#FFFFFF",
+      "texture": "Hide.png",
+      "smoothness": 0.55,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Boot",
+      "color": "#251e19",
+      "texture": "",
+      "smoothness": 0.55,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Gold",
+      "color": "#be9c68",
+      "texture": "",
+      "smoothness": 0.64,
+      "metallic": 0.78
+    },
+    {
+      "name": "WW_Steel",
+      "color": "#756147",
+      "texture": "",
+      "smoothness": 0.66,
+      "metallic": 0.83
+    },
+    {
+      "name": "WW_Button",
+      "color": "#393932",
+      "texture": "",
+      "smoothness": 0.63,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Green",
+      "color": "#FFFFFF",
+      "texture": "Sage.png",
+      "smoothness": 0.3,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Stitch",
+      "color": "#444b39",
+      "texture": "",
+      "smoothness": 0.3,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Trousers",
+      "color": "#FFFFFF",
+      "texture": "Twill.png",
+      "smoothness": 0.24,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Thread",
+      "color": "#342b28",
+      "texture": "",
+      "smoothness": 0.3,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Complexion",
+      "color": "#FFFFFF",
+      "texture": "Complexion.png",
+      "smoothness": 0.4,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Broadcloth",
+      "color": "#FFFFFF",
+      "texture": "Broadcloth.png",
+      "smoothness": 0.27,
+      "metallic": 0
+    }
+  ]
+}
