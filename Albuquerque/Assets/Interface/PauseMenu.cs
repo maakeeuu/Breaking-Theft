@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -432,7 +431,7 @@ namespace ABQ
             Box(x - 5, y - 100, 5, 100, Opacity(Lime, a));
             Label(new Rect(x - 408, y - 99, 378, 61), "ДОМ УАЙТОВ", 41, Opacity(Ivory, a), TextAnchor.MiddleRight, true);
             Label(new Rect(x - 408, y - 45, 378, 38), "308 Negra Arroyo Lane", 22, Opacity(Lime, a), TextAnchor.MiddleRight);
-            Box(51, 49, 861, 54, Opacity(Ink, a * .88f));
+            Box(51, 49, 896, 54, Opacity(Ink, a * .88f));
             Tip(67, 80, "WASD", "Ходьба", a);
             Tip(254, 79, "Мышь", "Обзор", a);
             Tip(432, 99, "Колесо", "Дистанция", a);
