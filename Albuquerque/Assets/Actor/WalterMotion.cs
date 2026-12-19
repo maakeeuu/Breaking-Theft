@@ -79,10 +79,21 @@ namespace ABQ
                 float roll = Ease((phase - .38f) / .16f) * Ease((.83f - phase) / .17f);
                 float rise = Mathf.Sin(t * Mathf.PI);
                 footPitch = (19f * roll - 9f * heel) * weight;
-                float clearance = .011f * heel + .051f * roll + .069f * rise;
+                // Use the heel and welt extremities measured in the mesh. Lift
+                // the ankle as the shoe pitches around its point of contact.
+                float angle = footPitch * Mathf.Deg2Rad;
+                float sine = Mathf.Sin(angle);
+                float cosine = Mathf.Cos(angle);
+                float toeHeight = .0824f * cosine + .204f * sine;
+                float heelHeight = .0995f * cosine + (sine > 0f ? .029f : -.081f) * sine;
+                float clearance = Mathf.Max(toeHeight, heelHeight) - .0995f;
+                float pivot = sine > 0f ? .204f : -.081f;
+                float shift = pivot * (1f - cosine) + .089f * sine;
                 float width = .093f - .024f * rise;
                 ankle = Vector3.Lerp(foot.Rest, new Vector3(
-                    width * Side, foot.Rest.y + clearance, forward), weight);
+                    width * Side, foot.Rest.y + .067f * rise, forward), weight);
+                ankle.z += shift;
+                ankle.y += clearance;
 
                 // Restrict the pelvis height so both legs can actually reach the
                 // floor. Don't stretch bones to compensate for a long stride.

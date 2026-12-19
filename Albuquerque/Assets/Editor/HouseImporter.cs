@@ -1,0 +1,67 @@
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using UnityEditor;
+using UnityEditor.AssetImporters;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+[ScriptedImporter(1,"abq")]
+public class HouseImporter:ScriptedImporter
+{
+    // Geometry is split by surface in Blender. Corner normals and UV seams stay intact.
+    public override void OnImportAsset(AssetImportContext ctx)
+    {
+        using var f=File.OpenRead(ctx.assetPath);
+        using var stream=new GZipStream(f,CompressionMode.Decompress);
+        using var src=new BinaryReader(stream);
+        int count=src.ReadInt32();
+        var root=new GameObject("White Residence");
+        ctx.AddObjectToAsset("House",root);
+        ctx.SetMainObject(root);
+        for(int i=0;i<count;i++)
+        {
+            string key=Encoding.UTF8.GetString(src.ReadBytes(src.ReadInt32()));
+            int n=src.ReadInt32(),m=src.ReadInt32();
+            var pos=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];
+            var indices=new int[m];
+            for(int j=0;j<n;j++)
+            {
+                pos[j]=new Vector3(src.ReadSingle(),src.ReadSingle(),src.ReadSingle());
+                normals[j]=new Vector3(src.ReadSingle(),src.ReadSingle(),src.ReadSingle());
+                uv[j]=new Vector2(src.ReadSingle(),src.ReadSingle());
+            }
+            System.Buffer.BlockCopy(src.ReadBytes(m*4),0,indices,0,m*4);
+            var mesh=new Mesh{name=key,indexFormat=n>65534?IndexFormat.UInt32:IndexFormat.UInt16,
+                vertices=pos,normals=normals,uv=uv,triangles=indices};
+            mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            ctx.AddObjectToAsset("geo"+key,mesh);
+            var child=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));
+            child.transform.SetParent(root.transform,false);
+            child.GetComponent<MeshFilter>().sharedMesh=mesh;
+        }
+    }
+}
+
+public sealed class ArtDefaults:AssetPostprocessor
+{
+    void OnPreprocessTexture()
+    {
+        if(!assetPath.StartsWith("Assets/Art/")&&!assetPath.StartsWith("Assets/Actor/"))return;
+        var t=(TextureImporter)assetImporter;
+        t.npotScale=TextureImporterNPOTScale.None;
+        t.maxTextureSize=4096;
+        t.alphaSource=TextureImporterAlphaSource.None;
+        t.anisoLevel=8;
+        t.textureCompression=TextureImporterCompression.CompressedHQ;
+        if(assetPath.Contains("_Normal.")) t.textureType=TextureImporterType.NormalMap;
+    }
+    void OnPreprocessModel()
+    {
+        if(assetPath!="Assets/Actor/Walter.fbx")return;
+        var model=(ModelImporter)assetImporter;
+        model.optimizeGameObjects=false;model.animationType=ModelImporterAnimationType.Generic;
+        model.importAnimation=false;model.importCameras=false;model.importLights=false;
+        model.materialImportMode=ModelImporterMaterialImportMode.ImportStandard;
+    }
+}
