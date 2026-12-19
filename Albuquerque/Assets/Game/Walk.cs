@@ -16,6 +16,7 @@ namespace ABQ
         WalterMotion motion;
         HDAdditionalCameraData hd;
         Vector3 velocity;
+        float turnRate;
         float yaw=-28, pitch=9, distance=1.86f, boom=1.86f;
         int previous=-1;
         const int World=1<<0;
@@ -77,7 +78,14 @@ namespace ABQ
             else input=Probe.InputVector;
             Vector3 desired=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
             if(desired.sqrMagnitude>.01f)
-                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(desired),dt*490);
+            {
+                float target=Mathf.Atan2(desired.x,desired.z)*Mathf.Rad2Deg;
+                float facing=Mathf.SmoothDampAngle(transform.eulerAngles.y,target,ref turnRate,.12f,460f,dt);
+                transform.rotation=Quaternion.Euler(0,facing,0);
+                // Brake before reversing and regain speed as the body faces the new heading.
+                desired*=Mathf.Clamp01(Vector3.Dot(transform.forward,desired));
+            }
+            else turnRate=0;
             velocity=Vector3.MoveTowards(velocity,desired*1.39f,dt*(desired==Vector3.zero?9:6.4f));
             var before=transform.position;
             body.Move((velocity+Vector3.down*1.5f)*dt);
