@@ -1,10 +1,10 @@
 {
   "materials": [
     {
-      "name": "WW_Ear",
-      "color": "#a46650",
-      "texture": "",
-      "smoothness": 0.3,
+      "name": "WW_Eyes",
+      "color": "#FFFFFF",
+      "texture": "Iris.png",
+      "smoothness": 0.815,
       "metallic": 0
     },
     {
