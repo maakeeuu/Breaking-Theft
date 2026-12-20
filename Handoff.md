@@ -2,9 +2,25 @@
 
 **Рабочая ветка друга — [astra/dev](https://github.com/maakeeuu/Breaking-Theft/tree/astra/dev).** Ветка `main` принадлежит владельцу и его основной команде. Все изменения друга, включая изменения от Unity и агента, должны оставаться в отдельной ветке. Решение о слиянии принимает владелец.
 
+## Джесси в ветке владельца
+
+Игровые ресурсы уже собраны. В [Jesse.blend](SourceArt/Jesse.blend) редактируется полная сетка. Для её текстур оставьте относительное расположение папок SourceArt и Albuquerque. В игре используется упрощённый FBX. Исходная геометрия Tripo недоступна, имеющаяся развёртка сделана вручную под отдельные участки предоставленных карт. Лицо, волосы, одежда и кисти созданы заново. Волосы и складки одежды закреплены весами на скелете. Симуляции ткани и мимики пока нет.
+
+Для полной повторной генерации в Blender 5.3 из корня репозитория запустите в указанном порядке команды ниже. Сохраните ручные правки отдельно, скрипты заменяют результаты. Рабочие файлы создаются в `../work/jesse`. Скрипт сборки сам вызывает `jesse_groom.py` и читает из Walter.blend только арматуру WalterRig. Не запускайте генератор поверх вручную отредактированного FBX.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+foreach ($file in 'jesse_face','jesse_jeans','jesse_hands','jesse') {
+    & $blender --background --factory-startup --python-exit-code 1 --python ".\SourceArt\Recipes\$file.py" -- --mask
+    if ($LASTEXITCODE -ne 0) { throw $file }
+}
+```
+
+После импорта в Unity выполните **ABQ → Rebuild Jesse**, затем **ABQ → Build for Windows**. В журнале проверьте `ABQ handset grip: 3630` для JP_Hands и строку `ABQ Jesse`. Для кисти Джесси используется отдельный JesseGrip.bytes. При смене топологии заново проверьте хват и число вершин. Готовый префаб лежит в `Resources/NM/Jesse`. Не запускайте пересоздание комнаты ради смены одежды.
+
 ## Первое сообщение агенту
 
-> Открой AGENTS.md, Progress.md и Testing.md. Проверь текущую ветку и состояние Git до запуска Unity. Работай только в astra/dev. Начни с воспроизведения теста гостиной и проверь проход справа от дивана до порога. Сохрани текущие игровые механики. Делай небольшие коммиты и отправляй их в свою ветку. В каждом коммите обновляй Astra-Handoff.md в своей ветке. Передай владельцу ссылку на отчёт, SHA и список оставшихся проверок. Не меняй main и не выполняй слияние.
+> Открой AGENTS.md, Progress.md и Testing.md. Проверь текущую ветку и состояние Git до запуска Unity. Работай только в astra/dev. Начни с воспроизведения теста гостиной и проверь проход справа от дивана через порог в столовую. Сохрани текущие игровые механики. Делай небольшие коммиты и отправляй их в свою ветку. В каждом коммите обновляй Astra-Handoff.md в своей ветке. Передай владельцу ссылку на отчёт, SHA и список оставшихся проверок. Не меняй main и не выполняй слияние.
 
 ## Начало работы в PowerShell
 
@@ -39,6 +55,8 @@ git status --short --branch
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
 | [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Навигация, стартовое качество, настройки экрана и PlayerPrefs. |
 | [MenuAudio.cs](Albuquerque/Assets/Interface/MenuAudio.cs) | Звуки меню паузы. План, вкладки, HUD и ввод находятся в PauseMenu.cs. |
+| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Телефон Vela. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
+| [HousePlan.cs](Albuquerque/Assets/Interface/HousePlan.cs) | Карта и мини-карта. Границы помещений берутся из Collision при загрузке сцены. Интерьер и источники собраны в [Interiors.md](Interiors.md). |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
 
@@ -47,6 +65,19 @@ git status --short --branch
 **ABQ → Recreate test room** и `Residence.Ship()` заново создают сцену. Сначала сохраните ручные правки отдельным коммитом. Если изменение должно переживать повторную генерацию, перенесите его и в `Residence.cs`. Обычная сборка через меню **Build for Windows** использует сохранённую сцену.
 
 В Git есть [Walter.blend](SourceArt/Walter.blend), готовая геометрия комнаты в `Albuquerque/Assets/Art/WhiteHouse.abq` и [скрипты Blender](SourceArt/Recipes). Отдельные файлы мебели и комнаты восстанавливаются по [инструкции](README.md#исходники). Генератор комнаты заменяет геометрию и House.json. Качалка сделана в Blender по превью Tripo, экспорт GLB был недоступен. Повторно заказывать модель не нужно.
+
+## Как обновить телефон
+
+Готовый префаб загружается из `Resources/NM/Handset`. Для запуска генерация не нужна. Форма кисти W175Grip добавляется при импорте Walter.fbx через [HandsetGrip.cs](Albuquerque/Assets/Editor/HandsetGrip.cs). В журнале ожидается 2062 совпавшие вершины. Для пересборки отдельных частей из корня репозитория в PowerShell используйте следующие команды. Они заменят соответствующие ресурсы.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\vela.py
+python .\SourceArt\Recipes\lcd.py
+& $blender --background --factory-startup .\SourceArt\Walter.blend --python-exit-code 1 --python .\SourceArt\Recipes\handset_grip.py
+```
+
+Первый скрипт создаёт Vela.blend, Vela.abq и Vela.png. Ему нужен Arial Bold из Windows. Второй требует Pillow. Третий обновляет HandsetGrip.bytes и не сохраняет Walter.blend. После изменения геометрии дождитесь импорта и выполните **ABQ → Rebuild Vela handset**. Если изменили кисть, проверьте сопоставление при повторном импорте Walter.fbx. Размеры корпуса в игре около 45 × 108 × 14 мм. Экран в проекции 480 × 1200 занимает квадрат 300 × 300 от (90, 225). Раскладка приложений соответствует порядку APPS в lcd.py.
 
 ## Как передать изменения владельцу
 

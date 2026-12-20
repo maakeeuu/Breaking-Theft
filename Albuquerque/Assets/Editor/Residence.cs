@@ -27,10 +27,13 @@ public static class Residence
     const string Generated="Assets/Materials/";
     static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow","HallLight"};
     static T Asset<T>(string path) where T:Object => AssetDatabase.LoadAssetAtPath<T>(path);
-    static Dictionary<string,Material> Load(string folder,string data)
+    static Dictionary<string,Material> Load(string folder,string data) =>
+        Load(folder,JsonUtility.FromJson<Data>(File.ReadAllText(folder+data)).materials);
+
+    static Dictionary<string,Material> Load(string folder,params Surface[] surfaces)
     {
         var dict=new Dictionary<string,Material>();
-        foreach(var s in JsonUtility.FromJson<Data>(File.ReadAllText(folder+data)).materials)
+        foreach(var s in surfaces)
         {
             string file=Generated+s.name+".mat";
             Material m=Asset<Material>(file);
@@ -47,6 +50,13 @@ public static class Residence
                 texture=Asset<Texture2D>(folder+s.texture);
                 if(!texture)Debug.LogWarning("Texture missing "+s.texture);
                 m.SetTexture("_BaseColorMap",texture);
+                if (s.texture=="JPAtlas.png")
+                {
+                    m.SetTexture("_MaskMap",Asset<Texture2D>(folder+"JPAtlas_Mask.png"));
+                    m.SetFloat("_MetallicRemapMax",1);
+                    m.SetFloat("_SmoothnessRemapMin",.05f);
+                    m.SetFloat("_SmoothnessRemapMax",.68f);
+                }
                 string map=folder+Path.GetFileNameWithoutExtension(s.texture)+"_Normal"+Path.GetExtension(s.texture);
                 var normal=Asset<Texture2D>(map);
                 if(normal)
@@ -78,6 +88,56 @@ public static class Residence
         PrefabUtility.UnpackPrefabInstance(obj,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
         return obj;
     }
+    [MenuItem("ABQ/Rebuild Jesse")]
+    public static void PrepareJesse()
+    {
+        const string folder = "Assets/Actor/";
+        var materials = Load(folder,"JesseMaterials.json");
+        var fb = Spawn(folder+"Jesse.fbx");
+        try
+        {
+            fb.name = "Jesse";
+            fb.transform.localEulerAngles=Vector3.zero;
+            foreach (var t in fb.GetComponentsInChildren<Transform>()) t.gameObject.layer=8;
+            var skins = fb.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (skins.Length==0 || !skins.Any(r=>r.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName)>=0))
+                throw new InvalidDataException("Missing Jesse rig or handset grip.");
+            foreach(var r in skins)
+            {
+                r.sharedMaterials=r.sharedMaterials.Select(m=>materials.TryGetValue(m.name,out Material found)?found:throw new Exception("Unmapped actor material: "+m.name)).ToArray();
+                r.updateWhenOffscreen=true;
+            }
+            Debug.Log($"ABQ Jesse: {skins.Length} skins, {skins.Sum(r=>r.sharedMesh.vertexCount)} vertices");
+            PrefabUtility.SaveAsPrefabAsset(fb,"Assets/Interface/Resources/NM/Jesse.prefab",out bool success);
+            if(!success) throw new Exception("Could not save Jesse prefab");
+            AssetDatabase.SaveAssets();
+        }
+        finally { Object.DestroyImmediate(fb); }
+    }
+
+    [MenuItem("ABQ/Rebuild Vela handset")]
+    public static void PrepareHandset()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        var materials = Load(folder,
+            new Surface { name="VelaBody", color="#20232a", smoothness=.49f, metallic=.1f },
+            new Surface { name="VelaSlot", color="#080a0f", smoothness=.36f },
+            new Surface { name="VelaMetal", color="#b1bac8", smoothness=.74f, metallic=.7f },
+            new Surface { name="VelaKeys", color="#ffffff", smoothness=.57f, texture="Vela.png", glow=3.5f },
+            new Surface { name="VelaLCD", color="#ffffff", smoothness=.38f, texture="Lcd.png", glow=32f });
+        var prop = Spawn("Assets/Art/Vela.abq");
+        try
+        {
+            prop.name="Vela";
+            foreach (var t in prop.GetComponentsInChildren<Transform>()) t.gameObject.layer=8;
+            foreach (var r in prop.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=materials[r.name];
+            PrefabUtility.SaveAsPrefabAsset(prop,folder+"Handset.prefab",out bool success);
+            if(!success) throw new Exception("Could not save Vela prefab");
+            AssetDatabase.SaveAssets();
+        }
+        finally { Object.DestroyImmediate(prop); }
+    }
+
     static void Architecture()
     {
         var surfaces=Load("Assets/Art/","House.json");
@@ -301,5 +361,3 @@ public static class Residence
     }
     public static void Ship(){Compose();Production.Build();}
 }
-
-

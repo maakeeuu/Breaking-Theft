@@ -13,6 +13,10 @@ namespace ABQ
     {
         public event Action OnStep;
 
+        public const string GripName = "W175Grip";
+        public float PhonePose { get; set; }
+        public Transform Handset { get; set; }
+
         const float StepLength = .68f;
         const float Tau = Mathf.PI * 2f;
 
@@ -119,20 +123,51 @@ namespace ABQ
                 foot.Rotate(Quaternion.Euler(footPitch, 0f, 0f));
             }
 
-            public void SwingArm(float wave, float trailing, float weight, float breath, float yaw)
+            // The hand shape in SourceArt/Recipes/handset_grip.py uses this
+            // wrist position and bind-to-device rotation, in metres here.
+            static readonly Vector3 Wrist = new Vector3(.065f, -.059f, -.011f);
+            static readonly Quaternion Grip =
+                Quaternion.AngleAxis(-21f, Vector3.forward) *
+                Quaternion.AngleAxis(25f, Vector3.up) *
+                Quaternion.LookRotation(Vector3.up, Vector3.right);
+
+            public void SwingArm(float wave, float trailing, float weight, float breath, float yaw,
+                                 Transform handset, float pose)
             {
                 // A forward leg is counter-balanced by the opposite arm.
                 float swing = wave * 15f * weight;
                 float curl = trailing * weight * 6f;
                 float spread = Side * (1.25f + 1.1f * weight + breath * .28f);
-                arm.Rotate(Quaternion.Euler(swing + .55f * breath, yaw, spread));
-                elbow.Rotate(Quaternion.Euler(swing + curl - 3.5f * weight, yaw, spread));
-                hand.Rotate(Quaternion.Euler(swing + 1.32f * curl - 2.8f * weight, yaw, spread));
+                var shoulder = Quaternion.Euler(swing + .55f * breath, yaw, spread);
+                var forearm = Quaternion.Euler(swing + curl - 3.5f * weight, yaw, spread);
+                var wrist = Quaternion.Euler(swing + 1.32f * curl - 2.8f * weight, yaw, spread);
+                bool holding = Side > 0f && pose > 0f;
+                if (holding)
+                {
+                    // Lift the forearm first, then bring the elbow in. The
+                    // shoulder still carries the breath and footfall motion.
+                    var sway = Quaternion.Euler(.8f * breath + wave * weight, .36f * yaw, 0f);
+                    shoulder = Quaternion.Slerp(shoulder, sway * Quaternion.FromToRotation(
+                        elbow.Rest - arm.Rest, new Vector3(.115f, -.212f, .114f)), Ease((pose - .14f) / .86f));
+                    forearm = Quaternion.Slerp(forearm, sway * Quaternion.FromToRotation(
+                        hand.Rest - elbow.Rest, new Vector3(-.112f, .085f, .255f)), Ease(pose / .95f));
+                    wrist = Quaternion.Slerp(wrist, sway * Quaternion.Euler(34f, 18f, -1f) * Grip,
+                        Ease(pose / .95f));
+                }
+                arm.Rotate(shoulder);
+                elbow.Rotate(forearm);
+                hand.Rotate(wrist);
+                if (holding)
+                {
+                    var rotation = wrist * Quaternion.Inverse(Grip);
+                    handset.SetLocalPositionAndRotation(hand.Position - rotation * Wrist, rotation);
+                }
             }
         }
 
         Joint hips, spine, chest, neck, head;
         Limb first, second;
+        readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted;
 
@@ -171,6 +206,14 @@ namespace ABQ
                 return false;
             }
             lastYaw = transform.eulerAngles.y;
+            foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!renderer.sharedMesh) continue;
+                int index = renderer.sharedMesh.GetBlendShapeIndex(GripName);
+                if (index >= 0) grips.Add((renderer, index));
+            }
+            if (Probe.Active && grips.Count < 2)
+                Debug.LogError($"ABQ TEST missing W175Grip. Found {grips.Count} hand meshes for two actors.", this);
             return true;
         }
 
@@ -212,12 +255,18 @@ namespace ABQ
             spine.Rotate(Quaternion.Euler(1.6f * walk + .34f * breath, hipYaw * .17f, lateral * .66f));
             chest.Rotate(Quaternion.Euler(2.4f * walk - .93f * breath, shoulderYaw, lateral * 1.8f));
             float glance = turn * 13f + Mathf.Sin(.73f * seconds) * (1f - walk) * 2.5f;
-            neck.Rotate(Quaternion.Euler(walk * 1.5f, glance * .52f, .5f * lean + lateral * .73f));
-            head.Rotate(Quaternion.Euler(.71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)),
+            float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
+            float look = Ease((pose - .17f) / .75f);
+            float grip = 100f * Ease(pose / .22f);
+            foreach (var (skin, index) in grips)
+                if (skin.GetBlendShapeWeight(index) != grip)
+                    skin.SetBlendShapeWeight(index, grip);
+            glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
+            neck.Rotate(Quaternion.Euler(walk * 1.5f + 6f * look, glance * .52f, .5f * lean + lateral * .73f));
+            head.Rotate(Quaternion.Euler(.71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look,
                 glance + .45f * hipYaw, .71f * lean + lateral * .6f + turn * 2f));
-            first.SwingArm(wave, balance, walk, breath, shoulderYaw);
-            second.SwingArm(-wave, -balance, walk, breath, shoulderYaw);
+            first.SwingArm(wave, balance, walk, breath, shoulderYaw, Handset, pose);
+            second.SwingArm(-wave, -balance, walk, breath, shoulderYaw, Handset, pose);
         }
     }
 }
-

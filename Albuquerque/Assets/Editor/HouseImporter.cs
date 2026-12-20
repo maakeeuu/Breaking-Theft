@@ -49,6 +49,18 @@ public sealed class ArtDefaults:AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
+        if(assetPath is "Assets/Interface/Resources/NM/Vela.png" or "Assets/Interface/Resources/NM/Lcd.png" or "Assets/Interface/Resources/NM/JessePortrait.png")
+        {
+            var display = assetPath.EndsWith("/Lcd.png");
+            var ui = (TextureImporter)assetImporter;
+            ui.npotScale = TextureImporterNPOTScale.None;
+            ui.filterMode = FilterMode.Bilinear;
+            ui.wrapMode = TextureWrapMode.Clamp;
+            ui.alphaIsTransparency = !display;
+            ui.mipmapEnabled = !display;
+            ui.textureCompression = TextureImporterCompression.Uncompressed;
+            return;
+        }
         if(!assetPath.StartsWith("Assets/Art/")&&!assetPath.StartsWith("Assets/Actor/"))return;
         var t=(TextureImporter)assetImporter;
         t.npotScale=TextureImporterNPOTScale.None;
@@ -56,11 +68,17 @@ public sealed class ArtDefaults:AssetPostprocessor
         t.alphaSource=TextureImporterAlphaSource.None;
         t.anisoLevel=8;
         t.textureCompression=TextureImporterCompression.CompressedHQ;
+        if(assetPath.EndsWith("_Mask.png"))
+        {
+            t.sRGBTexture=false;
+            t.alphaSource=TextureImporterAlphaSource.FromInput;
+            t.alphaIsTransparency=false;
+        }
         if(assetPath.Contains("_Normal.")) t.textureType=TextureImporterType.NormalMap;
     }
     void OnPreprocessModel()
     {
-        if(assetPath!="Assets/Actor/Walter.fbx")return;
+        if(assetPath!="Assets/Actor/Walter.fbx" && assetPath!="Assets/Actor/Jesse.fbx")return;
         var model=(ModelImporter)assetImporter;
         model.optimizeGameObjects=false;model.animationType=ModelImporterAnimationType.Generic;
         model.importAnimation=false;model.importCameras=false;model.importLights=false;

@@ -61,6 +61,25 @@ namespace ABQ
             SaveFrame(name);
         }
 
+        // Start and Cast have the same camera pose. Vertical contrast survives
+        // the blur and tint but reverses sign if the captured frame is inverted.
+        readonly float[] contrast=new float[15*7];
+        void CheckBackdrop(Texture2D tex,bool reference)
+        {
+            int k=0;
+            float score=0;
+            for(int i=3;i<=17;i++)
+                for(int j=3;j<=9;j++)
+                {
+                    int x=i*tex.width/20,y=j*tex.height/20;
+                    float delta=tex.GetPixel(x,y).grayscale-tex.GetPixel(x,tex.height-1-y).grayscale;
+                    if(reference)contrast[k]=delta;
+                    else score+=delta*contrast[k];
+                    ++k;
+                }
+            if(!reference)Check(score>0,$"selector orientation score={score:F3}");
+        }
+
         void SaveFrame(string name)
         {
             var tex=ScreenCapture.CaptureScreenshotAsTexture();
@@ -72,6 +91,7 @@ namespace ABQ
             try
             {
                 Check(HasPicture(tex), name+" rendering");
+                if(name is "Start" or "Cast")CheckBackdrop(tex,name=="Start");
                 File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
             }
             catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
@@ -240,6 +260,37 @@ namespace ABQ
             FrameShirt(180f, 12f, 1.39f);
         }
 
+        // Sample every rendered frame, including the transitions. The test
+        // does not move the player or supply any camera input during this cycle.
+        IEnumerator CheckPhoneCamera()
+        {
+            var view = walker.view;
+            var phone = walker.menu.Phone;
+            view.transform.GetPositionAndRotation(out var position, out var rotation);
+            float fov = view.fieldOfView;
+            float drift = 0f, turn = 0f, zoom = 0f;
+            int samples = 0;
+            var endOfFrame = new WaitForEndOfFrame();
+            foreach (bool opening in new[] { true, false })
+            {
+                phone.Toggle();
+                float end = Time.time + (opening ? .69f : .52f);
+                do
+                {
+                    yield return endOfFrame;
+                    drift = Mathf.Max(drift, Vector3.Distance(position, view.transform.position));
+                    turn = Mathf.Max(turn, Quaternion.Angle(rotation, view.transform.rotation));
+                    zoom = Mathf.Max(zoom, Mathf.Abs(fov - view.fieldOfView));
+                    samples++;
+                } while (Time.time < end);
+                if (opening ? !phone.Raised : phone.Visible)
+                    Debug.LogError("ABQ TEST incomplete phone transition");
+            }
+            string report = $"ABQ CAMERA frames={samples} position={drift:F6}m rotation={turn:F4}deg fov={zoom:F4}deg";
+            if (drift > .0001f || turn > .001f || zoom > .001f) Debug.LogError(report);
+            else Debug.Log(report);
+        }
+
         IEnumerator Start()
         {
             folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
@@ -315,7 +366,54 @@ namespace ABQ
             }
             menu.PreviewTrace(trace);
 
+            var phone = walker.menu.Phone;
+            yield return CheckPhoneCamera();
+            phone.Toggle();
+            yield return new WaitForSeconds(.69f);
+            if (!phone.Raised || phone.Page != 0) Debug.LogError("ABQ TEST missed phone standby");
+            yield return Snap("Phone");
+            phone.Navigate(0,0);
+            for (int i = 1; i <= 9; i++)
+            {
+                phone.Navigate(0,0);
+                if (phone.Page != i) Debug.LogError($"ABQ TEST invalid app tile {i}");
+                phone.Navigate(1,0);
+                if (i % 3 == 0) phone.Navigate(0,1);
+            }
+            phone.Navigate(-1,0);
+            phone.Navigate(0,-1);
+            if (phone.Page != 9) Debug.LogError("ABQ TEST missed phone settings");
             walker.SetOrbit(145,3,1.35f);
+            yield return Snap("PhoneMenu");
+            walker.menu.SetPaused(true);
+            yield return null;
+            if (!phone.Raised || phone.Page != 9) Debug.LogError("ABQ TEST phone lost on pause");
+            walker.menu.SetPaused(false);
+            walker.enabled = false;
+            CapturingHead = true;
+            float phoneFov = walker.view.fieldOfView;
+            try
+            {
+                walker.view.fieldOfView = 31f;
+                Vector3 centre = GetComponent<WalterMotion>().Handset.localPosition;
+                FrameDetail(centre, 135f, 27f, .52f);
+                yield return Snap("PhoneGrip");
+                FrameDetail(centre, 28f, 2f, .58f);
+                yield return Snap("PhoneBack");
+                FrameDetail(new Vector3(.05f,1.395f,.13f), 68f, 6f, 1.38f);
+                yield return Snap("PhonePose");
+            }
+            finally
+            {
+                CapturingHead = false;
+                walker.view.fieldOfView = phoneFov;
+                walker.enabled = true;
+            }
+            phone.Back();
+            if (phone.Page != 0 || !phone.Open) Debug.LogError("ABQ TEST phone back");
+            phone.Back();
+            yield return new WaitForSeconds(.52f);
+            if (phone.Visible || phone.Open) Debug.LogError("ABQ TEST phone remained visible");
             yield return Snap("Face");
             // The gameplay camera's shoulder offset would crop the close-ups.
             var camera = walker.view;
@@ -376,6 +474,23 @@ namespace ABQ
             yield return Snap("Hutch");
 
             walker.SetOrbit(0,8,2.31f);
+            phone.Toggle();
+            yield return new WaitForSeconds(.65f);
+            phone.Navigate(0,0);
+            float beforeWalk = transform.position.z;
+            InputVector=Vector2.down;
+            // Include the deceleration and the full turn before sampling the walking pose.
+            for(float t=0;t<1.6f && beforeWalk-transform.position.z<.42f;t+=Step)yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveFrame("PhoneWalk");
+            if (!phone.Raised || beforeWalk - transform.position.z < .25f)
+                Debug.LogError("ABQ TEST missed movement with phone");
+            phone.Toggle();
+            yield return Hold(Vector2.zero,.25f);
+            InputVector=Vector2.up;
+            for(float t=0;t<2f && transform.position.z<sofa-.02f;t+=Step)yield return null;
+            yield return Hold(Vector2.zero,.23f);
+            Check(Mathf.Abs(transform.position.z-sofa)<.08f,"return to sofa");
             InputVector=Vector2.right;
             for(float t=0;t<2f && transform.position.x<1.7f;t+=Step)yield return null;
             yield return Hold(Vector2.zero,.3f);
@@ -395,6 +510,98 @@ namespace ABQ
                 $"dining step x={step.x:F2} z={step.z:F2} y={step.y:F3}");
             yield return Snap("Boundary");
             if(Tour)yield return HouseTour();
+            var controller=GetComponent<CharacterController>();
+            controller.enabled=false;
+            transform.SetPositionAndRotation(new Vector3(1.09f,.016f,-2.36f),Quaternion.Euler(0,-29,0));
+            controller.enabled=true;
+            walker.SetOrbit(-28,9,1.86f);
+            yield return new WaitForSeconds(.46f);
+            var cast=GetComponent<Cast>();
+            var selector=walker.menu.Selector;
+            int grips=0;
+            foreach(var skin in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if(skin.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName)>=0)grips++;
+            if(grips!=2) Debug.LogError($"ABQ TEST expected two grip shapes, found {grips}");
+            bool Visible(string hero)
+            {
+                var fb=transform.Find(hero);
+                if(!fb) return false;
+                var surfaces=fb.GetComponentsInChildren<Renderer>(true);
+                foreach(var r in surfaces)if(!r.enabled)return false;
+                return surfaces.Length>0;
+            }
+            var home=transform.position;
+            var facing=transform.rotation;
+            float speed=Time.timeScale;
+            selector.Begin();
+            selector.Move(1);
+            yield return new WaitForSecondsRealtime(.28f);
+            yield return Snap("Cast");
+            selector.End(false);
+            if(cast.IsJesse || Time.timeScale!=speed) Debug.LogError("ABQ TEST cancel failed");
+            selector.Begin();
+            selector.Move(1);
+            selector.End(true);
+            if(!cast.IsJesse || !Visible("Jesse") || Visible("Walter") || Time.timeScale!=speed ||
+                Vector3.Distance(home,transform.position)>.0001f || Quaternion.Angle(facing,transform.rotation)>.001f)
+                Debug.LogError("ABQ TEST Jesse switch failed");
+            yield return Snap("JesseBack");
+            walker.menu.SetPaused(true);
+            yield return Snap("JesseMenu");
+            walker.menu.SetPaused(false);
+            yield return CheckPhoneCamera();
+            walker.enabled=false;
+            CapturingHead=true;
+            try
+            {
+                camera.fieldOfView=33;
+                FrameDetail(Vector3.up*1.25f,22,6,1.97f);
+                yield return Snap("JesseFront");
+                FrameDetail(new Vector3(0,1.64f,.022f),-22,5,.75f);
+                yield return Snap("JesseHead");
+                FrameDetail(new Vector3(0,1.65f,.022f),86,2,.75f);
+                yield return Snap("JesseProfile");
+            }
+            finally
+            {
+                camera.fieldOfView=previousFov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            selector.Begin();
+            if(selector.Active)Debug.LogError("ABQ TEST selector active with phone");
+            walker.enabled=false;
+            CapturingHead=true;
+            try
+            {
+                camera.fieldOfView=34;
+                FrameDetail(new Vector3(.05f,1.395f,.13f),68f,6f,1.42f);
+                yield return Snap("JessePhone");
+                FrameDetail(GetComponent<WalterMotion>().Handset.localPosition,135f,27f,.52f);
+                yield return Snap("JesseGrip");
+            }
+            finally
+            {
+                camera.fieldOfView=previousFov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+            phone.Toggle();
+            yield return new WaitForSeconds(.55f);
+            walker.SetOrbit(0,12,2.34f);
+            InputVector=Vector2.up;
+            yield return new WaitForSeconds(.56f);
+            yield return new WaitForEndOfFrame();
+            SaveFrame("JesseStride");
+            InputVector=Vector2.zero;
+            if(transform.position.z-home.z<.26f)Debug.LogError("ABQ TEST Jesse failed to advance");
+            selector.Begin();
+            selector.Move(-1);
+            selector.End(true);
+            if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
+            Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
             Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
             Application.Quit(failed?1:0);
         }

@@ -1,0 +1,278 @@
+{
+  "materials": [
+    {
+      "name": "JP_Canvas",
+      "color": "#ffffff",
+      "texture": "JPAtlas.png",
+      "smoothness": 0.26,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Rib",
+      "color": "#fff9ec",
+      "texture": "JPAtlas.png",
+      "smoothness": 0.26,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Shirt",
+      "color": "#ffffff",
+      "texture": "JPAtlas.png",
+      "smoothness": 0.26,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Binding",
+      "color": "#121116",
+      "texture": "",
+      "smoothness": 0.22,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Thread",
+      "color": "#cc9f26",
+      "texture": "",
+      "smoothness": 0.12,
+      "metallic": 0,
+      "flat": false
+    },
+    {
+      "name": "JP_Piping",
+      "color": "#efc83a",
+      "texture": "",
+      "smoothness": 0.25,
+      "metallic": 0,
+      "flat": false
+    },
+    {
+      "name": "JP_Tape",
+      "color": "#98752a",
+      "texture": "",
+      "smoothness": 0.26,
+      "metallic": 0,
+      "flat": false
+    },
+    {
+      "name": "JP_Zipper",
+      "color": "#aa9f83",
+      "texture": "",
+      "smoothness": 0.64,
+      "metallic": 0.74,
+      "flat": false
+    },
+    {
+      "name": "JP_Stop",
+      "color": "#49443d",
+      "texture": "",
+      "smoothness": 0.62,
+      "metallic": 0.69,
+      "flat": false
+    },
+    {
+      "name": "JPFace",
+      "color": "#ffffff",
+      "smoothness": 0.43999999999999995,
+      "metallic": 0,
+      "texture": "JPFace.png"
+    },
+    {
+      "name": "JPFaceLimbal",
+      "color": "#263236",
+      "smoothness": 0.71,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceIris",
+      "color": "#425753",
+      "smoothness": 0.74,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceSclera",
+      "color": "#746560",
+      "smoothness": 0.6799999999999999,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFacePupil",
+      "color": "#121914",
+      "smoothness": 0.79,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceCatchlight",
+      "color": "#fdf7e4",
+      "smoothness": 0.84,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceCherry",
+      "color": "#a86e5e",
+      "smoothness": 0.32999999999999996,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceEar",
+      "color": "#c6917c",
+      "smoothness": 0.33999999999999997,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceBrow",
+      "color": "#34241e",
+      "smoothness": 0.28,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceCopper",
+      "color": "#49332a",
+      "smoothness": 0.25,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceRay",
+      "color": "#50645d",
+      "smoothness": 0.7,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPFaceLid",
+      "color": "#95685b",
+      "smoothness": 0.36,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JP_Hands",
+      "color": "#ffffff",
+      "smoothness": 0.43,
+      "metallic": 0,
+      "texture": "JP_Hands.png"
+    },
+    {
+      "name": "JP_Nails",
+      "color": "#c39181",
+      "smoothness": 0.59,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JP_NailEdge",
+      "color": "#d3b3a3",
+      "smoothness": 0.52,
+      "metallic": 0,
+      "texture": ""
+    },
+    {
+      "name": "JPJeansStonewashed",
+      "color": "#ffffff",
+      "texture": "JPJeans.png",
+      "smoothness": 0.29,
+      "metallic": 0
+    },
+    {
+      "name": "JPJeansFlax",
+      "color": "#504a40",
+      "texture": "",
+      "smoothness": 0.18,
+      "metallic": 0
+    },
+    {
+      "name": "JPJeansPiping",
+      "color": "#191b25",
+      "texture": "",
+      "smoothness": 0.27,
+      "metallic": 0
+    },
+    {
+      "name": "JPJeansCalfskin",
+      "color": "#141315",
+      "texture": "",
+      "smoothness": 0.47,
+      "metallic": 0
+    },
+    {
+      "name": "JPJeansPanels",
+      "color": "#eeeefa",
+      "texture": "",
+      "smoothness": 0.39,
+      "metallic": 0
+    },
+    {
+      "name": "JPJeansFoam",
+      "color": "#eae6e2",
+      "texture": "",
+      "smoothness": 0.29,
+      "metallic": 0
+    },
+    {
+      "name": "JPJeansTread",
+      "color": "#ffffff",
+      "texture": "JPAtlas.png",
+      "smoothness": 0.31,
+      "metallic": 0
+    },
+    {
+      "name": "JP_Umber",
+      "color": "#241a15",
+      "texture": "",
+      "smoothness": 0.47,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Walnut",
+      "color": "#37261e",
+      "texture": "",
+      "smoothness": 0.5,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_LightBrown",
+      "color": "#4c3628",
+      "texture": "",
+      "smoothness": 0.48,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Chestnut",
+      "color": "#5b402c",
+      "texture": "",
+      "smoothness": 0.52,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Shadow",
+      "color": "#1e1411",
+      "texture": "",
+      "smoothness": 0.42,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Locks",
+      "color": "#ffffff",
+      "texture": "JPLocks.png",
+      "smoothness": 0.33,
+      "metallic": 0,
+      "flat": true
+    }
+  ]
+}
