@@ -16,7 +16,7 @@ Select-String -Path $log -Pattern 'ABQ TEST|ABQ quality|Exception|Error'
 
 Держите окно видимым до автоматического выхода. Нужны код 0, строка `ABQ TEST complete ... Passed = True` и отсутствие исключений. Во время прогона игра игнорирует сохранённые параметры меню и не записывает тестовые изменения. Синхронизация отключена только на время теста.
 
-[Probe.cs](Albuquerque/Assets/Game/Probe.cs) записывает Start, Menu, Settings, Controls, Game, Confirm, Quality0–2, Face, Portrait, LeftProfile, RightProfile, Move, Hutch и Boundary в `../work/check` относительно корня репозитория при стандартном расположении сборки. На совместимом оборудовании добавляется DXR. Имена повторяются, поэтому перед новым запуском сохраните нужные кадры отдельно. Однотонные и розовые кадры отмечаются как ошибка.
+[Probe.cs](Albuquerque/Assets/Game/Probe.cs) записывает Start, Menu, Settings, Controls, Game, Confirm, Quality0–2, Face, Portrait, LeftProfile, RightProfile, Crown, ShirtFront, ShirtBack, ShirtStride, Move, Hutch и Boundary в `../work/check` относительно корня репозитория при стандартном расположении сборки. На совместимом оборудовании добавляется DXR. Имена повторяются, поэтому перед новым запуском сохраните нужные кадры отдельно. Однотонные и розовые кадры отмечаются как ошибка.
 
 ## Контрольные точки
 
@@ -39,3 +39,14 @@ Select-String -Path $log -Pattern 'ABQ TEST|ABQ quality|Exception|Error'
 - [ ] Сравните три уровня графики на одном ракурсе. На совместимой карте отдельно проверьте DXR. Отметьте видеокарту, разрешение, время кадра и артефакты.
 
 В отчёте своей ветки (Progress.md для владельца, Astra-Handoff.md для друга) укажите проверенный коммит, оборудование, пройденные пункты и воспроизводимые ошибки. Непроверенные пункты оставьте открытыми.
+
+## Проверка модели в Blender 5.3
+
+Запустите из корня репозитория в PowerShell.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+& $blender --background --factory-startup .\SourceArt\Walter.blend --python-exit-code 1 --python .\SourceArt\Recipes\test_shirt.py
+```
+
+Дождитесь `SHIRT CHECK OK`. Скрипт проверяет связность полочек, спинки и рукавов, четыре отверстия для шеи, кистей и талии, ориентацию поверхности спереди, нормализацию весов и 17 костей. В исходной позе, на четырёх кадрах дыхания и на 30 кадрах шага он ищет самопересечения ткани и её пересечения с шеей. Контакт отделки с самой тканью допустим для швов и пуговиц. Скрипт не сохраняет сцену. Анимация в игре рассчитывается отдельно, поэтому сравните и игровые снимки.

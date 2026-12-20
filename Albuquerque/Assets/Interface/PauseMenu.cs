@@ -263,7 +263,11 @@ namespace ABQ
 
         void Update()
         {
-            if (Probe.Active) return;
+            if (Probe.Active)
+            {
+                if (!Paused) timeInRoom += Time.deltaTime;
+                return;
+            }
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 Back();

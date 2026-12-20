@@ -6,12 +6,15 @@ using System;
 namespace ABQ
 {
     // Opt-in player smoke test. No files are written in a normal game.
+    [DefaultExecutionOrder(100)]
     public sealed class Probe:MonoBehaviour
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
         public static Vector2 InputVector;
         internal static bool CapturingHead { get; private set; }
         Walk walker;
+        bool followingStride;
+        Pose gameplayPose;
         bool failed;
         string folder;
 
@@ -53,11 +56,16 @@ namespace ABQ
         {
             for(int i=0;i<14;i++)yield return null;
             yield return new WaitForEndOfFrame();
+            SaveFrame(name);
+        }
+
+        void SaveFrame(string name)
+        {
             var tex=ScreenCapture.CaptureScreenshotAsTexture();
             if(!tex)
             {
                 Check(false,name+" screenshot");
-                yield break;
+                return;
             }
             try
             {
@@ -119,6 +127,26 @@ namespace ABQ
             float travel=start-transform.position.z;
             Check(smooth && braked && transform.forward.z<-.98f && travel>.3f,
                 $"W-S turn peak={peak:F1} deg/s braked={braked} travel={travel:F2}m");
+        }
+
+        void FrameDetail(Vector3 target, float yaw, float elevation, float distance)
+        {
+            var direction = transform.rotation * Quaternion.Euler(-elevation, yaw, 0) * Vector3.forward;
+            walker.view.transform.SetPositionAndRotation(transform.TransformPoint(target) + distance * direction,
+                Quaternion.LookRotation(-direction));
+        }
+
+        void FrameShirt(float yaw, float elevation, float height)
+        {
+            float distance = .82f * Mathf.Max(1f, 1.65f / walker.view.aspect);
+            FrameDetail(Vector3.up * height, yaw, elevation, distance);
+        }
+
+        void LateUpdate()
+        {
+            if (!followingStride) return;
+            walker.view.transform.GetPositionAndRotation(out gameplayPose.position, out gameplayPose.rotation);
+            FrameShirt(180f, 12f, 1.39f);
         }
 
         IEnumerator Start()
@@ -190,30 +218,55 @@ namespace ABQ
 
             walker.SetOrbit(145,3,1.35f);
             yield return Snap("Face");
-            // The gameplay camera's shoulder offset would crop the head at this distance.
+            // The gameplay camera's shoulder offset would crop the close-ups.
             var camera = walker.view;
             float previousFov = camera.fieldOfView;
+            camera.transform.GetPositionAndRotation(out gameplayPose.position, out gameplayPose.rotation);
+            void RestoreView()
+            {
+                followingStride = false;
+                CapturingHead = false;
+                camera.fieldOfView = previousFov;
+                camera.transform.SetPositionAndRotation(gameplayPose.position, gameplayPose.rotation);
+            }
             walker.enabled = false;
             try
             {
                 CapturingHead = true;
                 camera.fieldOfView = 31f;
-                var target = transform.TransformPoint(new Vector3(0, 1.665f, .034f));
                 foreach (var shot in new[] { ("Portrait", -28f), ("LeftProfile", -90f), ("RightProfile", 90f) })
                 {
-                    var direction = transform.rotation * Quaternion.Euler(0, shot.Item2, 0) * Vector3.forward;
-                    camera.transform.SetPositionAndRotation(target + .66f * direction, Quaternion.LookRotation(-direction));
+                    FrameDetail(new Vector3(0, 1.665f, .034f), shot.Item2, 0f, .66f);
                     yield return Snap(shot.Item1);
                 }
+                FrameDetail(new Vector3(0, 1.755f, .031f), 35f, 68f, .5f);
+                yield return Snap("Crown");
+                FrameShirt(0f, 4f, 1.43f);
+                yield return Snap("ShirtFront");
+                FrameShirt(180f, 12f, 1.43f);
+                yield return Snap("ShirtBack");
+
+                walker.SetOrbit(0,12,2.34f);
+                walker.enabled = true;
+                InputVector = Vector2.up;
+                float startZ = transform.position.z;
+                followingStride = true;
+                for (float t = 0; t < 1.6f; t += Mathf.Min(.05f, Time.deltaTime))
+                {
+                    yield return null;
+                    // WalterMotion starts at phase .25. The first heel strike is .34 m away.
+                    if (!followingStride || transform.position.z - startZ < .34f) continue;
+                    yield return new WaitForEndOfFrame();
+                    SaveFrame("ShirtStride");
+                    RestoreView();
+                }
+                if (followingStride) Debug.LogError("ABQ TEST ShirtStride missed: player did not advance 0.34 m.");
             }
             finally
             {
-                CapturingHead = false;
-                camera.fieldOfView = previousFov;
+                if (CapturingHead) RestoreView();
                 walker.enabled = true;
             }
-            walker.SetOrbit(0,12,2.34f);
-            yield return Hold(Vector2.up,1.6f);
             float sofa=transform.position.z;
             yield return Hold(Vector2.up,.4f);
             Check(sofa>spawn.z+.6f && Mathf.Abs(sofa+1.46f)<.08f && Mathf.Abs(transform.position.z-sofa)<.02f,
