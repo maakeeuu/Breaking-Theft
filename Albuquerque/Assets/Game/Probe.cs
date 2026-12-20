@@ -555,10 +555,17 @@ namespace ABQ
             try
             {
                 camera.fieldOfView=33;
+                Check(cast.PoseEyes(0,0), "Jesse neutral eyes");
                 FrameDetail(Vector3.up*1.25f,22,6,1.97f);
                 yield return Snap("JesseFront");
                 FrameDetail(new Vector3(0,1.614f,.022f),-22,3,.78f);
                 yield return Snap("JesseHead");
+                FrameDetail(new Vector3(0,1.651f,.066f),5,1,.43f);
+                Check(cast.PoseEyes(0,.8f), "Jesse gaze");
+                yield return Snap("JesseGaze");
+                Check(cast.PoseEyes(1,0), "Jesse closed lids");
+                yield return Snap("JesseBlink");
+                Check(cast.PoseEyes(0,0), "Jesse open lids");
                 FrameDetail(new Vector3(0,1.615f,.022f),86,2,.78f);
                 yield return Snap("JesseProfile");
             }
@@ -609,6 +616,7 @@ namespace ABQ
             walker.enabled=false;
             CapturingHead=true;
             camera.fieldOfView=33;
+            cast.PoseEyes(0,0);
             FrameDetail(new Vector3(0,1.608f,.026f),23,2,.765f);
             yield return Snap("JesseWindow");
             cast.SwitchTo(false);

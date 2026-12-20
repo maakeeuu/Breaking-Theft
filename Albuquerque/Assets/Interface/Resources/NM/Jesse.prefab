@@ -1,5 +1,121 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &75516072261323034
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6921776728386798270}
+  - component: {fileID: 408465243005403535}
+  m_Layer: 8
+  m_Name: "JP \u2022 Eyes"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6921776728386798270
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 75516072261323034}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+  m_LocalPosition: {x: -0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 773066268548588433}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!137 &408465243005403535
+SkinnedMeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 75516072261323034}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 3
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 0145a06e4165c3f488fffd2b1ce2349c, type: 2}
+  - {fileID: 2100000, guid: 97e23c3f4b1dc764ba006efd7dd82910, type: 2}
+  - {fileID: 2100000, guid: efc0792684a1ab54796f7a5776061268, type: 2}
+  - {fileID: 2100000, guid: 9408f3ab5bb4b3f468abdf86ac7e4490, type: 2}
+  - {fileID: 2100000, guid: 6cc09597232c73247bfb493954badca5, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  serializedVersion: 2
+  m_Quality: 0
+  m_UpdateWhenOffscreen: 1
+  m_SkinnedMotionVectors: 1
+  m_Mesh: {fileID: -1792246295654553475, guid: f947f4549c2ca4044a5262ceb194f692, type: 3}
+  m_Bones:
+  - {fileID: 4947090939068310860}
+  - {fileID: 4820367952630709256}
+  - {fileID: 1460762906722813987}
+  - {fileID: 8450466821433295539}
+  - {fileID: 5885318948584492794}
+  - {fileID: 8651110373328526493}
+  - {fileID: 8389834668202905929}
+  - {fileID: 2595321656288154907}
+  - {fileID: 8558159021707651170}
+  - {fileID: 9012768287484267961}
+  - {fileID: 2642564927119842789}
+  - {fileID: 4652150802302444532}
+  - {fileID: 6480013236490928126}
+  - {fileID: 2235141185296329729}
+  - {fileID: 1543450416664905072}
+  - {fileID: 5725145556104005399}
+  - {fileID: 4864812009670277927}
+  m_BlendShapeWeights:
+  - 0
+  - 0
+  - 0
+  m_RootBone: {fileID: 4947090939068310860}
+  m_AABB:
+    m_Center: {x: -0.00028401613, y: 0.7500233, z: 0.093743406}
+    m_Extent: {x: 0.04616402, y: 0.007714033, z: 0.008340947}
+  m_DirtyAABB: 0
 --- !u!1 &163644264561988070
 GameObject:
   m_ObjectHideFlags: 0
@@ -638,6 +754,7 @@ Transform:
   - {fileID: 392323932795566995}
   - {fileID: 3949957109950360046}
   - {fileID: 6998121563009418658}
+  - {fileID: 6921776728386798270}
   - {fileID: 8598907238745788438}
   - {fileID: 8316434008587041350}
   - {fileID: 1091036511952151668}
@@ -1587,10 +1704,10 @@ SkinnedMeshRenderer:
   - {fileID: 2100000, guid: 7bcfd8e39fac88940bcc8a7997a0eb8b, type: 2}
   - {fileID: 2100000, guid: 92a7b705a297be64bb2e371af555c16c, type: 2}
   - {fileID: 2100000, guid: de77aa2ffc190034db2c31f0c62381e0, type: 2}
-  - {fileID: 2100000, guid: 2c11d645a1f1291489165e21174fa204, type: 2}
-  - {fileID: 2100000, guid: 859c491cd2118c943bd8f4dbbd31ebff, type: 2}
-  - {fileID: 2100000, guid: 53a061ced110e9044be0bf82717ed776, type: 2}
   - {fileID: 2100000, guid: 6d573ad61e11b7f469a636b424ca20a2, type: 2}
+  - {fileID: 2100000, guid: 2c11d645a1f1291489165e21174fa204, type: 2}
+  - {fileID: 2100000, guid: 53a061ced110e9044be0bf82717ed776, type: 2}
+  - {fileID: 2100000, guid: 859c491cd2118c943bd8f4dbbd31ebff, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1639,8 +1756,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 4947090939068310860}
   m_AABB:
-    m_Center: {x: 0.0018438995, y: 0.77958894, z: -0.006832257}
-    m_Extent: {x: 0.0924691, y: 0.11450815, z: 0.10438837}
+    m_Center: {x: 0.000026375055, y: 0.7688064, z: -0.0070041716}
+    m_Extent: {x: 0.08506692, y: 0.1230616, z: 0.102528065}
   m_DirtyAABB: 0
 --- !u!1 &7903394003622553021
 GameObject:
@@ -1842,16 +1959,8 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 25441da5251518b47b53e320330430cc, type: 2}
-  - {fileID: 2100000, guid: ba967c25fe2a4b64ca7079a961e738cb, type: 2}
-  - {fileID: 2100000, guid: 0145a06e4165c3f488fffd2b1ce2349c, type: 2}
-  - {fileID: 2100000, guid: d5a0bace65e37fc4794c94dd461bd111, type: 2}
-  - {fileID: 2100000, guid: efc0792684a1ab54796f7a5776061268, type: 2}
   - {fileID: 2100000, guid: 58759bf46d10de142b52490a0463f2d4, type: 2}
-  - {fileID: 2100000, guid: 97e23c3f4b1dc764ba006efd7dd82910, type: 2}
-  - {fileID: 2100000, guid: 6cc09597232c73247bfb493954badca5, type: 2}
   - {fileID: 2100000, guid: 7ab68714913a34c468da22b481b8300a, type: 2}
-  - {fileID: 2100000, guid: cca00703f0a670242b80219227cfb5c5, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1900,8 +2009,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 4947090939068310860}
   m_AABB:
-    m_Center: {x: -0.00025621802, y: 0.7002338, z: 0.05518677}
-    m_Extent: {x: 0.06265075, y: 0.06966111, z: 0.049573436}
+    m_Center: {x: -0.00025621802, y: 0.70018756, z: 0.055184707}
+    m_Extent: {x: 0.06265075, y: 0.0696148, z: 0.049571373}
   m_DirtyAABB: 0
 --- !u!1 &8897310774448946198
 GameObject:

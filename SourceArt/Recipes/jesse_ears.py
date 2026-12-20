@@ -154,11 +154,14 @@ def mix(a,b,v,op='MIX'):
 tc=node('UVMap');tc.uv_map='Tripo'
 photo=node('TexImage');photo.image=bpy.data.images.load(str(folder/'JPAtlas.png'))
 plug(photo.inputs[0],tc.outputs['UV'])
-noise=node('TexNoise');noise.inputs['Scale'].default_value=73
-pigment=mix((.604,.312,.219,1),(.576,.207,.142,1),factor('Capillary',redness))
-pigment=mix(pigment,photo.outputs[0],.26)
-pigment=mix(pigment,(.063,.015,.006,1),factor('Recess',np.clip(shadow,0,.985)))
+noise=node('TexNoise');noise.inputs['Scale'].default_value=66
+coarse=node('TexNoise');coarse.inputs['Scale'].default_value=11
+coarse.inputs['Detail'].default_value=3.
+pigment=mix((.424,.262,.212,1),(.433,.192,.161,1),factor('Capillary',redness))
+pigment=mix(pigment,photo.outputs[0],.19)
+pigment=mix(pigment,(.062,.025,.018,1),factor('Recess',np.clip(shadow,0,.985)))
 pigment=mix(pigment,mix((.76,.67,.61,1),(1.22,1.29,1.31,1),noise.outputs[0]),.53,'MULTIPLY')
+pigment=mix(pigment,mix((.71,.68,.72,1),(1.24,1.22,1.18,1),coarse.outputs[0]),.41,'MULTIPLY')
 emit=node('Emission');plug(emit.inputs[0],pigment)
 output=tree.nodes['Material Output'].inputs['Surface']
 plug(output,emit.outputs[0])

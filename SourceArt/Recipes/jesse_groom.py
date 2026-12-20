@@ -1,10 +1,10 @@
-"""Short side part. Called in jesse.py after the newly sculpted skull has been linked."""
+"""Short textured crop. Called in jesse.py after the newly sculpted skull has been linked."""
 from mathutils.bvhtree import BVHTree
 from random import Random
 from functools import lru_cache
 rand=Random(513)
 hair=Cloth()
-for key,c,r in [('Umber','291d15',.8),('Walnut','483223',.78),('LightBrown','5c4531',.69),('Chestnut','745638',.72),('Shadow','1e1411',.58)]:
+for key,c,r in [('Umber','2f251e',.8),('Walnut','4e4133',.78),('LightBrown','695746',.69),('Chestnut','8b7255',.72),('Shadow','1e1411',.58)]:
     mat(key,c,r,flat=True)
 # Longitudinal microstructure. Use bands of varying period to break up
 # the anisotropic highlight within each larger, independently combed lock.
@@ -24,7 +24,7 @@ def filaments():
         im.pixels.foreach_set(np.dstack([*channels,np.ones_like(x)]).astype('f').ravel())
         im.update();im.filepath_raw=str(actor/(file+'.png'));im.file_format='PNG'
         im.save();bpy.data.images.remove(im)
-    write('JPLocks',[val*c for c in srgb('37291d')[:3]],False)
+    write('JPLocks',[val*c for c in srgb('3d342d')[:3]],False)
     dx,dy=[.36*(np.roll(f,1,i)-np.roll(f,-1,i)) for i in [1,0]]
     mag=np.sqrt(1+dx**2+dy**2)
     write('JPLocks_Normal',[.5+.5*d/mag for d in [dx,dy,1]],True)
@@ -45,24 +45,24 @@ def fibre_atlas():
     coverage=np.zeros((n,n));value=np.full((n,n),.6)
     for k in range(8):
         area=np.s_[:,128*k:128*k+128]
-        for i in range(37):
+        for i in range(32):
             start=rng.uniform(3,125)
-            end=(start-64)*rng.uniform(.26,.87)+rng.uniform(41,88)
-            top=rng.uniform(.49,1.08)
+            end=(start-64)*rng.uniform(.42,1.04)+rng.uniform(41,88)
+            top=rng.uniform(.57,1.025)
             bend=rng.uniform(-13,13)
             freq=rng.uniform(3.2,8.5)
             path=start*(1-t)+end*t+(bend*np.sin(t*pi)+2.7*np.sin(t*freq+start))
-            width=rng.uniform(1,3.8)*np.minimum(.99,np.maximum(0,(top-t)*3.65))*np.minimum(1,t*9+.22)
+            width=rng.uniform(.86,1.96)*np.minimum(.99,np.maximum(0,(top-t)*3.65))*np.minimum(1,t*9+.22)
             root_delay=rng.uniform(-.11,.26)+.08*abs(start-64)/64
             width*=np.clip((t-root_delay)*6,0,1)
             val=np.clip(width-abs(path-x)+.42,0,1)*np.clip((top-t)*89,0,1)*np.clip((t-root_delay)*36,0,1)
-            col=rng.uniform(.42,1.67)*(.44+.92*np.sqrt(t))*(.9+.08*np.sin(t*27+start))
+            col=rng.uniform(.34,2.36)*(.32+1.15*np.sqrt(t))*(.9+.08*np.sin(t*27+start))
             value[area]=np.where(val>.3,col,value[area])
             coverage[area]=np.maximum(val,coverage[area])
         coverage[area]*=np.clip(np.minimum(x,127-x)*.26,0,1)
     tex=bpy.data.images.new('JPGroom',width=n,height=n,alpha=True,float_buffer=True)
     tex.alpha_mode='STRAIGHT'
-    tex.pixels.foreach_set(np.dstack([*[value*c*coverage for c in srgb('423428')[:3]],coverage]).astype('f').ravel())
+    tex.pixels.foreach_set(np.dstack([*[value*c*coverage for c in srgb('3c332b')[:3]],coverage]).astype('f').ravel())
     tex.update();tex.filepath_raw=str(actor/'JPGroom.png');tex.file_format='PNG';tex.save()
     bpy.data.images.remove(tex)
 if not (actor/'JPGroom.png').exists() or '--fibres' in args:fibre_atlas()
@@ -97,10 +97,10 @@ def outer(v,lift=0):
     p=bare(v)
     n=Vector((v.x*1.24,v.y,v.z*.94)).normalized()
     x,y,z=p
-    crest=ramp(1710,1780,z)*ramp(69,-49,y)
-    height=3.97+2.18*ramp(1650,1750,z)+crest*(8-1.6*ga(x-38+.16*(y+64),7.3))
-    height+=ga(y+67,44)*ga(x+16,49)*ramp(1720,1750,z)*6
-    height+=1.3*sin(6.1*v.x+4.4*v.y)*sin(5*v.z+v.y*3)
+    crest=ramp(1725,1780,z)*ramp(78,-51,y)
+    height=3.45+.84*ramp(1650,1750,z)+crest*(7-1.6*ga(x-38+.16*(y+64),7.3))
+    height+=ga(y+67,44)*ga(x+16,49)*ramp(1720,1750,z)*4.7
+    height+=.85*sin(6.1*v.x+4.4*v.y)*sin(5*v.z+v.y*3)
     return p,n,height
 def scalp(u,t):
     v=rootline((u*2-1)*pi)
@@ -108,7 +108,7 @@ def scalp(u,t):
     a=(u*2-1)*pi
     p,n,height=outer(Vector((sin(a)*cos(theta),-cos(a)*cos(theta),sin(theta))))
     amount=ramp(0,.068+.115*ramp(1.38,.75,abs(a)),t)
-    return p+n*(-1.5+(height-.92)*amount)
+    return p+n*(-1.45+(height-.32)*amount)
 hair.grid(120,36,scalp,'WW_Head','Locks',lambda u,t,p:(u*12+.46*t,t*2),closed=True)
 # A compact undercoat follows the skull. Tapered ribbons grow in local groups
 # over it instead of forming a few long ridges over the whole cranium.
@@ -119,35 +119,33 @@ def comb(a,t,primary=False):
     direction=Vector((sin(a)*cos(angle),-cos(a)*cos(angle),sin(angle)))
     p,n,h=outer(direction)
     x,y,z=p
-    sweep=ramp(1703,1760,z)*ramp(59,-27,y)
-    high=ramp(1720,1770,z)
-    temple=ramp(1.48,.9,abs(a))*ramp(1735,1700,z)
-    length=rand.uniform(18,30)+sweep*rand.uniform(12,20)
-    # A loose quiff brushes up and to the side. The sides break over the ears
-    # and taper downward, following the grain at the nape.
-    target=Vector((-.86*sweep+.08,-.28*high+.23*sweep+.68*(1-high),-.88*(1-high)+sweep))
-    if z<1752 and y<-29 and abs(a)<1.17:
-        target=Vector((-.84 if a<.55 else .7,.61,.8))
-    if y>14 and high>.2:target=Vector((.45*sin(a*.6),.82,-.63))
-    if z<1718 and y>24:target=Vector((-.15*sin(a),.28,-.96))
-    if z<1703 and y<24 and y>-56:target=Vector((0,.76,.35))
-    if z<1657 and y>14:
-        length*=.68
-        along_nape=Vector((.12*sin(a),.28,.97))
-        target=along_nape
-    target+=Vector((rand.gauss(0,.14),rand.gauss(0,.16),rand.gauss(0,.15)))
+    high=ramp(1722,1776,z)
+    front=ramp(65,-45,y)
+    sweep=high*front
+    # Short growth on the sides turns back around the ear and into the nape.
+    # Near the temples the upper locks flow gradually into the lifted fringe.
+    ridge=ramp(1734,1777,z)*ramp(52,-32,y)
+    cheek=ramp(-10,-50,y)*ramp(1762,1714,z)
+    part=ramp(25,49,x+.14*(y+57))
+    roll=.5*sin(x*.195+y*.093)+.5*sin(y*.244-.081*x+.13*z)
+    tuft=.5*sin(.254*x+.057*y)+.5*sin(.48*x-.119*y+.098*z)
+    target=Vector((.22*sin(a)*high+.155*roll, .43+.47*high, -.98+.59*high))
+    target=target.lerp(Vector((0,.63,.24)),cheek)
+    target=target.lerp(Vector((-1.12+1.94*part+.42*roll,.19+.52*tuft,.79+.47*tuft)),ridge)
+    noise=.10+.094*sweep
+    target+=Vector(tuple(rand.gauss(0,noise) for i in range(3)))
     along=(target-n*n.dot(target)).normalized()
     side=along.cross(n).normalized()
-    bend=rand.uniform(-4.2,4.2)
-    lift=rand.uniform(-1.6,2.1)+sweep*rand.uniform(-1,4.8)
+    length=rand.uniform(13,23)+high*rand.uniform(5,12)+sweep*rand.uniform(4,11)
+    length*=.68+.32*ramp(1638,1698,z)
+    bend=length*rand.uniform(-.114,.114)
+    lift=rand.uniform(-.72,.92)+high*(.65+1.6*tuft)
     rootfade=ramp(-.02,.16,t)
-    if t<.072:lift-=1.5
-    width=rand.uniform(2.6,4.36) if primary else rand.uniform(.85,2.2)
+    width=rand.uniform(1.86,3.53) if primary else rand.uniform(.85,2.2)
     length*=1 if primary else .86
-    base=(rootfade*.55-.05)*h
-    peak=h+lift+1.97+high*rand.uniform(.55,3.8)
-    tip=peak+rand.uniform(-1.3,1.84)+high*rand.uniform(1.35,8.35)
-    if y>35 and z<1683:tip*=.66
+    base=(rootfade*.53-.06)*h
+    peak=h+lift+1.79+high*rand.uniform(.55,2.7)
+    tip=peak+rand.uniform(-.88,1.15)+sweep*(rand.uniform(.68,5.9)+8.4*tuft)
     flip=rand.uniform(-.4,.4)
     phase=rand.uniform(0,tau)
     frames=[]
@@ -155,12 +153,12 @@ def comb(a,t,primary=False):
         u=i/6
         g=p+along*(length*u)+side*(bend*u*u+.48*sin(u*pi))
         q,N,H=outer(g-origin)
-        depth=base+(peak-base)*min(1,u*2.35)+(tip-peak)*u*u
-        d=depth+(H-h)*u*.67
-        if y>20 and q.z<1624:d=min(d,4.4-7.6*ramp(1624,1613,q.z))
-        # Feather the temples and avoid long spikes pointing through the helix.
-        if z<1692 and y<32:d*=.69
-        if abs(q.y)<25 and q.z<1704 and q.z>1632:d=-2.2
+        depth=base+(peak-base)*ramp(0,.65,u)+(tip-peak)*u*u
+        d=depth+(H-h)*u*.71
+        if y>20 and q.z<1632:d=min(d,4.35-7.6*ramp(1632,1612,q.z))
+        # Tuck the hair into the brow and clear the rim of the ear.
+        if y<32:d*=.39+.61*ramp(1674,1711,z)
+        if q.z>1632:d-=max(0,d+2.2)*ramp(1704,1698,q.z)*ramp(26,21,abs(q.y))
         w=width*(.66+.35*sin(u*pi))*(1-.43*u**2.5)
         frames.append((q+N*d,side,N,w,flip+.31*sin(u*3+phase)))
     def panel(u,t):
@@ -169,11 +167,11 @@ def comb(a,t,primary=False):
     island=rand.randrange(8)
     def reveal(u,t,p):return ((island+.004+.992*u)/8,t*.99)
     if primary:hair.grid(2,6,panel,'WW_Head','Fibres',reveal)
-    for k in range(3 if primary else 2):
-        fiber=rand.uniform(.06,.14)
+    for k in range(2):
+        fiber=rand.uniform(.054,.103)
         key=rand.choices(['Umber','Walnut','LightBrown','Chestnut','Shadow'],[.27,.26,.25,.082,.14])[0]
         offset=rand.uniform(-1.25,1.25)
-        fly=rand.uniform(.08,1.96)+rand.random()**9*4.6
+        fly=rand.uniform(.11,1.44)+rand.random()**9*4.6
         curl=rand.uniform(-2.6,2.6)
         def filament(u,t):
             q,B,N,w,tw=frames[round(6*t)]
@@ -182,19 +180,57 @@ def comb(a,t,primary=False):
         hair.grid(1,6,filament,'WW_Head',key)
 for j in range(2030):
     a=rand.uniform(-pi,pi)
-    t=rand.uniform(.004,.98)
+    t=1-(1-rand.uniform(.004,.997))**.78
     comb(a,t,j<1850)
+# Denser, closely clipped guide groups at the back. A jittered grid avoids
+# bald patches where the skull has the largest surface area.
+for j in range(28):
+    for k in range(15):
+        a=pi+((j+rand.random())/28-.5)*2.65
+        comb(atan2(sin(a),cos(a)),(k+rand.random())*.58/15,True)
 for j in range(510):
     a=rand.uniform(-1.23,1.2)
     comb(a,rand.uniform(-.018,.64),j<480)
+# Loose locks along the crest. Each forms a small fan above the shorter layers.
+for j in range(19):
+    x=-53+5.5*j+rand.uniform(-3,3)
+    y=rand.uniform(-57,-18)
+    guide=Vector((x,y,87))
+    rise=rand.uniform(12,21)
+    spread=rand.uniform(-18,1) if x<33 else rand.uniform(6,19)
+    lean=rand.uniform(-12,10)
+    for k in range(8):
+        v=guide+Vector((rand.gauss(0,3.8),rand.gauss(0,4.1),0))
+        p,n,h=outer(v)
+        w=rand.uniform(1.7,3.1)
+        tilt=rand.uniform(-.55,.55)
+        axis=Vector((spread+rand.gauss(0,3),lean+rand.gauss(0,4),rise+rand.gauss(0,2)))
+        side=Vector((axis.z,0,-axis.x)).normalized()+Vector((0,tilt,0))
+        root=p+n*(h-4.1)
+        tip=p+n*(h+2.3)+axis
+        def spike(u,t):
+            return root.lerp(tip,t)+n*(4.1*sin(t*pi))+side*(2*u-1)*w*(1-.83*t)
+        # Loose individual ends extend beyond the alpha clumps. Use an
+        # independent seed to keep the guide distribution stable.
+        fly=Random(513+j*8+k)
+        for strand_index in range(3):
+            offset=Vector((fly.uniform(-3,3),fly.uniform(-2.2,2.2),fly.uniform(-1,6.53)))
+            curl=side*fly.uniform(-2.8,2.8)
+            radius=fly.uniform(.071,.139)
+            shade=fly.choice(['Shadow','Umber','Walnut','LightBrown','Chestnut'])
+            def free_end(u,t):
+                return spike(.5,t)+offset*t+curl*sin(3.9*t)+side*(2*u-1)*radius*(1-.83*t*t)
+            hair.grid(1,5,free_end,'WW_Head',shade)
+        island=rand.randrange(8)
+        hair.grid(1,5,spike,'WW_Head','Fibres',lambda u,t,p:((island+.004+.992*u)/8,t*.99))
 for j in range(455):
     comb(rand.uniform(-pi,pi),rand.uniform(-.04,.12),False)
 # A staggered run of short cards at the forehead fades the undercoat into
 # the first locks. They follow the surface for the first 8-12 mm.
 for j in range(171):
     a=rand.uniform(-1.16,1.14);v=rootline(a)
-    outwards=.32 if a>.54 else -.51
-    to=Vector((outwards+rand.uniform(-.24,.23),.42,1.06))
+    outwards=.32 if a>.54 else -.88
+    to=Vector((outwards+rand.uniform(-.24,.23),.45,.72))
     phase=rand.uniform(-.021,.038)
     length=rand.uniform(.2,.52)
     width=rand.uniform(.92,2.1)
@@ -215,7 +251,7 @@ for j in range(171):
 for j in range(780):
     a=rand.uniform(-1.19,1.19)
     v=rootline(a)
-    direction=Vector(((-.42 if a<.55 else .28)+rand.uniform(-.28,.29),.48,.93))
+    direction=Vector(((-.66 if a<.55 else .28)+rand.uniform(-.28,.29),.48,.93))
     length=rand.uniform(.11,.29)
     start=rand.uniform(-.066,.022)
     strand=rand.uniform(.044,.109)

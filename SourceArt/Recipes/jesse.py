@@ -356,6 +356,12 @@ for ob in sc.objects:
     if ob.type=='MESH' and (ob.name.startswith('JP •') or ob.name=='JP_SweptHair'):
         for vertex in ob.data.vertices:
             vertex.co.z-=.026*ramp(1.462,1.562,vertex.co.z)
+        if ob.data.shape_keys:
+            # Blender stores absolute coordinates for every pose, including Basis.
+            for pose in ob.data.shape_keys.key_blocks:
+                for point in pose.data:
+                    point.co.z-=.026*ramp(1.462,1.562,point.co.z)
+            assert all(abs(v.co.z-p.co.z)<1e-5 for v,p in zip(ob.data.vertices,ob.data.shape_keys.key_blocks[0].data))
         ob.data.update()
 bpy.ops.outliner.orphans_purge(do_recursive=True)
 bpy.context.view_layer.update()
@@ -366,6 +372,43 @@ for ob in sc.objects:
         for v in ob.data.vertices:
             assert .998<sum(g.weight for g in v.groups if ob.vertex_groups[g.group].name in rig.data.bones)<1.002,(ob.name,v.index)
 print('triangles',sum(len(ob.data.loop_triangles) for ob in sc.objects if ob.type=='MESH'),flush=True)
+# Build matching poses on the head and the fine brow & stubble strands.
+# Evaluate in the final rest frame (eye line at 1659 mm) to keep both meshes
+# attached despite differing tessellation. Keep the eyelid seams fixed.
+def expressions(ob):
+    data=ob.data
+    coords=np.empty(len(data.vertices)*3,'f')
+    data.vertices.foreach_get('co',coords)
+    coords=coords.reshape(-1,3)
+    x,y,z=coords.T*1000
+    z=z-1659
+    u=abs(x)
+    def g(a,w):return np.exp(-np.square(a/w))
+    def fade(v):
+        v=np.clip(v,0,1)
+        return v*v*(3-2*v)
+    front=fade((-y-35)/37)
+    arch=g(u-23,19)*g(z-13-.084*(u-22),7.8)*fade((z-6)/5)
+    glabella=g(x,12)*g(z-15,12)
+    cheek=g(u-42,18)*g(z+23,14)*fade((-z-7)/6)
+    mouth=g(u,27)*g(z+65,12)
+    corner=g(u-22,9)*g(z+66,8)
+    chin=g(x,31)*g(z+94,22)
+    nostril=g(u-13,6)*g(z+39,6)
+    sign=np.sign(x)
+    def pose(name,dx,dy,dz):
+        key=ob.shape_key_add(name=name,from_mix=False)
+        key.value=0.
+        delta=np.column_stack([dx,dy,dz])*(front[:,None]*.001)
+        key.data.foreach_set('co',(coords+delta).astype('f').ravel())
+    ob.shape_key_add(name='Basis',from_mix=False)
+    pose('JPFocus',sign*(-1.45*arch+.47*corner-.37*cheek),
+         -.51*arch-.45*glabella-.58*cheek+.38*mouth,
+         (-1.52+.009*x)*arch-.56*glabella+.81*cheek+.38*mouth-.64*corner)
+    lower=fade((-z-62)/8)
+    pose('JPBreath',sign*(.39*nostril-.32*mouth),-.37*nostril+.48*chin+.31*mouth,
+         -.91*chin-.68*mouth*lower+.14*nostril+.24*arch)
+
 if not study:
     assert all(m.name in {s['name'] for s in meta} for ob in sc.objects if ob.type=='MESH' for m in ob.data.materials)
     (actor/'JesseMaterials.json').write_text(json.dumps({'materials':meta},indent=2))
@@ -373,17 +416,32 @@ if not study:
     # The grip requires the complete hand mesh in its original vertex order.
     ratios={'JP • Face':.31,'JP • Ear R':.34,'JP • Ear L':.34,'JP • Expression':.76,'JPJeans':.58,'JP_SweptHair':.64,
             'JP_Zipfront':.52,'JP_Tee':.57,'JP_Hood':.57,'JP_SleeveR':.58,'JP_SleeveL':.58}
+    # Decimate cannot run on shape keys. Apply it on disposable copies first,
+    # author the poses there for export, then restore the full source meshes.
+    original={}
     for ob in sc.objects:
         if ob.name not in ratios:continue
+        if ob.name in ('JP • Face','JP • Expression'):
+            original[ob]=ob.data
+            ob.data=ob.data.copy()
         mod=ob.modifiers.new('Game mesh','DECIMATE');mod.ratio=ratios[ob.name]
         ob.modifiers.move(len(ob.modifiers)-1,0)
+        if ob in original:
+            with bpy.context.temp_override(object=ob,active_object=ob):
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            expressions(ob)
     bpy.context.view_layer.update()
     deps=bpy.context.evaluated_depsgraph_get()
     print('FBX triangles',sum(len(ob.evaluated_get(deps).data.loop_triangles) for ob in sc.objects if ob.type=='MESH'),flush=True)
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.fbx(filepath=str(actor/'Jesse.fbx'),use_selection=True,apply_scale_options='FBX_SCALE_ALL',mesh_smooth_type='OFF',axis_forward='-Z',axis_up='Y',use_tspace=False,add_leaf_bones=False,bake_anim=False,path_mode='RELATIVE',object_types={'ARMATURE','MESH'})
     for ob in sc.objects:
-        if ob.name in ratios:ob.modifiers.remove(ob.modifiers['Game mesh'])
+        if ob in original:
+            game=ob.data
+            ob.data=original[ob]
+            bpy.data.meshes.remove(game)
+            expressions(ob)
+        elif ob.name in ratios:ob.modifiers.remove(ob.modifiers['Game mesh'])
     for img in bpy.data.images:
         if img.source=='FILE' and img.filepath:
             path=Path(bpy.path.abspath(img.filepath))

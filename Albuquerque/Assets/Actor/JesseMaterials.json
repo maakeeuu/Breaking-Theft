@@ -80,51 +80,30 @@
       "texture": "JPFace.png"
     },
     {
-      "name": "JPFaceLimbal",
-      "color": "#1a2a34",
-      "smoothness": 0.71,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
       "name": "JPFaceIris",
-      "color": "#485e64",
-      "smoothness": 0.74,
+      "color": "#ffffff",
+      "smoothness": 0.76,
+      "metallic": 0,
+      "texture": "JPEyes.png"
+    },
+    {
+      "name": "JPFaceCherry",
+      "color": "#a57065",
+      "smoothness": 0.62,
       "metallic": 0,
       "texture": ""
     },
     {
-      "name": "JPFaceSclera",
-      "color": "#736362",
-      "smoothness": 0.6799999999999999,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFacePupil",
-      "color": "#0a0c11",
-      "smoothness": 0.79,
+      "name": "JPFaceLid",
+      "color": "#39251e",
+      "smoothness": 0.31000000000000005,
       "metallic": 0,
       "texture": ""
     },
     {
       "name": "JPFaceCatchlight",
-      "color": "#fdf7e4",
+      "color": "#f5eddf",
       "smoothness": 0.84,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceCherry",
-      "color": "#a86e5e",
-      "smoothness": 0.32999999999999996,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceEar",
-      "color": "#c6917c",
-      "smoothness": 0.33999999999999997,
       "metallic": 0,
       "texture": ""
     },
@@ -139,20 +118,6 @@
       "name": "JPFaceCopper",
       "color": "#49332a",
       "smoothness": 0.25,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceRay",
-      "color": "#577486",
-      "smoothness": 0.7,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceLid",
-      "color": "#85564c",
-      "smoothness": 0.36,
       "metallic": 0,
       "texture": ""
     },
@@ -235,7 +200,7 @@
     },
     {
       "name": "JP_Umber",
-      "color": "#291d15",
+      "color": "#2f251e",
       "texture": "",
       "smoothness": 0.2,
       "metallic": 0,
@@ -243,7 +208,7 @@
     },
     {
       "name": "JP_Walnut",
-      "color": "#483223",
+      "color": "#4e4133",
       "texture": "",
       "smoothness": 0.22,
       "metallic": 0,
@@ -251,7 +216,7 @@
     },
     {
       "name": "JP_LightBrown",
-      "color": "#5c4531",
+      "color": "#695746",
       "texture": "",
       "smoothness": 0.31,
       "metallic": 0,
@@ -259,7 +224,7 @@
     },
     {
       "name": "JP_Chestnut",
-      "color": "#745638",
+      "color": "#8b7255",
       "texture": "",
       "smoothness": 0.28,
       "metallic": 0,

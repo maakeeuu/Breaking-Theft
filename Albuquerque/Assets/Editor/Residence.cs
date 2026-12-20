@@ -57,6 +57,14 @@ public static class Residence
                     m.SetFloat("_SmoothnessRemapMin",.05f);
                     m.SetFloat("_SmoothnessRemapMax",.68f);
                 }
+                if(s.texture=="JPFace.png")
+                {
+                    var skinMask=Asset<Texture2D>(folder+"JPFace_Mask.png");
+                    if(!skinMask) throw new InvalidDataException("Missing Jesse skin mask.");
+                    m.SetTexture("_MaskMap",skinMask);
+                    m.SetFloat("_SmoothnessRemapMin",0);
+                    m.SetFloat("_SmoothnessRemapMax",1);
+                }
                 string map=folder+Path.GetFileNameWithoutExtension(s.texture)+"_Normal"+Path.GetExtension(s.texture);
                 var normal=Asset<Texture2D>(map);
                 if(normal)
@@ -118,6 +126,11 @@ public static class Residence
             var skins = fb.GetComponentsInChildren<SkinnedMeshRenderer>();
             if (skins.Length==0 || !skins.Any(r=>r.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName)>=0))
                 throw new InvalidDataException("Missing Jesse rig or handset grip.");
+            var eyes=skins.SingleOrDefault(r=>r.sharedMesh.GetBlendShapeIndex("JPBlink")>=0);
+            if(!eyes || eyes.sharedMesh.GetBlendShapeIndex("JPLookLeft")<0 ||
+                eyes.sharedMesh.GetBlendShapeIndex("JPLookRight")<0)
+                throw new InvalidDataException("Jesse FBX needs blink and both gaze poses.");
+            Debug.Log($"ABQ eye poses: {eyes.sharedMesh.blendShapeCount} on {eyes.name}");
             foreach(var r in skins)
             {
                 r.sharedMaterials=r.sharedMaterials.Select(m=>materials.TryGetValue(m.name,out Material found)?found:throw new Exception("Unmapped actor material: "+m.name)).ToArray();
