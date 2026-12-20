@@ -6,17 +6,17 @@
 
 Игровые ресурсы уже собраны. В [Jesse.blend](SourceArt/Jesse.blend) редактируется полная сетка. Для её текстур оставьте относительное расположение папок SourceArt и Albuquerque. В игре используется упрощённый FBX. Исходная геометрия Tripo недоступна, имеющаяся развёртка сделана вручную под отдельные участки предоставленных карт. Лицо, волосы, одежда и кисти созданы заново. Волосы и складки одежды закреплены весами на скелете. Симуляции ткани и мимики пока нет.
 
-Для полной повторной генерации в Blender 5.3 из корня репозитория запустите в указанном порядке команды ниже. Сохраните ручные правки отдельно, скрипты заменяют результаты. Рабочие файлы создаются в `../work/jesse`. Скрипт сборки сам вызывает `jesse_groom.py` и читает из Walter.blend только арматуру WalterRig. Не запускайте генератор поверх вручную отредактированного FBX.
+Для полной повторной генерации в Blender 5.3 из корня репозитория запустите в указанном порядке команды ниже. Сохраните ручные правки отдельно, скрипты заменяют результаты. Рабочие файлы создаются в `../work/jesse`. Для повторного запекания лица сохраните [студийный портрет второго сезона](https://static.wikia.nocookie.net/breakingbad/images/0/05/Season_2_-_Jesse.jpg/revision/latest?cb=20090617154632) из [галереи Джесси](https://breakingbad.fandom.com/wiki/Jesse_Pinkman) в `../work/jesse/studio.webp` (405 × 540). Он нужен только для jesse_face.py. Для игры и просмотра готовой сцены все карты идут с проектом. Скрипт сборки сам вызывает `jesse_groom.py` и читает из Walter.blend только арматуру WalterRig. Не запускайте генератор поверх вручную отредактированного FBX.
 
 ```powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
-foreach ($file in 'jesse_face','jesse_jeans','jesse_hands','jesse') {
-    & $blender --background --factory-startup --python-exit-code 1 --python ".\SourceArt\Recipes\$file.py" -- --mask
+foreach ($file in 'jesse_face','jesse_ears','jesse_jeans','jesse_hands','jesse') {
+    & $blender --background --factory-startup --python-exit-code 1 --python ".\SourceArt\Recipes\$file.py" -- --mask --fibres
     if ($LASTEXITCODE -ne 0) { throw $file }
 }
 ```
 
-После импорта в Unity выполните **ABQ → Rebuild Jesse**, затем **ABQ → Build for Windows**. В журнале проверьте `ABQ handset grip: 3630` для JP_Hands и строку `ABQ Jesse`. Для кисти Джесси используется отдельный JesseGrip.bytes. При смене топологии заново проверьте хват и число вершин. Готовый префаб лежит в `Resources/NM/Jesse`. Не запускайте пересоздание комнаты ради смены одежды.
+После импорта в Unity выполните **ABQ → Rebuild Jesse**, затем **ABQ → Build for Windows**. В журнале проверьте `ABQ handset grip: 3630` для JP_Hands и строку `ABQ Jesse`. Новый префаб содержит 12 сеток. Для причёски у JPGroom.png должен сохраняться альфа-канал при генерации mip-уровней. Для кисти Джесси используется отдельный JesseGrip.bytes. При смене топологии заново проверьте хват и число вершин. Готовый префаб лежит в `Resources/NM/Jesse`. Не запускайте пересоздание комнаты ради смены одежды.
 
 ## Первое сообщение агенту
 

@@ -1,5 +1,5 @@
 """Blender 5.3. Assemble the shared bind pose, fitted hoodie, printed tee and supporting pieces.
-Run with --background --factory-startup --python jesse.py. Run jesse_face, jesse_hands and jesse_jeans first.
+Run with --background --factory-startup --python jesse.py. Run jesse_face, jesse_ears, jesse_hands and jesse_jeans first.
 """
 from pathlib import Path
 import bpy, bmesh, sys, json, math, numpy as np
@@ -333,12 +333,14 @@ for s in [-1,1]:
 hood.end('JP_Hood')
 
 
-for part in ['face','hands','jeans']:
+for part in ['face','ears','hands','jeans']:
     if study and not (out/(part+'.blend')).is_file(): continue
     for ob in append(out/(part+'.blend'),lambda name:True):
         if ob.type!='MESH':
             bpy.data.objects.remove(ob,do_unlink=True)
             continue
+        if part=='ears':
+            ob.vertex_groups.new(name='WW_Head').add(list(range(len(ob.data.vertices))),1.,'REPLACE')
         if part=='face':
             for key in ['WW_Head','WW_Chest','WW_Neck']:
                 group=ob.vertex_groups.new(name=key)
@@ -368,8 +370,8 @@ if not study:
     assert all(m.name in {s['name'] for s in meta} for ob in sc.objects if ob.type=='MESH' for m in ob.data.materials)
     (actor/'JesseMaterials.json').write_text(json.dumps({'materials':meta},indent=2))
     # Keep authored geometry in the .blend. Apply reduction only to the FBX.
-    # Hand vertex IDs and normal seams for the grip are excluded entirely.
-    ratios={'JP • Face':.27,'JP • Expression':.46,'JPJeans':.58,'JP_SweptHair':.67,
+    # The grip requires the complete hand mesh in its original vertex order.
+    ratios={'JP • Face':.31,'JP • Ear R':.34,'JP • Ear L':.34,'JP • Expression':.76,'JPJeans':.58,'JP_SweptHair':.64,
             'JP_Zipfront':.52,'JP_Tee':.57,'JP_Hood':.57,'JP_SleeveR':.58,'JP_SleeveL':.58}
     for ob in sc.objects:
         if ob.name not in ratios:continue
@@ -398,7 +400,7 @@ if not study:
             assert Path(bpy.path.abspath(img.filepath)).is_file(),img.filepath
 def aim(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
 sc.world=bpy.data.worlds.new("Graphite");sc.world.color=(.045,.047,.05)
-sc.cycles.samples=4 if study else 10
+sc.cycles.samples=6 if study else 15
 sc.view_settings.view_transform='Khronos PBR Neutral';sc.view_settings.exposure=-.89
 for pos,en,col,size in [((-1.5,-1.9,2.95),166,(1,.91,.8),1.24),((1.58,-1.74,2.07),93,(.79,.88,1),1.25),((.5,1.4,2.6),166,(1,.97,.94),1.2),((-1.3,1.4,1.9),79,(.87,.88,1),1.3),((.14,-1.84,.4),41,(1,.97,.92),1.6)]:
     d=bpy.data.lights.new('Softbox','AREA');d.energy=en;d.color=col;d.shape='DISK';d.size=size
@@ -415,7 +417,7 @@ if "--collar" in args:
     for key,ang in [("front",.01),("quarter",.82),("rear",3.42)]:render("hood_"+key,ang,1.478,.53,620,382,.66)
 if not study:render('JessePortrait',-.10,1.634,.37,512,512,.092,True)
 if '--hair' in args or not study:
-    for name,a in [('bust',-.39),('side',1.38),('facial',0),('nape',-2.58)]:render(name,a,1.611,.414,642,616,.09)
+    for name,a in [('bust',-.39),('side',1.38),('facial',0),('nape',-2.58)]:render(name,a,1.611,.414,824,788,.09)
 if '--hair' not in args:
     for name,a in [('fit',0),('back',3.14),('profile',1.36)]:render(name,a,1.204,.86,530,676)
     for s,k in [(-1,'R'),(1,'L')]:

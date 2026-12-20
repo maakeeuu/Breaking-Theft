@@ -60,6 +60,22 @@ public static class Residence
                     m.SetFloat("_NormalScale",s.name=="WW_Complexion"?1.5f:s.name.StartsWith("Brick")?.87f:.58f);
                 }
             }
+            if(s.name=="JP_Fibres")
+            {
+                m.SetFloat("_AlphaCutoffEnable",1);
+                m.SetFloat("_AlphaCutoff",.31f);
+                m.SetFloat("_AlphaCutoffShadow",.42f);
+            }
+            if(s.name is "JPFaceCopper" or "JPFaceBrow" or "JP_Fibres" or "JP_Umber" or "JP_Walnut"
+                or "JP_Chestnut" or "JP_Shadow" or "JP_LightBrown" or "JP_Locks")
+            {
+                m.SetFloat("_MaterialID",4);
+                m.SetFloat("_DoubleSidedEnable",1);
+                m.SetColor("_SpecularColor",new Color(.025f,.019f,.015f,1f));
+                m.SetFloat("_Smoothness",.13f);
+                m.SetFloat("_ReceivesSSR",0);
+            }
+            if(s.name.StartsWith("JPFace"))m.SetFloat("_DoubleSidedEnable",1);
             if(s.glow>0)
             {
                 if(texture)m.SetTexture("_EmissiveColorMap",texture);

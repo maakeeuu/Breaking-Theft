@@ -267,9 +267,9 @@ namespace ABQ
                 camera.fieldOfView=33;
                 FrameDetail(Vector3.up*1.25f,22,6,1.97f);
                 yield return Snap("JesseFront");
-                FrameDetail(new Vector3(0,1.64f,.022f),-22,5,.75f);
+                FrameDetail(new Vector3(0,1.614f,.022f),-22,3,.78f);
                 yield return Snap("JesseHead");
-                FrameDetail(new Vector3(0,1.65f,.022f),86,2,.75f);
+                FrameDetail(new Vector3(0,1.615f,.022f),86,2,.78f);
                 yield return Snap("JesseProfile");
             }
             finally
@@ -312,6 +312,17 @@ namespace ABQ
             selector.End(true);
             if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
             Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
+            // After the return test, inspect the material response facing
+            // the room window. No lights or camera changes are saved.
+            cast.SwitchTo(true);
+            transform.rotation=Quaternion.Euler(0,-133,0);
+            yield return new WaitForSeconds(.65f);
+            walker.enabled=false;
+            CapturingHead=true;
+            camera.fieldOfView=33;
+            FrameDetail(new Vector3(0,1.608f,.026f),23,2,.765f);
+            yield return Snap("JesseWindow");
+            cast.SwitchTo(false);
             Debug.Log("ABQ TEST complete");
             Application.Quit();
         }

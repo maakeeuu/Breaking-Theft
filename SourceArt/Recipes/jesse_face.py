@@ -1,4 +1,4 @@
-"""Blender 5.3. Rebuild the bald JP head from orthographic studies and the supplied Tripo colour atlas."""
+"""Blender 5.3. Rebuild the bald JP head from the Tripo atlas and the Season 2 studio reference. See Handoff.md."""
 import bpy, json, sys, random
 import numpy as np
 from pathlib import Path
@@ -75,8 +75,8 @@ def lipline(u):
 def aperture(u):
     delta=u-31.25
     a=np.maximum(0,1-np.square(delta/14.65))
-    return -.7+delta*.046+3.82*a**.78, -.7+delta*.046-3.89*a**.81
-bridge=np.array([[-53,0,6],[-48,1,6],[-45,8,6],[-43,13,7.8],[-41,16.9,10.1],[-38,18.3,10.41],[-33,17.1,10.6],[-24,14.4,10.4],[-14,10.4,10.8],[-5,6.1,10.9],[5,1.4,11.1],[12,0,12.]])
+    return -.7+delta*.048+4.83*a**.78, -.7+delta*.045-4.21*a**.81
+bridge=np.array([[-53,0,6],[-48,1,6],[-45,7,8],[-43,10.9,10.4],[-41,14.4,11.1],[-38,16.2,11.5],[-33,16.8,11.3],[-24,14.4,10.4],[-14,10.4,10.8],[-5,6.1,10.9],[5,1.4,11.1],[12,0,12.]])
 def sculpture(x,z,base):
     u=abs(x);q=u-31.25
     offset,width=spline(z,bridge[:,0],bridge[:,1:].T)
@@ -145,6 +145,26 @@ X+=neck*np.sin(A)
 D+=neck*np.cos(A)
 D+=2.27*field(a-.34,.41)*field(Z+98,14)
 D-=1.5*field(a,.57)*field(Z+129,11)
+# Mandibular edge separates the lower cheek from the neck under the ear.
+jawline=-113+45*smooth((a-.08)/1.58)
+slope=Z-jawline
+chin=field(a,.54)
+jawside=field(a-1.10,.44)
+ridge=(2.94*jawside+1.93*field(a-.57,.3))*field(slope-5,16)
+dip=(3.2*jawside+2.7*field(a-.5,.33))*field(slope+12,15)
+X+=(ridge-dip)*np.sin(A)
+D+=(ridge-dip)*np.cos(A)-2.3*chin*field(Z+132,17)
+D+=2.95*chin*field(Z+99,13)+2.35*field(a,.46)*field(Z+69,11)
+D-=3.4*field(a,.5)*field(Z-13,11)
+D+=1.3*field(a-.58,.19)*field(Z+25,14)
+D-=1.75*field(a-.72,.234)*field(Z+55,16)
+D+=2.2*field(a,.48)*field(Z+46,6)
+D+=1.85*field(X,10.5)*field(Z+33,7.3)*smooth((1.1-a)/.5)
+D-=2.49*field(abs(X)-12,5.5)*field(Z+41,5)*smooth((1.1-a)/.5)
+D+=1.4*field(abs(X)-5,10)*field(Z+54,6)*smooth((1.1-a)/.5)
+D+=(.81*np.sin(X*.098)*field(Z+47,42)+.72*field(X-11,6)*field(Z+43,7))*smooth((1.38-a)/.45)
+D+=.81*field(X+35,12)*field(Z-8,5)
+X-=X*(.023*field(Z+49,33)+.025*field(Z-1,24)+.067*field(Z+70,26))
 def depth(x,z):
     row=np.interp(z,zaxis,np.arange(len(zaxis)))
     j=min(len(zaxis)-2,int(row))
@@ -233,10 +253,10 @@ safe*=smooth((Z+53)/10)*smooth((17-Z)/10)*smooth((53-u)/12)
 safe*=1-smooth((22-u)/9)*smooth((Z+14)/8)
 pigment=blend(base,cheek,coefficient('OrbitMix',safe*face*(.24+.74*field(Z,12))))
 jaw=chip('Jaw',1925+.23*u+.13*D,111+.22*(Z+80)+.016*u+.09*D)
-beard=smooth((-Z-92+.012*u**2)/19)*smooth((Z+126-.006*u*u)/21)
+beard=smooth((-Z-92+.012*u**2)/19)*smooth((Z+120-.006*u*u)/21)
 beard*=smooth((1.96-angleabs)/.54)
 beard=np.maximum(beard,field(Z+83,3.8)*field(u,10)*face)
-pigment=blend(pigment,jaw,coefficient('JawMix',.68*beard))
+pigment=blend(pigment,jaw,coefficient('JawMix',.52*beard))
 t=Z-lipline(u)
 lips=chip('Vermilion',1981+u*.49+.89*t,1249+.73*u-.24*t)
 pigment=blend(pigment,lips,coefficient('LipMix',face*smooth((26-u)/8)*smooth((9-abs(t))/4)))
@@ -250,12 +270,41 @@ dark+=.31*field(u-25,3)*field(Z+67,4)
 dark+=.08*field(u-21+.44*(Z+47),4)*field(Z+55,13)
 dark+=.11*field(Z-16,9)*field(u-6,9)+.14*field(Z+7,2.2)*field(dx,14)
 dark+=.16*field(Z+45,4)*field(u,14)+.13*field(u-12,5)*field(Z+30,10)
-pigment=blend(pigment,(.031,.016,.009,1.),coefficient('Form',dark*face+.33*beard+.08*field(tendon-.24,.32)*running+.077*field(angleabs-1.05,.52)*field(Z+82,18)))
+pigment=blend(pigment,(.031,.016,.009,1.),coefficient('Form',dark*face+.23*beard+.08*field(tendon-.24,.32)*running+.077*field(angleabs-1.05,.52)*field(Z+82,18)))
+# Calibrated second projection. Keep the studio photo off the neck and temples.
+reference=tmp/'studio.webp'
+if not reference.exists():
+    raise FileNotFoundError(f'Provide the 405 x 540 Season 2 gallery image at {reference} (see Handoff.md).')
+portrait=bpy.data.images.load(str(reference))
+assert tuple(portrait.size)==(405,540)
+xp=189.55+1.406*X+.61*np.sin(.052*Z)-1.9*field(Z+65,13)+.58*field(X,10)
+yp=np.interp(Z,[-235,-122,-111,-100,-82,-65,-46,-40,-10,0,10,35,65,84,105],
+            [510,420,405,392,369,346,319,308,265,250,235,195,150,119,76])
+yp+=.006*X+.44*field(X-32,14)+.002*X**2*field(Z+106,21)
+coords('StudioUV',xp/405,1-yp/540)
+uv=make('UVMap');uv.uv_map='StudioUV'
+shot=make('TexImage');shot.image=portrait;shot.interpolation='Cubic'
+wire(shot.inputs[0],uv.outputs[0])
+tint=blend(shot.outputs[0],(1.17,1.016,.9,1),1.,'MULTIPLY')
+mask=smooth((1.31-angleabs)/.44)*smooth((80-Z)/21)*smooth((slope+23)/26)*smooth((98-abs(xp-189.5))/18)
+shade=.78+.36*field(X,38)*field(Z-14,58)-.09*field(Z+45,38)
+light=blend((1.49,1.48,1.46,1),(.89,.875,.84,1),coefficient('Gain',shade*.84))
+tint=blend(tint,light,.93,'MULTIPLY')
+pigment=blend(pigment,tint,coefficient('StudioMix',mask*(.88+.11*field(Z+43,49))))
 def organic(f):
     n=make('TexNoise');n.inputs['Scale'].default_value=f
     return n.outputs[0]
-pores=organic(283)
-pigment=blend(pigment,blend((.62,.54,.49,1.),(1.31,1.28,1.19,1.),pores),.49,'MULTIPLY')
+# Soft pigmentation at the roots follows the same measured hairline as the groom.
+rootangle=abs(np.arctan2(X,D-4))
+hairline=np.interp(rootangle,[0,.27,.55,.71,.83,.91,1.04,1.14,1.24,1.31,1.45,1.61,1.81,1.96,2.12,2.29,2.65,pi],
+                  [1755,1756,1756,1746,1736,1710,1695,1679,1673,1686,1702,1703,1695,1668,1649,1625,1618,1614])
+theta=np.arctan2(X,D-4)
+hairline+=1.4*np.sin(8*theta)+.84*np.sin(21*theta)+.38*np.sin(41*theta)+2*np.sin(theta)
+growth=smooth((Z+1685-hairline+7.5)/13)
+pigment=blend(pigment,(.033,.022,.016,1.),coefficient('Roots',growth*.96))
+pores=organic(410)
+pigment=blend(pigment,blend((.62,.54,.49,1.),(1.31,1.28,1.19,1.),pores), .64,'MULTIPLY')
+pigment=blend(pigment,blend((.79,.72,.69,1.),(1.26,1.29,1.31,1.),organic(107)),.39,'MULTIPLY')
 em=make('Emission')
 wire(em.inputs[0],pigment)
 surfaceout=tree.nodes['Material Output'].inputs[0]
@@ -274,19 +323,20 @@ def texture(suffix,mode):
     return image
 color=texture('','EMIT')
 normal=make('Bump')
-normal.inputs['Distance'].default_value=.00027
+normal.inputs['Distance'].default_value=.00034
 normal.inputs['Strength'].default_value=.38
 wire(normal.inputs['Height'],pores)
 p=tree.nodes['Principled BSDF']
 wire(p.inputs['Normal'],normal.outputs[0])
 wire(surfaceout,p.outputs[0])
 bump=texture('_Normal','NORMAL')
-for name in ['JawMix','LipMix','OrbitMix','Form']:data.attributes.remove(data.attributes[name])
-for name in ['Jaw','Vermilion','Orbit','Nape']:data.uv_layers.remove(data.uv_layers[name])
+for name in ['JawMix','LipMix','OrbitMix','Form','Gain','StudioMix','Roots']:data.attributes.remove(data.attributes[name])
+for name in ['Jaw','Vermilion','Orbit','Nape','StudioUV']:data.uv_layers.remove(data.uv_layers[name])
 skin=material('','ffffff',.56)
 catalog[-1]['texture']='JPFace.png'
 data.materials[0]=skin
 bpy.data.materials.remove(baker,do_unlink=True)
+bpy.data.images.remove(portrait)
 tree=skin.node_tree
 p=tree.nodes['Principled BSDF']
 tx=make('TexImage');tx.image=color
@@ -295,10 +345,10 @@ tx=make('TexImage');tx.image=bump
 nm=make('NormalMap')
 wire(nm.inputs['Color'],tx.outputs[0]);wire(p.inputs['Normal'],nm.outputs[0])
 
-# Layered ocular surfaces, fibres, left and right pinnae
-palette=[material('Limbal','263236',.29),material('Iris','425753',.26),material('Sclera','746560',.32),
-         material('Pupil','121914',.21),material('Catchlight','fdf7e4',.16),material('Cherry','a86e5e',.67),
-         material('Ear','c6917c',.66),material('Brow','34241e',.72),material('Copper','49332a',.75),material('Ray','50645d',.3),material('Lid','95685b',.64)]
+# Layered ocular surfaces, lashes and stubble. The pinnae are separate assets.
+palette=[material('Limbal','1a2a34',.29),material('Iris','485e64',.26),material('Sclera','736362',.32),
+         material('Pupil','0a0c11',.21),material('Catchlight','fdf7e4',.16),material('Cherry','a86e5e',.67),
+         material('Ear','c6917c',.66),material('Brow','34241e',.72),material('Copper','49332a',.75),material('Ray','577486',.3),material('Lid','85564c',.64)]
 vtx=[];polys=[];pids=[]
 def vertex(x,d,z):
     vtx.append((x*.001,-d*.001,(1685+z)*.001))
@@ -329,16 +379,16 @@ def fiber(path,size,m):
 for S in [-1,1]:
     def eye(x,z,add=0):
         x1=S*(31.25+x)
-        return x1,depth(x1,z)+.39+field(x,9)*field(z,4.2)*.62+add,z
+        return x1,depth(x1,z)+.39+field(x,9)*field(z,4.2)*.94+add,z
     for x in np.linspace(-14.6,14.6,49):
         hi,lo=aperture(x+31.25)
         for z in np.linspace(lo,hi,13):vertex(*eye(x,z))
     grid(49,13,2,S<0)
-    for r,id,dz in [(5.9,0,.112),(5.16,1,.25),(2.44,3,.36),(.71,4,.65)]:
+    for r,id,dz in [(5.9,0,.112),(5.16,1,.25),(2.71,3,.36),(.58,4,.65)]:
         for xx in np.linspace(-.997*r,.997*r,25):
             x=xx-.73+(-1.78*S if id==4 else 0)
             h=(r*r-xx*xx)**.5
-            z0=.78+(1.25 if id==4 else 0)
+            z0=.21+(1.25 if id==4 else 0)
             hi,lo=aperture(x+31.25)
             for z in np.linspace(max(lo,z0-h),min(hi,z0+h),11):
                 vertex(*eye(x,z,dz))
@@ -357,7 +407,7 @@ for S in [-1,1]:
         for xx in np.linspace(-14.6,14.6,35):
             z=aperture(xx+31.25)[top]
             path.append(eye(xx,z,.26))
-        fiber(path,[(.22+.58*sin(pi*i/34))*(1.12 if not top else .61) for i in range(35)],7 if not top else 5)
+        fiber(path,[(.17+.32*sin(pi*i/34))*(1.12 if not top else .61) for i in range(35)],7 if not top else 5)
     # Rounded skin at the actual eyelid margins, separate from the lash roots.
     for top in [0,1]:
         path=[];radii=[]
@@ -366,18 +416,18 @@ for S in [-1,1]:
             z=aperture(xx+31.25)[top]+(.58+.33*soft)*(-1 if top else 1)
             x,d,z=eye(xx,z,-.11)
             path.append((x,d,z))
-            radii.append((.29+.51*soft)*(.72 if top else 1.21))
+            radii.append((.18+.35*soft)*(.58 if top else .96))
         fiber(path,radii,10)
     for j in range(60):
         x=rand.uniform(-12,14.4);z=aperture(x+31.25)[0]
         u,d,h=eye(x,z,.24)
         fiber([(u,d,h),(u+S*1.1,d+2.6,h+rand.uniform(.3,1.3))],[.122,.016],7)
-    for j in range(233):
+    for j in range(134):
         x=rand.uniform(11,50)
         z=9.14+.15*(x-13)-.024*max(x-34,0)**2+rand.gauss(0,1.20)
         dx=rand.uniform(2.5,4.8);dz=rand.uniform(1.3,1.9)-.075*(x-18)
-        fiber([(S*(x+t*dx),depth(x+t*dx,z+t*dz)+.26+.32*sin(t*pi),z+t*dz) for t in (0.,.5,1.)],[.12,.162,.017],rand.choice([7,7,8]))
-    for j in range(3180):
+        fiber([(S*(x+t*dx),depth(x+t*dx,z+t*dz)+.26+.32*sin(t*pi),z+t*dz) for t in (0.,.5,1.)],[.082,.106,.017],rand.choice([7,7,8]))
+    for j in range(1810):
         t=rand.random()
         if t<.16:
             x=rand.uniform(.21,23);z=rand.uniform(-59.5-.16*x,-52.4-.29*x+rand.uniform(-2.01,2.1));dx=rand.uniform(.31,1.9)
@@ -391,18 +441,7 @@ for S in [-1,1]:
         if x>np.interp(z,zaxis,shape[:,0])-4:continue
         dz=rand.uniform(-1.98,-.89)
         if abs(depth(x,z)-depth(x+dx,z+dz))>4.5:continue
-        fiber([(S*x,depth(x,z)+.03,z),(S*(x+dx),depth(x+dx,z+dz)+.61,z+dz)],[rand.uniform(.066,.118),.018],rand.choice([7,8,8]))
-    # A rolled helix surrounds a recessed concha and a raised, forked antihelix.
-    for el in np.linspace(-pi/2+.001,pi/2-.001,45):
-        for t in np.linspace(0,2*pi,65):
-            r=cos(el);z=29.2*r*sin(t);d=15.3*r*cos(t)*(1+.20*sin(t))
-            x=72.8+9.1*sin(el)-.30*d+.079*z
-            relief=4.5*field(r-.884,.11)-2.9*field(r-.68,.12)
-            relief+=4.43*field(d+4-.12*z,3.8)*field(z,19)+3.6*field(z-8-.47*d,4.6)*field(d,8.5)
-            relief+=3.3*field(d-9,3.1)*field(z+4,4)-7.7*field(d-2.8,5.8)*field(z+1,7.2)
-            x+=smooth(el/.52)*smooth((z+24)/14)*relief
-            vertex(S*x,6.1+d-.24*z,z-16.7)
-    grid(45,65,6,S<0)
+        fiber([(S*x,depth(x,z)+.03,z),(S*(x+dx),depth(x+dx,z+dz)+.61,z+dz)],[rand.uniform(.044,.075),.018],rand.choice([7,8,8]))
 features=mesh('JP • Expression',vtx,polys,palette,pids)
 features.data.uv_layers.new(name='Surface')
 import bmesh

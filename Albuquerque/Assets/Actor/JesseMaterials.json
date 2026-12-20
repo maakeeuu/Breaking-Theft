@@ -81,28 +81,28 @@
     },
     {
       "name": "JPFaceLimbal",
-      "color": "#263236",
+      "color": "#1a2a34",
       "smoothness": 0.71,
       "metallic": 0,
       "texture": ""
     },
     {
       "name": "JPFaceIris",
-      "color": "#425753",
+      "color": "#485e64",
       "smoothness": 0.74,
       "metallic": 0,
       "texture": ""
     },
     {
       "name": "JPFaceSclera",
-      "color": "#746560",
+      "color": "#736362",
       "smoothness": 0.6799999999999999,
       "metallic": 0,
       "texture": ""
     },
     {
       "name": "JPFacePupil",
-      "color": "#121914",
+      "color": "#0a0c11",
       "smoothness": 0.79,
       "metallic": 0,
       "texture": ""
@@ -144,17 +144,24 @@
     },
     {
       "name": "JPFaceRay",
-      "color": "#50645d",
+      "color": "#577486",
       "smoothness": 0.7,
       "metallic": 0,
       "texture": ""
     },
     {
       "name": "JPFaceLid",
-      "color": "#95685b",
+      "color": "#85564c",
       "smoothness": 0.36,
       "metallic": 0,
       "texture": ""
+    },
+    {
+      "name": "JPEar",
+      "color": "#ffffff",
+      "texture": "JPEar.png",
+      "smoothness": 0.39,
+      "metallic": 0
     },
     {
       "name": "JP_Hands",
@@ -228,33 +235,33 @@
     },
     {
       "name": "JP_Umber",
-      "color": "#241a15",
+      "color": "#291d15",
       "texture": "",
-      "smoothness": 0.47,
+      "smoothness": 0.2,
       "metallic": 0,
       "flat": true
     },
     {
       "name": "JP_Walnut",
-      "color": "#37261e",
+      "color": "#483223",
       "texture": "",
-      "smoothness": 0.5,
+      "smoothness": 0.22,
       "metallic": 0,
       "flat": true
     },
     {
       "name": "JP_LightBrown",
-      "color": "#4c3628",
+      "color": "#5c4531",
       "texture": "",
-      "smoothness": 0.48,
+      "smoothness": 0.31,
       "metallic": 0,
       "flat": true
     },
     {
       "name": "JP_Chestnut",
-      "color": "#5b402c",
+      "color": "#745638",
       "texture": "",
-      "smoothness": 0.52,
+      "smoothness": 0.28,
       "metallic": 0,
       "flat": true
     },
@@ -270,7 +277,15 @@
       "name": "JP_Locks",
       "color": "#ffffff",
       "texture": "JPLocks.png",
-      "smoothness": 0.33,
+      "smoothness": 0.21,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Fibres",
+      "color": "#ffffff",
+      "texture": "JPGroom.png",
+      "smoothness": 0.13,
       "metallic": 0,
       "flat": true
     }
