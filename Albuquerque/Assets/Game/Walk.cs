@@ -22,6 +22,7 @@ namespace ABQ
 
         void Awake()
         {
+            if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
@@ -65,6 +66,11 @@ namespace ABQ
         {
             Quality();
             float dt=Mathf.Min(.05f,Time.deltaTime);
+            if (menu.Choosing)
+            {
+                velocity = Vector3.zero;
+                return;
+            }
             if(menu.Paused||dt<=0)return;
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
@@ -88,7 +94,7 @@ namespace ABQ
 
         void LateUpdate()
         {
-            if(menu.Paused)return;
+            if(menu.Paused || menu.Choosing)return;
             var rot=Quaternion.Euler(pitch,yaw,0);
             Vector3 pivot=transform.position+Vector3.up*1.48f;
             Vector3 ray=rot*new Vector3(.38f,0,-distance);

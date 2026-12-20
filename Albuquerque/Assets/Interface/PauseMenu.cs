@@ -21,7 +21,9 @@ namespace ABQ
         int tab;
         readonly string[] pages={"КАРТА","НАСТРОЙКИ","УПРАВЛЕНИЕ","ИГРА"};
         Font script;
-        Texture2D map, face;
+        Texture2D map;
+        internal CastSelector Selector { get; private set; }
+        internal bool Choosing => Selector?.Choosing == true;
         MenuAudio cues;
         internal Handset Phone { get; private set; }
         float zoom=1;
@@ -71,7 +73,6 @@ namespace ABQ
             shade.Apply(false, true);
             pointer = MakePointer();
             map=Resources.Load<Texture2D>("NM/Plan");
-            face=Resources.Load<Texture2D>("NM/Portrait");
             script=Resources.Load<Font>("NM/MarckScript");
             cues=new MenuAudio(gameObject);
             Phone = new Handset(player.GetComponent<WalterMotion>(), cues);
@@ -90,6 +91,8 @@ namespace ABQ
             if (!testSize && PlayerPrefs.HasKey(Prefix + "x")) ApplyDisplay();
             SetPaused(false);
         }
+
+        void Start() => Selector = new CastSelector(this, player.GetComponent<Cast>(), cues);
 
         static int Get(string key, int fallback, int min, int max)
             => Mathf.Clamp(PlayerPrefs.GetInt(Prefix + key, fallback), min, max);
@@ -138,6 +141,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
+            if (value) Selector?.Cancel();
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;zoom=1; }
             Paused = value;
@@ -155,12 +159,14 @@ namespace ABQ
         void OnApplicationFocus(bool value)
         {
             if (Probe.Active) return;
+            if (!value) Selector?.Cancel();
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
         }
 
         void OnDisable()
         {
+            Selector?.Cancel();
             Save();
             Time.timeScale = 1;
             AudioListener.pause = false;
@@ -170,6 +176,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Selector?.Dispose();
             Phone?.Dispose();
             cues?.Dispose(); Destroy(pointer);
             Destroy(shade);
@@ -244,13 +251,15 @@ namespace ABQ
 
         void Update()
         {
-            if (!Paused) Phone.Advance(Time.deltaTime);
+            Selector.Advance();
+            if (!Paused && !Choosing) Phone.Advance(Time.deltaTime);
             // In a capture run the probe alone selects pages and advances the camera.
             if (Probe.Active)
             {
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
+            if (!Paused && Selector.HandleKeys()) return;
             if (!Paused && Phone.HandleKeys()) return;
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
@@ -362,11 +371,12 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
-            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible && !Phone.Visible)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible && !Phone.Visible && !Selector.Visible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (Paused) DrawPause();
+            else if (Selector.Visible) DrawSelector();
             else
             {
                 if (HudVisible) DrawHud();
@@ -399,6 +409,40 @@ namespace ABQ
             =>Label(new Rect(x,y,w,h),s,size,c,align,bold);
         static Color Gold => new Color32(246,199,99,255);
         static Color Black => new Color(0,0,0,.81f);
+        void DrawSelector()
+        {
+            float a = Selector.DrawBackground();
+            if (a <= 0f) return;
+            const float size = 104;
+            float x = sw - 2*size - 48;
+            float y = sh - size - 48 + 12*(1-a);
+            bool jesse = Selector.SelectedJesse;
+            string name = Selector.Title(jesse);
+            Text(x-69,y-46,280,46,name,32,Opacity(Color.black,.92f*a),true,TextAnchor.MiddleRight);
+            Text(x-72,y-49,280,46,name,32,Opacity(Color.white,a),true,TextAnchor.MiddleRight);
+
+            // Two touching portraits. The selection frame stays above their common edge.
+            Box(x-4,y-3,2*size+8,size+9,Opacity(Color.black,.48f*a));
+            for(int i=0;i<2;++i)
+            {
+                bool selected = (i == 1) == jesse;
+                var r = new Rect(x + i*size,y,size,size);
+                Box(r,Opacity(i==0?Lime:Gold,.68f*a));
+                Box(r,Opacity(Color.white,a),Selector.Portrait(i==1));
+                if (!selected) Box(r,Opacity(Ink,.49f*a));
+            }
+            float start = x + (jesse ? size : 0);
+            Color edge = Opacity(Color.white,a);
+            Box(start-3,y-3,size+6,3,edge);
+            Box(start-3,y+size,size+6,3,edge);
+            Box(start-3,y,3,size,edge);
+            Box(start+size,y,3,size,edge);
+            float key = y+size*.5f-14;
+            Box(x-70,key+3,51,30,Opacity(Color.black,.65f*a));
+            Box(x-71,key,51,30,edge);
+            Text(x-71,key,51,30,"ALT",21,Opacity(Ink,a),true,TextAnchor.MiddleCenter);
+        }
+
         void DrawPause()
         {
             Box(0,0,sw,sh,new Color(.016f,.047f,.039f,.61f));
@@ -410,10 +454,10 @@ namespace ABQ
             Text(x+5,y+5,73,71,"Br",53,Ivory,true,TextAnchor.MiddleCenter);
             Text(x+47,y+1,28,21,"35",14,Ivory,false,TextAnchor.MiddleRight);
             Text(x+86,y-12,720,98,"eaking Theft",71,Ivory,true);
-            Text(right-588,y-4,478,50,"УОЛТЕР УАЙТ",35,Ivory,true,TextAnchor.MiddleRight);
+            Text(right-588,y-4,478,50,Selector.CurrentTitle,35,Ivory,true,TextAnchor.MiddleRight);
             Text(right-588,y+43,478,35,"Альбукерке, Нью-Мексико",22,Gold,false,TextAnchor.MiddleRight);
             Box(right-90,y,85,85,Lime);
-            Box(new Rect(right-88,y+2,81,81),Color.white,face);
+            Box(new Rect(right-88,y+2,81,81),Color.white,Selector.CurrentPortrait);
             for(int i=0;i<pages.Length;i++)
             {
                 Rect r=TabRect(i);
@@ -443,8 +487,8 @@ namespace ABQ
                 }
                 if(tab==2)
                 {
-                    string[] keys={"W A S D","Мышь","Колесо мыши","H","Esc","Q   /   E","Enter","P   /   ↑","Enter   /   стрелки","Backspace"};
-                    string[] actions={"Ходьба","Вращать камеру","Дистанция камеры","Скрыть или показать интерфейс","Пауза и возврат в игру","Сменить вкладку","Выбрать","Достать телефон","Меню телефона и выбор значка","Назад в телефоне"};
+                    string[] keys={"W A S D","Мышь","Колесо мыши","H","Esc","Q   /   E","Enter","P   /   ↑","Enter   /   стрелки","Backspace","Левый Alt + A / D"};
+                    string[] actions={"Ходьба","Вращать камеру","Дистанция камеры","Скрыть или показать интерфейс","Пауза и возврат в игру","Сменить вкладку","Выбрать","Достать телефон","Меню телефона и выбор значка","Назад в телефоне","Сменить персонажа"};
                     for(int i=0;i<keys.Length;i++)
                     {
                         float py=y+i*Step;
@@ -461,6 +505,13 @@ namespace ABQ
                 string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта и подсказки в игре"};
                 Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
                 Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Приложения пока недоступны":"Альбукерке",19,Gold);
+                if (tab == 2)
+                {
+                    Box(rx,y+163,rw,151,Black);
+                    Text(rx+20,y+171,rw-36,53,"Смена персонажа",28,Ivory,true);
+                    Text(rx+20,y+224,rw-32,40,"Выберите героя и отпустите Alt",20,Muted);
+                    Text(rx+20,y+269,rw-32,33,"Alt — быстрая смена, Esc — отмена",19,Gold);
+                }
             }
             float by=top+918;
             string help=tab==0?"Колесо   Масштаб     Enter   Приблизить":tab==1?"W S   Выбор     A D   Изменить":tab==2?"Enter   В игру":"Enter   Выбрать";
@@ -553,8 +604,8 @@ namespace ABQ
             if(large)
             {
                 float lx=r.x+22,ly=r.y+21;
-                Box(lx,ly,197,47,Black);Box(lx,ly,6,47,Lime);
-                Text(lx+18,ly,175,47,"Уолтер Уайт",23,Ivory);
+                Box(lx,ly,255,47,Black);Box(lx,ly,6,47,Lime);
+                Text(lx+18,ly,225,47,Selector.CurrentName,23,Ivory);
                 Text(right-171,r.y+21,134,42,Mathf.RoundToInt(100*zoom)+" %",23,Ivory,true,TextAnchor.MiddleRight);
                 Box(lx,r.yMax-34,size,3,Ivory);
                 Text(lx,r.yMax-76,128,40,"1 м",20,Ivory);
@@ -582,10 +633,11 @@ namespace ABQ
             GUI.Label(Pixels(place),"Дом Уайтов",style);
             Text(x-494,y-23,497,38,"АЛЬБУКЕРКЕ",24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
             Text(x-496,y-26,496,38,"АЛЬБУКЕРКЕ",24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
-            Box(64,57,466,88,Opacity(Color.black,.72f*a));
-            Box(64,57,4,88,Opacity(Lime,a));
+            Box(64,57,466,126,Opacity(Color.black,.72f*a));
+            Box(64,57,4,126,Opacity(Lime,a));
             Text(84,62,426,35,"WASD   Ходьба      Мышь   Обзор",22,Opacity(Ivory,a));
             Text(84,100,431,35,"P   Телефон          Esc   Пауза",22,Opacity(Ivory,a));
+            Text(84,138,431,35,"Левый Alt   Смена персонажа",22,Opacity(Ivory,a));
         }
 
         static Texture2D MakePointer()

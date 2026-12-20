@@ -167,8 +167,7 @@ namespace ABQ
 
         Joint hips, spine, chest, neck, head;
         Limb first, second;
-        SkinnedMeshRenderer handMesh;
-        int gripIndex = -1;
+        readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted;
 
@@ -210,13 +209,11 @@ namespace ABQ
             foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (!renderer.sharedMesh) continue;
-                gripIndex = renderer.sharedMesh.GetBlendShapeIndex(GripName);
-                if (gripIndex < 0) continue;
-                handMesh = renderer;
-                break;
+                int index = renderer.sharedMesh.GetBlendShapeIndex(GripName);
+                if (index >= 0) grips.Add((renderer, index));
             }
-            if (Probe.Active && !handMesh)
-                Debug.LogError("ABQ TEST missing W175Grip. Reimport Walter.fbx.", this);
+            if (Probe.Active && grips.Count < 2)
+                Debug.LogError($"ABQ TEST missing W175Grip. Found {grips.Count} hand meshes for two actors.", this);
             return true;
         }
 
@@ -260,12 +257,10 @@ namespace ABQ
             float glance = turn * 13f + Mathf.Sin(.73f * seconds) * (1f - walk) * 2.5f;
             float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
             float look = Ease((pose - .17f) / .75f);
-            if (handMesh)
-            {
-                float grip = 100f * Ease(pose / .22f);
-                if (handMesh.GetBlendShapeWeight(gripIndex) != grip)
-                    handMesh.SetBlendShapeWeight(gripIndex, grip);
-            }
+            float grip = 100f * Ease(pose / .22f);
+            foreach (var (skin, index) in grips)
+                if (skin.GetBlendShapeWeight(index) != grip)
+                    skin.SetBlendShapeWeight(index, grip);
             glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
             neck.Rotate(Quaternion.Euler(walk * 1.5f + 6f * look, glance * .52f, .5f * lean + lateral * .73f));
             head.Rotate(Quaternion.Euler(.71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look,
@@ -275,4 +270,3 @@ namespace ABQ
         }
     }
 }
-

@@ -219,7 +219,100 @@ namespace ABQ
             for(float t=0;t<3.6f;t+=Mathf.Min(.05f,Time.deltaTime))yield return null;
             InputVector=Vector2.zero;
             yield return Snap("Boundary");
-            Debug.Log($"ABQ TEST complete at {transform.position}. In bounds = {transform.position.z<2.61f}");
+            Debug.Log($"ABQ TEST boundary at {transform.position}. In bounds = {transform.position.z<2.61f}");
+            var controller=GetComponent<CharacterController>();
+            controller.enabled=false;
+            transform.SetPositionAndRotation(new Vector3(1.09f,.016f,-2.36f),Quaternion.Euler(0,-29,0));
+            controller.enabled=true;
+            walker.SetOrbit(-28,9,1.86f);
+            yield return new WaitForSeconds(.46f);
+            var cast=GetComponent<Cast>();
+            var selector=walker.menu.Selector;
+            int grips=0;
+            foreach(var skin in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if(skin.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName)>=0)grips++;
+            if(grips!=2) Debug.LogError($"ABQ TEST expected two grip shapes, found {grips}");
+            bool Visible(string hero)
+            {
+                var fb=transform.Find(hero);
+                if(!fb) return false;
+                var surfaces=fb.GetComponentsInChildren<Renderer>(true);
+                foreach(var r in surfaces)if(!r.enabled)return false;
+                return surfaces.Length>0;
+            }
+            var home=transform.position;
+            var facing=transform.rotation;
+            float speed=Time.timeScale;
+            selector.Begin();
+            selector.Move(1);
+            yield return new WaitForSecondsRealtime(.28f);
+            yield return Snap("Cast");
+            selector.End(false);
+            if(cast.IsJesse || Time.timeScale!=speed) Debug.LogError("ABQ TEST cancel failed");
+            selector.Begin();
+            selector.Move(1);
+            selector.End(true);
+            if(!cast.IsJesse || !Visible("Jesse") || Visible("Walter") || Time.timeScale!=speed ||
+                Vector3.Distance(home,transform.position)>.0001f || Quaternion.Angle(facing,transform.rotation)>.001f)
+                Debug.LogError("ABQ TEST Jesse switch failed");
+            yield return Snap("JesseBack");
+            walker.menu.SetPaused(true);
+            yield return Snap("JesseMenu");
+            walker.menu.SetPaused(false);
+            yield return CheckPhoneCamera();
+            walker.enabled=false;
+            CapturingHead=true;
+            try
+            {
+                camera.fieldOfView=33;
+                FrameDetail(Vector3.up*1.25f,22,6,1.97f);
+                yield return Snap("JesseFront");
+                FrameDetail(new Vector3(0,1.64f,.022f),-22,5,.75f);
+                yield return Snap("JesseHead");
+                FrameDetail(new Vector3(0,1.65f,.022f),86,2,.75f);
+                yield return Snap("JesseProfile");
+            }
+            finally
+            {
+                camera.fieldOfView=previousFov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            selector.Begin();
+            if(selector.Active)Debug.LogError("ABQ TEST selector active with phone");
+            walker.enabled=false;
+            CapturingHead=true;
+            try
+            {
+                camera.fieldOfView=34;
+                FrameDetail(new Vector3(.05f,1.395f,.13f),68f,6f,1.42f);
+                yield return Snap("JessePhone");
+                FrameDetail(GetComponent<WalterMotion>().Handset.localPosition,135f,27f,.52f);
+                yield return Snap("JesseGrip");
+            }
+            finally
+            {
+                camera.fieldOfView=previousFov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+            phone.Toggle();
+            yield return new WaitForSeconds(.55f);
+            walker.SetOrbit(0,12,2.34f);
+            InputVector=Vector2.up;
+            yield return new WaitForSeconds(.56f);
+            yield return new WaitForEndOfFrame();
+            SaveFrame("JesseStride");
+            InputVector=Vector2.zero;
+            if(transform.position.z-home.z<.26f)Debug.LogError("ABQ TEST Jesse failed to advance");
+            selector.Begin();
+            selector.Move(-1);
+            selector.End(true);
+            if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
+            Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
+            Debug.Log("ABQ TEST complete");
             Application.Quit();
         }
     }
