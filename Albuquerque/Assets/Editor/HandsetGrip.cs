@@ -17,21 +17,23 @@ public sealed class HandsetGrip : AssetPostprocessor
 
     void OnPostprocessModel(GameObject model)
     {
-        if (assetPath != "Assets/Actor/Walter.fbx") return;
-        context.DependsOnSourceAsset(Shape);
+        bool jesse = assetPath == "Assets/Actor/Jesse.fbx";
+        if (!jesse && assetPath != "Assets/Actor/Walter.fbx") return;
+        string shape = jesse ? "Assets/Editor/JesseGrip.bytes" : Shape;
+        context.DependsOnSourceAsset(shape);
         foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
-            if (renderer.name != "Tailoring") continue;
-            AddGrip(renderer.sharedMesh);
+            if (renderer.name != (jesse ? "JP_Hands" : "Tailoring")) continue;
+            AddGrip(renderer.sharedMesh, shape);
             return;
         }
-        throw new InvalidDataException("Walter's Tailoring mesh is missing.");
+        throw new InvalidDataException($"No hand mesh found in {assetPath}.");
     }
 
-    static void AddGrip(Mesh mesh)
+    static void AddGrip(Mesh mesh, string shape)
     {
         // SourceArt/Recipes/handset_grip.py stores three XYZ vectors per vertex.
-        using var reader = new BinaryReader(File.OpenRead(Shape));
+        using var reader = new BinaryReader(File.OpenRead(shape));
         Vector3 Read() => new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
         var samples = new Sample[reader.BaseStream.Length / (9 * sizeof(float))];
         for (int i = 0; i < samples.Length; i++)
@@ -70,9 +72,8 @@ public sealed class HandsetGrip : AssetPostprocessor
             }
         }
         if (matched != samples.Length)
-            throw new InvalidDataException($"Handset grip matched {matched}/{samples.Length} vertices. Regenerate it against the current Walter mesh.");
+            throw new InvalidDataException($"Handset grip matched {matched}/{samples.Length} vertices. Regenerate it against the current {mesh.name} mesh.");
         mesh.AddBlendShapeFrame(WalterMotion.GripName, 100f, delta, deltaNormal, null);
         Debug.Log($"ABQ handset grip: {matched} source vertices on {mesh.name}.");
     }
 }
-

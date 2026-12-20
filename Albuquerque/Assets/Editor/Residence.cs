@@ -45,6 +45,13 @@ public static class Residence
                 texture=Asset<Texture2D>(folder+s.texture);
                 if(!texture)Debug.LogWarning("Texture missing "+s.texture);
                 m.SetTexture("_BaseColorMap",texture);
+                if (s.texture=="JPAtlas.png")
+                {
+                    m.SetTexture("_MaskMap",Asset<Texture2D>(folder+"JPAtlas_Mask.png"));
+                    m.SetFloat("_MetallicRemapMax",1);
+                    m.SetFloat("_SmoothnessRemapMin",.05f);
+                    m.SetFloat("_SmoothnessRemapMax",.68f);
+                }
                 string map=folder+Path.GetFileNameWithoutExtension(s.texture)+"_Normal"+Path.GetExtension(s.texture);
                 var normal=Asset<Texture2D>(map);
                 if(normal)
@@ -76,6 +83,33 @@ public static class Residence
         PrefabUtility.UnpackPrefabInstance(obj,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
         return obj;
     }
+    [MenuItem("ABQ/Rebuild Jesse")]
+    public static void PrepareJesse()
+    {
+        const string folder = "Assets/Actor/";
+        var materials = Load(folder,"JesseMaterials.json");
+        var fb = Spawn(folder+"Jesse.fbx");
+        try
+        {
+            fb.name = "Jesse";
+            fb.transform.localEulerAngles=Vector3.zero;
+            foreach (var t in fb.GetComponentsInChildren<Transform>()) t.gameObject.layer=8;
+            var skins = fb.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (skins.Length==0 || !skins.Any(r=>r.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName)>=0))
+                throw new InvalidDataException("Missing Jesse rig or handset grip.");
+            foreach(var r in skins)
+            {
+                r.sharedMaterials=r.sharedMaterials.Select(m=>materials.TryGetValue(m.name,out Material found)?found:throw new Exception("Unmapped actor material: "+m.name)).ToArray();
+                r.updateWhenOffscreen=true;
+            }
+            Debug.Log($"ABQ Jesse: {skins.Length} skins, {skins.Sum(r=>r.sharedMesh.vertexCount)} vertices");
+            PrefabUtility.SaveAsPrefabAsset(fb,"Assets/Interface/Resources/NM/Jesse.prefab",out bool success);
+            if(!success) throw new Exception("Could not save Jesse prefab");
+            AssetDatabase.SaveAssets();
+        }
+        finally { Object.DestroyImmediate(fb); }
+    }
+
     [MenuItem("ABQ/Rebuild Vela handset")]
     public static void PrepareHandset()
     {
@@ -276,5 +310,3 @@ public static class Residence
     }
     public static void Ship(){Compose();Production.Build();}
 }
-
-
