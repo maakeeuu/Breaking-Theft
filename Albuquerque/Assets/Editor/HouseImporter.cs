@@ -47,6 +47,18 @@ public sealed class ArtDefaults:AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
+        if(assetPath is "Assets/Interface/Resources/NM/Vela.png" or "Assets/Interface/Resources/NM/Lcd.png")
+        {
+            var display = assetPath.EndsWith("/Lcd.png");
+            var ui = (TextureImporter)assetImporter;
+            ui.npotScale = TextureImporterNPOTScale.None;
+            ui.filterMode = FilterMode.Bilinear;
+            ui.wrapMode = TextureWrapMode.Clamp;
+            ui.alphaIsTransparency = !display;
+            ui.mipmapEnabled = !display;
+            ui.textureCompression = TextureImporterCompression.Uncompressed;
+            return;
+        }
         if(!assetPath.StartsWith("Assets/Art/")&&!assetPath.StartsWith("Assets/Actor/"))return;
         var t=(TextureImporter)assetImporter;
         t.npotScale=TextureImporterNPOTScale.None;

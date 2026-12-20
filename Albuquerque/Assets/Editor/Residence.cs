@@ -22,10 +22,13 @@ public static class Residence
     const string Generated="Assets/Materials/";
     static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow"};
     static T Asset<T>(string path) where T:Object => AssetDatabase.LoadAssetAtPath<T>(path);
-    static Dictionary<string,Material> Load(string folder,string data)
+    static Dictionary<string,Material> Load(string folder,string data) =>
+        Load(folder,JsonUtility.FromJson<Data>(File.ReadAllText(folder+data)).materials);
+
+    static Dictionary<string,Material> Load(string folder,params Surface[] surfaces)
     {
         var dict=new Dictionary<string,Material>();
-        foreach(var s in JsonUtility.FromJson<Data>(File.ReadAllText(folder+data)).materials)
+        foreach(var s in surfaces)
         {
             string file=Generated+s.name+".mat";
             Material m=Asset<Material>(file);
@@ -73,6 +76,29 @@ public static class Residence
         PrefabUtility.UnpackPrefabInstance(obj,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
         return obj;
     }
+    [MenuItem("ABQ/Rebuild Vela handset")]
+    public static void PrepareHandset()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        var materials = Load(folder,
+            new Surface { name="VelaBody", color="#20232a", smoothness=.49f, metallic=.1f },
+            new Surface { name="VelaSlot", color="#080a0f", smoothness=.36f },
+            new Surface { name="VelaMetal", color="#b1bac8", smoothness=.74f, metallic=.7f },
+            new Surface { name="VelaKeys", color="#ffffff", smoothness=.57f, texture="Vela.png", glow=3.5f },
+            new Surface { name="VelaLCD", color="#ffffff", smoothness=.38f, texture="Lcd.png", glow=32f });
+        var prop = Spawn("Assets/Art/Vela.abq");
+        try
+        {
+            prop.name="Vela";
+            foreach (var t in prop.GetComponentsInChildren<Transform>()) t.gameObject.layer=8;
+            foreach (var r in prop.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=materials[r.name];
+            PrefabUtility.SaveAsPrefabAsset(prop,folder+"Handset.prefab",out bool success);
+            if(!success) throw new Exception("Could not save Vela prefab");
+            AssetDatabase.SaveAssets();
+        }
+        finally { Object.DestroyImmediate(prop); }
+    }
+
     static void Architecture()
     {
         var surfaces=Load("Assets/Art/","House.json");
