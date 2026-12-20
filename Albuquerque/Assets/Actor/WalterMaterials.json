@@ -102,28 +102,28 @@
       "name": "WW_Pinna",
       "color": "#FFFFFF",
       "texture": "Auricle.png",
-      "smoothness": 0.38,
+      "smoothness": 0.41,
       "metallic": 0
     },
     {
       "name": "WW_Umber",
-      "color": "#51392c",
+      "color": "#493126",
       "texture": "",
-      "smoothness": 0.2,
+      "smoothness": 0.06,
       "metallic": 0
     },
     {
       "name": "WW_Ash",
-      "color": "#796558",
+      "color": "#816755",
       "texture": "",
-      "smoothness": 0.27,
+      "smoothness": 0.12,
       "metallic": 0
     },
     {
       "name": "WW_Whisker",
-      "color": "#30231d",
+      "color": "#2f211b",
       "texture": "",
-      "smoothness": 0.19,
+      "smoothness": 0.06,
       "metallic": 0
     },
     {
