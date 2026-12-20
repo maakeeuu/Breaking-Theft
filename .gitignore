@@ -16,3 +16,9 @@ Windows/
 *.tmp
 *.pdb
 *.exe
+
+# Intermediate Blender scenes rebuilt from SourceArt/Recipes.
+/SourceArt/Lounge.blend
+/SourceArt/Rocker.blend
+/SourceArt/Dining.blend
+/SourceArt/WhiteResidence.blend

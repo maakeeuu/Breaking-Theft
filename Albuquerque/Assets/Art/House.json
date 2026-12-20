@@ -424,6 +424,294 @@
    "flat": false
   },
   {
+   "name": "Peach",
+   "color": "#f4ceb5",
+   "texture": "Plaster.jpg",
+   "smoothness": 0.16000000000000003,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Mist",
+   "color": "#bbc5ae",
+   "texture": "Plaster.jpg",
+   "smoothness": 0.16000000000000003,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Concrete",
+   "color": "#b8aba0",
+   "texture": "Stone.jpg",
+   "smoothness": 0.14,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "HallLight",
+   "color": "#fff4d2",
+   "texture": "",
+   "smoothness": 0.52,
+   "metallic": 0,
+   "glow": 59,
+   "flat": true
+  },
+  {
+   "name": "Counter",
+   "color": "#bca18b",
+   "texture": "Stone.jpg",
+   "smoothness": 0.61,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Berry",
+   "color": "#942520",
+   "texture": "",
+   "smoothness": 0.73,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Enamel",
+   "color": "#f1ebdc",
+   "texture": "",
+   "smoothness": 0.6599999999999999,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "TealWeave",
+   "color": "#276c67",
+   "texture": "Linen.jpg",
+   "smoothness": 0.18000000000000005,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "CRT",
+   "color": "#21272a",
+   "texture": "",
+   "smoothness": 0.855,
+   "metallic": 0.14,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "BathBlue",
+   "color": "#75889a",
+   "texture": "Plaster.jpg",
+   "smoothness": 0.37,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "ButterTile",
+   "color": "#edda9c",
+   "texture": "",
+   "smoothness": 0.74,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "LookingGlass",
+   "color": "#bac7cc",
+   "texture": "",
+   "smoothness": 0.91,
+   "metallic": 0.94,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "BedLinen",
+   "color": "#fff4e6",
+   "texture": "Linen.jpg",
+   "smoothness": 0.18000000000000005,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Coverlet",
+   "color": "#b8ad8d",
+   "texture": "Linen.jpg",
+   "smoothness": 0.15000000000000002,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "QuiltRose",
+   "color": "#db9d81",
+   "texture": "Linen.jpg",
+   "smoothness": 0.17000000000000004,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "QuiltBlue",
+   "color": "#a3b5ba",
+   "texture": "Linen.jpg",
+   "smoothness": 0.17000000000000004,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "LampBlue",
+   "color": "#526492",
+   "texture": "",
+   "smoothness": 0.81,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "BathCurtain",
+   "color": "#f6ead5",
+   "texture": "Linen.jpg",
+   "smoothness": 0.20999999999999996,
+   "metallic": 0,
+   "glow": 0,
+   "flat": true
+  },
+  {
+   "name": "NurseryGreen",
+   "color": "#84b857",
+   "texture": "Plaster.jpg",
+   "smoothness": 0.18000000000000005,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "NurseryPink",
+   "color": "#edacb8",
+   "texture": "Linen.jpg",
+   "smoothness": 0.15000000000000002,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "NurseryMint",
+   "color": "#c2dac3",
+   "texture": "Linen.jpg",
+   "smoothness": 0.14,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Duckling",
+   "color": "#ebc64a",
+   "texture": "",
+   "smoothness": 0.28,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "Denim",
+   "color": "#536184",
+   "texture": "Linen.jpg",
+   "smoothness": 0.15000000000000002,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "JuniorPlaid",
+   "color": "#c7b9d1",
+   "texture": "Plaid.jpg",
+   "smoothness": 0.16000000000000003,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "JuniorDrape",
+   "color": "#7784a3",
+   "texture": "Plaid.jpg",
+   "smoothness": 0.17000000000000004,
+   "metallic": 0,
+   "glow": 0,
+   "flat": true
+  },
+  {
+   "name": "GWash",
+   "color": "#f3f0e2",
+   "texture": "",
+   "smoothness": 0.73,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "GKraft",
+   "color": "#bc9674",
+   "texture": "Plaster.jpg",
+   "smoothness": 0.13,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "GCorrugated",
+   "color": "#b68757",
+   "texture": "Plaster.jpg",
+   "smoothness": 0.13,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "GSoap",
+   "color": "#93c22b",
+   "texture": "",
+   "smoothness": 0.6799999999999999,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "GDetergent",
+   "color": "#6196ba",
+   "texture": "",
+   "smoothness": 0.75,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "GTrack",
+   "color": "#98968f",
+   "texture": "",
+   "smoothness": 0.54,
+   "metallic": 0.54,
+   "glow": 0,
+   "flat": false
+  },
+  {
+   "name": "GMat",
+   "color": "#ae4b28",
+   "texture": "Carpet.jpg",
+   "smoothness": 0.10999999999999999,
+   "metallic": 0,
+   "glow": 0,
+   "flat": false
+  },
+  {
    "name": "LnAfghan",
    "color": "#ffffff",
    "texture": "LnAfghan.png",
@@ -755,6 +1043,1106 @@
    "smoothness": 0.6599999964237213,
    "glow": 0,
    "flat": false
+  }
+ ],
+ "blocks": [
+  {
+   "name": "Overhead ceiling",
+   "x": 7.75,
+   "z": 1,
+   "w": 21.9,
+   "d": 12.4,
+   "h": 0.15,
+   "baseY": 2.9
+  },
+  {
+   "name": "Overhead beam",
+   "x": 0,
+   "z": -2.64,
+   "w": 5.91,
+   "d": 0.16,
+   "h": 0.23,
+   "baseY": 2.67
+  },
+  {
+   "name": "Overhead beam",
+   "x": 0,
+   "z": 2.62,
+   "w": 5.91,
+   "d": 0.16,
+   "h": 0.23,
+   "baseY": 2.67
+  },
+  {
+   "name": "Overhead beam",
+   "x": 0,
+   "z": 5.86,
+   "w": 5.91,
+   "d": 0.16,
+   "h": 0.23,
+   "baseY": 2.67
+  },
+  {
+   "name": "Floor Dining",
+   "x": -0.04,
+   "z": 4.335,
+   "w": 5.98,
+   "d": 3.49,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Wall Patio",
+   "x": 0,
+   "z": 6.17,
+   "w": 6.06,
+   "d": 0.18,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall West dining",
+   "x": -3.04,
+   "z": 4.38,
+   "w": 0.18,
+   "d": 3.76,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Dining table",
+   "x": 0,
+   "z": 4.25,
+   "w": 1.31,
+   "d": 1.31,
+   "h": 0.79,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Dining chair",
+   "x": -0.67,
+   "z": 3.58,
+   "w": 0.61,
+   "d": 0.61,
+   "h": 0.98,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Dining chair",
+   "x": -0.67,
+   "z": 4.92,
+   "w": 0.61,
+   "d": 0.61,
+   "h": 0.98,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Dining chair",
+   "x": 0.67,
+   "z": 3.58,
+   "w": 0.61,
+   "d": 0.61,
+   "h": 0.98,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Dining chair",
+   "x": 0.67,
+   "z": 4.92,
+   "w": 0.61,
+   "d": 0.61,
+   "h": 0.98,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Dining hutch",
+   "x": -2.218,
+   "z": 5.485,
+   "w": 1.27,
+   "d": 1.07,
+   "h": 2.15,
+   "baseY": 0.13
+  },
+  {
+   "name": "Floor Corridor",
+   "x": 9.44,
+   "z": 1.84,
+   "w": 12.98,
+   "d": 1.68,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Heater",
+   "x": 17.24,
+   "z": 1.84,
+   "w": 2.62,
+   "d": 1.68,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Garage",
+   "x": 6.515,
+   "z": -1.95,
+   "w": 6.81,
+   "d": 5.9,
+   "h": 0.2,
+   "baseY": -0.2
+  },
+  {
+   "name": "Floor Nursery",
+   "x": 11.985,
+   "z": -1.04,
+   "w": 4.13,
+   "d": 4.08,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Junior",
+   "x": 16.3,
+   "z": -1.04,
+   "w": 4.5,
+   "d": 4.08,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Den",
+   "x": 5.17,
+   "z": 4.82,
+   "w": 4.44,
+   "d": 4.28,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Kitchen",
+   "x": 9.385,
+   "z": 4.74,
+   "w": 3.99,
+   "d": 4.44,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Bedroom",
+   "x": 13.655,
+   "z": 4.82,
+   "w": 4.55,
+   "d": 4.28,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Closet",
+   "x": 17.24,
+   "z": 3.4,
+   "w": 2.62,
+   "d": 1.44,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Floor Bath",
+   "x": 17.24,
+   "z": 5.54,
+   "w": 2.62,
+   "d": 2.84,
+   "h": 0.2,
+   "baseY": -0.07
+  },
+  {
+   "name": "Wall Entry",
+   "x": 3.03,
+   "z": -1.875,
+   "w": 0.16,
+   "d": 6.07,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Entry",
+   "x": 3.03,
+   "z": 1.84,
+   "w": 0.18,
+   "d": 1.36,
+   "h": 0.45,
+   "baseY": 2.45
+  },
+  {
+   "name": "Wall Entry",
+   "x": 3.03,
+   "z": 2.76,
+   "w": 0.16,
+   "d": 0.48,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Entry",
+   "x": 3.03,
+   "z": 4.275,
+   "w": 0.18,
+   "d": 2.55,
+   "h": 0.45,
+   "baseY": 2.45
+  },
+  {
+   "name": "Wall Entry",
+   "x": 3.03,
+   "z": 6.255,
+   "w": 0.16,
+   "d": 1.41,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Hall south",
+   "x": 3.575,
+   "z": 1.08,
+   "w": 0.93,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Hall south",
+   "x": 4.56,
+   "z": 1.08,
+   "w": 1.04,
+   "d": 0.18,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Hall south",
+   "x": 8.2725,
+   "z": 1.08,
+   "w": 6.385,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Hall south",
+   "x": 11.985,
+   "z": 1.08,
+   "w": 1.04,
+   "d": 0.18,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Hall south",
+   "x": 14.6075,
+   "z": 1.08,
+   "w": 4.205,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Hall south",
+   "x": 17.23,
+   "z": 1.08,
+   "w": 1.04,
+   "d": 0.18,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Hall south",
+   "x": 18.15,
+   "z": 1.08,
+   "w": 0.8,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Hall north",
+   "x": 3.555,
+   "z": 2.6,
+   "w": 0.89,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Hall north",
+   "x": 5.475,
+   "z": 2.6,
+   "w": 2.95,
+   "d": 0.18,
+   "h": 0.45,
+   "baseY": 2.45
+  },
+  {
+   "name": "Wall Hall north",
+   "x": 7.29,
+   "z": 2.6,
+   "w": 0.68,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Hall north",
+   "x": 9.03,
+   "z": 2.6,
+   "w": 2.8,
+   "d": 0.18,
+   "h": 0.45,
+   "baseY": 2.45
+  },
+  {
+   "name": "Wall Hall north",
+   "x": 11.19,
+   "z": 2.6,
+   "w": 1.52,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Hall north",
+   "x": 12.475,
+   "z": 2.6,
+   "w": 1.05,
+   "d": 0.18,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Hall north",
+   "x": 15.775,
+   "z": 2.6,
+   "w": 5.55,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Garage",
+   "x": 6.475,
+   "z": -4.98,
+   "w": 6.73,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Garage return",
+   "x": 9.92,
+   "z": -2.03,
+   "w": 0.16,
+   "d": 6.06,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Nursery",
+   "x": 10.885,
+   "z": -3.16,
+   "w": 1.77,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Window Nursery",
+   "x": 12.37,
+   "z": -3.16,
+   "w": 1.2,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Nursery",
+   "x": 13.47,
+   "z": -3.16,
+   "w": 1.0,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Junior",
+   "x": 14.9125,
+   "z": -3.16,
+   "w": 1.565,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Window Junior",
+   "x": 16.32,
+   "z": -3.16,
+   "w": 1.25,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Junior",
+   "x": 17.7475,
+   "z": -3.16,
+   "w": 1.605,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Junior interior",
+   "x": 14.05,
+   "z": -1.12,
+   "w": 0.16,
+   "d": 4.24,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Rear",
+   "x": 18.63,
+   "z": 1.94,
+   "w": 0.16,
+   "d": 10.36,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Den",
+   "x": 3.3625,
+   "z": 7.04,
+   "w": 0.825,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Window Den",
+   "x": 5.0,
+   "z": 7.04,
+   "w": 2.45,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Den",
+   "x": 7.0975,
+   "z": 7.04,
+   "w": 1.745,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Window Den",
+   "x": 8.72,
+   "z": 7.04,
+   "w": 1.5,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Den",
+   "x": 10.465,
+   "z": 7.04,
+   "w": 1.99,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Headboard",
+   "x": 11.575,
+   "z": 7.04,
+   "w": 0.23,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Window Headboard",
+   "x": 11.99,
+   "z": 7.04,
+   "w": 0.6,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Headboard",
+   "x": 13.65,
+   "z": 7.04,
+   "w": 2.72,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Window Headboard",
+   "x": 15.31,
+   "z": 7.04,
+   "w": 0.6,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Headboard",
+   "x": 17.08,
+   "z": 7.04,
+   "w": 2.94,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Bedroom",
+   "x": 11.38,
+   "z": 4.82,
+   "w": 0.16,
+   "d": 4.28,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Service",
+   "x": 15.93,
+   "z": 1.24,
+   "w": 0.16,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Service",
+   "x": 15.93,
+   "z": 1.84,
+   "w": 0.18,
+   "d": 1.04,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Service",
+   "x": 15.93,
+   "z": 2.645,
+   "w": 0.16,
+   "d": 0.57,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Service",
+   "x": 15.93,
+   "z": 3.38,
+   "w": 0.18,
+   "d": 0.9,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Service",
+   "x": 15.93,
+   "z": 4.18,
+   "w": 0.16,
+   "d": 0.7,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Overhead Service",
+   "x": 15.93,
+   "z": 5.03,
+   "w": 0.18,
+   "d": 1.0,
+   "h": 0.62,
+   "baseY": 2.28
+  },
+  {
+   "name": "Wall Service",
+   "x": 15.93,
+   "z": 6.245,
+   "w": 0.16,
+   "d": 1.43,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Wall Washroom",
+   "x": 17.28,
+   "z": 4.12,
+   "w": 2.54,
+   "d": 0.16,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Utility door",
+   "x": 15.356,
+   "z": 1.24,
+   "w": 0.995,
+   "d": 0.069,
+   "h": 2.13,
+   "baseY": 0.13
+  },
+  {
+   "name": "Overhead bar",
+   "x": 7.32,
+   "z": 4.82,
+   "w": 0.45,
+   "d": 4.28,
+   "h": 0.49,
+   "baseY": 2.41
+  },
+  {
+   "name": "Overhead bar return",
+   "x": 7.32,
+   "z": 2.98,
+   "w": 0.43,
+   "d": 0.6,
+   "h": 1.66,
+   "baseY": 1.24
+  },
+  {
+   "name": "Overhead bar return",
+   "x": 7.32,
+   "z": 6.805,
+   "w": 0.43,
+   "d": 0.31,
+   "h": 1.66,
+   "baseY": 1.24
+  },
+  {
+   "name": "Overhead cupboards",
+   "x": 11.099,
+   "z": 5.116,
+   "w": 0.404,
+   "d": 2.43,
+   "h": 0.97,
+   "baseY": 1.5
+  },
+  {
+   "name": "Overhead sink cupboards",
+   "x": 10.43,
+   "z": 6.77,
+   "w": 1.75,
+   "d": 0.38,
+   "h": 0.97,
+   "baseY": 1.5
+  },
+  {
+   "name": "Detail Kitchen cabinets",
+   "x": 10.97,
+   "z": 5.04,
+   "w": 0.66,
+   "d": 2.62,
+   "h": 0.9,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Refrigerator",
+   "x": 10.91,
+   "z": 3.483,
+   "w": 0.798,
+   "d": 0.924,
+   "h": 1.86,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Sink and dishwasher",
+   "x": 9.107,
+   "z": 6.63,
+   "w": 3.126,
+   "d": 0.66,
+   "h": 0.9,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Kitchen island",
+   "x": 9.062,
+   "z": 4.752,
+   "w": 1.516,
+   "d": 0.698,
+   "h": 0.907,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Breakfast bar",
+   "x": 7.32,
+   "z": 4.82,
+   "w": 0.608,
+   "d": 4.28,
+   "h": 1.13,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail High chair 1",
+   "x": 6.639,
+   "z": 3.987,
+   "w": 0.54,
+   "d": 0.51,
+   "h": 1.347,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail High chair 2",
+   "x": 6.7,
+   "z": 5.093,
+   "w": 0.54,
+   "d": 0.51,
+   "h": 1.347,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Striped sofa",
+   "x": 4.982,
+   "z": 6.251,
+   "w": 2.068,
+   "d": 0.92,
+   "h": 0.935,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Den side table",
+   "x": 3.551,
+   "z": 6.152,
+   "w": 0.621,
+   "d": 0.538,
+   "h": 0.61,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Television",
+   "x": -2.362,
+   "z": -3.263,
+   "w": 1.048,
+   "d": 1.12,
+   "h": 1.41,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Master bed",
+   "x": 13.65,
+   "z": 5.814,
+   "w": 1.915,
+   "d": 2.21,
+   "h": 1.03,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Nightstand",
+   "x": 12.367,
+   "z": 6.547,
+   "w": 0.614,
+   "d": 0.557,
+   "h": 1.3,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Nightstand",
+   "x": 14.933,
+   "z": 6.547,
+   "w": 0.614,
+   "d": 0.557,
+   "h": 1.3,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Bedroom dresser",
+   "x": 14.45,
+   "z": 2.946,
+   "w": 1.082,
+   "d": 0.561,
+   "h": 1.71,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Basket",
+   "x": 13.565,
+   "z": 2.946,
+   "w": 0.564,
+   "d": 0.386,
+   "h": 0.357,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Bedroom desk",
+   "x": 11.718,
+   "z": 4.206,
+   "w": 0.52,
+   "d": 1.048,
+   "h": 1.091,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Desk chair",
+   "x": 12.306,
+   "z": 4.396,
+   "w": 0.472,
+   "d": 0.415,
+   "h": 0.937,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Mirror wardrobe",
+   "x": 17.44,
+   "z": 2.994,
+   "w": 2.078,
+   "d": 0.621,
+   "h": 2.227,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Bath",
+   "x": 17.698,
+   "z": 6.484,
+   "w": 1.571,
+   "d": 0.889,
+   "h": 2.147,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Toilet",
+   "x": 16.48,
+   "z": 6.552,
+   "w": 0.48,
+   "d": 0.714,
+   "h": 0.93,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Washbasins",
+   "x": 17.397,
+   "z": 4.534,
+   "w": 2.245,
+   "d": 0.603,
+   "h": 0.919,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Water heater",
+   "x": 18.227,
+   "z": 1.676,
+   "w": 0.61,
+   "d": 1.028,
+   "h": 2.05,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Brushes",
+   "x": 16.684,
+   "z": 2.413,
+   "w": 0.902,
+   "d": 0.197,
+   "h": 1.764,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Nursery crib",
+   "x": 10.95,
+   "z": -2.5,
+   "w": 1.48,
+   "d": 0.81,
+   "h": 1.15,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Nursery chest",
+   "x": 13.417,
+   "z": -2.721,
+   "w": 0.963,
+   "d": 0.593,
+   "h": 1.02,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Folded seats",
+   "x": 12.208,
+   "z": -2.764,
+   "w": 0.71,
+   "d": 0.418,
+   "h": 0.649,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Nursery closet",
+   "x": 13.814,
+   "z": -1.09,
+   "w": 0.31,
+   "d": 1.95,
+   "h": 2.16,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Nursery chair",
+   "x": 13.21,
+   "z": 0.239,
+   "w": 0.765,
+   "d": 0.753,
+   "h": 1.08,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Baby bouncer",
+   "x": 12.992,
+   "z": -1.326,
+   "w": 0.72,
+   "d": 0.72,
+   "h": 0.68,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Junior closet",
+   "x": 15.391,
+   "z": 0.775,
+   "w": 2.25,
+   "d": 0.449,
+   "h": 2.143,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Junior bed",
+   "x": 17.823,
+   "z": -1.863,
+   "w": 1.258,
+   "d": 2.053,
+   "h": 0.609,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Junior recliner",
+   "x": 18.04,
+   "z": 0.037,
+   "w": 0.92,
+   "d": 0.905,
+   "h": 1.031,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Junior desk",
+   "x": 14.588,
+   "z": -1.825,
+   "w": 0.786,
+   "d": 1.684,
+   "h": 0.769,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Junior stool",
+   "x": 15.279,
+   "z": -1.781,
+   "w": 0.445,
+   "d": 0.445,
+   "h": 0.478,
+   "baseY": 0.13
+  },
+  {
+   "name": "Detail Open garage door",
+   "x": 3.981,
+   "z": 0.434,
+   "w": 0.105,
+   "d": 1.023,
+   "h": 2.26,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Laundry wall",
+   "x": 7.482,
+   "z": 0.912,
+   "w": 4.665,
+   "d": 0.18,
+   "h": 2.9,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Washer and dryer",
+   "x": 5.943,
+   "z": 0.383,
+   "w": 1.532,
+   "d": 0.803,
+   "h": 1.118,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Laundry supplies",
+   "x": 7.192,
+   "z": 0.444,
+   "w": 0.942,
+   "d": 0.718,
+   "h": 0.862,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Garage rack",
+   "x": 3.391,
+   "z": -2.587,
+   "w": 0.544,
+   "d": 2.393,
+   "h": 2.207,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Vacuum",
+   "x": 3.448,
+   "z": -0.546,
+   "w": 0.575,
+   "d": 0.44,
+   "h": 1.51,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Stored cartons 1",
+   "x": 4.169,
+   "z": -3.303,
+   "w": 0.734,
+   "d": 0.523,
+   "h": 0.602,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Stored cartons 2",
+   "x": 4.907,
+   "z": -3.738,
+   "w": 0.734,
+   "d": 0.523,
+   "h": 0.89,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Stored cartons 3",
+   "x": 8.995,
+   "z": -2.875,
+   "w": 0.734,
+   "d": 0.523,
+   "h": 0.602,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Stored cartons 4",
+   "x": 9.238,
+   "z": -2.217,
+   "w": 0.734,
+   "d": 0.523,
+   "h": 0.89,
+   "baseY": 0
+  },
+  {
+   "name": "Detail Garage door",
+   "x": 6.47,
+   "z": -4.812,
+   "w": 5.166,
+   "d": 0.177,
+   "h": 2.308,
+   "baseY": 0
   }
  ]
 }

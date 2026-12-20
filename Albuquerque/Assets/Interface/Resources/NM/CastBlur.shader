@@ -25,12 +25,12 @@ Shader "Hidden/ABQ/CastBlur"
 
         half4 Horizontal(v2f_img data) : SV_Target
         {
-            // ScreenCapture's D3D texture starts in the upper-left corner.
-                float2 uv = data.uv;
-                #if UNITY_UV_STARTS_AT_TOP
+            // The screen capture uses render-target coordinates on Direct3D.
+            float2 uv = data.uv;
+            #if UNITY_UV_STARTS_AT_TOP
                 uv.y = 1 - uv.y;
-                #endif
-                return half4(Gaussian(uv, float2(.004 * _AspectScale, 0)), 1);
+            #endif
+            return half4(Gaussian(uv, float2(.004 * _AspectScale, 0)), 1);
         }
 
         half4 Vertical(v2f_img data) : SV_Target

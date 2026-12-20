@@ -16,6 +16,7 @@ namespace ABQ
         WalterMotion motion;
         HDAdditionalCameraData hd;
         Vector3 velocity;
+        float turnRate;
         float yaw=-28, pitch=9, distance=1.86f, boom=1.86f;
         int previous=-1;
         const int World=1<<0;
@@ -43,10 +44,9 @@ namespace ABQ
             p.TryGet<ScreenSpaceAmbientOcclusion>(out var ao);
             ao.rayTracing.Override(dxr);
             ao.intensity.Override(dxr?1.18f:1.55f);
-            ao.fullResolution=g==2;
-            ao.rayLength=.92f;
-            ao.denoise=true;
-            ao.sampleCount=1;
+            // HDRP reads the quality table unless the volume uses custom settings.
+            // Sandia's first ray-traced preset uses one sample per pixel.
+            ao.quality.Override(dxr?0:g);
             p.TryGet<ScreenSpaceReflection>(out var reflections);
             reflections.enabled.Override(g>0);
             p.TryGet<GlobalIllumination>(out var gi);
@@ -57,7 +57,7 @@ namespace ABQ
             hd.customRenderingSettings=true;
             hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing]=true;
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
-            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?4096:g==1?2048:1024);
+            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
             QualitySettings.anisotropicFiltering=g==0?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
@@ -69,6 +69,7 @@ namespace ABQ
             if (menu.Choosing)
             {
                 velocity = Vector3.zero;
+                turnRate = 0;
                 return;
             }
             if(menu.Paused||dt<=0)return;
@@ -83,7 +84,14 @@ namespace ABQ
             else input=Probe.InputVector;
             Vector3 desired=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
             if(desired.sqrMagnitude>.01f)
-                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(desired),dt*490);
+            {
+                float target=Mathf.Atan2(desired.x,desired.z)*Mathf.Rad2Deg;
+                float facing=Mathf.SmoothDampAngle(transform.eulerAngles.y,target,ref turnRate,.12f,460f,dt);
+                transform.rotation=Quaternion.Euler(0,facing,0);
+                // Brake before reversing and regain speed as the body faces the new heading.
+                desired*=Mathf.Clamp01(Vector3.Dot(transform.forward,desired));
+            }
+            else turnRate=0;
             velocity=Vector3.MoveTowards(velocity,desired*1.39f,dt*(desired==Vector3.zero?9:6.4f));
             var before=transform.position;
             body.Move((velocity+Vector3.down*1.5f)*dt);

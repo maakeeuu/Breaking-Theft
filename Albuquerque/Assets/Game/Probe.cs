@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using System.Collections;
 using System.IO;
 using System;
@@ -6,28 +7,237 @@ using System;
 namespace ABQ
 {
     // Opt-in player smoke test. No files are written in a normal game.
-    [DefaultExecutionOrder(100)] // Frame the moving shoulders after Walk.LateUpdate.
+    [DefaultExecutionOrder(100)]
     public sealed class Probe:MonoBehaviour
     {
-        public static bool Active { get; } = Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest") >= 0;
+        public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
+        static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
         public static Vector2 InputVector;
         internal static bool CapturingHead { get; private set; }
         Walk walker;
         bool followingStride;
         Pose gameplayPose;
-        static readonly string Folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
+        bool failed;
+        string folder;
+
+        void OnEnable() => Application.logMessageReceived += RecordError;
+        void OnDisable() => Application.logMessageReceived -= RecordError;
+        void RecordError(string message, string stack, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Assert || type == LogType.Exception)
+                failed = true;
+        }
+
+        // The original DX12-only build could finish the route with a solid magenta frame.
+        static bool HasPicture(Texture2D frame)
+        {
+            float light = 0, dark = 1;
+            int pink = 0;
+            for (int y = 1; y <= 12; y++)
+                for (int x = 1; x <= 16; x++)
+                {
+                    Color pixel = frame.GetPixel(x * frame.width / 17, y * frame.height / 13);
+                    if (pixel.r > .95f && pixel.g < .05f && pixel.b > .95f) pink++;
+                    light = Mathf.Max(light, pixel.grayscale);
+                    dark = Mathf.Min(dark, pixel.grayscale);
+                }
+            return pink < 4 && light - dark > .05f;
+        }
+
+        void Check(bool ok,string label)
+        {
+            if(ok) Debug.Log($"ABQ TEST PASS {label}");
+            else
+            {
+                failed=true;
+                Debug.LogError($"ABQ TEST FAIL {label} avatar={transform.position}");
+            }
+        }
+
         IEnumerator Snap(string name)
         {
             for(int i=0;i<14;i++)yield return null;
             yield return new WaitForEndOfFrame();
             SaveFrame(name);
         }
+
+        // Start and Cast have the same camera pose. Vertical contrast survives
+        // the blur and tint but reverses sign if the captured frame is inverted.
+        readonly float[] contrast=new float[15*7];
+        void CheckBackdrop(Texture2D tex,bool reference)
+        {
+            int k=0;
+            float score=0;
+            for(int i=3;i<=17;i++)
+                for(int j=3;j<=9;j++)
+                {
+                    int x=i*tex.width/20,y=j*tex.height/20;
+                    float delta=tex.GetPixel(x,y).grayscale-tex.GetPixel(x,tex.height-1-y).grayscale;
+                    if(reference)contrast[k]=delta;
+                    else score+=delta*contrast[k];
+                    ++k;
+                }
+            if(!reference)Check(score>0,$"selector orientation score={score:F3}");
+        }
+
         void SaveFrame(string name)
         {
             var tex=ScreenCapture.CaptureScreenshotAsTexture();
-            File.WriteAllBytes(Path.Combine(Folder,name+".png"),tex.EncodeToPNG());
-            Destroy(tex);
+            if(!tex)
+            {
+                Check(false,name+" screenshot");
+                return;
+            }
+            try
+            {
+                Check(HasPicture(tex), name+" rendering");
+                if(name is "Start" or "Cast")CheckBackdrop(tex,name=="Start");
+                File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
+            }
+            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Check(false,name+" screenshot: "+ex.Message);
+            }
+            finally { Destroy(tex); }
             Debug.Log($"ABQ TEST {name} avatar={transform.position} camera={walker.view.transform.position} frame={Time.frameCount}");
+        }
+
+        IEnumerator Measure(string name)
+        {
+            yield return Snap(name);
+            // Exclude the screenshot readback and PNG encoding from the sample.
+            yield return null;
+            var ms=new float[360];
+            int n=0;
+            float sum=0;
+            while(n<ms.Length && (sum<2000f || n<12))
+            {
+                yield return null;
+                ms[n]=1000f*Time.unscaledDeltaTime;
+                sum+=ms[n++];
+            }
+            Array.Sort(ms,0,n);
+            Debug.Log($"ABQ TEST frames {name} quality={walker.menu.GraphicsLevel} DXR={walker.menu.RayTracing} "+
+                $"n={n} mean={sum/n:F2}ms p95={ms[Mathf.CeilToInt(.95f*n)-1]:F2}ms");
+        }
+
+        // Match Walk's step cap, but time out even if a broken menu leaves timeScale at zero.
+        static float Step => Mathf.Min(.05f,Time.unscaledDeltaTime);
+
+        IEnumerator Hold(Vector2 input,float seconds)
+        {
+            InputVector=input;
+            for(float t=0;t<seconds;t+=Step)yield return null;
+        }
+
+        // Walk with the normal controller, braking just before each doorway.
+        // A stalled route must terminate even when the game clock is paused.
+        Vector2 Position => new Vector2(transform.position.x,transform.position.z);
+        bool blocked;
+        IEnumerator Visit(float x,float z,string shot=null,float yaw=0,float pitch=13)
+        {
+            if(blocked)yield break;
+            Vector2 goal=new Vector2(x,z);
+            float timeout=2+(goal-Position).magnitude;
+            while((goal-Position).sqrMagnitude>.13f*.13f && timeout>0)
+            {
+                InputVector=(goal-Position).normalized;
+                yield return null;
+                timeout-=Step;
+            }
+            yield return Hold(Vector2.zero,.21f);
+            blocked=(goal-Position).sqrMagnitude>.18f*.18f;
+            Check(!blocked,$"route {goal} {shot} reached={Position}");
+            if(blocked || shot==null)yield break;
+            float floor=shot=="Garage"?0:.13f;
+            Check(Mathf.Abs(transform.position.y-floor)<.055f,$"{shot} floor y={transform.position.y:F3}");
+            var cam=walker.view;
+            cam.transform.GetPositionAndRotation(out var pos,out var rot);
+            int mask=cam.cullingMask;
+            float fov=cam.fieldOfView;
+            walker.enabled=false;
+            try
+            {
+                CapturingHead=true;
+                cam.cullingMask=mask&~(1<<8);
+                cam.fieldOfView=71;
+                cam.transform.SetPositionAndRotation(transform.position+Vector3.up*1.54f,Quaternion.Euler(pitch,yaw,0));
+                yield return Snap(shot);
+            }
+            finally
+            {
+                cam.transform.SetPositionAndRotation(pos,rot);
+                cam.cullingMask=mask;
+                cam.fieldOfView=fov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+        }
+
+        IEnumerator HouseTour()
+        {
+            walker.SetOrbit(0,8,2.31f);
+            yield return Visit(1.81f,3.54f,"Dining",-58);
+            // Maximum boom at a steep angle must stay below the ceiling.
+            walker.SetOrbit(0,54,2.48f);
+            yield return new WaitForEndOfFrame();
+            Check(walker.view.transform.position.y<2.8f,"ceiling clearance");
+            walker.SetOrbit(0,8,2.31f);
+            yield return Visit(4.56f,3.68f,"Breakfast",23);
+            yield return Visit(4.56f,1.84f,"Hall",90,5);
+            yield return Visit(4.56f,-2.85f,"Garage",24,9);
+            yield return Visit(4.56f,1.84f);
+            yield return Visit(8.83f,1.84f,"Fridge",42,7);
+            yield return Visit(8.83f,3.39f,"Kitchen",15);
+            yield return Visit(8.83f,1.84f);
+            yield return Visit(11.985f,1.84f,"Gallery",-90,5);
+            yield return Visit(11.985f,.42f,"Nursery",180);
+            yield return Visit(11.985f,1.84f);
+            yield return Visit(12.475f,1.84f);
+            yield return Visit(12.475f,3.56f,"Bedroom",23);
+            yield return Visit(15.48f,3.61f);
+            // The wardrobe and the vanity project into the respective doorways.
+            yield return Visit(16.03f,3.51f);
+            yield return Visit(16.67f,3.68f,"Wardrobe",117,10);
+            yield return Visit(16.03f,3.51f);
+            yield return Visit(15.4f,3.53f);
+            yield return Visit(15.4f,5.18f);
+            yield return Visit(16.51f,5.18f,"Bathroom",47,14);
+            yield return Visit(16.51f,5.18f,"Vanity",128,12);
+            yield return Visit(15.4f,5.18f);
+            yield return Visit(15.4f,3.66f);
+            yield return Visit(12.475f,3.66f);
+            yield return Visit(12.475f,1.84f);
+            yield return Visit(16.34f,1.84f,"Utility",86,15);
+            yield return Visit(17.23f,1.84f);
+            yield return Visit(17.23f,-.18f,"Junior",-167,16);
+            if(blocked)yield break;
+            walker.SetOrbit(-161,11,1.75f);
+            yield return Snap("HouseHud");
+            walker.menu.SetPaused(true);
+            try { yield return Snap("HouseMap"); }
+            finally { walker.menu.SetPaused(false); }
+        }
+
+        IEnumerator Reverse()
+        {
+            float start=transform.position.z;
+            bool smooth=transform.forward.z>.98f, braked=false;
+            InputVector=Vector2.down;
+            float peak=0;
+            for(float t=0;t<1.35f;t+=Step)
+            {
+                float yaw=transform.eulerAngles.y;
+                float z=transform.position.z;
+                yield return null;
+                float angle=Mathf.Abs(Mathf.DeltaAngle(yaw,transform.eulerAngles.y));
+                smooth &= angle<=(t==0?320f:460f)*Step+.05f;
+                if(Step>0 && Mathf.Abs(transform.position.z-z)<.2f*Step)braked=true;
+                if(Step>0) peak=Mathf.Max(peak,angle/Step);
+            }
+            float travel=start-transform.position.z;
+            Check(smooth && braked && transform.forward.z<-.98f && travel>.3f,
+                $"W-S turn peak={peak:F1} deg/s braked={braked} travel={travel:F2}m");
         }
 
         void FrameDetail(Vector3 target, float yaw, float elevation, float distance)
@@ -83,18 +293,79 @@ namespace ABQ
 
         IEnumerator Start()
         {
-            Directory.CreateDirectory(Folder);
+            folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
+            try { Directory.CreateDirectory(folder); }
+            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Check(false,ex.Message);
+                Application.Quit(1);
+                yield break;
+            }
             walker=GetComponent<Walk>();
+            var menu=walker.menu;
+            bool live=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqLiveShadows")>=0;
+            var lamps=FindObjectsByType<HDAdditionalLightData>();
+            if(live)
+                foreach(var lamp in lamps)
+                    if(lamp.name=="Reading lamp")lamp.SetShadowUpdateMode(ShadowUpdateMode.EveryFrame);
+            Debug.Log($"ABQ TEST {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} "+
+                $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
+            // Wait out the player splash fade, even when the first frames are very fast.
+            yield return new WaitForSecondsRealtime(1f);
             yield return Snap("Start");
-            walker.menu.SetPaused(true);
+            foreach(var lamp in lamps)
+                if(lamp.name=="Reading lamp")
+                    Debug.Log($"ABQ TEST lighting {lamp.shadowUpdateMode} inAtlas={HDCachedShadowManager.instance.LightHasBeenPlacedInAtlas(lamp)}");
+            var spawn=transform.position;
+            menu.SetPaused(true);
             yield return Snap("Menu");
-            walker.menu.Page(1);
+            menu.Page(1);
             yield return Snap("Settings");
-            walker.menu.Page(2);
+            menu.Navigate(0,1);
+            float sensitivity=menu.Sensitivity;
+            menu.Navigate(1,0);
+            Check(menu.Sensitivity>sensitivity,"adjust sensitivity");
+            menu.Navigate(-1,0);
+            menu.Navigate(0,1);
+            int before=menu.GraphicsLevel;
+            menu.Navigate(1,0);
+            Check(menu.GraphicsLevel==(before+1)%3,"change quality");
+            menu.Navigate(-1,0);
+            // Cycle back to the last setting, with or without DXR.
+            for(int i=0;i<3;i++) menu.Navigate(0,-1);
+            bool hud=menu.HudVisible;
+            menu.Submit();
+            Check(menu.HudVisible!=hud,"map toggle");
+            menu.Submit();
+            menu.Page(2);
             yield return Snap("Controls");
-            walker.menu.Page(3);
+            menu.Page(3);
             yield return Snap("Game");
-            walker.menu.SetPaused(false);
+            menu.Navigate(0,1);
+            menu.Submit();
+            yield return Snap("Confirm");
+            Check(menu.ConfirmingExit,"exit prompt");
+            menu.Back();
+            Check(menu.Paused && !menu.ConfirmingExit && Time.timeScale==0 && AudioListener.pause && transform.position==spawn,"pause");
+            menu.Back();
+            Check(!menu.Paused && Time.timeScale==1 && !AudioListener.pause,"resume");
+
+            int quality=menu.GraphicsLevel;
+            bool trace=menu.RayTracing;
+            menu.PreviewTrace(false);
+            for(int i=0;i<3;i++)
+            {
+                menu.PreviewQuality(i);
+                yield return Measure("Quality"+i);
+            }
+            menu.PreviewQuality(quality);
+            if(menu.rayTracingAvailable)
+            {
+                menu.PreviewTrace(true);
+                yield return Measure("DXR");
+            }
+            menu.PreviewTrace(trace);
+
             var phone = walker.menu.Phone;
             yield return CheckPhoneCamera();
             phone.Toggle();
@@ -193,33 +464,52 @@ namespace ABQ
                 if (CapturingHead) RestoreView();
                 walker.enabled = true;
             }
-            yield return Snap("Move");
+            float sofa=transform.position.z;
+            yield return Hold(Vector2.up,.4f);
+            Check(sofa>spawn.z+.6f && Mathf.Abs(sofa+1.46f)<.08f && Mathf.Abs(transform.position.z-sofa)<.02f,
+                $"sofa z={sofa:F2}");
             InputVector=Vector2.zero;
-            if(walker.menu.rayTracingAvailable)
-            {
-                walker.menu.PreviewTrace(true);
-                yield return Snap("DXR");
-                walker.menu.PreviewTrace(false);
-            }
+            yield return Snap("Move");
             walker.SetOrbit(91,11,2.21f);
             yield return Snap("Hutch");
+
             walker.SetOrbit(0,8,2.31f);
             phone.Toggle();
             yield return new WaitForSeconds(.65f);
             phone.Navigate(0,0);
             float beforeWalk = transform.position.z;
             InputVector=Vector2.down;
-            yield return new WaitForSeconds(.45f);
+            // Include the deceleration and the full turn before sampling the walking pose.
+            for(float t=0;t<1.6f && beforeWalk-transform.position.z<.42f;t+=Step)yield return null;
             yield return new WaitForEndOfFrame();
             SaveFrame("PhoneWalk");
             if (!phone.Raised || beforeWalk - transform.position.z < .25f)
                 Debug.LogError("ABQ TEST missed movement with phone");
             phone.Toggle();
+            yield return Hold(Vector2.zero,.25f);
             InputVector=Vector2.up;
-            for(float t=0;t<3.6f;t+=Mathf.Min(.05f,Time.deltaTime))yield return null;
-            InputVector=Vector2.zero;
+            for(float t=0;t<2f && transform.position.z<sofa-.02f;t+=Step)yield return null;
+            yield return Hold(Vector2.zero,.23f);
+            Check(Mathf.Abs(transform.position.z-sofa)<.08f,"return to sofa");
+            InputVector=Vector2.right;
+            for(float t=0;t<2f && transform.position.x<1.7f;t+=Step)yield return null;
+            yield return Hold(Vector2.zero,.3f);
+            Check(Mathf.Abs(transform.position.x-1.8f)<.18f,$"aisle x={transform.position.x:F2}");
+            yield return Hold(Vector2.up,1f);
+            yield return Reverse();
+            int firstFrame=Time.frameCount;
+            double started=Time.realtimeSinceStartupAsDouble;
+            InputVector=Vector2.up;
+            for(float t=0;t<5.5f && transform.position.z<3.41f;t+=Step)yield return null;
+            yield return Hold(Vector2.zero,.21f);
+            int count=Time.frameCount-firstFrame;
+            double elapsed=Time.realtimeSinceStartupAsDouble-started;
+            Debug.Log($"ABQ TEST walk quality={quality} n={count} mean={elapsed*1000/count:F2}ms");
+            var step=transform.position;
+            Check(Mathf.Abs(step.x-1.8f)<.18f && step.z>3.1f && step.y>.10f,
+                $"dining step x={step.x:F2} z={step.z:F2} y={step.y:F3}");
             yield return Snap("Boundary");
-            Debug.Log($"ABQ TEST boundary at {transform.position}. In bounds = {transform.position.z<2.61f}");
+            if(Tour)yield return HouseTour();
             var controller=GetComponent<CharacterController>();
             controller.enabled=false;
             transform.SetPositionAndRotation(new Vector3(1.09f,.016f,-2.36f),Quaternion.Euler(0,-29,0));
@@ -312,8 +602,7 @@ namespace ABQ
             selector.End(true);
             if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
             Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
-            // After the return test, inspect the material response facing
-            // the room window. No lights or camera changes are saved.
+            // Check the portrait under the existing window light after the return test.
             cast.SwitchTo(true);
             transform.rotation=Quaternion.Euler(0,-133,0);
             yield return new WaitForSeconds(.65f);
@@ -323,8 +612,8 @@ namespace ABQ
             FrameDetail(new Vector3(0,1.608f,.026f),23,2,.765f);
             yield return Snap("JesseWindow");
             cast.SwitchTo(false);
-            Debug.Log("ABQ TEST complete");
-            Application.Quit();
+            Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
+            Application.Quit(failed?1:0);
         }
     }
 }

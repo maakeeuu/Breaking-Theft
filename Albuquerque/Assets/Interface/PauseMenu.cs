@@ -11,6 +11,8 @@ namespace ABQ
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
         internal void PreviewTrace(bool enabled) => rayTracing=enabled;
+        internal void PreviewQuality(int level) => GraphicsLevel = level;
+        internal bool ConfirmingExit => exitPrompt;
         public bool RayTracing => rayTracingAvailable && rayTracing;
         public float Sensitivity => sensitivity / 100f;
         public bool HudVisible { get; private set; }
@@ -21,7 +23,9 @@ namespace ABQ
         int tab;
         readonly string[] pages={"КАРТА","НАСТРОЙКИ","УПРАВЛЕНИЕ","ИГРА"};
         Font script;
-        Texture2D map;
+        Texture2D map, wing;
+        string room;
+        float enteredAt;
         internal CastSelector Selector { get; private set; }
         internal bool Choosing => Selector?.Choosing == true;
         MenuAudio cues;
@@ -73,35 +77,40 @@ namespace ABQ
             shade.Apply(false, true);
             pointer = MakePointer();
             map=Resources.Load<Texture2D>("NM/Plan");
+            wing=HousePlan.Build();
             script=Resources.Load<Font>("NM/MarckScript");
             cues=new MenuAudio(gameObject);
+            string gpu = SystemInfo.graphicsDeviceName;
+            bool useHigh = gpu.Contains("RX 580") || gpu.Contains("RTX 2060");
             Phone = new Handset(player.GetComponent<WalterMotion>(), cues);
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
-            GraphicsLevel = Get("quality", 2, 0, 2);
-            vsync = Get("sync", 1, 0, 1) != 0;
+            GraphicsLevel = Get("quality", useHigh ? 1 : 2, 0, 2);
+            vsync = Get("sync", Probe.Active ? 0 : 1, 0, 1) != 0;
             rayTracing = Get("rt", 0, 0, 1) != 0;
             HudVisible = Get("hud", 1, 0, 1) != 0;
             full = Get("full", Screen.fullScreen ? 1 : 0, 0, 1) != 0;
-            BuildModes();
+            BuildModes(useHigh ? 1080 : 0);
             AudioListener.volume = volume * .01f;
             QualitySettings.vSyncCount = vsync ? 1 : 0;
             // Let explicit playtest dimensions win without touching the saved display mode.
             bool testSize = Probe.Active && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screen-width") >= 0;
-            if (!testSize && PlayerPrefs.HasKey(Prefix + "x")) ApplyDisplay();
+            if (!testSize && (PlayerPrefs.HasKey(Prefix + "x") || modes[resolution].y != Screen.height)) ApplyDisplay();
             SetPaused(false);
         }
 
         void Start() => Selector = new CastSelector(this, player.GetComponent<Cast>(), cues);
 
         static int Get(string key, int fallback, int min, int max)
-            => Mathf.Clamp(PlayerPrefs.GetInt(Prefix + key, fallback), min, max);
+            => Probe.Active ? fallback : Mathf.Clamp(PlayerPrefs.GetInt(Prefix + key, fallback), min, max);
 
-        void BuildModes()
+        void BuildModes(int preferredHeight)
         {
             Vector2Int current = new Vector2Int(Screen.width, Screen.height);
-            Vector2Int saved = new Vector2Int(PlayerPrefs.GetInt(Prefix + "x", current.x),
-                                             PlayerPrefs.GetInt(Prefix + "y", current.y));
+            Vector2Int start = current;
+            if (!Probe.Active && !Application.isEditor && full && preferredHeight > 0 && current.y > preferredHeight)
+                start = new Vector2Int(Mathf.RoundToInt(current.x * (float)preferredHeight / current.y), preferredHeight);
+            Vector2Int saved = new Vector2Int(Get("x", start.x, 1, 16384), Get("y", start.y, 1, 16384));
             Vector2Int native = new Vector2Int(Screen.currentResolution.width, Screen.currentResolution.height);
             void Add(Vector2Int p)
             {
@@ -111,6 +120,7 @@ namespace ABQ
             foreach (var m in Screen.resolutions) Add(new Vector2Int(m.width, m.height));
             foreach (int y in new [] { 540, 720, 900, 1080, 1440, 2160 }) Add(new Vector2Int(y * 16 / 9, y));
             Add(native);
+            Add(start);
             if (!modes.Contains(current)) modes.Add(current);
             modes.Sort((a, b) => a.x == b.x ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
             resolution = Mathf.Max(0, modes.IndexOf(modes.Contains(saved) ? saved : current));
@@ -118,14 +128,14 @@ namespace ABQ
 
         void ApplyDisplay()
         {
-            if (Application.isEditor) return;
+            if (Application.isEditor || Probe.Active) return;
             var size = modes[resolution];
             Screen.SetResolution(size.x, size.y, full ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
         }
 
         void Save()
         {
-            if (!dirty) return;
+            if (!dirty || Probe.Active) return;
             PlayerPrefs.SetInt(Prefix + "volume", volume);
             PlayerPrefs.SetInt(Prefix + "sensitivity", sensitivity);
             PlayerPrefs.SetInt(Prefix + "quality", GraphicsLevel);
@@ -179,6 +189,7 @@ namespace ABQ
             Selector?.Dispose();
             Phone?.Dispose();
             cues?.Dispose(); Destroy(pointer);
+            Destroy(wing);
             Destroy(shade);
         }
 
@@ -249,8 +260,30 @@ namespace ABQ
 
         static bool Hit(KeyCode key) => Input.GetKeyDown(key);
 
+        internal void Navigate(int h, int v)
+        {
+            if (v != 0) MoveFocus(v);
+            if (h != 0)
+            {
+                if (focus == Row.Play || focus == Row.Quit) focus = focus == Row.Play ? Row.Quit : Row.Play;
+                else Adjust(focus, h);
+            }
+        }
+
+        internal void Submit() => Adjust(focus, 1);
+        internal void Back()
+        {
+            if (exitPrompt) { exitPrompt=false; cues.Back(); }
+            else SetPaused(!Paused);
+        }
+
         void Update()
         {
+            if(!Paused&&player)
+            {
+                string next=HousePlan.Room(player.position);
+                if(next!=room){enteredAt=timeInRoom;room=next;}
+            }
             Selector.Advance();
             if (!Paused && !Choosing) Phone.Advance(Time.deltaTime);
             // In a capture run the probe alone selects pages and advances the camera.
@@ -263,8 +296,7 @@ namespace ABQ
             if (!Paused && Phone.HandleKeys()) return;
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
-                if (exitPrompt) {exitPrompt = false; cues.Back();}
-                else SetPaused(!Paused);
+                Back();
                 return;
             }
             if (!Paused)
@@ -326,13 +358,8 @@ namespace ABQ
                 else if(submit)SetPaused(false);
                 return;
             }
-            if (v != 0) MoveFocus(v);
-            if (h != 0)
-            {
-                if (focus == Row.Play || focus == Row.Quit) focus = focus == Row.Play ? Row.Quit : Row.Play;
-                else Adjust(focus, h);
-            }
-            if (submit) { Adjust(focus, 1); return; }
+            Navigate(h,v);
+            if (submit) { Submit(); return; }
             float wheel = Input.mouseScrollDelta.y;
             if (!click && !hover && Mathf.Abs(wheel) < .1f) return;
             for (int i = 0; i < Labels.Length; ++i)
@@ -477,7 +504,7 @@ namespace ABQ
                 Box(x,y+651,span-5,66,Black);
                 Text(x+23,y+651,430,66,"ДОМ УАЙТОВ",31,Ivory,true);
                 Text(x+261,y+653,550,64,"308 Negra Arroyo Lane",23,Muted);
-                Text(right-410,y+652,377,64,"Гостиная",26,Lime,true,TextAnchor.MiddleRight);
+                Text(right-410,y+652,377,64,player?HousePlan.Room(player.position):"Дом Уайтов",26,Lime,true,TextAnchor.MiddleRight);
             }
             else
             {
@@ -583,22 +610,12 @@ namespace ABQ
         void DrawPlan(Rect r,bool large)
         {
             if(!map||!player)return;
-            var p=player.position;
-            float u=(p.z+5.3f)/11.8f,v=(p.x+3.4f)/6.8f;
-            float size=large?Mathf.Min(r.width/11.8f,r.height/6.8f)*zoom:r.height/6.8f;
-            float w=size*11.8f,h=size*6.8f;
-            float x=r.center.x-w*.5f,y=r.center.y-h*.5f;
-            if(large&&zoom>1)
-            {
-                x=w<=r.width?x:Mathf.Clamp(r.center.x-u*w,r.xMax-w,r.x);
-                y=Mathf.Clamp(r.center.y-v*h,r.yMax-h,r.y);
-            }
-            var clip=Rect.MinMaxRect(Mathf.Max(x,r.x),Mathf.Max(y,r.y),Mathf.Min(x+w,r.xMax),Mathf.Min(y+h,r.yMax));
+            float size=large?HousePlan.Fit(r)*zoom:r.height/6.8f;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
-            GUI.DrawTextureWithTexCoords(Pixels(clip),map,new Rect((clip.x-x)/w,1-(clip.yMax-y)/h,clip.width/w,clip.height/h));
-            float px=x+u*w,py=y+v*h,s=large?57:37;
+            Vector2 point=HousePlan.Draw(r,player.position,size,scale,map,wing);
+            float px=point.x,py=point.y,s=large?57:37;
             var old=GUI.matrix;
-            GUIUtility.RotateAroundPivot(90+player.eulerAngles.y,new Vector2(px*scale,py*scale));
+            GUIUtility.RotateAroundPivot(player.eulerAngles.y,point*scale);
             Box(new Rect(px-s/2,py-s/2,s,s),Color.white,pointer);
             GUI.matrix=old;
             if(large)
@@ -618,21 +635,27 @@ namespace ABQ
             Box(mini,new Color(.015f,.033f,.027f,.59f));
             DrawPlan(mini,false);
             Box(mini.x,mini.yMax+2,mini.width,5,Black);
-            Box(mini.x+1,mini.yMax+3,mini.width*.65f,3,Lime);
-            Box(mini.x+mini.width*.66f,mini.yMax+3,mini.width*.34f,3,Gold);
-            float a=Mathf.Clamp01(1-timeInRoom/8)*3f;
-            a=Mathf.Clamp01(a);
+            float marker=(mini.width-2)*(player?HousePlan.Across(player.position):.5f);
+            Box(mini.x+1,mini.yMax+3,marker,3,Lime);
+            Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
+            Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
+            bool arrival=enteredAt<=0;
+            float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
             if(a<=0 || Phone.Visible)return;
-            Rect place=new Rect(x-550,y-101,550,79);
+            string title=arrival?"Дом Уайтов":room;
+            Rect place=new Rect(x-675,y-101,675,79);
             style.alignment=TextAnchor.MiddleRight;style.font=script;
             style.fontSize=Mathf.RoundToInt(63*scale);GUI.color=Color.white;
             style.normal.textColor=Opacity(Color.black,.92f*a);
             var shadeRect=place;shadeRect.position+=new Vector2(3,3);
-            GUI.Label(Pixels(shadeRect),"Дом Уайтов",style);
+            GUI.Label(Pixels(shadeRect),title,style);
             style.normal.textColor=Opacity(Ivory,a);
-            GUI.Label(Pixels(place),"Дом Уайтов",style);
-            Text(x-494,y-23,497,38,"АЛЬБУКЕРКЕ",24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
-            Text(x-496,y-26,496,38,"АЛЬБУКЕРКЕ",24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
+            GUI.Label(Pixels(place),title,style);
+            string subtitle=arrival?"АЛЬБУКЕРКЕ":"ДОМ УАЙТОВ";
+            Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
+            Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
+            a=Mathf.Clamp01((1-timeInRoom/8)*3);
+            if(a<=0)return;
             Box(64,57,466,126,Opacity(Color.black,.72f*a));
             Box(64,57,4,126,Opacity(Lime,a));
             Text(84,62,426,35,"WASD   Ходьба      Мышь   Обзор",22,Opacity(Ivory,a));

@@ -20,7 +20,7 @@ foreach ($file in 'jesse_face','jesse_ears','jesse_jeans','jesse_hands','jesse')
 
 ## Первое сообщение агенту
 
-> Открой AGENTS.md, Progress.md и Testing.md. Проверь текущую ветку и состояние Git до запуска Unity. Работай только в astra/dev. Начни с воспроизведения теста гостиной и проверь проход справа от дивана до порога. Сохрани текущие игровые механики. Делай небольшие коммиты и отправляй их в свою ветку. В каждом коммите обновляй Astra-Handoff.md в своей ветке. Передай владельцу ссылку на отчёт, SHA и список оставшихся проверок. Не меняй main и не выполняй слияние.
+> Открой AGENTS.md, Progress.md и Testing.md. Проверь текущую ветку и состояние Git до запуска Unity. Работай только в astra/dev. Начни с воспроизведения теста гостиной и проверь проход справа от дивана через порог в столовую. Сохрани текущие игровые механики. Делай небольшие коммиты и отправляй их в свою ветку. В каждом коммите обновляй Astra-Handoff.md в своей ветке. Передай владельцу ссылку на отчёт, SHA и список оставшихся проверок. Не меняй main и не выполняй слияние.
 
 ## Начало работы в PowerShell
 
@@ -53,8 +53,10 @@ git status --short --branch
 | [Residence.cs](Albuquerque/Assets/Editor/Residence.cs) | Сборка сцены, расположение и размеры коллайдеров, точка старта, материалы, источники света и профиль HDRP. |
 | [Production.cs](Albuquerque/Assets/Editor/Production.cs) | Настройка HDRP и сборка Windows. Для сохранённой сцены используйте Production.Build. |
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
-| [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Настройки, клавиши, мини-карта и PlayerPrefs. При переносе мебели сверьте план с коллайдерами. |
+| [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Навигация, стартовое качество, настройки экрана и PlayerPrefs. |
+| [MenuAudio.cs](Albuquerque/Assets/Interface/MenuAudio.cs) | Звуки меню паузы. План, вкладки, HUD и ввод находятся в PauseMenu.cs. |
 | [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Телефон Vela. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
+| [HousePlan.cs](Albuquerque/Assets/Interface/HousePlan.cs) | Карта и мини-карта. Границы помещений берутся из Collision при загрузке сцены. Интерьер и источники собраны в [Interiors.md](Interiors.md). |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
 
