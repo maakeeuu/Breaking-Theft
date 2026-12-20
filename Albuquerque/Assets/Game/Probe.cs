@@ -50,6 +50,37 @@ namespace ABQ
             FrameShirt(180f, 12f, 1.39f);
         }
 
+        // Sample every rendered frame, including the transitions. The test
+        // does not move the player or supply any camera input during this cycle.
+        IEnumerator CheckPhoneCamera()
+        {
+            var view = walker.view;
+            var phone = walker.menu.Phone;
+            view.transform.GetPositionAndRotation(out var position, out var rotation);
+            float fov = view.fieldOfView;
+            float drift = 0f, turn = 0f, zoom = 0f;
+            int samples = 0;
+            var endOfFrame = new WaitForEndOfFrame();
+            foreach (bool opening in new[] { true, false })
+            {
+                phone.Toggle();
+                float end = Time.time + (opening ? .69f : .52f);
+                do
+                {
+                    yield return endOfFrame;
+                    drift = Mathf.Max(drift, Vector3.Distance(position, view.transform.position));
+                    turn = Mathf.Max(turn, Quaternion.Angle(rotation, view.transform.rotation));
+                    zoom = Mathf.Max(zoom, Mathf.Abs(fov - view.fieldOfView));
+                    samples++;
+                } while (Time.time < end);
+                if (opening ? !phone.Raised : phone.Visible)
+                    Debug.LogError("ABQ TEST incomplete phone transition");
+            }
+            string report = $"ABQ CAMERA frames={samples} position={drift:F6}m rotation={turn:F4}deg fov={zoom:F4}deg";
+            if (drift > .0001f || turn > .001f || zoom > .001f) Debug.LogError(report);
+            else Debug.Log(report);
+        }
+
         IEnumerator Start()
         {
             Directory.CreateDirectory(Folder);
@@ -65,6 +96,7 @@ namespace ABQ
             yield return Snap("Game");
             walker.menu.SetPaused(false);
             var phone = walker.menu.Phone;
+            yield return CheckPhoneCamera();
             phone.Toggle();
             yield return new WaitForSeconds(.69f);
             if (!phone.Raised || phone.Page != 0) Debug.LogError("ABQ TEST missed phone standby");
