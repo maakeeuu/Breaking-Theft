@@ -38,6 +38,7 @@ git status --short --branch
 | [Production.cs](Albuquerque/Assets/Editor/Production.cs) | Настройка HDRP и сборка Windows. Для сохранённой сцены используйте Production.Build. |
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
 | [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Настройки, клавиши, мини-карта и PlayerPrefs. При переносе мебели сверьте план с коллайдерами. |
+| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Телефон Vela. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion, смещение камеры в Walk. |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
 
@@ -46,6 +47,19 @@ git status --short --branch
 **ABQ → Recreate test room** и `Residence.Ship()` заново создают сцену. Сначала сохраните ручные правки отдельным коммитом. Если изменение должно переживать повторную генерацию, перенесите его и в `Residence.cs`. Обычная сборка через меню **Build for Windows** использует сохранённую сцену.
 
 В Git есть [Walter.blend](SourceArt/Walter.blend), готовая геометрия комнаты в `Albuquerque/Assets/Art/WhiteHouse.abq` и [скрипты Blender](SourceArt/Recipes). Отдельные файлы мебели и комнаты восстанавливаются по [инструкции](README.md#исходники). Генератор комнаты заменяет геометрию и House.json. Качалка сделана в Blender по превью Tripo, экспорт GLB был недоступен. Повторно заказывать модель не нужно.
+
+## Как обновить телефон
+
+Готовый префаб загружается из `Resources/NM/Handset`. Для запуска генерация не нужна. Форма кисти W175Grip добавляется при импорте Walter.fbx через [HandsetGrip.cs](Albuquerque/Assets/Editor/HandsetGrip.cs). В журнале ожидается 2062 совпавшие вершины. Для пересборки отдельных частей из корня репозитория в PowerShell используйте следующие команды. Они заменят соответствующие ресурсы.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\vela.py
+python .\SourceArt\Recipes\lcd.py
+& $blender --background --factory-startup .\SourceArt\Walter.blend --python-exit-code 1 --python .\SourceArt\Recipes\handset_grip.py
+```
+
+Первый скрипт создаёт Vela.blend, Vela.abq и Vela.png. Ему нужен Arial Bold из Windows. Второй требует Pillow. Третий обновляет HandsetGrip.bytes и не сохраняет Walter.blend. После изменения геометрии дождитесь импорта и выполните **ABQ → Rebuild Vela handset**. Если изменили кисть, проверьте сопоставление при повторном импорте Walter.fbx. Размеры корпуса в игре около 45 × 108 × 14 мм. Экран в проекции 480 × 1200 занимает квадрат 300 × 300 от (90, 225). Раскладка приложений соответствует порядку APPS в lcd.py.
 
 ## Как передать изменения владельцу
 

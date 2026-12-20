@@ -17,6 +17,7 @@ namespace ABQ
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float yaw=-28, pitch=9, distance=1.86f, boom=1.86f;
+        float shoulderView;
         int previous=-1;
         const int World=1<<0;
 
@@ -89,9 +90,18 @@ namespace ABQ
         void LateUpdate()
         {
             if(menu.Paused)return;
-            var rot=Quaternion.Euler(pitch,yaw,0);
+            // Only bias the rear view. Keep the mouse orbit free and cast the
+            // entire new boom against the same walls as the normal camera.
+            float rear = Mathf.InverseLerp(85f, 20f, Mathf.Abs(Mathf.DeltaAngle(yaw, transform.eulerAngles.y)));
+            // Turning around on WASD is faster than an orbit. Ease the lens
+            // independently to avoid a sudden zoom on direction reversal.
+            shoulderView = Mathf.MoveTowards(shoulderView, rear, 3f * Time.deltaTime);
+            float read = Mathf.SmoothStep(0f, 1f, motion.PhonePose) * Mathf.SmoothStep(0f, 1f, shoulderView);
+            float elevation = Mathf.Lerp(pitch, 17f + .72f*(pitch-9f), read);
+            var rot=Quaternion.Euler(elevation,yaw,0);
             Vector3 pivot=transform.position+Vector3.up*1.48f;
-            Vector3 ray=rot*new Vector3(.38f,0,-distance);
+            Vector3 ray=rot*new Vector3(.38f + .25f*read,0,-distance*(1f-.49f*read));
+            rot=Quaternion.Euler(elevation,yaw-16f*read,0);
             float reach=ray.magnitude;
             if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);

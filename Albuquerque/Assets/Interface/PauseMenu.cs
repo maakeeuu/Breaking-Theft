@@ -23,6 +23,7 @@ namespace ABQ
         Font script;
         Texture2D map, face;
         MenuAudio cues;
+        internal Handset Phone { get; private set; }
         float zoom=1;
         float span => Mathf.Min(1520,sw*.86f);
         float right => left+span;
@@ -73,6 +74,7 @@ namespace ABQ
             face=Resources.Load<Texture2D>("NM/Portrait");
             script=Resources.Load<Font>("NM/MarckScript");
             cues=new MenuAudio(gameObject);
+            Phone = new Handset(player.GetComponent<WalterMotion>(), cues);
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
             GraphicsLevel = Get("quality", 2, 0, 2);
@@ -83,7 +85,9 @@ namespace ABQ
             BuildModes();
             AudioListener.volume = volume * .01f;
             QualitySettings.vSyncCount = vsync ? 1 : 0;
-            if (PlayerPrefs.HasKey(Prefix + "x")) ApplyDisplay();
+            // Let explicit playtest dimensions win without touching the saved display mode.
+            bool testSize = Probe.Active && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screen-width") >= 0;
+            if (!testSize && PlayerPrefs.HasKey(Prefix + "x")) ApplyDisplay();
             SetPaused(false);
         }
 
@@ -166,6 +170,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Phone?.Dispose();
             cues?.Dispose(); Destroy(pointer);
             Destroy(shade);
         }
@@ -239,12 +244,14 @@ namespace ABQ
 
         void Update()
         {
+            if (!Paused) Phone.Advance(Time.deltaTime);
             // In a capture run the probe alone selects pages and advances the camera.
             if (Probe.Active)
             {
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
+            if (!Paused && Phone.HandleKeys()) return;
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 if (exitPrompt) {exitPrompt = false; cues.Back();}
@@ -355,12 +362,16 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
-            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible && !Phone.Visible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (Paused) DrawPause();
-            else DrawHud();
+            else
+            {
+                if (HudVisible) DrawHud();
+                if (Phone.Visible) Phone.Draw();
+            }
             GUI.color = saved;
         }
 
@@ -432,8 +443,8 @@ namespace ABQ
                 }
                 if(tab==2)
                 {
-                    string[] keys={"W A S D","Мышь","Колесо мыши","H","Esc","Q   /   E","Enter"};
-                    string[] actions={"Ходьба","Вращать камеру","Дистанция камеры","Скрыть или показать интерфейс","Пауза и возврат в игру","Сменить вкладку","Выбрать"};
+                    string[] keys={"W A S D","Мышь","Колесо мыши","H","Esc","Q   /   E","Enter","P   /   ↑","Enter   /   стрелки","Backspace"};
+                    string[] actions={"Ходьба","Вращать камеру","Дистанция камеры","Скрыть или показать интерфейс","Пауза и возврат в игру","Сменить вкладку","Выбрать","Достать телефон","Меню телефона и выбор значка","Назад в телефоне"};
                     for(int i=0;i<keys.Length;i++)
                     {
                         float py=y+i*Step;
@@ -446,10 +457,10 @@ namespace ABQ
                     foreach(Row row in new[]{Row.Play,Row.Quit})ActionButton(Slot(row),Labels[(int)row],focus==row);
                 float rx=x+W+16,rw=span-W-21;
                 Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
-                Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Камера":"Дом Уайтов",28,Ivory,true);
+                Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":"Дом Уайтов",28,Ivory,true);
                 string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта и подсказки в игре"};
-                Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"Обзор от третьего лица":"308 Negra Arroyo Lane",20,Muted);
-                Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":"Альбукерке",19,Gold);
+                Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
+                Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Приложения пока недоступны":"Альбукерке",19,Gold);
             }
             float by=top+918;
             string help=tab==0?"Колесо   Масштаб     Enter   Приблизить":tab==1?"W S   Выбор     A D   Изменить":tab==2?"Enter   В игру":"Enter   Выбрать";
@@ -560,7 +571,7 @@ namespace ABQ
             Box(mini.x+mini.width*.66f,mini.yMax+3,mini.width*.34f,3,Gold);
             float a=Mathf.Clamp01(1-timeInRoom/8)*3f;
             a=Mathf.Clamp01(a);
-            if(a<=0)return;
+            if(a<=0 || Phone.Visible)return;
             Rect place=new Rect(x-550,y-101,550,79);
             style.alignment=TextAnchor.MiddleRight;style.font=script;
             style.fontSize=Mathf.RoundToInt(63*scale);GUI.color=Color.white;
@@ -574,7 +585,7 @@ namespace ABQ
             Box(64,57,466,88,Opacity(Color.black,.72f*a));
             Box(64,57,4,88,Opacity(Lime,a));
             Text(84,62,426,35,"WASD   Ходьба      Мышь   Обзор",22,Opacity(Ivory,a));
-            Text(84,100,431,35,"Колесо   Дистанция      Esc   Пауза",22,Opacity(Ivory,a));
+            Text(84,100,431,35,"P   Телефон          Esc   Пауза",22,Opacity(Ivory,a));
         }
 
         static Texture2D MakePointer()

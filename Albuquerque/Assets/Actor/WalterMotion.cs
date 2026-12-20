@@ -148,9 +148,9 @@ namespace ABQ
                     // shoulder still carries the breath and footfall motion.
                     var sway = Quaternion.Euler(.8f * breath + wave * weight, .36f * yaw, 0f);
                     shoulder = Quaternion.Slerp(shoulder, sway * Quaternion.FromToRotation(
-                        elbow.Rest - arm.Rest, new Vector3(.115f, -.226f, .074f)), Ease((pose - .14f) / .86f));
+                        elbow.Rest - arm.Rest, new Vector3(.115f, -.212f, .114f)), Ease((pose - .14f) / .86f));
                     forearm = Quaternion.Slerp(forearm, sway * Quaternion.FromToRotation(
-                        hand.Rest - elbow.Rest, new Vector3(-.112f, .102f, .244f)), Ease(pose / .95f));
+                        hand.Rest - elbow.Rest, new Vector3(-.112f, .085f, .255f)), Ease(pose / .95f));
                     wrist = Quaternion.Slerp(wrist, sway * Quaternion.Euler(34f, 18f, -1f) * Grip,
                         Ease(pose / .95f));
                 }
@@ -267,7 +267,7 @@ namespace ABQ
                     handMesh.SetBlendShapeWeight(gripIndex, grip);
             }
             glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
-            neck.Rotate(Quaternion.Euler(walk * 1.5f + 12f * look, glance * .52f, .5f * lean + lateral * .73f));
+            neck.Rotate(Quaternion.Euler(walk * 1.5f + 6f * look, glance * .52f, .5f * lean + lateral * .73f));
             head.Rotate(Quaternion.Euler(.71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look,
                 glance + .45f * hipYaw, .71f * lean + lateral * .6f + turn * 2f));
             first.SwingArm(wave, balance, walk, breath, shoulderYaw, Handset, pose);

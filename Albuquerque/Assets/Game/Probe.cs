@@ -64,7 +64,53 @@ namespace ABQ
             walker.menu.Page(3);
             yield return Snap("Game");
             walker.menu.SetPaused(false);
+            var phone = walker.menu.Phone;
+            phone.Toggle();
+            yield return new WaitForSeconds(.69f);
+            if (!phone.Raised || phone.Page != 0) Debug.LogError("ABQ TEST missed phone standby");
+            yield return Snap("Phone");
+            phone.Navigate(0,0);
+            for (int i = 1; i <= 9; i++)
+            {
+                phone.Navigate(0,0);
+                if (phone.Page != i) Debug.LogError($"ABQ TEST invalid app tile {i}");
+                phone.Navigate(1,0);
+                if (i % 3 == 0) phone.Navigate(0,1);
+            }
+            phone.Navigate(-1,0);
+            phone.Navigate(0,-1);
+            if (phone.Page != 9) Debug.LogError("ABQ TEST missed phone settings");
             walker.SetOrbit(145,3,1.35f);
+            yield return Snap("PhoneMenu");
+            walker.menu.SetPaused(true);
+            yield return null;
+            if (!phone.Raised || phone.Page != 9) Debug.LogError("ABQ TEST phone lost on pause");
+            walker.menu.SetPaused(false);
+            walker.enabled = false;
+            CapturingHead = true;
+            float phoneFov = walker.view.fieldOfView;
+            try
+            {
+                walker.view.fieldOfView = 31f;
+                Vector3 centre = GetComponent<WalterMotion>().Handset.localPosition;
+                FrameDetail(centre, 135f, 27f, .52f);
+                yield return Snap("PhoneGrip");
+                FrameDetail(centre, 28f, 2f, .58f);
+                yield return Snap("PhoneBack");
+                FrameDetail(new Vector3(.05f,1.395f,.13f), 68f, 6f, 1.38f);
+                yield return Snap("PhonePose");
+            }
+            finally
+            {
+                CapturingHead = false;
+                walker.view.fieldOfView = phoneFov;
+                walker.enabled = true;
+            }
+            phone.Back();
+            if (phone.Page != 0 || !phone.Open) Debug.LogError("ABQ TEST phone back");
+            phone.Back();
+            yield return new WaitForSeconds(.52f);
+            if (phone.Visible || phone.Open) Debug.LogError("ABQ TEST phone remained visible");
             yield return Snap("Face");
             // The gameplay camera's shoulder offset would crop the close-ups.
             var camera = walker.view;
@@ -126,6 +172,17 @@ namespace ABQ
             walker.SetOrbit(91,11,2.21f);
             yield return Snap("Hutch");
             walker.SetOrbit(0,8,2.31f);
+            phone.Toggle();
+            yield return new WaitForSeconds(.65f);
+            phone.Navigate(0,0);
+            float beforeWalk = transform.position.z;
+            InputVector=Vector2.down;
+            yield return new WaitForSeconds(.45f);
+            yield return new WaitForEndOfFrame();
+            SaveFrame("PhoneWalk");
+            if (!phone.Raised || beforeWalk - transform.position.z < .25f)
+                Debug.LogError("ABQ TEST missed movement with phone");
+            phone.Toggle();
             InputVector=Vector2.up;
             for(float t=0;t<3.6f;t+=Mathf.Min(.05f,Time.deltaTime))yield return null;
             InputVector=Vector2.zero;
