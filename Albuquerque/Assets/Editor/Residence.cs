@@ -35,7 +35,7 @@ public static class Residence
             m.SetColor("_BaseColor",c);
             m.SetFloat("_Metallic",s.metallic);
             m.SetFloat("_Smoothness",s.smoothness);
-            m.SetFloat("_DoubleSidedEnable",s.flat||s.name is "Woven" or "Leaf" or "Tip"?1:0);
+            m.SetFloat("_DoubleSidedEnable",s.flat||s.name is "WW_Whisker" or "WW_Umber" or "WW_Ash" or "WW_Iris" or "WW_Pupil" or "Woven" or "Leaf" or "Tip"?1:0);
             Texture2D texture=null;
             if(!string.IsNullOrEmpty(s.texture))
             {
@@ -47,7 +47,7 @@ public static class Residence
                 if(normal)
                 {
                     m.SetTexture("_NormalMap",normal);
-                    m.SetFloat("_NormalScale",s.name.StartsWith("Brick")?.87f:.58f);
+                    m.SetFloat("_NormalScale",s.name=="WW_Complexion"?1.5f:s.name.StartsWith("Brick")?.87f:.58f);
                 }
             }
             if(s.glow>0)
@@ -55,7 +55,7 @@ public static class Residence
                 if(texture)m.SetTexture("_EmissiveColorMap",texture);
                 m.SetColor("_EmissiveColor",c.linear*s.glow);
                 m.SetFloat("_UseEmissiveIntensity",0);
-                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
             HDMaterial.ValidateMaterial(m);
             if(create)AssetDatabase.CreateAsset(m,file);
@@ -247,4 +247,5 @@ public static class Residence
     }
     public static void Ship(){Compose();Production.Build();}
 }
+
 
