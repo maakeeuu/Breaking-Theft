@@ -150,6 +150,7 @@ namespace ABQ
 
         void OnApplicationFocus(bool value)
         {
+            if (Probe.Active) return;
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
         }
@@ -238,6 +239,12 @@ namespace ABQ
 
         void Update()
         {
+            // In a capture run the probe alone selects pages and advances the camera.
+            if (Probe.Active)
+            {
+                if (!Paused) timeInRoom += Time.deltaTime;
+                return;
+            }
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 if (exitPrompt) {exitPrompt = false; cues.Back();}
