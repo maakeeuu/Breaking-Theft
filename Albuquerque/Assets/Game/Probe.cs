@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using System.Collections;
 using System.IO;
 using System;
@@ -10,6 +11,7 @@ namespace ABQ
     public sealed class Probe:MonoBehaviour
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
+        static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
         public static Vector2 InputVector;
         internal static bool CapturingHead { get; private set; }
         Walk walker;
@@ -108,6 +110,95 @@ namespace ABQ
             for(float t=0;t<seconds;t+=Step)yield return null;
         }
 
+        // Walk with the normal controller, braking just before each doorway.
+        // A stalled route must terminate even when the game clock is paused.
+        Vector2 Position => new Vector2(transform.position.x,transform.position.z);
+        bool blocked;
+        IEnumerator Visit(float x,float z,string shot=null,float yaw=0,float pitch=13)
+        {
+            if(blocked)yield break;
+            Vector2 goal=new Vector2(x,z);
+            float timeout=2+(goal-Position).magnitude;
+            while((goal-Position).sqrMagnitude>.13f*.13f && timeout>0)
+            {
+                InputVector=(goal-Position).normalized;
+                yield return null;
+                timeout-=Step;
+            }
+            yield return Hold(Vector2.zero,.21f);
+            blocked=(goal-Position).sqrMagnitude>.18f*.18f;
+            Check(!blocked,$"route {goal} {shot} reached={Position}");
+            if(blocked || shot==null)yield break;
+            float floor=shot=="Garage"?0:.13f;
+            Check(Mathf.Abs(transform.position.y-floor)<.055f,$"{shot} floor y={transform.position.y:F3}");
+            var cam=walker.view;
+            cam.transform.GetPositionAndRotation(out var pos,out var rot);
+            int mask=cam.cullingMask;
+            float fov=cam.fieldOfView;
+            walker.enabled=false;
+            try
+            {
+                CapturingHead=true;
+                cam.cullingMask=mask&~(1<<8);
+                cam.fieldOfView=71;
+                cam.transform.SetPositionAndRotation(transform.position+Vector3.up*1.54f,Quaternion.Euler(pitch,yaw,0));
+                yield return Snap(shot);
+            }
+            finally
+            {
+                cam.transform.SetPositionAndRotation(pos,rot);
+                cam.cullingMask=mask;
+                cam.fieldOfView=fov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+        }
+
+        IEnumerator HouseTour()
+        {
+            walker.SetOrbit(0,8,2.31f);
+            yield return Visit(1.81f,3.54f,"Dining",-58);
+            // Maximum boom at a steep angle must stay below the ceiling.
+            walker.SetOrbit(0,54,2.48f);
+            yield return new WaitForEndOfFrame();
+            Check(walker.view.transform.position.y<2.8f,"ceiling clearance");
+            walker.SetOrbit(0,8,2.31f);
+            yield return Visit(4.56f,3.68f,"Breakfast",23);
+            yield return Visit(4.56f,1.84f,"Hall",90,5);
+            yield return Visit(4.56f,-2.85f,"Garage",24,9);
+            yield return Visit(4.56f,1.84f);
+            yield return Visit(8.83f,1.84f,"Fridge",42,7);
+            yield return Visit(8.83f,3.39f,"Kitchen",15);
+            yield return Visit(8.83f,1.84f);
+            yield return Visit(11.985f,1.84f,"Gallery",-90,5);
+            yield return Visit(11.985f,.42f,"Nursery",180);
+            yield return Visit(11.985f,1.84f);
+            yield return Visit(12.475f,1.84f);
+            yield return Visit(12.475f,3.56f,"Bedroom",23);
+            yield return Visit(15.48f,3.61f);
+            // The wardrobe and the vanity project into the respective doorways.
+            yield return Visit(16.03f,3.51f);
+            yield return Visit(16.67f,3.68f,"Wardrobe",117,10);
+            yield return Visit(16.03f,3.51f);
+            yield return Visit(15.4f,3.53f);
+            yield return Visit(15.4f,5.18f);
+            yield return Visit(16.51f,5.18f,"Bathroom",47,14);
+            yield return Visit(16.51f,5.18f,"Vanity",128,12);
+            yield return Visit(15.4f,5.18f);
+            yield return Visit(15.4f,3.66f);
+            yield return Visit(12.475f,3.66f);
+            yield return Visit(12.475f,1.84f);
+            yield return Visit(16.34f,1.84f,"Utility",86,15);
+            yield return Visit(17.23f,1.84f);
+            yield return Visit(17.23f,-.18f,"Junior",-167,16);
+            if(blocked)yield break;
+            walker.SetOrbit(-161,11,1.75f);
+            yield return Snap("HouseHud");
+            walker.menu.SetPaused(true);
+            try { yield return Snap("HouseMap"); }
+            finally { walker.menu.SetPaused(false); }
+        }
+
         IEnumerator Reverse()
         {
             float start=transform.position.z;
@@ -161,11 +252,19 @@ namespace ABQ
             }
             walker=GetComponent<Walk>();
             var menu=walker.menu;
+            bool live=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqLiveShadows")>=0;
+            var lamps=FindObjectsByType<HDAdditionalLightData>();
+            if(live)
+                foreach(var lamp in lamps)
+                    if(lamp.name=="Reading lamp")lamp.SetShadowUpdateMode(ShadowUpdateMode.EveryFrame);
             Debug.Log($"ABQ TEST {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} "+
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
             yield return Snap("Start");
+            foreach(var lamp in lamps)
+                if(lamp.name=="Reading lamp")
+                    Debug.Log($"ABQ TEST lighting {lamp.shadowUpdateMode} inAtlas={HDCachedShadowManager.instance.LightHasBeenPlacedInAtlas(lamp)}");
             var spawn=transform.position;
             menu.SetPaused(true);
             yield return Snap("Menu");
@@ -285,16 +384,17 @@ namespace ABQ
             yield return Reverse();
             int firstFrame=Time.frameCount;
             double started=Time.realtimeSinceStartupAsDouble;
-            yield return Hold(Vector2.up,4.4f);
+            InputVector=Vector2.up;
+            for(float t=0;t<5.5f && transform.position.z<3.41f;t+=Step)yield return null;
+            yield return Hold(Vector2.zero,.21f);
             int count=Time.frameCount-firstFrame;
             double elapsed=Time.realtimeSinceStartupAsDouble-started;
             Debug.Log($"ABQ TEST walk quality={quality} n={count} mean={elapsed*1000/count:F2}ms");
-            float threshold=transform.position.z;
-            yield return Hold(Vector2.up,.5f);
-            Check(threshold>2.2f && threshold<2.4f && Mathf.Abs(transform.position.z-threshold)<.02f,
-                $"dining threshold z={threshold:F2}");
-            InputVector=Vector2.zero;
+            var step=transform.position;
+            Check(Mathf.Abs(step.x-1.8f)<.18f && step.z>3.1f && step.y>.10f,
+                $"dining step x={step.x:F2} z={step.z:F2} y={step.y:F3}");
             yield return Snap("Boundary");
+            if(Tour)yield return HouseTour();
             Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
             Application.Quit(failed?1:0);
         }

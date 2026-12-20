@@ -3,7 +3,7 @@ from math import sin,cos,pi,radians as rad
 from mathutils import Vector,Matrix,Euler
 from pathlib import Path
 import numpy as np
-root=Path(__file__).resolve().parents[1]
+root=Path(__file__).resolve().parents[2]
 art=root/'Albuquerque/Assets/Art'
 src=root/'SourceArt'
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -36,12 +36,14 @@ mat('Mortar','b89883',.91,0,'Stone',.8);mat('Slate','9e9390',.64,0,'Stone',1.35)
 mat('Cocoa','75594b',.75,0,'Carpet',1.35);mat('Sand','ffdfa9',.84,0,'Carpet',1)
 for i in range(3):mat('Print'+str(i),'fff9ed',.58,0,'Mesa'+str(i),-1)
 for i,col in enumerate(['dbb7a3','e6c6bd','bee0ea','aaaba8','d3af94','ac8e7c']):mat('Brick'+str(i),col,.79,0,'Brick',.75)
+zone="Lounge";shift=0
 def group(s,xyz=(0,0,0),a=0):
  global offset,angle,grp
  offset=Vector(xyz);angle=a;grp=s
 def obj(k,me,pos,rot=(0,0,0)):
  o=bpy.data.objects.new(grp+'_'+k,me);sc.collection.objects.link(o);o.data.materials.append(mats[k])
- o.matrix_world=Matrix.Translation(offset)@Matrix.Rotation(angle,4,'Z')@Matrix.Translation(Vector(pos))@Euler(rot).to_matrix().to_4x4()
+ o['zone']=grp if grp in ['Wardrobe','Ensuite','Heater'] else ('Junior' if grp.startswith('Junior') else zone)
+ o.matrix_world=Matrix.Translation(offset+Vector((0,shift,0)))@Matrix.Rotation(angle,4,'Z')@Matrix.Translation(Vector(pos))@Euler(rot).to_matrix().to_4x4()
  return o
 def geo(k,v,f,pos=(0,0,0),rot=(0,0,0),smooth=False):
  me=bpy.data.meshes.new(k);me.from_pydata(v,[],f);me.update()
@@ -103,8 +105,8 @@ for y in [-2.64,2.62,5.86]:
  box('Oak',0,y,2.796,6.0,.142,.222,.006);box('Oak',0,y,2.686,6,.162,.026,.005)
 for side in [-1,1]:
  box('Edging',2.93*side,.55,2.837,.08,11.1,.14,.006)
- box('Edging',2.936*side,-1.15,.058,.033,7.53,.114,.004)
- box('Edging',2.917*side,-1.15,.115,.033,7.53,.018,.005)
+ box('Edging',2.936*side,-1.15 if side<0 else -1.87,.058,.033,7.53 if side<0 else 6.06,.114,.004)
+ box('Edging',2.917*side,-1.15 if side<0 else -1.87,.115,.033,7.53 if side<0 else 6.06,.018,.005)
 def window(x,y,z,w,h,ang,plaid=True):
  group('Window',(x,y,z),ang)
  box('Day',-.2,0,0,.018,w+.33,h+.3)
@@ -114,6 +116,7 @@ def window(x,y,z,w,h,ang,plaid=True):
  box('Pecan',.016,0,0,.074,.047,h)
  box('Pecan',.016,0,.11,.057,w,.039)
  box('Edging',.048,0,-h/2,.244,w+.164,.042,.005)
+ if plaid is None:return
  if not plaid:
   for i in range(16):
    box('Cotton',.06,0,h*.5-.035-i*.046,.057,w-.05,.012,.003,rx=0,ry=-.5)
@@ -148,7 +151,7 @@ wall(-2.95,-3.73,2.35,0)
 wall(-2.95,-1.93,1.25,0,.765,1.53,1.68,False)
 wall(-2.95,1.94,1.28,0,.765,1.53,1.68,False)
 wall(-2.95,0,2.61,0)
-wall(2.95,.59,11.05,pi)
+
 # recessed panel entry doors, panelling and hallway arch
 def door(x,y,z):
  group('Door',(x,y,z),pi)
@@ -163,11 +166,11 @@ def door(x,y,z):
  for z in [.93,1.082]:
   rod('Brass',(.11,-.398,z),(.15,-.398,z),.04)
  ball('Brass',.184,-.398,.93,.037)
-door(2.95,-3.42,0);door(2.95,3.56,.13)
+door(2.95,-3.42,0)
 group('Paneling')
-for j in range(30):box(random.choice(['Mahogany','Cherry','Cherry']),2.934,-1.875+j*.13,1.3,.05,.128,2.6,.0015)
-box('Walnut',2.92,.01,2.596,.09,3.93,.064,.006)
-for y in [-1.97,1.97]:box('Edging',2.888,y,1.36,.138,.096,2.72,.005)
+for j in range(23):box(random.choice(['Mahogany','Cherry','Cherry']),2.934,-1.875+j*.13,1.3,.05,.128,2.6,.0015)
+box('Walnut',2.92,-.405,2.596,.09,3.09,.064,.006)
+for y in [-1.97,1.10]:box('Edging',2.888,y,1.36,.138,.096,2.72,.005)
 # The asymmetrical brick hearth
 group('Fireplace')
 box('Mortar',-2.807,0,.575,.276,2.82,1.05)
@@ -285,9 +288,10 @@ for j in range(3):
 for s in [-1,1]:box('Woven',.684*s,-.067,.687,.406,.202,.45,.096,s*.319,rx=.25,ry=.245*s)
 group('South')
 artprint(-2.898,2.791,1.624,.393,.481,2)
-group('Diner',(2.86,5.188,.13),pi)
-artprint(0,0,1.57,1.095,.862,1);box('Cherry',.289,0,.435,.514,1.35,.83,.021);box('Pecan',.282,0,.872,.563,1.44,.063,.017)
-vase('Jade',.273,.324,.906,1.28);plant(.274,-.237,.902,.831)
+# Keep one coordinate system for joinery, room batches and collision.
+for script in ('kitchen','master','kids','garage','wing'):
+ path=src/'Recipes'/(script+'.py')
+ exec(compile(path.read_text(encoding='utf-8-sig'),str(path),'exec'))
 # Bake planar UVs in local space, respecting grain direction
 for o in list(sc.objects):
  me=o.data;k=me.materials[0].name
@@ -305,7 +309,7 @@ for o in list(sc.objects):
 # Generate a readable scene for Blender as well as a compact Unity import
 for nm in ['Lounge','Rocker','Dining']:
  file=src/(nm+'.blend')
- if not file.exists():continue
+ if not file.exists():raise FileNotFoundError(file)
  with bpy.data.libraries.load(str(file),link=False) as (a,b):b.objects=a.objects
  for o in b.objects:
   if o and o.type in ['MESH','EMPTY','CURVE']:sc.collection.objects.link(o)
@@ -338,10 +342,11 @@ for ob in list(sc.objects):
  array=np.column_stack([V[I][:,[0,2,1]],N[:,[0,2,1]],U]).astype('<f4')
  for id in np.unique(M):
   k=me.materials[id].name
-  if k not in table:print('MISSING',k);continue
-  batches[k].append(array[F[M==id].ravel()])
+  if k not in table:raise KeyError(k)
+  room=ob.get('zone','Lounge')
+  batches[k if room=='Lounge' else room+'__'+k].append(array[F[M==id].ravel()])
  o.to_mesh_clear()
-with gzip.open(art/'WhiteHouse.abq','wb',compresslevel=5) as f:
+with gzip.GzipFile(art/'WhiteHouse.abq','wb',compresslevel=5,mtime=0) as f:
  def num(x):f.write(struct.pack('<i',x))
  num(len(batches))
  for k,arrays in batches.items():
@@ -349,7 +354,7 @@ with gzip.open(art/'WhiteHouse.abq','wb',compresslevel=5) as f:
   a=np.concatenate(arrays);q,indices=np.unique(a.round(5),axis=0,return_inverse=True)
   num(len(q));num(len(a));f.write(q.astype('<f4').tobytes());f.write(indices.astype('<i4').tobytes())
 print('EXPORT',len(sc.objects),len(batches),sum(len(a) for batch in batches.values() for a in batch)//3,flush=True)
-(art/'House.json').write_text(json.dumps({'materials':list(table.values())},indent=1))
+(art/'House.json').write_text(json.dumps({'materials':list(table.values()),'blocks':blocks},indent=1))
 sc.world=bpy.data.worlds.new("Sky");sc.world.color=(.35,.4,.52)
 for name,loc,power,col,kind in [('Porch',(0,-4.3,2.36),126,(1,.85,.66),'POINT'),('Window',(-2.16,1.65,2.12),121,(1,.81,.56),'POINT'),('Diner',(0,4.25,1.67),104,(1,.68,.38),'POINT'),('Bounce',(1.45,-1.85,2.47),63,(1,.851,.668),'POINT')]:
  l=bpy.data.lights.new(name,kind);l.energy=power;l.color=col;l.shadow_soft_size=.42;o=bpy.data.objects.new(name,l);sc.collection.objects.link(o);o.location=loc
@@ -360,6 +365,3 @@ bpy.context.preferences.filepaths.save_version=0
 for im in bpy.data.images:
  if im.filepath and not im.packed_file:im.filepath="//"+os.path.relpath(bpy.path.abspath(im.filepath),src).replace(chr(92),"/")
 bpy.ops.wm.save_as_mainfile(filepath=str(src/'WhiteResidence.blend'),compress=True,relative_remap=False)
-
-
-

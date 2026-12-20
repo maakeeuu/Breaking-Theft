@@ -6,10 +6,10 @@ using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[ScriptedImporter(1,"abq")]
+[ScriptedImporter(2,"abq")]
 public class HouseImporter:ScriptedImporter
 {
-    // Geometry is split by surface in Blender. Corner normals and UV seams stay intact.
+    // Geometry is split by room and surface in Blender. Corner normals and UV seams stay intact.
     public override void OnImportAsset(AssetImportContext ctx)
     {
         using var f=File.OpenRead(ctx.assetPath);
@@ -35,6 +35,8 @@ public class HouseImporter:ScriptedImporter
             var mesh=new Mesh{name=key,indexFormat=n>65534?IndexFormat.UInt32:IndexFormat.UInt16,
                 vertices=pos,normals=normals,uv=uv,triangles=indices};
             mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            // The archive sorts vertices by position. Restore locality for the GPU vertex cache.
+            mesh.Optimize();
             ctx.AddObjectToAsset("geo"+key,mesh);
             var child=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));
             child.transform.SetParent(root.transform,false);

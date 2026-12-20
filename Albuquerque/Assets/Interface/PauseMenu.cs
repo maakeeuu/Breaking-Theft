@@ -23,7 +23,9 @@ namespace ABQ
         int tab;
         readonly string[] pages={"КАРТА","НАСТРОЙКИ","УПРАВЛЕНИЕ","ИГРА"};
         Font script;
-        Texture2D map, face;
+        Texture2D map, wing, face;
+        string room;
+        float enteredAt;
         MenuAudio cues;
         float zoom=1;
         float span => Mathf.Min(1520,sw*.86f);
@@ -72,6 +74,7 @@ namespace ABQ
             shade.Apply(false, true);
             pointer = MakePointer();
             map=Resources.Load<Texture2D>("NM/Plan");
+            wing=HousePlan.Build();
             face=Resources.Load<Texture2D>("NM/Portrait");
             script=Resources.Load<Font>("NM/MarckScript");
             cues=new MenuAudio(gameObject);
@@ -174,6 +177,7 @@ namespace ABQ
         void OnDestroy()
         {
             cues?.Dispose(); Destroy(pointer);
+            Destroy(wing);
             Destroy(shade);
         }
 
@@ -263,6 +267,11 @@ namespace ABQ
 
         void Update()
         {
+            if(!Paused&&player)
+            {
+                string next=HousePlan.Room(player.position);
+                if(next!=room){enteredAt=timeInRoom;room=next;}
+            }
             if (Probe.Active)
             {
                 if (!Paused) timeInRoom += Time.deltaTime;
@@ -439,7 +448,7 @@ namespace ABQ
                 Box(x,y+651,span-5,66,Black);
                 Text(x+23,y+651,430,66,"ДОМ УАЙТОВ",31,Ivory,true);
                 Text(x+261,y+653,550,64,"308 Negra Arroyo Lane",23,Muted);
-                Text(right-410,y+652,377,64,"Гостиная",26,Lime,true,TextAnchor.MiddleRight);
+                Text(right-410,y+652,377,64,player?HousePlan.Room(player.position):"Дом Уайтов",26,Lime,true,TextAnchor.MiddleRight);
             }
             else
             {
@@ -538,22 +547,12 @@ namespace ABQ
         void DrawPlan(Rect r,bool large)
         {
             if(!map||!player)return;
-            var p=player.position;
-            float u=(p.z+5.3f)/11.8f,v=(p.x+3.4f)/6.8f;
-            float size=large?Mathf.Min(r.width/11.8f,r.height/6.8f)*zoom:r.height/6.8f;
-            float w=size*11.8f,h=size*6.8f;
-            float x=r.center.x-w*.5f,y=r.center.y-h*.5f;
-            if(large&&zoom>1)
-            {
-                x=w<=r.width?x:Mathf.Clamp(r.center.x-u*w,r.xMax-w,r.x);
-                y=Mathf.Clamp(r.center.y-v*h,r.yMax-h,r.y);
-            }
-            var clip=Rect.MinMaxRect(Mathf.Max(x,r.x),Mathf.Max(y,r.y),Mathf.Min(x+w,r.xMax),Mathf.Min(y+h,r.yMax));
+            float size=large?HousePlan.Fit(r)*zoom:r.height/6.8f;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
-            GUI.DrawTextureWithTexCoords(Pixels(clip),map,new Rect((clip.x-x)/w,1-(clip.yMax-y)/h,clip.width/w,clip.height/h));
-            float px=x+u*w,py=y+v*h,s=large?57:37;
+            Vector2 point=HousePlan.Draw(r,player.position,size,scale,map,wing);
+            float px=point.x,py=point.y,s=large?57:37;
             var old=GUI.matrix;
-            GUIUtility.RotateAroundPivot(90+player.eulerAngles.y,new Vector2(px*scale,py*scale));
+            GUIUtility.RotateAroundPivot(player.eulerAngles.y,point*scale);
             Box(new Rect(px-s/2,py-s/2,s,s),Color.white,pointer);
             GUI.matrix=old;
             if(large)
@@ -573,21 +572,27 @@ namespace ABQ
             Box(mini,new Color(.015f,.033f,.027f,.59f));
             DrawPlan(mini,false);
             Box(mini.x,mini.yMax+2,mini.width,5,Black);
-            Box(mini.x+1,mini.yMax+3,mini.width*.65f,3,Lime);
-            Box(mini.x+mini.width*.66f,mini.yMax+3,mini.width*.34f,3,Gold);
-            float a=Mathf.Clamp01(1-timeInRoom/8)*3f;
-            a=Mathf.Clamp01(a);
+            float marker=(mini.width-2)*(player?HousePlan.Across(player.position):.5f);
+            Box(mini.x+1,mini.yMax+3,marker,3,Lime);
+            Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
+            Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
+            bool arrival=enteredAt<=0;
+            float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
             if(a<=0)return;
-            Rect place=new Rect(x-550,y-101,550,79);
+            string title=arrival?"Дом Уайтов":room;
+            Rect place=new Rect(x-675,y-101,675,79);
             style.alignment=TextAnchor.MiddleRight;style.font=script;
             style.fontSize=Mathf.RoundToInt(63*scale);GUI.color=Color.white;
             style.normal.textColor=Opacity(Color.black,.92f*a);
             var shadeRect=place;shadeRect.position+=new Vector2(3,3);
-            GUI.Label(Pixels(shadeRect),"Дом Уайтов",style);
+            GUI.Label(Pixels(shadeRect),title,style);
             style.normal.textColor=Opacity(Ivory,a);
-            GUI.Label(Pixels(place),"Дом Уайтов",style);
-            Text(x-494,y-23,497,38,"АЛЬБУКЕРКЕ",24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
-            Text(x-496,y-26,496,38,"АЛЬБУКЕРКЕ",24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
+            GUI.Label(Pixels(place),title,style);
+            string subtitle=arrival?"АЛЬБУКЕРКЕ":"ДОМ УАЙТОВ";
+            Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
+            Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
+            a=Mathf.Clamp01((1-timeInRoom/8)*3);
+            if(a<=0)return;
             Box(64,57,466,88,Opacity(Color.black,.72f*a));
             Box(64,57,4,88,Opacity(Lime,a));
             Text(84,62,426,35,"WASD   Ходьба      Мышь   Обзор",22,Opacity(Ivory,a));

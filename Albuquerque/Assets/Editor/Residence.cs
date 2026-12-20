@@ -12,7 +12,12 @@ using Object=UnityEngine.Object;
 
 public static class Residence
 {
-    [Serializable] class Data { public Surface[] materials; }
+    [Serializable] class Data { public Surface[] materials; public Block[] blocks; }
+    [Serializable] class Block
+    {
+        public string name;
+        public float x,z,w,d,h,baseY;
+    }
     [Serializable] class Surface
     {
         public string name,color,texture;
@@ -20,7 +25,7 @@ public static class Residence
         public bool flat;
     }
     const string Generated="Assets/Materials/";
-    static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow"};
+    static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow","HallLight"};
     static T Asset<T>(string path) where T:Object => AssetDatabase.LoadAssetAtPath<T>(path);
     static Dictionary<string,Material> Load(string folder,string data)
     {
@@ -79,13 +84,16 @@ public static class Residence
         var room=Spawn("Assets/Art/WhiteHouse.abq");
         foreach(var mr in room.GetComponentsInChildren<MeshRenderer>())
         {
-            mr.sharedMaterial=surfaces[mr.name];
-            if(NoShade.Contains(mr.name))
+            int suffix=mr.name.IndexOf("__",StringComparison.Ordinal);
+            var surface=suffix<0?mr.name:mr.name.Substring(suffix+2);
+            mr.sharedMaterial=surfaces[surface];
+            if(NoShade.Contains(surface))
             {
                 mr.shadowCastingMode=ShadowCastingMode.Off;
                 mr.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
             }
             mr.gameObject.isStatic=true;
+            mr.staticShadowCaster=true;
         }
         var barriers=new GameObject("Collision");
         void Box(string name,float x,float z,float w,float d,float h=3,float y=0,float angle=0)
@@ -96,10 +104,10 @@ public static class Residence
             obj.transform.rotation=Quaternion.Euler(0,angle,0);
             obj.GetComponent<BoxCollider>().size=new Vector3(w,h,d);
         }
-        Box("Carpet",0,-1.15f,6.6f,8.35f,.2f,-.2f);
-        Box("Dining threshold",0,2.7f,6.2f,.21f);
+        Box("Carpet",0,-1.155f,6.02f,7.49f,.2f,-.2f);
+        foreach(var b in JsonUtility.FromJson<Data>(File.ReadAllText("Assets/Art/House.json")).blocks)
+            Box(b.name,b.x,b.z,b.w,b.d,b.h,b.baseY);
         Box("South window",0,-5,6.2f,.23f);
-        Box("East",3,-1.15f,.23f,7.99f);
         Box("West",-3,-1.15f,.24f,7.99f);
         Box("Hearth",-2.58f,0,.79f,3.04f,1.19f);
         Box("Chimney",-2.77f,.635f,.46f,1.66f);
@@ -138,7 +146,7 @@ public static class Residence
         root.transform.SetPositionAndRotation(new Vector3(1.09f,.016f,-2.36f),Quaternion.Euler(0,-29,0));
         var cc=root.AddComponent<CharacterController>();
         cc.radius=.241f;cc.height=1.79f;cc.center=Vector3.up*.90f;
-        cc.stepOffset=.076f;cc.skinWidth=.019f;cc.minMoveDistance=0;
+        cc.stepOffset=.18f;cc.skinWidth=.019f;cc.minMoveDistance=0;
         root.AddComponent<WalterMotion>();
         return root;
     }
@@ -161,6 +169,11 @@ public static class Residence
         {
             hd.SetShadowResolutionOverride(true);
             hd.SetShadowResolution(type==LightType.Directional?4096:1024);
+            if(type==LightType.Point && name=="Reading lamp")
+            {
+                hd.alwaysDrawDynamicShadows=true;
+                hd.SetShadowUpdateMode(ShadowUpdateMode.OnEnable);
+            }
             hd.useContactShadow.useOverride=true;hd.useContactShadow.@override=true;
         }
         return l;
@@ -181,7 +194,45 @@ public static class Residence
         // Diffuse daylight from the dining area stays visible when the windows leave the frame.
         Lamp("Dining room bounce", LightType.Rectangle, new Vector3(.25f, 2.19f, .97f),
             new Vector3(.16f, -.34f, -1), new Color(1f, .947f, .874f), 43f, 6f, false, 0, 3.25f, 1.68f);
+        WingLights();
         return sun;
+    }
+
+    static void WingLights()
+    {
+        var daylight=new Color(1,.933f,.814f);
+        var warm=new Color(1,.79f,.563f);
+        void Window(string name,float x,float y,float z,float w,float h,float nits)
+        {
+            Lamp(name,LightType.Rectangle,new Vector3(x,y,z),new Vector3(.06f,-.24f,z>0?-1:1),
+                daylight,nits,5.6f,false,0,w,h);
+        }
+        void Bulb(string name,float x,float y,float z,float cd,float range)
+        {
+            Lamp(name,LightType.Point,new Vector3(x,y,z),Vector3.forward,warm,cd,range,false,.16f);
+        }
+        Window("Breakfast",5,1.58f,6.68f,2.37f,1.51f,106);
+        Window("Sink",8.72f,1.83f,6.68f,1.48f,1.16f,136);
+        Window("Holly",12.37f,1.91f,-2.81f,1.18f,1.12f,144);
+        Window("Junior",16.32f,1.91f,-2.81f,1.22f,1.12f,138);
+        foreach(float x in new[]{11.99f,15.31f})Window("Bedroom",x,1.54f,6.71f,.58f,1.9f,114);
+        foreach(float x in new[]{12.367f,14.933f})Bulb("Bedside",x,1.28f,6.547f,7.6f,2.42f);
+        // Broad indirect light from the walls opposite the windows.
+        void Bounce(string name,float x,float z,float nits) =>
+            Lamp(name,LightType.Rectangle,new Vector3(x,2.52f,z),new Vector3(0,-1,-.28f),
+                daylight,nits,3.8f,false,0,2.44f,1.66f);
+        Bounce("Nursery bounce",11.92f,-.79f,20);
+        Bounce("Junior bounce",16.4f,-.56f,29);
+        Bounce("Bedroom bounce",13.47f,4.43f,13);
+        Bounce("Garage bounce",6.4f,-2.61f,19);
+        Bulb("Den",3.616f,1.27f,6.244f,7.9f,2.55f);
+        Bulb("Kitchen",9.15f,2.48f,4.52f,46,3.98f);
+        foreach(float x in new[]{5.36f,9.84f,14.32f})Bulb("Hall",x,2.61f,1.84f,28,3.78f);
+        Bulb("Vanity",17.43f,2.17f,5.24f,44,3.4f);
+        Bulb("Bath transom",17.8f,2.38f,6.55f,22,2.75f);
+        Bulb("Closet",17.23f,2.41f,3.68f,21,2.49f);
+        Bulb("Utility",17.04f,2.42f,1.84f,27,2.72f);
+        foreach(float x in new[]{4.56f,5.91f,7.12f})Bulb("Laundry",x,2.56f,.26f,36,5.15f);
     }
 
     static Volume Grade()

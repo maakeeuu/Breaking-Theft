@@ -33,6 +33,8 @@ public static class Production
         s.supportDistortion=false;
         s.supportShadowMask=false;
         s.lightProbeSystem=RenderPipelineSettings.LightProbeSystem.LegacyLightProbes;
+        // Twelve 1024 px faces from two stationary point lights.
+        s.hdShadowInitParams.cachedPunctualLightShadowAtlas=4096;
         hd.currentPlatformRenderPipelineSettings=s;
         GraphicsSettings.defaultRenderPipeline=hd;
         QualitySettings.renderPipeline=hd;
