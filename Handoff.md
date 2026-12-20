@@ -38,8 +38,7 @@ git status --short --branch
 | [Production.cs](Albuquerque/Assets/Editor/Production.cs) | Настройка HDRP и сборка Windows. Для сохранённой сцены используйте Production.Build. |
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
 | [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Навигация, стартовое качество, настройки экрана и PlayerPrefs. |
-| [PauseView.cs](Albuquerque/Assets/Interface/PauseView.cs) | Отрисовка HUD, трёх вкладок паузы и подтверждения выхода. |
-| [ResidenceMap.cs](Albuquerque/Assets/Interface/ResidenceMap.cs) | Общий план для паузы и мини-карты. При изменениях группы Collision сверьте имена коллайдеров и положение мебели. |
+| [MenuAudio.cs](Albuquerque/Assets/Interface/MenuAudio.cs) | Звуки меню паузы. План, вкладки, HUD и ввод находятся в PauseMenu.cs. |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
 

@@ -35,7 +35,7 @@ public static class Residence
             m.SetColor("_BaseColor",c);
             m.SetFloat("_Metallic",s.metallic);
             m.SetFloat("_Smoothness",s.smoothness);
-            m.SetFloat("_DoubleSidedEnable",s.flat||s.name is "Woven" or "Leaf" or "Tip"?1:0);
+            m.SetFloat("_DoubleSidedEnable",s.flat||s.name is "WW_Whisker" or "WW_Umber" or "WW_Ash" or "WW_Iris" or "WW_Pupil" or "Woven" or "Leaf" or "Tip"?1:0);
             Texture2D texture=null;
             if(!string.IsNullOrEmpty(s.texture))
             {
@@ -47,7 +47,7 @@ public static class Residence
                 if(normal)
                 {
                     m.SetTexture("_NormalMap",normal);
-                    m.SetFloat("_NormalScale",s.name.StartsWith("Brick")?.87f:.58f);
+                    m.SetFloat("_NormalScale",s.name=="WW_Complexion"?1.5f:s.name.StartsWith("Brick")?.87f:.58f);
                 }
             }
             if(s.glow>0)
@@ -55,7 +55,7 @@ public static class Residence
                 if(texture)m.SetTexture("_EmissiveColorMap",texture);
                 m.SetColor("_EmissiveColor",c.linear*s.glow);
                 m.SetFloat("_UseEmissiveIntensity",0);
-                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
             HDMaterial.ValidateMaterial(m);
             if(create)AssetDatabase.CreateAsset(m,file);
@@ -178,6 +178,9 @@ public static class Residence
         Lamp("Amber glass",LightType.Point,new Vector3(0,1.607f,4.25f),Vector3.forward,new Color(1,.687f,.39f),19,3.98f,true);
         foreach(float z in new[]{1.894f,-3.92f})Lamp("Reading lamp",LightType.Point,new Vector3(-1.945f,1.223f,z),Vector3.right,new Color(1,.743f,.453f),10.4f,3.15f,true,.11f);
         Lamp("Oak bounce",LightType.Rectangle,new Vector3(2.22f,1.98f,-.876f),new Vector3(-1,-.38f,0),honey,8.7f,5,false,0,3.65f,1.8f);
+        // Diffuse daylight from the dining area stays visible when the windows leave the frame.
+        Lamp("Dining room bounce", LightType.Rectangle, new Vector3(.25f, 2.19f, .97f),
+            new Vector3(.16f, -.34f, -1), new Color(1f, .947f, .874f), 43f, 6f, false, 0, 3.25f, 1.68f);
         return sun;
     }
 
@@ -247,4 +250,5 @@ public static class Residence
     }
     public static void Ship(){Compose();Production.Build();}
 }
+
 

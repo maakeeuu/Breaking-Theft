@@ -10,6 +10,7 @@ namespace ABQ
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
         public static Vector2 InputVector;
+        internal static bool CapturingHead { get; private set; }
         Walk walker;
         bool failed;
         string folder;
@@ -140,7 +141,7 @@ namespace ABQ
             var spawn=transform.position;
             menu.SetPaused(true);
             yield return Snap("Menu");
-            menu.SelectPage(PauseMenu.Page.Settings);
+            menu.Page(1);
             yield return Snap("Settings");
             menu.Navigate(0,1);
             float sensitivity=menu.Sensitivity;
@@ -152,15 +153,17 @@ namespace ABQ
             menu.Navigate(1,0);
             Check(menu.GraphicsLevel==(before+1)%3,"change quality");
             menu.Navigate(-1,0);
-            // Cycle back through the footer to the last setting, with or without DXR.
-            for(int i=0;i<5;i++) menu.Navigate(0,-1);
+            // Cycle back to the last setting, with or without DXR.
+            for(int i=0;i<3;i++) menu.Navigate(0,-1);
             bool hud=menu.HudVisible;
             menu.Submit();
             Check(menu.HudVisible!=hud,"map toggle");
             menu.Submit();
-            menu.SelectPage(PauseMenu.Page.Controls);
+            menu.Page(2);
             yield return Snap("Controls");
-            menu.Navigate(0,-1);
+            menu.Page(3);
+            yield return Snap("Game");
+            menu.Navigate(0,1);
             menu.Submit();
             yield return Snap("Confirm");
             Check(menu.ConfirmingExit,"exit prompt");
@@ -187,6 +190,28 @@ namespace ABQ
 
             walker.SetOrbit(145,3,1.35f);
             yield return Snap("Face");
+            // The gameplay camera's shoulder offset would crop the head at this distance.
+            var camera = walker.view;
+            float previousFov = camera.fieldOfView;
+            walker.enabled = false;
+            try
+            {
+                CapturingHead = true;
+                camera.fieldOfView = 31f;
+                var target = transform.TransformPoint(new Vector3(0, 1.665f, .034f));
+                foreach (var shot in new[] { ("Portrait", -28f), ("LeftProfile", -90f), ("RightProfile", 90f) })
+                {
+                    var direction = transform.rotation * Quaternion.Euler(0, shot.Item2, 0) * Vector3.forward;
+                    camera.transform.SetPositionAndRotation(target + .66f * direction, Quaternion.LookRotation(-direction));
+                    yield return Snap(shot.Item1);
+                }
+            }
+            finally
+            {
+                CapturingHead = false;
+                camera.fieldOfView = previousFov;
+                walker.enabled = true;
+            }
             walker.SetOrbit(0,12,2.34f);
             yield return Hold(Vector2.up,1.6f);
             float sofa=transform.position.z;

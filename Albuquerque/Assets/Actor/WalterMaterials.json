@@ -1,15 +1,15 @@
 {
   "materials": [
     {
-      "name": "WW_Eyes",
-      "color": "#FFFFFF",
-      "texture": "Iris.png",
-      "smoothness": 0.815,
+      "name": "WW_Ear",
+      "color": "#a46650",
+      "texture": "",
+      "smoothness": 0.3,
       "metallic": 0
     },
     {
       "name": "WW_Skin",
-      "color": "#FFFFFF",
+      "color": "#fffbfa",
       "texture": "Dermis.png",
       "smoothness": 0.39,
       "metallic": 0
@@ -88,7 +88,7 @@
       "name": "WW_Complexion",
       "color": "#FFFFFF",
       "texture": "Complexion.png",
-      "smoothness": 0.4,
+      "smoothness": 0.45,
       "metallic": 0
     },
     {
@@ -96,6 +96,55 @@
       "color": "#FFFFFF",
       "texture": "Broadcloth.png",
       "smoothness": 0.27,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Pinna",
+      "color": "#FFFFFF",
+      "texture": "Auricle.png",
+      "smoothness": 0.41,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Umber",
+      "color": "#493126",
+      "texture": "",
+      "smoothness": 0.06,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Ash",
+      "color": "#816755",
+      "texture": "",
+      "smoothness": 0.12,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Whisker",
+      "color": "#2f211b",
+      "texture": "",
+      "smoothness": 0.06,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Iris",
+      "color": "#4a3931",
+      "texture": "",
+      "smoothness": 0.72,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Pupil",
+      "color": "#191816",
+      "texture": "",
+      "smoothness": 0.84,
+      "metallic": 0
+    },
+    {
+      "name": "WW_Glint",
+      "color": "#e2e8de",
+      "texture": "",
+      "smoothness": 0.79,
       "metallic": 0
     }
   ]
