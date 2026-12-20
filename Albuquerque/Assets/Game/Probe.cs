@@ -10,6 +10,7 @@ namespace ABQ
     {
         public static bool Active => Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
         public static Vector2 InputVector;
+        internal static bool CapturingHead { get; private set; }
         Walk walker;
         static readonly string Folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
         IEnumerator Snap(string name)
@@ -28,9 +29,37 @@ namespace ABQ
             yield return Snap("Start");
             walker.menu.SetPaused(true);
             yield return Snap("Menu");
+            walker.menu.Page(1);
+            yield return Snap("Settings");
+            walker.menu.Page(2);
+            yield return Snap("Controls");
+            walker.menu.Page(3);
+            yield return Snap("Game");
             walker.menu.SetPaused(false);
             walker.SetOrbit(145,3,1.35f);
             yield return Snap("Face");
+            // The gameplay camera's shoulder offset would crop the head at this distance.
+            var camera = walker.view;
+            float previousFov = camera.fieldOfView;
+            walker.enabled = false;
+            try
+            {
+                CapturingHead = true;
+                camera.fieldOfView = 31f;
+                var target = transform.TransformPoint(new Vector3(0, 1.665f, .034f));
+                foreach (var shot in new[] { ("Portrait", -28f), ("LeftProfile", -90f), ("RightProfile", 90f) })
+                {
+                    var direction = transform.rotation * Quaternion.Euler(0, shot.Item2, 0) * Vector3.forward;
+                    camera.transform.SetPositionAndRotation(target + .66f * direction, Quaternion.LookRotation(-direction));
+                    yield return Snap(shot.Item1);
+                }
+            }
+            finally
+            {
+                CapturingHead = false;
+                camera.fieldOfView = previousFov;
+                walker.enabled = true;
+            }
             walker.SetOrbit(0,12,2.34f);
             InputVector=Vector2.up;
             for(float t=0;t<1.6f;t+=Mathf.Min(.05f,Time.deltaTime))yield return null;

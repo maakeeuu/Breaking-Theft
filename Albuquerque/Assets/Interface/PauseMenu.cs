@@ -16,12 +16,32 @@ namespace ABQ
         public bool HudVisible { get; private set; }
 
         const string Prefix = "ABQ.Menu.";
-        const float W = 812f, Step = 65f;
+        float W;
+        const float Step=61;
+        int tab;
+        readonly string[] pages={"КАРТА","НАСТРОЙКИ","УПРАВЛЕНИЕ","ИГРА"};
+        Font script;
+        Texture2D map, face;
+        MenuAudio cues;
+        float zoom=1;
+        float span => Mathf.Min(1520,sw*.86f);
+        float right => left+span;
+        Rect TabRect(int i)=>new Rect(left+span*i/4,top+106,span/4-5,58);
+        internal void Page(int i)
+        {
+            tab=(i+4)%4;
+            focus=tab==1?Row.Sound:Row.Play;
+            drag=-1;
+            zoom=1;
+            cues.Tick();
+        }
+        bool Here(Row item)=>tab==1?(int)item<8:tab==3&&(int)item>=8;
+
         static readonly string[] Quality = { "Среднее", "Высокое", "Ультра" };
-        static readonly Color Ink = new Color32(14, 29, 26, 255);
+        static readonly Color Ink = new Color32(11, 17, 16, 255);
         static readonly Color Ivory = new Color32(249, 246, 228, 255);
         static readonly Color Muted = new Color32(189, 202, 189, 255);
-        static readonly Color Lime = new Color32(208, 231, 141, 255);
+        static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
         enum Row { Sound, Look, Quality, Trace, VSync, Resolution, Full, Hud, Play, Quit }
         static readonly string[] Labels = {
@@ -49,6 +69,10 @@ namespace ABQ
                 shade.SetPixel(x, 0, new Color(1, 1, 1, Mathf.SmoothStep(1f, 0f, x / 127f)));
             shade.Apply(false, true);
             pointer = MakePointer();
+            map=Resources.Load<Texture2D>("NM/Plan");
+            face=Resources.Load<Texture2D>("NM/Portrait");
+            script=Resources.Load<Font>("NM/MarckScript");
+            cues=new MenuAudio(gameObject);
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
             GraphicsLevel = Get("quality", 2, 0, 2);
@@ -110,6 +134,8 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
+            if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
+            if(value&&!Paused){ tab=0;zoom=1; }
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;
@@ -139,39 +165,39 @@ namespace ABQ
 
         void OnDestroy()
         {
-            Destroy(pointer);
+            cues?.Dispose(); Destroy(pointer);
             Destroy(shade);
         }
 
         void Measure()
         {
-            scale = Mathf.Max(.1f, Mathf.Min(Screen.width / 1050f, Screen.height / 1080f));
-            sw = Screen.width / scale;
-            sh = Screen.height / scale;
-            left = Mathf.Min(158f, sw * .065f);
-            top = (sh - 1080f) * .5f + 76f;
+            scale=Mathf.Max(.1f,Mathf.Min(Screen.width/1420f,Screen.height/1080f));
+            sw=Screen.width/scale;sh=Screen.height/scale;
+            left=(sw-span)*.5f;
+            top=(sh-1080)*.5f+74;
+            W=span*.66f;
         }
 
         bool Visible(Row row) => row != Row.Trace || rayTracingAvailable;
         bool Disabled(Row row) => Application.isEditor && (row == Row.Full || row == Row.Resolution);
         Rect Slot(Row row)
         {
-            if (row == Row.Play || row == Row.Quit)
-                return new Rect(left + (row == Row.Play ? 0 : W / 2 + 8), top + 759f, W / 2 - 8, 76f);
-            int position = (int)row - (!rayTracingAvailable && (int)row > (int)Row.Trace ? 1 : 0);
-            float pitch = rayTracingAvailable ? Step : Step + 9f;
-            return new Rect(left, top + 191f + position * pitch, W, pitch - 1f);
+            int index=(int)row;
+            if(index>=8)return new Rect(left,top+182+(index-8)*80,W,75);
+            if(!rayTracingAvailable&&index>3)index--;
+            return new Rect(left,top+182+index*Step,W,Step-2);
         }
 
         void MoveFocus(int by)
         {
             do focus = (Row)(((int)focus + by + Labels.Length) % Labels.Length);
-            while (!Visible(focus) || Disabled(focus));
+            while (!Here(focus)|| !Visible(focus) || Disabled(focus)); cues.Tick();
         }
 
         void Adjust(Row row, int dir)
         {
             if (!Visible(row) || Disabled(row)) return;
+            if(Paused)cues.Accept();
             switch (row)
             {
                 case Row.Play: SetPaused(false); return;
@@ -214,13 +240,14 @@ namespace ABQ
         {
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
-                if (exitPrompt) exitPrompt = false;
+                if (exitPrompt) {exitPrompt = false; cues.Back();}
                 else SetPaused(!Paused);
                 return;
             }
             if (!Paused)
             {
                 timeInRoom += Time.deltaTime;
+                if(Hit(KeyCode.M)){ SetPaused(true);return; }
                 if (Hit(KeyCode.H)) { Adjust(Row.Hud, 1); Save(); }
                 return;
             }
@@ -260,6 +287,22 @@ namespace ABQ
                 if (submit || click && (cancelHit || quitHit)) ConfirmExit();
                 return;
             }
+            int change=Hit(KeyCode.Q)||Hit(KeyCode.JoystickButton4)?-1:Hit(KeyCode.E)||Hit(KeyCode.JoystickButton5)?1:0;
+            if(Hit(KeyCode.Tab))change=v;
+            if(change!=0){Page(tab+change);return;}
+            if(click)for(int i=0;i<4;i++)if(TabRect(i).Contains(mouse)){Page(i);return;}
+            if(tab==0||tab==2)
+            {
+                if(h!=0){Page(tab+h);return;}
+                if(tab==0)
+                {
+                    float changeZoom=Input.mouseScrollDelta.y-v;
+                    if(changeZoom!=0)zoom=Mathf.Clamp(zoom+changeZoom*.22f,1,2.4f);
+                    if(submit||click&&new Rect(left,top+180,span,668).Contains(mouse))zoom=zoom>1?1:1.75f;
+                }
+                else if(submit)SetPaused(false);
+                return;
+            }
             if (v != 0) MoveFocus(v);
             if (h != 0)
             {
@@ -272,10 +315,10 @@ namespace ABQ
             for (int i = 0; i < Labels.Length; ++i)
             {
                 Row item = (Row)i;
-                if (!Visible(item) || Disabled(item)) continue;
+                if (!Here(item) || !Visible(item) || Disabled(item)) continue;
                 Rect r = Slot(item);
                 if (!r.Contains(mouse)) continue;
-                focus = item;
+                if(focus!=item)cues.Tick();focus = item;
                 if (click)
                 {
                     if ((item == Row.Sound || item == Row.Look) && mouse.x >= r.xMax - 335 && mouse.x < r.xMax - 107)
@@ -304,6 +347,7 @@ namespace ABQ
 
         void OnGUI()
         {
+            if (Probe.CapturingHead) return;
             if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
@@ -333,35 +377,79 @@ namespace ABQ
             GUI.Label(Pixels(rect), text, style);
         }
 
+        void Text(float x,float y,float w,float h,string s,int size,Color c,bool bold=false,TextAnchor align=TextAnchor.MiddleLeft)
+            =>Label(new Rect(x,y,w,h),s,size,c,align,bold);
+        static Color Gold => new Color32(246,199,99,255);
+        static Color Black => new Color(0,0,0,.81f);
         void DrawPause()
         {
-            Box(0, 0, sw, sh, Opacity(Ink, .30f));
-            float edge = left + W + 22;
-            var tint = Opacity(Ink, .89f);
-            Box(0, 0, edge, sh, tint);
-            Box(new Rect(edge, 0, Mathf.Max(400, sw * .35f), sh), tint, shade);
-            if (exitPrompt) { DrawConfirm(); return; }
-
-            Box(left, top, 102, 102, Lime);
-            Label(new Rect(left + 8, top + 1, 44, 26), "74", 17, Ink);
-            Label(new Rect(left, top + 5, 102, 76), "W", 54, Ink, TextAnchor.MiddleCenter);
-            Label(new Rect(left, top + 75, 102, 22), "183.84", 15, Ink, TextAnchor.MiddleCenter);
-            Label(new Rect(left + 126, top - 19, W - 132, 98), "АЛЬБУКЕРКЕ", 67, Ivory, TextAnchor.MiddleLeft, true);
-            Label(new Rect(left + 130, top + 70, W - 136, 35), "Уолтер Уайт   /   308 Negra Arroyo Lane", 23, Muted);
-            Label(new Rect(left, top + 126, W, 46), "Настройки", 31, Ivory);
-            Label(new Rect(left, top + 129, W, 42), "ПАУЗА", 22, Lime, TextAnchor.MiddleRight, true);
-            Box(left, top + 184, W, 2, Rule);
-            for (int i = 0; i < (int)Row.Play; ++i)
+            Box(0,0,sw,sh,new Color(.016f,.047f,.039f,.61f));
+            Box(new Rect(0,0,sw,sh),new Color(.01f,.08f,.055f,.38f),shade);
+            if(exitPrompt){DrawConfirm();return;}
+            float x=left,y=top;
+            Box(x,y,82,82,Ivory);
+            Box(x+2,y+2,78,78,new Color32(27,101,64,255));
+            Text(x+5,y+5,73,71,"Br",53,Ivory,true,TextAnchor.MiddleCenter);
+            Text(x+47,y+1,28,21,"35",14,Ivory,false,TextAnchor.MiddleRight);
+            Text(x+86,y-12,720,98,"eaking Theft",71,Ivory,true);
+            Text(right-588,y-4,478,50,"УОЛТЕР УАЙТ",35,Ivory,true,TextAnchor.MiddleRight);
+            Text(right-588,y+43,478,35,"Альбукерке, Нью-Мексико",22,Gold,false,TextAnchor.MiddleRight);
+            Box(right-90,y,85,85,Lime);
+            Box(new Rect(right-88,y+2,81,81),Color.white,face);
+            for(int i=0;i<pages.Length;i++)
             {
-                var row = (Row)i;
-                if (Visible(row)) DrawSetting(row);
+                Rect r=TabRect(i);
+                bool selected=tab==i;
+                Box(r,selected?Ivory:r.Contains(mouse)?new Color(.23f,.32f,.25f,.93f):Black);
+                if(selected)Box(r.x,r.y-6,r.width,6,Lime);
+                Label(r,pages[i],29,selected?Ink:Ivory,TextAnchor.MiddleCenter,true);
             }
-            ActionButton(Slot(Row.Play), Labels[(int)Row.Play], focus == Row.Play);
-            ActionButton(Slot(Row.Quit), Labels[(int)Row.Quit], focus == Row.Quit);
-            string note = Application.isEditor ? "Параметры экрана доступны в сборке для Windows."
-                : "Изменения сохраняются при выходе из меню.";
-            Label(new Rect(left, top + 845, W, 45), note, 21, Muted);
-            Label(new Rect(left, top + 901, W, 42), "W S   выбор        A D   изменить        Enter   принять        Esc   назад", 21, Ivory);
+            y+=182;
+            if(tab==0)
+            {
+                Rect region=new Rect(x,y,span-5,651);
+                Box(region,new Color(.042f,.067f,.061f,.93f));
+                for(int i=1;i<23;i++)Box(x+region.width*i/23,y,1.3f,651,Opacity(Muted,.125f));
+                for(int i=1;i<10;i++)Box(x,y+i*65,region.width,1.3f,Opacity(Muted,.125f));
+                DrawPlan(region,true);
+                Box(x,y+651,span-5,66,Black);
+                Text(x+23,y+651,430,66,"ДОМ УАЙТОВ",31,Ivory,true);
+                Text(x+261,y+653,550,64,"308 Negra Arroyo Lane",23,Muted);
+                Text(right-410,y+652,377,64,"Гостиная",26,Lime,true,TextAnchor.MiddleRight);
+            }
+            else
+            {
+                if(tab==1)
+                {
+                    for(int i=0;i<8;i++)if(Visible((Row)i))DrawSetting((Row)i);
+                }
+                if(tab==2)
+                {
+                    string[] keys={"W A S D","Мышь","Колесо мыши","H","Esc","Q   /   E","Enter"};
+                    string[] actions={"Ходьба","Вращать камеру","Дистанция камеры","Скрыть или показать интерфейс","Пауза и возврат в игру","Сменить вкладку","Выбрать"};
+                    for(int i=0;i<keys.Length;i++)
+                    {
+                        float py=y+i*Step;
+                        Box(x,py,W,Step-2,Black);
+                        Text(x+20,py,W-285,Step,actions[i],25,Ivory);
+                        Text(x+W-260,py,235,Step,keys[i],23,Gold,false,TextAnchor.MiddleRight);
+                    }
+                }
+                if(tab==3)
+                    foreach(Row row in new[]{Row.Play,Row.Quit})ActionButton(Slot(row),Labels[(int)row],focus==row);
+                float rx=x+W+16,rw=span-W-21;
+                Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
+                Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Камера":"Дом Уайтов",28,Ivory,true);
+                string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта и подсказки в игре"};
+                Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"Обзор от третьего лица":"308 Negra Arroyo Lane",20,Muted);
+                Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":"Альбукерке",19,Gold);
+            }
+            float by=top+918;
+            string help=tab==0?"Колесо   Масштаб     Enter   Приблизить":tab==1?"W S   Выбор     A D   Изменить":tab==2?"Enter   В игру":"Enter   Выбрать";
+            Box(right-1075,by,1070,48,Black);
+            Text(right-1057,by,440,48,help,20,Ivory);
+            Text(right-587,by,264,48,"Q   /   E     Вкладки",20,Ivory);
+            Text(right-319,by,290,48,"Esc     Продолжить",21,Lime,false,TextAnchor.MiddleRight);
         }
 
         void ActionButton(Rect r, string text, bool active)
@@ -393,8 +481,8 @@ namespace ABQ
             bool active = row == focus;
             var fg = active ? Ink : Disabled(row) ? Muted : Ivory;
             var key = active ? Ink : Muted;
-            if (active) Box(r, Lime);
-            else Box(r.x, r.yMax, r.width, Mathf.Max(1f, 1f / scale), Rule);
+            if (active) Box(r, Ivory);
+            else Box(r,Opacity(Ink,.8f));
             Label(new Rect(r.x + 19, r.y, W - 412, r.height), Labels[(int)row], 25, fg);
             float end = r.xMax;
             if (!Disabled(row))
@@ -414,68 +502,72 @@ namespace ABQ
             else Label(new Rect(end - 336, r.y, 282, r.height), Value(row), 25, fg, TextAnchor.MiddleCenter);
         }
 
-        Rect DialogButton(bool quit) => new Rect(left + (quit ? W / 2 + 8 : 0), sh / 2 + 33, W / 2 - 8, 76);
+        Rect DialogButton(bool quit)=>new Rect(sw*.5f+(quit?7:-395),sh*.5f+44,388,67);
         void DrawConfirm()
         {
-            Label(new Rect(left, sh / 2 - 105, W, 110), "ВЫЙТИ ИЗ ИГРЫ?", 67, Ivory, TextAnchor.MiddleLeft, true);
-            ActionButton(DialogButton(false), "Отмена", !confirm);
-            ActionButton(DialogButton(true), "Выйти", confirm);
+            Box(0,0,sw,sh,new Color(0,0,0,.84f));
+            Text(0,sh/2-127,sw,117,"ВЫЙТИ ИЗ ИГРЫ?",71,Gold,true,TextAnchor.MiddleCenter);
+            Box(sw/2-397,sh/2+7,793,2,Ivory);
+            ActionButton(DialogButton(false),"Остаться",!confirm);
+            ActionButton(DialogButton(true),"Выйти",confirm);
         }
-
+        void DrawPlan(Rect r,bool large)
+        {
+            if(!map||!player)return;
+            var p=player.position;
+            float u=(p.z+5.3f)/11.8f,v=(p.x+3.4f)/6.8f;
+            float size=large?Mathf.Min(r.width/11.8f,r.height/6.8f)*zoom:r.height/6.8f;
+            float w=size*11.8f,h=size*6.8f;
+            float x=r.center.x-w*.5f,y=r.center.y-h*.5f;
+            if(large&&zoom>1)
+            {
+                x=w<=r.width?x:Mathf.Clamp(r.center.x-u*w,r.xMax-w,r.x);
+                y=Mathf.Clamp(r.center.y-v*h,r.yMax-h,r.y);
+            }
+            var clip=Rect.MinMaxRect(Mathf.Max(x,r.x),Mathf.Max(y,r.y),Mathf.Min(x+w,r.xMax),Mathf.Min(y+h,r.yMax));
+            GUI.color=large?Color.white:Opacity(Color.white,.89f);
+            GUI.DrawTextureWithTexCoords(Pixels(clip),map,new Rect((clip.x-x)/w,1-(clip.yMax-y)/h,clip.width/w,clip.height/h));
+            float px=x+u*w,py=y+v*h,s=large?57:37;
+            var old=GUI.matrix;
+            GUIUtility.RotateAroundPivot(90+player.eulerAngles.y,new Vector2(px*scale,py*scale));
+            Box(new Rect(px-s/2,py-s/2,s,s),Color.white,pointer);
+            GUI.matrix=old;
+            if(large)
+            {
+                float lx=r.x+22,ly=r.y+21;
+                Box(lx,ly,197,47,Black);Box(lx,ly,6,47,Lime);
+                Text(lx+18,ly,175,47,"Уолтер Уайт",23,Ivory);
+                Text(right-171,r.y+21,134,42,Mathf.RoundToInt(100*zoom)+" %",23,Ivory,true,TextAnchor.MiddleRight);
+                Box(lx,r.yMax-34,size,3,Ivory);
+                Text(lx,r.yMax-76,128,40,"1 м",20,Ivory);
+            }
+        }
         void DrawHud()
         {
-            if (player) DrawMap();
-            float a = Mathf.Clamp01(timeInRoom * 3f) * Mathf.Clamp01((8f - timeInRoom) / 1.65f);
-            if (a <= 0) return;
-            float x = sw - 52f, y = sh - 55f;
-            Box(x - 416, y - 100, 416, 100, Opacity(Ink, .85f * a));
-            Box(x - 5, y - 100, 5, 100, Opacity(Lime, a));
-            Label(new Rect(x - 408, y - 99, 378, 61), "ДОМ УАЙТОВ", 41, Opacity(Ivory, a), TextAnchor.MiddleRight, true);
-            Label(new Rect(x - 408, y - 45, 378, 38), "308 Negra Arroyo Lane", 22, Opacity(Lime, a), TextAnchor.MiddleRight);
-            Box(51, 49, 896, 54, Opacity(Ink, a * .88f));
-            Tip(67, 80, "WASD", "Ходьба", a);
-            Tip(254, 79, "Мышь", "Обзор", a);
-            Tip(432, 99, "Колесо", "Дистанция", a);
-            Tip(680, 42, "H", "Карта", a);
-            Tip(809, 48, "Esc", "Пауза", a);
-        }
-        void Tip(float x, float keyWidth, string key, string help, float alpha)
-        {
-            Label(new Rect(x, 49, keyWidth, 54), key, 22, Opacity(Lime, alpha));
-            Label(new Rect(x + keyWidth, 49, 142, 54), help, 21, Opacity(Ivory, alpha));
-        }
-
-        void DrawMap()
-        {
-            const float units = 23f;
-            float cx = 50 + 3.2f * units, cy = sh - 50 - 5.15f * units;
-            void Plan(float x, float z, float w, float d, Color c)
-                => Box(cx + (x - w * .5f) * units, cy - (z + d * .5f) * units, w * units, d * units, c);
-            var wall = new Color32(241, 238, 214, 225);
-            var furniture = new Color32(186, 193, 176, 138);
-            Plan(0, -1.15f, 6.65f, 8.25f, Opacity(Ink, .75f));
-            Plan(0, -1.15f, 5.9f, 7.5f, Opacity(Muted, .18f));
-            Plan(0, -4.9f, 6f, .12f, wall);
-            Plan(-2.95f, -1.15f, .12f, 7.5f, wall);
-            Plan(2.95f, -.1f, .12f, 5.5f, wall);
-            Plan(2.95f, -4.31f, .12f, 1.18f, wall);
-            Plan(1.95f, 2.6f, 2.1f, .12f, wall);
-            Plan(-1.95f, 2.6f, 2.1f, .12f, wall);
-            Plan(2.95f, -3.27f, .065f, .92f, furniture);
-            Plan(0, 2.6f, 1.8f, .065f, furniture);
-            Plan(-2.6f, 0, .68f, 2.6f, furniture);
-            Plan(.78f, 0, 1, 2.4f, furniture);
-            Plan(-.57f, 0, .68f, 1.42f, furniture);
-            Plan(-.7f, 1.86f, .9f, .94f, furniture);
-            Plan(-1.6f, -1.85f, .84f, .77f, furniture);
-            Plan(2.65f, 0, .54f, 2f, furniture);
-            Plan(0, -4.5f, 2.4f, .77f, furniture);
-            Vector3 p = player.position;
-            float px = cx + units * p.x, py = cy - units * p.z;
-            var matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(player.eulerAngles.y, new Vector2(px * scale, py * scale));
-            Box(new Rect(px - 15, py - 15, 30, 30), Color.white, pointer);
-            GUI.matrix = matrix;
+            float x=sw-65,y=sh-66;
+            Rect mini=new Rect(63,sh-233,291,168);
+            Box(mini,new Color(.015f,.033f,.027f,.59f));
+            DrawPlan(mini,false);
+            Box(mini.x,mini.yMax+2,mini.width,5,Black);
+            Box(mini.x+1,mini.yMax+3,mini.width*.65f,3,Lime);
+            Box(mini.x+mini.width*.66f,mini.yMax+3,mini.width*.34f,3,Gold);
+            float a=Mathf.Clamp01(1-timeInRoom/8)*3f;
+            a=Mathf.Clamp01(a);
+            if(a<=0)return;
+            Rect place=new Rect(x-550,y-101,550,79);
+            style.alignment=TextAnchor.MiddleRight;style.font=script;
+            style.fontSize=Mathf.RoundToInt(63*scale);GUI.color=Color.white;
+            style.normal.textColor=Opacity(Color.black,.92f*a);
+            var shadeRect=place;shadeRect.position+=new Vector2(3,3);
+            GUI.Label(Pixels(shadeRect),"Дом Уайтов",style);
+            style.normal.textColor=Opacity(Ivory,a);
+            GUI.Label(Pixels(place),"Дом Уайтов",style);
+            Text(x-494,y-23,497,38,"АЛЬБУКЕРКЕ",24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
+            Text(x-496,y-26,496,38,"АЛЬБУКЕРКЕ",24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
+            Box(64,57,466,88,Opacity(Color.black,.72f*a));
+            Box(64,57,4,88,Opacity(Lime,a));
+            Text(84,62,426,35,"WASD   Ходьба      Мышь   Обзор",22,Opacity(Ivory,a));
+            Text(84,100,431,35,"Колесо   Дистанция      Esc   Пауза",22,Opacity(Ivory,a));
         }
 
         static Texture2D MakePointer()
@@ -494,4 +586,3 @@ namespace ABQ
         }
     }
 }
-

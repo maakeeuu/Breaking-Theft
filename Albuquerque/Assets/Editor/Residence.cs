@@ -178,6 +178,9 @@ public static class Residence
         Lamp("Amber glass",LightType.Point,new Vector3(0,1.607f,4.25f),Vector3.forward,new Color(1,.687f,.39f),19,3.98f,true);
         foreach(float z in new[]{1.894f,-3.92f})Lamp("Reading lamp",LightType.Point,new Vector3(-1.945f,1.223f,z),Vector3.right,new Color(1,.743f,.453f),10.4f,3.15f,true,.11f);
         Lamp("Oak bounce",LightType.Rectangle,new Vector3(2.22f,1.98f,-.876f),new Vector3(-1,-.38f,0),honey,8.7f,5,false,0,3.65f,1.8f);
+        // Diffuse daylight from the dining area stays visible when the windows leave the frame.
+        Lamp("Dining room bounce", LightType.Rectangle, new Vector3(.25f, 2.19f, .97f),
+            new Vector3(.16f, -.34f, -1), new Color(1f, .947f, .874f), 43f, 6f, false, 0, 3.25f, 1.68f);
         return sun;
     }
 
