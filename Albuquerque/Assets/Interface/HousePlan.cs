@@ -20,7 +20,7 @@ namespace ABQ
             if(x<4.66f)return z< -2.44f;
             return z<(x<10f?-7.50f:-3.24f);
         }
-        static Rect Area(Vector3 p)=>p.y<-.5f?Crawl:Outside(p.x,p.z)?Plot:House;
+        static Rect Area(Vector3 p)=>Outside(p.x,p.z)?Plot:p.y<-.5f?Crawl:House;
         internal static float Fit(Rect r,Vector3 p)
         {
             Rect area=Area(p);
@@ -33,7 +33,7 @@ namespace ABQ
         }
         internal static string Room(Vector3 p)
         {
-            if(p.y<-.5f)return "Подпол";
+            if(p.y<-.5f)return Outside(p.x,p.z)?"Бассейн":"Подпол";
             if(Outside(p.x,p.z))
             {
                 if(p.z>6.17f)

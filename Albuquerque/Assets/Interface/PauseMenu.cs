@@ -9,6 +9,9 @@ namespace ABQ
         public Transform player;
         public bool rayTracingAvailable;
         internal string HatchHint;
+        internal string MovementHint;
+        internal bool HandsBusy;
+        internal bool Quiet;
         internal bool UsingHatch;
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
@@ -295,8 +298,8 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
-            if (!Paused && !UsingHatch && Selector.HandleKeys()) return;
-            if (!Paused && !UsingHatch && Phone.HandleKeys()) return;
+            if (!Paused && !UsingHatch && !HandsBusy && Selector.HandleKeys()) return;
+            if (!Paused && !UsingHatch && !HandsBusy && Phone.HandleKeys()) return;
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 Back();
@@ -541,6 +544,11 @@ namespace ABQ
                     Text(rx+20,y+171,rw-36,53,"Смена персонажа",28,Ivory,true);
                     Text(rx+20,y+224,rw-32,40,"Выберите героя и отпустите Alt",20,Muted);
                     Text(rx+20,y+269,rw-32,33,"Alt — быстрая смена, Esc — отмена",19,Gold);
+                    Box(rx,y+489,rw,171,Black);
+                    Text(rx+20,y+497,rw-36,46,"Движение",28,Ivory,true);
+                    Text(rx+20,y+541,rw-32,34,"Левый Ctrl — тихий шаг",20,Muted);
+                    Text(rx+20,y+576,rw-32,34,"Пробел — прыжок на улице",20,Muted);
+                    Text(rx+20,y+611,rw-32,34,"E — выйти по лестнице бассейна",19,Gold);
                     Box(rx,y+326,rw,151,Black);
                     Text(rx+20,y+334,rw-36,53,"Люк в подсобке",28,Ivory,true);
                     Text(rx+20,y+387,rw-32,40,"Уберите телефон и подойдите к люку",20,Muted);
@@ -646,12 +654,18 @@ namespace ABQ
             Box(mini.x+1,mini.yMax+3,marker,3,Lime);
             Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
             Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
-            if(HatchHint!=null && !Phone.Visible)
+            if(Quiet && !Phone.Visible)
+            {
+                Box(mini.x,mini.y-39,180,36,Opacity(Color.black,.76f));
+                Text(mini.x+13,mini.y-39,164,36,"Тихий шаг",20,Lime,true);
+            }
+            string prompt=MovementHint??HatchHint;
+            if(prompt!=null && !Phone.Visible)
             {
                 float middle=sw*.5f;
                 Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
                 Box(middle-175,y-61,4,55,Lime);
-                Text(middle-175,y-61,350,55,HatchHint,23,Ivory,true,TextAnchor.MiddleCenter);
+                Text(middle-175,y-61,350,55,prompt,22,Ivory,true,TextAnchor.MiddleCenter);
             }
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);

@@ -1,5 +1,6 @@
 """Rear courtyard in metres. The pool is a cutout in the deck, not a decal."""
 def yard():
+    global zone
     rng=random.Random(275)
     rand=rng.uniform
     mat('YPatio','c6bdb0',.81,0,'Plaster',1.44)
@@ -91,7 +92,7 @@ def yard():
         low=(l+ll)*.5; high=(h+hh)*.5
         collision('Floor Pool edge',mid,(low+7.12)/2,b-a,low-7.12,.12,-.12)
         collision('Floor Pool edge',mid,(high+20.5)/2,b-a,20.5-high,.12,-.12)
-        collision('Pool rim',mid,(low+high)*.5,b-a,high-low-.03,1.32,-.15)
+        collision('Pool rim',mid,(low+high)*.5,b-a,high-low-.03,1.92,-2.059)
     belt('YQuartz',ring(.012),ring(.001,-.105))
     belt('YQuartz',ring(.018,.034),ring(.012),True)
     belt('YQuartz',ring(.002,.047),ring(.018,.034),True)
@@ -130,9 +131,10 @@ def yard():
     for z in (-.208,-.489,-.77,-1.051,-1.331):box('YEnamel',10.875,14.73,z,.575,.102,.049,.008)
     collision('Pool ladder',10.875,15.105,.65,.34,.649)
     box('YEnamel',14.64,12.475,.134,.496,.42,.268,.023)
+    zone='Springboard'
     box('YEnamel',14.209,12.475,.291,1.72,.526,.086,.016)
     for y in (12.36,12.59):rod('YSteel',(14.73,y,.328),(14.73,y,.34),.025,N=10)
-    collision('Diving board',14.29,12.475,1.68,.54,.35)
+    zone='Backyard'
     # Covered seating by the sliding doors and stucco chimney.
     group('Terrace')
     prism('YPlaster',2.11,3.126,6.26,7.645,0,1.37)

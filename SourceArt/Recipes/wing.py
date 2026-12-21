@@ -123,15 +123,19 @@ box('Oak',3.025,.96,.135,.156,1.34,.011,.003)
 box('Oak',3.025,3.395,.135,.156,2.53,.011,.003)
 box('Oak',4.56,.196,.134,1.03,.168,.012,.003)
 box('Oak',4.56,.105,.065,1.03,.031,.13,.004)
-# The ivory six-panel door at the end of the hall is held open for the walk.
-box('Edging',15.356,.357,1.215,.995,.045,2.106,.004)
-for x in (15.135,15.578):
+# Keep the six-panel utility door separate from the hall.
+zone='UtilityLeaf'
+group('Utility door',(15.93,.96,0))
+box('Edging',0,0,1.215,.045,.995,2.106,.004)
+for y in (-.222,.222):
     for z,h in ((.615,.704),(1.432,.695),(2.005,.308)):
-        box('Pecan',x,.38,z,.376,.009,h,.004)
-        box('Edging',x,.385,z,.326,.015,h-.05,.006)
-rod('Brass',(14.98,.379,1.09),(14.98,.446,1.09),.014,N=8)
-ball('Brass',14.98,.448,1.09,.033)
-block('Utility door',15.356,.36,.995,.069,2.13)
+        for side in (-1,1):
+            box('Pecan',side*.023,y,z,.009,.376,h,.004)
+            box('Edging',side*.028,y,z,.015,.326,h-.05,.006)
+rod('Brass',(-.088,.376,1.09),(.088,.376,1.09),.014,N=8)
+for x in (-.09,.09):ball('Brass',x,.376,1.09,.033)
+zone='Hall'
+group('Landing')
 # Recessed ceiling grille between the fixtures.
 box('Edging',8.05,.96,2.88,.655,.657,.034)
 for i in range(18):box('Shadow',7.78+.032*i,.96,2.86,.015,.54,.008)

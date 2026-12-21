@@ -15,6 +15,16 @@ namespace ABQ
 
         public const string GripName = "W175Grip";
         public float Crouch { get; set; }
+        public float Sneak { get; set; }
+        public float Bump { get; set; }
+        public float Reach { get; set; }
+        public float ReachSide { get; set; }
+        public Vector3 ReachTarget { get; set; }
+        public float Swim { get; set; }
+        public float Stroke { get; set; }
+        public float Land { get; set; }
+        public float Air { get; set; } = -1;
+        public float Climb { get; set; } = -1;
         public float PhonePose { get; set; }
         public Transform Handset { get; set; }
 
@@ -44,8 +54,16 @@ namespace ABQ
                 set => bone.position = root.TransformPoint(value);
             }
 
+            Quaternion applied;
+
+            public void Mix(Quaternion target, float weight)
+            {
+                Rotate(Quaternion.Slerp(applied, target, weight));
+            }
+
             public void Rotate(Quaternion delta)
             {
+                applied = delta;
                 bone.rotation = root.rotation * delta * bindRotation;
             }
         }
@@ -53,7 +71,8 @@ namespace ABQ
         sealed class Limb
         {
             readonly Joint thigh, shin, foot, arm, elbow, hand;
-            readonly Vector3 upper, lower;
+            readonly Vector3 upper, lower, bicep, forearm;
+            readonly float armLength, forearmLength;
             readonly float upperLength, lowerLength;
             public readonly float Side;
             Vector3 ankle;
@@ -72,6 +91,10 @@ namespace ABQ
                 lower = foot.Rest - shin.Rest;
                 upperLength = upper.magnitude;
                 lowerLength = lower.magnitude;
+                bicep = elbow.Rest - arm.Rest;
+                forearm = hand.Rest - elbow.Rest;
+                armLength = bicep.magnitude;
+                forearmLength = forearm.magnitude;
             }
 
             // Preserve a planted foot for half a cycle. During recovery the same
@@ -108,20 +131,147 @@ namespace ABQ
                 return Mathf.Max(0f, v.y - vertical);
             }
 
+            // Analytic two-link IK. Targets beyond the reach of a limb are
+            // projected onto the reach sphere. Neither bone changes length.
+            static void Solve(Joint start, Joint middle, Vector3 u, Vector3 v,
+                              float a, float b, Vector3 target, Vector3 pole, float weight)
+            {
+                Vector3 end = target - start.Position;
+                float length = Mathf.Clamp(end.magnitude, Mathf.Abs(a - b) + .001f, a + b - .001f);
+                Vector3 axis = end.normalized;
+                float along = (a * a - b * b + length * length) / (2f * length);
+                float bend = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
+                Vector3 joint = axis * along + Vector3.ProjectOnPlane(pole, axis).normalized * bend;
+                if (weight == 1f)
+                {
+                    start.Rotate(Quaternion.FromToRotation(u, joint));
+                    middle.Rotate(Quaternion.FromToRotation(v, axis * length - joint));
+                }
+                else
+                {
+                    start.Mix(Quaternion.FromToRotation(u, joint), weight);
+                    middle.Mix(Quaternion.FromToRotation(v, axis * length - joint), weight);
+                }
+            }
+
             public void BendLeg(float crouch)
             {
-                Vector3 end = ankle - thigh.Position;
-                float length = Mathf.Max(.001f, end.magnitude);
-                Vector3 axis = end / length;
-                float along = (upperLength * upperLength - lowerLength * lowerLength
-                               + length * length) / (2f * length);
-                float bend = Mathf.Sqrt(Mathf.Max(0f, upperLength * upperLength - along * along));
-                Vector3 pole = Vector3.ProjectOnPlane(
-                    new Vector3(Side * (.12f + .19f * crouch), 0f, 1f), axis).normalized;
-                Vector3 knee = axis * along + pole * bend;
-                thigh.Rotate(Quaternion.FromToRotation(upper, knee));
-                shin.Rotate(Quaternion.FromToRotation(lower, end - knee));
+                Solve(thigh, shin, upper, lower, upperLength, lowerLength, ankle,
+                    new Vector3(Side * (.12f + .19f * crouch), 0f, 1f), 1f);
                 foot.Rotate(Quaternion.Euler(footPitch, 0f, 0f));
+            }
+
+            void ReachPalm(Vector3 contact, Vector3 direction, float weight)
+            {
+                Vector3 wrist = contact - direction.normalized * .078f;
+                Solve(arm, elbow, bicep, forearm, armLength, forearmLength, wrist,
+                    new Vector3(Side * .63f, -.8f, -.58f), weight);
+                hand.Mix(Quaternion.FromToRotation(forearm, direction), weight);
+            }
+
+            public void Action(WalterMotion actor, float air, float impact, float sneak,
+                               float water, float effort, float climb, float wave)
+            {
+                bool holding = Side > 0 && actor.PhonePose > 0;
+                if (air > 0)
+                {
+                    bool lead = actor.lead == Side;
+                    thigh.Mix(Quaternion.Euler(lead ? -49f : 5f, 0, Side * 4f), air);
+                    shin.Mix(Quaternion.Euler(lead ? 19f : 63f, 0, Side * 5f), air);
+                    foot.Mix(Quaternion.Euler(lead ? 8f : 60f, 0, 0), air);
+                    if (!holding)
+                    {
+                        arm.Mix(Quaternion.Euler(lead ? 28f : -44f, 0, Side * 23f), air);
+                        var reach = Quaternion.Euler(lead ? 0f : -81f, 0, Side * 16f);
+                        elbow.Mix(reach, air);
+                        hand.Mix(reach, air);
+                    }
+                }
+                if (!holding && impact > 0)
+                {
+                    arm.Mix(Quaternion.Euler(14f, 0, Side * 28f), impact);
+                    var catchFall = Quaternion.Euler(-17f, 0, Side * 36f);
+                    elbow.Mix(catchFall, impact);
+                    hand.Mix(catchFall, impact);
+                }
+                if (!holding && sneak > 0)
+                {
+                    var ready = Quaternion.Euler(-29f + 12f * wave, 0, Side * 8f);
+                    elbow.Mix(ready, sneak);
+                    hand.Mix(ready, sneak);
+                }
+                if (water > 0) Paddle(actor.swimCycle, effort, water);
+                if (climb > 0) Ladder(actor.transform, actor.Climb, climb);
+                if (!holding && actor.Reach > 0 && actor.ReachSide * Side > 0)
+                {
+                    Vector3 grip = actor.transform.InverseTransformPoint(actor.ReachTarget);
+                    ReachPalm(grip, grip - arm.Position, actor.Reach);
+                }
+                float bracing = Mathf.Clamp01(actor.Bump * Side);
+                if (!holding && bracing > 0)
+                {
+                    arm.Mix(Quaternion.Euler(17f, 0, -Side * 7f), bracing);
+                    var tuck = Quaternion.Euler(-58f, Side * -28f, 0);
+                    elbow.Mix(tuck, bracing);
+                    hand.Mix(tuck, bracing);
+                }
+            }
+
+            void Paddle(float cycle, float effort, float weight)
+            {
+                // Both hands sweep out, pull, then come together under the
+                // chest. The heels recover on the pull and kick on extension.
+                float p = cycle * Tau;
+                float scull = Mathf.Sin(p + Side * .42f);
+                float sweep = Mathf.Sin(Mathf.PI * Mathf.Clamp01(cycle / .69f));
+                float pull = Ease((cycle - .13f) / .42f) - Ease((cycle - .62f) / .38f);
+                Vector3 idle = new Vector3(Side * (.44f + .092f * scull),
+                    1.24f + .042f * Mathf.Cos(p), .24f - .11f * scull);
+                Vector3 swim = new Vector3(Side * (.083f + .547f * sweep * sweep),
+                    1.345f - .18f * pull, .768f - .561f * pull);
+                Vector3 palm = Vector3.Lerp(idle, swim, effort);
+                ReachPalm(palm, new Vector3(Side * (.47f - 1.13f * effort * pull),
+                    -.25f - .41f * pull, 1f), weight);
+
+                float fold = Ease((cycle - .26f) / .31f) - Ease((cycle - .62f) / .28f);
+                float kick = Mathf.Sin(Mathf.PI * Mathf.Clamp01((cycle - .52f) / .39f));
+                Vector3 tread = new Vector3(Side * (.208f + .08f * scull),
+                    -.62f + .094f * Side * Mathf.Cos(p), -.15f - .19f * Side * Mathf.Sin(p));
+                Vector3 frog = new Vector3(Side * (.028f + .29f * kick),
+                    -.287f + .31f * fold, -.742f + .368f * fold);
+                Vector3 heel = thigh.Position + Vector3.Lerp(tread, frog, effort);
+                Solve(thigh, shin, upper, lower, upperLength, lowerLength, heel,
+                    new Vector3(Side * (.58f + fold), -.88f * effort, 1f - .48f * effort), weight);
+                foot.Mix(Quaternion.Euler(45f + effort * (83f - 59f * fold), Side * 17f * fold, 0), weight);
+            }
+
+            void Ladder(Transform root, float t, float weight)
+            {
+                // Rails have a radius of 25 cm. Hands alternate along the straight
+                // section before sliding around the curved return onto the deck.
+                float right = Side > 0 ? 1f : 0f;
+                float step = Mathf.Clamp01((t - .18f) / .59f);
+                float slide = step - Mathf.Sin(step * Tau * 3 + right * Mathf.PI) / (3 * Tau);
+                float arc = Mathf.PI * Ease((t - .32f - .055f * right) / .55f);
+                Vector3 palm = new Vector3(10.875f + Side * .285f,
+                    Mathf.Min(.371f, .021f + 1.47f * slide) + .257f * Mathf.Sin(arc),
+                    14.98f - .25f * Mathf.Cos(arc));
+                ReachPalm(root.InverseTransformPoint(palm), new Vector3(0, -.26f, 1),
+                    weight * Ease((.91f - t - .044f * right) / .17f));
+
+                // Alternate feet on the 281 mm spaced rungs. Each shoe stays
+                // anchored until its next upstroke, with room for the toe.
+                float a = Ease((t - .23f - .112f * (1f - right)) / .109f);
+                float b = Ease((t - .47f - .112f * (1f - right)) / .109f);
+                float c = Ease((t - .716f - .112f * (1f - right)) / .105f);
+                float lift = Mathf.Sin(Mathf.PI * (a + b + c));
+                float rung = -1.051f - .281f * right + .562f * (a + b);
+                Vector3 shoe = new Vector3(10.875f + Side * .125f,
+                    Mathf.Lerp(Mathf.Min(-.183f, rung + .025f), .015f, c) + .101f + .116f * Mathf.Abs(lift),
+                    14.62f - .102f * Mathf.Abs(lift) + .594f * c);
+                Solve(thigh, shin, upper, lower, upperLength, lowerLength, root.InverseTransformPoint(shoe),
+                    new Vector3(Side * .73f, 0f, 1f), weight);
+                foot.Mix(Quaternion.Euler(11f * Mathf.Abs(lift), 0f, 0f), weight);
             }
 
             // The hand shape in SourceArt/Recipes/handset_grip.py uses this
@@ -172,7 +322,9 @@ namespace ABQ
         Limb first, second;
         readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
-        bool attempted;
+        bool attempted, jumping;
+        float swimCycle, effort, lead;
+
 
         static float Ease(float x)
         {
@@ -233,13 +385,27 @@ namespace ABQ
 
             // Match foot travel and cadence as the shorter steps take over.
             float crouch = Mathf.Clamp01(Crouch);
-            float stride = StepLength * (1f - .52f * crouch);
-            float target = Mathf.Clamp01(speed / (1.18f - .59f * crouch));
+            float water = Mathf.Clamp01(Swim);
+            float climb = Climb < 0 ? 0 : Ease(Climb / .18f) * Ease((1f - Climb) / .16f);
+            float sneak = Mathf.Clamp01(Sneak) * (1f - crouch);
+            float impact = Mathf.Clamp01(Land);
+            float bump = Mathf.Clamp(Bump, -1, 1);
+            if (Air >= 0 && !jumping) lead = Mathf.Cos(phase * Tau) >= 0 ? first.Side : second.Side;
+            jumping = Air >= 0;
+            float air = jumping ? Ease(Air / .33f) * Ease((1f - Air) / .31f) : 0f;
+            if (water > 0)
+            {
+                effort = Mathf.MoveTowards(effort, Mathf.Clamp01(Stroke), dt * 3f);
+                swimCycle = Mathf.Repeat(swimCycle + dt * (.56f + .32f * effort), 1f);
+            }
+            else effort = 0f;
+            float stride = StepLength * (1f - .52f * crouch - .31f * sneak);
+            float target = Mathf.Clamp01(speed / (1.18f - .59f * crouch - .4f * sneak));
             walk = Mathf.Lerp(walk, target, 1f - Mathf.Exp(-dt * (target > walk ? 19f : 13f)));
             float next = phase + speed * dt / (2f * stride);
             bool strike = (phase < .5f && next >= .5f) || next >= 1f;
             phase = Mathf.Repeat(next, 1f);
-            if (strike && walk > .25f) OnStep?.Invoke();
+            if (strike && walk > .25f && !jumping && water == 0 && Climb < 0) OnStep?.Invoke();
 
             float p = phase * Tau;
             float wave = Mathf.Cos(p);
@@ -249,20 +415,33 @@ namespace ABQ
             float hipYaw = -first.Side * wave * walk * 5.3f;
             float lateral = first.Side * balance * walk;
             float shoulderYaw = -hipYaw * 1.05f + 4f * turn + .75f * lean;
-            float down = (.005f + .043f * wave * wave) * walk;
+            float down = (.005f + .043f * wave * wave) * walk * (1f - .65f * sneak);
+            float dip = .156f * sneak + .165f * impact + .09f * climb + .028f * Mathf.Abs(bump);
+            float bend = 15f * sneak + 18f * impact + 14f * climb + 8f * air;
+            float swimPitch = 15f + 50f * effort;
+            float bob = .025f * Mathf.Sin(swimCycle * Tau - 1.7f);
+            float roll = -lateral * 2.4f - bump * 6f;
+            float brace = 21f * bump - 11f * Reach * ReachSide;
             // Sit back into the heels, leaving space for the knees. All joint
             // angles are relative to the bind pose in controller space.
-            hips.Position = hips.Rest + new Vector3(.021f * lateral + .005f * lean,
-                -down - .47f * crouch, -.24f * crouch);
-            hips.Rotate(Quaternion.Euler(48f * crouch, hipYaw, -lateral * 2.4f));
+            Vector3 standing = hips.Rest + new Vector3(.021f * lateral + .005f * lean - .027f * bump,
+                -down - .47f * crouch - dip, -.24f * crouch - .48f * dip);
+            // Counter the loss of height as the spine leans forward. The same
+            // waterline runs across the shoulders while treading and cruising.
+            Vector3 buoyant = new Vector3(.019f * Mathf.Sin(swimCycle * Tau),
+                .87f + .33f * effort + bob, -.035f - .178f * effort);
+            hips.Position = Vector3.Lerp(standing, buoyant, water);
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(48f * crouch + bend, swimPitch, water), hipYaw, roll));
             float lower = Mathf.Max(first.PlaceFoot(phase, walk, stride, crouch),
                 second.PlaceFoot(Mathf.Repeat(phase + .5f, 1f), walk, stride, crouch));
-            hips.Position += Vector3.down * lower;
+            hips.Position += Vector3.down * (lower * (1f - water) * (1f - climb));
             first.BendLeg(crouch);
             second.BendLeg(crouch);
 
-            spine.Rotate(Quaternion.Euler(59f * crouch + 1.6f * walk + .34f * breath, hipYaw * .17f, lateral * .66f));
-            chest.Rotate(Quaternion.Euler(66f * crouch + 2.4f * walk - .93f * breath, shoulderYaw, lateral * 1.8f));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(59f * crouch + 1.6f * walk + .34f * breath + bend,
+                swimPitch + bob * 105f, water), hipYaw * .17f + brace * .46f, lateral * .66f - bump * 4f));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(66f * crouch + 2.4f * walk - .93f * breath + bend * 1.23f,
+                swimPitch - 6f + bob * 128f, water), shoulderYaw + brace, lateral * 1.8f - bump * 10f));
             float glance = turn * 13f + Mathf.Sin(.73f * seconds) * (1f - walk) * 2.5f;
             float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
             float look = Ease((pose - .17f) / .75f);
@@ -271,11 +450,13 @@ namespace ABQ
                 if (skin.GetBlendShapeWeight(index) != grip)
                     skin.SetBlendShapeWeight(index, grip);
             glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
-            neck.Rotate(Quaternion.Euler(24f * crouch + walk * 1.5f + 6f * look, glance * .52f, .5f * lean + lateral * .73f));
-            head.Rotate(Quaternion.Euler(7f * crouch + .71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look,
+            neck.Rotate(Quaternion.Euler(24f * crouch + walk * 1.5f + 6f * look + bend * .58f + 9f * water, glance * .52f, .5f * lean + lateral * .73f));
+            head.Rotate(Quaternion.Euler(7f * crouch + 3f * sneak - 4f * water + .71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look,
                 glance + .45f * hipYaw, .71f * lean + lateral * .6f + turn * 2f));
             first.SwingArm(wave, balance, walk, breath, shoulderYaw, Handset, pose, crouch);
             second.SwingArm(-wave, -balance, walk, breath, shoulderYaw, Handset, pose, crouch);
+            first.Action(this, air, impact, sneak, water, effort, climb, wave);
+            second.Action(this, air, impact, sneak, water, effort, climb, -wave);
         }
     }
 }

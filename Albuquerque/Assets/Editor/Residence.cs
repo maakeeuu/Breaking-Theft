@@ -173,7 +173,13 @@ public static class Residence
             return leaf.transform;
         }
         var front=Leaf("Front hinge",new(3.03f,0,-2.89f),new(0,1.094f,-.53f),new(.08f,2.18f,1.042f));
+        var garage=Leaf("Garage hinge",new(4.05f,0,1.08f),new(0,1.211f,-.51f),new(.066f,2.134f,1.019f));
+        garage.rotation=Quaternion.Euler(0,-90,0);
+        var utility=Leaf("Utility hinge",new(15.93f,0,1.34f),new(0,1.215f,-.50f),new(.069f,2.106f,.995f));
+        utility.rotation=Quaternion.Euler(0,180,0);
         var patio=Leaf("Patio slider",new(.811f,0,6.126f),new(0,1.235f,0),new(1.62f,2.18f,.05f));
+        // A separate moving leaf keeps the board pivot at the mounting bolts.
+        var board=Leaf("Springboard",new(14.73f,.291f,12.475f),new(-.521f,0,0),new(1.72f,.086f,.526f));
         var hatch=Leaf("Floor hatch",new(17.57f,.13f,2.4f),new(0,-.02f,-.40f),new(.80f,.055f,.80f));
         foreach(var mr in room.GetComponentsInChildren<MeshRenderer>())
         {
@@ -187,7 +193,8 @@ public static class Residence
                 mr.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
             }
             var hinge=mr.name.StartsWith("EntryLeaf__")?front:mr.name.StartsWith("Slider__")?patio:
-                mr.name.StartsWith("Hatch__")?hatch:null;
+                mr.name.StartsWith("GarageLeaf__")?garage:mr.name.StartsWith("UtilityLeaf__")?utility:
+                mr.name.StartsWith("Hatch__")?hatch:mr.name.StartsWith("Springboard__")?board:null;
             if(hinge)
             {
                 mr.transform.SetParent(hinge,true);
@@ -203,7 +210,10 @@ public static class Residence
             obj.transform.SetParent(barriers.transform);
             obj.transform.position=new Vector3(x,y+h/2,z);
             obj.transform.rotation=Quaternion.Euler(0,angle,0);
-            obj.GetComponent<BoxCollider>().size=new Vector3(w,h,d);
+            var collider=obj.GetComponent<BoxCollider>();
+            collider.size=new Vector3(w,h,d);
+            // The same strips describe the map outline and the water volume.
+            collider.isTrigger=name=="Detail Pool rim";
         }
         Box("Carpet",0,-1.155f,6.02f,7.49f,.2f,-.2f);
         foreach(var b in JsonUtility.FromJson<Data>(File.ReadAllText("Assets/Art/House.json")).blocks)

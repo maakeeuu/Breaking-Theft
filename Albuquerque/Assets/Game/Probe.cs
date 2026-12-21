@@ -8,12 +8,13 @@ namespace ABQ
 {
     // Opt-in player smoke test. No files are written in a normal game.
     [DefaultExecutionOrder(100)]
-    public sealed class Probe:MonoBehaviour
+    public sealed partial class Probe:MonoBehaviour
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
         static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
         static readonly bool Outside=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqOutside")>=0;
-        public static bool UseHatch;
+        public static bool UseHatch, Jump, ToggleQuiet;
+        static readonly bool Movement=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqMovement")>=0;
         public static Vector2 InputVector;
         internal static bool CapturingHead { get; private set; }
         Walk walker;
@@ -228,8 +229,6 @@ namespace ABQ
                 walker.SetOrbit(0,8,2.31f);
             }
             yield return Visit(2.86f,12.46f);
-            yield return Hold(blocked?Vector2.zero:Vector2.right,1.56f);
-            if(!blocked)Check(transform.position.x<4.2f && transform.position.y>-.05f,"solid pool perimeter");
             yield return Hold(Vector2.zero,.21f);
             yield return Visit(2.83f,12.47f);
             yield return Visit(2.83f,10.56f);
@@ -430,9 +429,10 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
-            if(Outside)
+            if(Movement || Outside)
             {
-                yield return OutsideTour();
+                if(Movement)yield return MovementTour();
+                else yield return OutsideTour();
                 Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
                 Application.Quit(failed?1:0);
                 yield break;

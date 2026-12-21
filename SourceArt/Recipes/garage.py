@@ -14,16 +14,20 @@ def garage():
         lathe('Edging',x,y,2.875,[(0,.089),(.006,.093),(.024,.093)],16)
         lathe('Opal',x,y,2.873,[(0,.066),(.004,.069)],16)
 
-    # Hinged leaf, open beside the step. The door frame is part of the shell.
-    block('Open garage door',3.981,-.446,.105,1.023,2.26)
-    box('Edging',3.974,-.446,1.211,.045,1.019,2.134,.003)
-    for y in (-.672,-.22):
+    # Separate batch for the hinged leaf. The frame stays in the shell.
+    global zone
+    zone='GarageLeaf'
+    group('Garage door',(4.56,.20,0))
+    box('Edging',0,0,1.211,1.019,.045,2.134,.003)
+    for x in (-.226,.226):
         for z,h in ((.625,.689),(1.428,.678),(2.006,.296)):
-            box('Oak',3.974,y,z,.048,.369,h)
-            box('Edging',3.974,y,z,.066,.329,h-.047,.008)
-    rod('Brass',(3.90,-.878,1.11),(4.048,-.878,1.11),.014,N=8)
-    for x in (3.913,4.035):
-        lathe('Brass',x,-.878,1.11,[(-.023,.018),(0,.032),(.023,.018)],10,ry=P)
+            box('Oak',x,0,z,.369,.048,h)
+            box('Edging',x,0,z,.329,.066,h-.047,.008)
+    rod('Brass',(.432,-.074,1.11),(.432,.074,1.11),.014,N=8)
+    for y in (-.061,.061):
+        lathe('Brass',.432,y,1.11,[(-.023,.018),(0,.032),(.023,.018)],10,rx=P)
+    zone='Garage'
+    group('Laundry')
     box('GMat',4.55,-.683,.009,.893,.486,.018,.006)
     box('Dusk',4.55,-.683,.018,.829,.426,.004)
 
