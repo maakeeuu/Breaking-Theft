@@ -160,14 +160,38 @@ public static class Residence
             new Surface { name="VelaMetal", color="#b1bac8", smoothness=.74f, metallic=.7f },
             new Surface { name="VelaKeys", color="#ffffff", smoothness=.57f, texture="Vela.png", glow=3.5f },
             new Surface { name="VelaLCD", color="#ffffff", smoothness=.38f, texture="Lcd.png", glow=32f });
-        var prop = Spawn("Assets/Art/Vela.abq");
+        SavePhone("Vela", "Handset", materials);
+    }
+
+    [MenuItem("ABQ/Rebuild Somsoung Star")]
+    public static void PrepareStar()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        var atlas = Asset<Texture2D>(folder+"StarLcd.png");
+        if (!atlas || atlas.width != 1920 || atlas.height != 3200)
+            throw new InvalidDataException("Expected 4 x 4 Star LCD atlas at 480 x 800 per tile.");
+        var materials = Load(folder,
+            new Surface { name="StarFront", color="#ffffff", smoothness=.68f, texture="StarFront.png" },
+            new Surface { name="StarBack", color="#ffffff", smoothness=.57f, texture="StarBack.png" },
+            new Surface { name="StarRose", color="#ec92a6", smoothness=.68f, metallic=.34f },
+            new Surface { name="StarTrim", color="#d38a99", smoothness=.82f, metallic=.78f },
+            new Surface { name="StarChrome", color="#ddd8d6", smoothness=.79f, metallic=.82f },
+            new Surface { name="StarDark", color="#261b26", smoothness=.54f, metallic=.17f },
+            new Surface { name="StarLens", color="#14203a", smoothness=.89f, metallic=.4f },
+            new Surface { name="StarLCD", color="#ffffff", smoothness=.38f, texture="StarLcd.png", glow=28f });
+        SavePhone("Star", "StarHandset", materials);
+    }
+
+    static void SavePhone(string model, string prefab, Dictionary<string, Material> materials)
+    {
+        var prop = Spawn("Assets/Art/"+model+".abq");
         try
         {
-            prop.name="Vela";
+            prop.name=model;
             foreach (var t in prop.GetComponentsInChildren<Transform>()) t.gameObject.layer=8;
             foreach (var r in prop.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=materials[r.name];
-            PrefabUtility.SaveAsPrefabAsset(prop,folder+"Handset.prefab",out bool success);
-            if(!success) throw new Exception("Could not save Vela prefab");
+            PrefabUtility.SaveAsPrefabAsset(prop,"Assets/Interface/Resources/NM/"+prefab+".prefab",out bool success);
+            if(!success) throw new Exception("Could not save " + model + " prefab");
             AssetDatabase.SaveAssets();
         }
         finally { Object.DestroyImmediate(prop); }

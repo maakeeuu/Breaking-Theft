@@ -49,16 +49,20 @@ public sealed class ArtDefaults:AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
-        if(assetPath is "Assets/Interface/Resources/NM/Vela.png" or "Assets/Interface/Resources/NM/Lcd.png" or "Assets/Interface/Resources/NM/JessePortrait.png")
+        const string nm = "Assets/Interface/Resources/NM/";
+        if(assetPath.StartsWith(nm) && Path.GetFileName(assetPath) is
+            "Vela.png" or "Lcd.png" or "JessePortrait.png" or "Star.png" or "StarLcd.png" or "StarFront.png" or "StarBack.png")
         {
-            var display = assetPath.EndsWith("/Lcd.png");
+            var display = assetPath == nm+"Lcd.png" || assetPath == nm+"StarLcd.png";
             var ui = (TextureImporter)assetImporter;
+            if(assetPath.StartsWith(nm+"Star")) ui.maxTextureSize = 4096;
             ui.npotScale = TextureImporterNPOTScale.None;
             ui.filterMode = FilterMode.Bilinear;
             ui.wrapMode = TextureWrapMode.Clamp;
-            ui.alphaIsTransparency = !display;
+            ui.alphaIsTransparency = !display && assetPath != nm+"StarFront.png" && assetPath != nm+"StarBack.png";
             ui.mipmapEnabled = !display;
-            ui.textureCompression = TextureImporterCompression.Uncompressed;
+            ui.textureCompression = assetPath == nm+"StarFront.png" || assetPath == nm+"StarBack.png"
+                ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
             return;
         }
         if(!assetPath.StartsWith("Assets/Art/")&&!assetPath.StartsWith("Assets/Actor/"))return;

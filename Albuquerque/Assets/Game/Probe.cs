@@ -317,6 +317,99 @@ namespace ABQ
             else Debug.Log(report);
         }
 
+        IEnumerator CheckStar()
+        {
+            var selector=walker.menu.Selector;
+            var phone=walker.menu.Phone;
+            var camera=walker.view;
+            float previousFov=camera.fieldOfView;
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            selector.Begin();
+            if(selector.Active)Debug.LogError("ABQ TEST selector active with phone");
+            var handset = GetComponent<WalterMotion>().Handset;
+            Check(phone.Raised && phone.Page == 0 && handset.Find("StarLCD"), "Star pickup");
+            if (!handset.Find("StarLCD")) yield break;
+            var panel = handset.Find("StarLCD").GetComponent<MeshFilter>().sharedMesh;
+            bool StarPage(int n)
+            {
+                if (phone.Page != n || panel.vertexCount != 4) return false;
+                Vector2 centre = Vector2.zero;
+                foreach(var uv in panel.uv) centre += uv * .25f;
+                return Vector2.Distance(centre,new Vector2((n%4+.5f)*.25f, (3-n/4+.5f)*.25f)) < .0001f;
+            }
+            walker.SetOrbit(145,3,1.35f);
+            yield return Snap("StarHome");
+            phone.Navigate(-1,0);
+            Check(StarPage(13), "Star clock");
+            yield return Snap("StarWidgets");
+            phone.Navigate(-1,0);
+            Check(StarPage(14), "Star weather");
+            yield return Snap("StarWeather");
+            phone.Navigate(1,0);
+            phone.Navigate(1,0);
+            Check(StarPage(0), "Star desktops wrap");
+            phone.Navigate(0,0);
+            for (int i=1;i<=12;i++)
+            {
+                phone.Navigate(0,0);
+                Check(StarPage(i), $"Star app {i}");
+                phone.Navigate(1,0);
+                if (i%3==0) phone.Navigate(0,1);
+            }
+            phone.Navigate(-1,0);
+            phone.Navigate(0,-1);
+            Check(StarPage(12), "Star settings wrap");
+            yield return Snap("StarMenu");
+            phone.Back();
+            Check(phone.Raised && StarPage(0), "Star wallpaper restored");
+            walker.enabled=false;
+            CapturingHead=true;
+            try
+            {
+                camera.fieldOfView=34;
+                FrameDetail(new Vector3(.05f,1.395f,.13f),68f,6f,1.42f);
+                yield return Snap("JessePhone");
+                FrameDetail(handset.localPosition,152f,33f,.395f);
+                yield return Snap("JesseGrip");
+                FrameDetail(handset.localPosition,28f,2f,.43f);
+                yield return Snap("StarBack");
+            }
+            finally
+            {
+                camera.fieldOfView=previousFov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+            phone.Toggle();
+            yield return new WaitForSeconds(.55f);
+        }
+
+        IEnumerator CheckVelaReturn()
+        {
+            var phone=walker.menu.Phone;
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            Check(phone.Raised && phone.Page == 0 && GetComponent<WalterMotion>().Handset.Find("VelaLCD"),
+                "Vela pickup after Star");
+            phone.Back();
+            yield return new WaitForSeconds(.55f);
+            Check(!phone.Visible, "Vela stowed after Star");
+        }
+
+        IEnumerator PhoneOnly()
+        {
+            var cast=GetComponent<Cast>();
+            cast.SwitchTo(true);
+            yield return new WaitForSeconds(.48f);
+            yield return CheckPhoneCamera();
+            yield return CheckStar();
+            cast.SwitchTo(false);
+            yield return CheckVelaReturn();
+            Debug.Log($"ABQ PHONE complete. Passed = {!failed}");
+            Application.Quit(failed?1:0);
+        }
+
         IEnumerator Start()
         {
             folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
@@ -338,6 +431,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPhone") >= 0)
+            {
+                yield return PhoneOnly();
+                yield break;
+            }
             yield return Snap("Start");
             foreach(var lamp in lamps)
                 if(lamp.name=="Reading lamp")
@@ -601,28 +699,7 @@ namespace ABQ
                 CapturingHead=false;
                 walker.enabled=true;
             }
-            phone.Toggle();
-            yield return new WaitForSeconds(.72f);
-            selector.Begin();
-            if(selector.Active)Debug.LogError("ABQ TEST selector active with phone");
-            walker.enabled=false;
-            CapturingHead=true;
-            try
-            {
-                camera.fieldOfView=34;
-                FrameDetail(new Vector3(.05f,1.395f,.13f),68f,6f,1.42f);
-                yield return Snap("JessePhone");
-                FrameDetail(GetComponent<WalterMotion>().Handset.localPosition,135f,27f,.52f);
-                yield return Snap("JesseGrip");
-            }
-            finally
-            {
-                camera.fieldOfView=previousFov;
-                CapturingHead=false;
-                walker.enabled=true;
-            }
-            phone.Toggle();
-            yield return new WaitForSeconds(.55f);
+            yield return CheckStar();
             walker.SetOrbit(0,12,2.34f);
             InputVector=Vector2.up;
             yield return new WaitForSeconds(.56f);
@@ -634,6 +711,7 @@ namespace ABQ
             selector.Move(-1);
             selector.End(true);
             if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
+            yield return CheckVelaReturn();
             Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
             // Check the portrait under the existing window light after the return test.
             cast.SwitchTo(true);

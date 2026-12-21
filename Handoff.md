@@ -57,7 +57,7 @@ git status --short --branch
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
 | [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Навигация, стартовое качество, настройки экрана и PlayerPrefs. |
 | [MenuAudio.cs](Albuquerque/Assets/Interface/MenuAudio.cs) | Звуки меню паузы. План, вкладки, HUD и ввод находятся в PauseMenu.cs. |
-| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Телефон Vela. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
+| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Vela у Уолтера и Somsoung Star у Джесси. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
 | [HousePlan.cs](Albuquerque/Assets/Interface/HousePlan.cs) | Карта и мини-карта. Границы помещений берутся из Collision при загрузке сцены. Интерьер и источники собраны в [Interiors.md](Interiors.md). |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
@@ -68,7 +68,23 @@ git status --short --branch
 
 В Git есть [Walter.blend](SourceArt/Walter.blend), готовая геометрия комнаты в `Albuquerque/Assets/Art/WhiteHouse.abq` и [скрипты Blender](SourceArt/Recipes). Отдельные файлы мебели и комнаты восстанавливаются по [инструкции](README.md#исходники). Генератор комнаты заменяет геометрию и House.json. Качалка сделана в Blender по превью Tripo, экспорт GLB был недоступен. Повторно заказывать модель не нужно.
 
-## Как обновить телефон
+## Телефон Джесси
+
+Готовая модель находится в [Star.blend](SourceArt/Star.blend), префаб в `Resources/NM/StarHandset`. Скрипт Handset выбирает устройство при открытии по Cast.IsJesse. Пока оно поднято, выбор героя заблокирован. Экран в руке и интерфейс берут один участок StarLcd.png. В атласе 4 × 4 плитки по 480 × 800. Номер 0 соответствует заставке Hello Kitty, 1–12 меню из star_menu.py, 13 и 14 часам и погоде. Картинка экрана занимает 468 × 780 от (91, 238) на проекции корпуса 650 × 1250.
+
+Сохраните ручные изменения перед повторной генерацией. Нужны Blender 5.3 и Python с Pillow, NumPy и шрифтами Windows Arial и Tahoma. Для обновления только хвата достаточно третьей и четвёртой команд после задания пути Blender.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+python -B .\SourceArt\Recipes\star_art.py
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\star.py
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\jesse_hands.py -- --grip-only
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\test_star.py
+```
+
+Команда **ABQ → Rebuild Somsoung Star** пересобирает материалы и префаб телефона из Star.abq. Обновление JesseGrip.bytes вызывает повторный импорт кисти из Jesse.fbx. Ожидается 3 630 точек. При правке телефона проверяйте только его через `-abqTest -abqPhone` в 1920×1080. Подробности в [Testing.md](Testing.md). Для студийного кадра обеих сторон запустите в Blender скрипт star_studio.py после star.py.
+
+## Телефон Уолтера
 
 Готовый префаб загружается из `Resources/NM/Handset`. Для запуска генерация не нужна. Форма кисти W175Grip добавляется при импорте Walter.fbx через [HandsetGrip.cs](Albuquerque/Assets/Editor/HandsetGrip.cs). В журнале ожидается 2062 совпавшие вершины. Для пересборки отдельных частей из корня репозитория в PowerShell используйте следующие команды. Они заменят соответствующие ресурсы.
 
