@@ -4,43 +4,26 @@ namespace ABQ
 {
     internal sealed class Handset
     {
-        // Each device owns its LCD mesh instance. Both displays sample the same
-        // inset rectangle, even when the atlas tiles are not square.
         sealed class Device
         {
             public readonly GameObject Model;
-            public readonly Texture2D Cover, Lcd;
+            public readonly Texture2D Cover;
+            public readonly PhoneDisplay Display;
             public readonly int Rows;
-            readonly Mesh panel;
-            readonly Vector2[] baseUV, mapped;
 
             public Device(Transform parent, string prefab, string cover, string lcd, int rows)
             {
                 Rows = rows;
                 Cover = Resources.Load<Texture2D>("NM/" + cover);
-                Lcd = Resources.Load<Texture2D>("NM/" + lcd);
                 Model = Object.Instantiate(Resources.Load<GameObject>("NM/" + prefab), parent, false);
                 Model.SetActive(false);
-                panel = Model.transform.Find(cover + "LCD").GetComponent<MeshFilter>().mesh;
-                baseUV = panel.uv;
-                mapped = new Vector2[baseUV.Length];
-            }
-
-            public Rect Show(int page)
-            {
-                float w = Lcd.width / 4f, h = Lcd.height / (float)Rows;
-                var tile = new Rect((page % 4 * w + .5f) / Lcd.width,
-                    ((Rows - 1 - page / 4) * h + .5f) / Lcd.height,
-                    (w - 1f) / Lcd.width, (h - 1f) / Lcd.height);
-                for (int i = 0; i < mapped.Length; i++)
-                    mapped[i] = Rect.NormalizedToPoint(tile, baseUV[i]);
-                panel.uv = mapped;
-                return tile;
+                var panel = Model.transform.Find(cover + "LCD").GetComponent<Renderer>();
+                Display = new PhoneDisplay(panel, lcd, cover == "Star");
             }
 
             public void Dispose()
             {
-                Object.Destroy(panel);
+                Object.Destroy(Display.Image);
                 Object.Destroy(Model);
             }
         }
@@ -51,15 +34,17 @@ namespace ABQ
         readonly MenuAudio cues;
         readonly Device vela, star;
         Device active;
-        Rect tile;
+        readonly GameClock clock;
+        internal PhoneDisplay Display => active.Display;
         public bool Open { get; private set; }
         public bool Visible => actor.PhonePose > 0;
         public int Page { get; private set; }
         public bool Raised => actor.PhonePose >= 1 && active.Model.activeSelf &&
                               vela.Model.activeSelf != star.Model.activeSelf;
 
-        public Handset(WalterMotion actor, MenuAudio cues)
+        public Handset(WalterMotion actor, MenuAudio cues, GameClock clock)
         {
+            this.clock = clock;
             this.actor = actor;
             this.cues = cues;
             vela = new Device(actor.transform, "Handset", "Vela", "Lcd", 3);
@@ -78,7 +63,7 @@ namespace ABQ
         void Select(int page)
         {
             Page = page;
-            tile = active.Show(page);
+            Display.Show(page, clock.Now);
         }
 
         internal void Toggle()
@@ -151,6 +136,7 @@ namespace ABQ
         {
             actor.PhonePose = Mathf.MoveTowards(actor.PhonePose, Open ? 1f : 0f, dt / (Open ? .58f : .45f));
             bool inHand = actor.PhonePose >= .22f;
+            if (inHand) Display.Show(Page, clock.Now);
             if (active.Model.activeSelf != inHand) active.Model.SetActive(inHand);
         }
 
@@ -174,7 +160,7 @@ namespace ABQ
             var screen = touch
                 ? new Rect(Mathf.Round(x + 91*unit), Mathf.Round(y + 238*unit), 468*unit, 780*unit)
                 : new Rect(Mathf.Round(x + 90*unit), Mathf.Round(y + 225*unit), 300*unit, 300*unit);
-            GUI.DrawTextureWithTexCoords(screen, active.Lcd, tile, false);
+            GUI.DrawTexture(screen, Display.Image, ScaleMode.StretchToFill, false);
         }
     }
 }

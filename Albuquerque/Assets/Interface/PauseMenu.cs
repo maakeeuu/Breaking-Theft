@@ -29,6 +29,7 @@ namespace ABQ
         internal CastSelector Selector { get; private set; }
         internal bool Choosing => Selector?.Choosing == true;
         MenuAudio cues;
+        internal GameClock Clock { get; } = new GameClock();
         internal Handset Phone { get; private set; }
         float zoom=1;
         float span => Mathf.Min(1520,sw*.86f);
@@ -82,7 +83,7 @@ namespace ABQ
             cues=new MenuAudio(gameObject);
             string gpu = SystemInfo.graphicsDeviceName;
             bool useHigh = gpu.Contains("RX 580") || gpu.Contains("RTX 2060");
-            Phone = new Handset(player.GetComponent<WalterMotion>(), cues);
+            Phone = new Handset(player.GetComponent<WalterMotion>(), cues, Clock);
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
             GraphicsLevel = Get("quality", useHigh ? 1 : 2, 0, 2);
@@ -285,7 +286,11 @@ namespace ABQ
                 if(next!=room){enteredAt=timeInRoom;room=next;}
             }
             Selector.Advance();
-            if (!Paused && !Choosing) Phone.Advance(Time.deltaTime);
+            if (!Paused && !Choosing)
+            {
+                Clock.Advance(Time.unscaledDeltaTime);
+                Phone.Advance(Time.deltaTime);
+            }
             // In a capture run the probe alone selects pages and advances the camera.
             if (Probe.Active)
             {

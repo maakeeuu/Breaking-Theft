@@ -57,7 +57,7 @@ git status --short --branch
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
 | [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Навигация, стартовое качество, настройки экрана и PlayerPrefs. |
 | [MenuAudio.cs](Albuquerque/Assets/Interface/MenuAudio.cs) | Звуки меню паузы. План, вкладки, HUD и ввод находятся в PauseMenu.cs. |
-| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Vela у Уолтера и Somsoung Star у Джесси. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
+| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Vela у Уолтера и Somsoung Star у Джесси. Владелец объекта — PauseMenu. PhoneDisplay собирает одну текстуру для LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
 | [HousePlan.cs](Albuquerque/Assets/Interface/HousePlan.cs) | Карта и мини-карта. Границы помещений берутся из Collision при загрузке сцены. Интерьер и источники собраны в [Interiors.md](Interiors.md). |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
@@ -68,9 +68,15 @@ git status --short --branch
 
 В Git есть [Walter.blend](SourceArt/Walter.blend), готовая геометрия комнаты в `Albuquerque/Assets/Art/WhiteHouse.abq` и [скрипты Blender](SourceArt/Recipes). Отдельные файлы мебели и комнаты восстанавливаются по [инструкции](README.md#исходники). Генератор комнаты заменяет геометрию и House.json. Качалка сделана в Blender по превью Tripo, экспорт GLB был недоступен. Повторно заказывать модель не нужно.
 
+## Общие часы
+
+[GameClock.cs](Albuquerque/Assets/Game/GameClock.cs) отсчитывает активные секунды от старта сессии. Один экземпляр хранится в PauseMenu. Оба телефона читают Clock.Now. Когда игра на паузе или открыт выбор героя, отсчёт стоит. Новый запуск возвращает 9 июня 2009 года, 17:04. Дата меняется в полночь. День с 06:00 до 22:00 занимает 96 реальных минут, ночь до 06:00 занимает 24 минуты. За минуту до границы и минуту после неё скорость плавно меняется, сохраняя длительность обоих периодов. Сохранение времени между запусками, рабочие смены и управление светом пока не реализованы.
+
+[PhoneDisplay.cs](Albuquerque/Assets/Interface/PhoneDisplay.cs) копирует фон при смене страницы. Цифры обновляются при смене минуты, календарь при смене даты. HUD и обе карты HDRP на дисплее получают одну текстуру устройства. Для Windows у Lcd.png, StarLcd.png и ClockFaces.png оставьте RGBA32 без mip-уровней. Для StarLcd нужен лимит 4096. Не забудьте файлы .meta. Для пересборки цифр используйте `python -B .\SourceArt\Recipes\clock_faces.py` из корня репозитория с Pillow, NumPy и шрифтами Windows. Проверка только часов описана в [Testing.md](Testing.md).
+
 ## Телефон Джесси
 
-Готовая модель находится в [Star.blend](SourceArt/Star.blend), префаб в `Resources/NM/StarHandset`. Скрипт Handset выбирает устройство при открытии по Cast.IsJesse. Пока оно поднято, выбор героя заблокирован. Экран в руке и интерфейс берут один участок StarLcd.png. В атласе 4 × 4 плитки по 480 × 800. Номер 0 соответствует заставке Hello Kitty, 1–12 меню из star_menu.py, 13 и 14 часам и погоде. Картинка экрана занимает 468 × 780 от (91, 238) на проекции корпуса 650 × 1250.
+Готовая модель находится в [Star.blend](SourceArt/Star.blend), префаб в `Resources/NM/StarHandset`. Скрипт Handset выбирает устройство при открытии по Cast.IsJesse. Пока оно поднято, выбор героя заблокирован. Для фона страницы используется участок StarLcd.png. В атласе 4 × 4 плитки по 480 × 800. Номер 0 соответствует заставке Hello Kitty, 1–12 меню из star_menu.py, 13 и 14 часам и погоде. Картинка экрана занимает 468 × 780 от (91, 238) на проекции корпуса 650 × 1250.
 
 Сохраните ручные изменения перед повторной генерацией. Нужны Blender 5.3 и Python с Pillow, NumPy и шрифтами Windows Arial и Tahoma. Для обновления только хвата достаточно третьей и четвёртой команд после задания пути Blender.
 

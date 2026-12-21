@@ -51,9 +51,9 @@ public sealed class ArtDefaults:AssetPostprocessor
     {
         const string nm = "Assets/Interface/Resources/NM/";
         if(assetPath.StartsWith(nm) && Path.GetFileName(assetPath) is
-            "Vela.png" or "Lcd.png" or "JessePortrait.png" or "Star.png" or "StarLcd.png" or "StarFront.png" or "StarBack.png")
+            "Vela.png" or "Lcd.png" or "ClockFaces.png" or "JessePortrait.png" or "Star.png" or "StarLcd.png" or "StarFront.png" or "StarBack.png")
         {
-            var display = assetPath == nm+"Lcd.png" || assetPath == nm+"StarLcd.png";
+            var display = assetPath == nm+"Lcd.png" || assetPath == nm+"StarLcd.png" || assetPath == nm+"ClockFaces.png";
             var ui = (TextureImporter)assetImporter;
             if(assetPath.StartsWith(nm+"Star")) ui.maxTextureSize = 4096;
             ui.npotScale = TextureImporterNPOTScale.None;
@@ -61,6 +61,15 @@ public sealed class ArtDefaults:AssetPostprocessor
             ui.wrapMode = TextureWrapMode.Clamp;
             ui.alphaIsTransparency = !display && assetPath != nm+"StarFront.png" && assetPath != nm+"StarBack.png";
             ui.mipmapEnabled = !display;
+            if (display)
+            {
+                // D3D cannot sample 24-bit RGB. Match the runtime LCD for GPU region copies.
+                var desktop = ui.GetPlatformTextureSettings("Standalone");
+                desktop.overridden = true;
+                desktop.maxTextureSize = ui.maxTextureSize;
+                desktop.format = TextureImporterFormat.RGBA32;
+                ui.SetPlatformTextureSettings(desktop);
+            }
             ui.textureCompression = assetPath == nm+"StarFront.png" || assetPath == nm+"StarBack.png"
                 ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
             return;

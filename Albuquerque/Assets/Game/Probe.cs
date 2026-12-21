@@ -330,14 +330,7 @@ namespace ABQ
             var handset = GetComponent<WalterMotion>().Handset;
             Check(phone.Raised && phone.Page == 0 && handset.Find("StarLCD"), "Star pickup");
             if (!handset.Find("StarLCD")) yield break;
-            var panel = handset.Find("StarLCD").GetComponent<MeshFilter>().sharedMesh;
-            bool StarPage(int n)
-            {
-                if (phone.Page != n || panel.vertexCount != 4) return false;
-                Vector2 centre = Vector2.zero;
-                foreach(var uv in panel.uv) centre += uv * .25f;
-                return Vector2.Distance(centre,new Vector2((n%4+.5f)*.25f, (3-n/4+.5f)*.25f)) < .0001f;
-            }
+            bool StarPage(int n) => phone.Page == n && phone.Display.Page == n && DisplayMatches("StarLCD");
             walker.SetOrbit(145,3,1.35f);
             yield return Snap("StarHome");
             phone.Navigate(-1,0);
@@ -397,6 +390,92 @@ namespace ABQ
             Check(!phone.Visible, "Vela stowed after Star");
         }
 
+        bool DisplayMatches(string screenName)
+        {
+            var phone = walker.menu.Phone;
+            var panel = GetComponent<WalterMotion>().Handset.Find(screenName);
+            if (!panel || !phone.Raised || phone.Display.Stamp != walker.menu.Clock.Now) return false;
+            var props = new MaterialPropertyBlock();
+            panel.GetComponent<Renderer>().GetPropertyBlock(props);
+            return props.GetTexture("_BaseColorMap") == phone.Display.Image &&
+                   props.GetTexture("_EmissiveColorMap") == phone.Display.Image;
+        }
+
+        IEnumerator ClockOnly()
+        {
+            var clock = walker.menu.Clock;
+            var phone = walker.menu.Phone;
+            var cast = GetComponent<Cast>();
+            var sample = new GameClock();
+            void At(double elapsed, int day, int hour, int minute)
+            {
+                sample.Advance(elapsed - sample.ActiveSeconds);
+                Check(sample.Now == new DateTime(2009,6,day,hour,minute,0), $"clock {sample.Now:dd HH:mm}");
+            }
+            At(0,9,17,4);
+            At(1776,9,22,0);
+            At(2136,10,0,0);
+            At(3216,10,6,0);
+            At(7200,10,17,4);
+            At(8976,10,22,0);
+
+            walker.SetOrbit(145,3,1.35f);
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            Check(DisplayMatches("VelaLCD"), "clock Vela home");
+            yield return Snap("TimeVela");
+            var before = clock.Now;
+            yield return new WaitForSeconds(6.1f);
+            Check(clock.Now > before && DisplayMatches("VelaLCD"), "clock daytime tick");
+            phone.Navigate(0,0);
+            yield return Snap("TimeVelaMenu");
+            walker.menu.SetPaused(true);
+            double paused = clock.ActiveSeconds;
+            yield return new WaitForSecondsRealtime(.32f);
+            Check(clock.ActiveSeconds == paused, "clock pause");
+            walker.menu.SetPaused(false);
+            phone.Toggle();
+            yield return new WaitForSeconds(.55f);
+            double closed = clock.ActiveSeconds;
+            cast.SwitchTo(true);
+            yield return new WaitForSeconds(.4f);
+            Check(clock.ActiveSeconds > closed && !phone.Visible, "clock stowed and switched");
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            Check(DisplayMatches("StarLCD"), "clock Star home");
+            phone.Navigate(-1,0);
+            // Skip the wait in this probe only. Let the normal update cross midnight.
+            clock.Advance(2133.1 - clock.ActiveSeconds);
+            yield return null;
+            Check(clock.Now.Hour == 23 && clock.Now.Minute == 59 && DisplayMatches("StarLCD"), "clock before midnight");
+            yield return Snap("TimeBefore");
+            yield return new WaitForSeconds(2.95f);
+            Check(clock.Now.Day == 10 && clock.Now.Hour == 0 && DisplayMatches("StarLCD"), "clock midnight");
+            yield return Snap("TimeAfter");
+            phone.Navigate(0,0);
+            yield return Snap("TimeStarMenu");
+            phone.Back();
+            phone.Navigate(-1,0);
+            var view = walker.view;
+            float fov = view.fieldOfView;
+            walker.enabled = false;
+            CapturingHead = true;
+            try
+            {
+                view.fieldOfView = 28;
+                FrameDetail(GetComponent<WalterMotion>().Handset.localPosition,152f,33f,.395f);
+                yield return Snap("TimeGrip");
+            }
+            finally
+            {
+                view.fieldOfView = fov;
+                CapturingHead = false;
+                walker.enabled = true;
+            }
+            Debug.Log($"ABQ CLOCK complete. Passed = {!failed}");
+            Application.Quit(failed?1:0);
+        }
+
         IEnumerator PhoneOnly()
         {
             var cast=GetComponent<Cast>();
@@ -431,6 +510,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqClock") >= 0)
+            {
+                yield return ClockOnly();
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPhone") >= 0)
             {
                 yield return PhoneOnly();
