@@ -12,6 +12,8 @@ namespace ABQ
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
         static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
+        static readonly bool Outside=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqOutside")>=0;
+        public static bool UseHatch;
         public static Vector2 InputVector;
         internal static bool CapturingHead { get; private set; }
         Walk walker;
@@ -32,16 +34,18 @@ namespace ABQ
         static bool HasPicture(Texture2D frame)
         {
             float light = 0, dark = 1;
+            // Sample densely enough to hit the narrow buttons in the exit prompt.
+            const int columns=64, rows=48;
             int pink = 0;
-            for (int y = 1; y <= 12; y++)
-                for (int x = 1; x <= 16; x++)
+            for (int y = 1; y <= rows; y++)
+                for (int x = 1; x <= columns; x++)
                 {
-                    Color pixel = frame.GetPixel(x * frame.width / 17, y * frame.height / 13);
+                    Color pixel = frame.GetPixel(x * frame.width / (columns+1), y * frame.height / (rows+1));
                     if (pixel.r > .95f && pixel.g < .05f && pixel.b > .95f) pink++;
                     light = Mathf.Max(light, pixel.grayscale);
                     dark = Mathf.Min(dark, pixel.grayscale);
                 }
-            return pink < 4 && light - dark > .05f;
+            return pink < columns*rows/48 && light - dark > .05f;
         }
 
         void Check(bool ok,string label)
@@ -138,7 +142,7 @@ namespace ABQ
         {
             if(blocked)yield break;
             Vector2 goal=new Vector2(x,z);
-            float timeout=2+(goal-Position).magnitude;
+            float timeout=2+(goal-Position).magnitude*(transform.position.y<-.5f?2:1);
             while((goal-Position).sqrMagnitude>.13f*.13f && timeout>0)
             {
                 InputVector=(goal-Position).normalized;
@@ -149,7 +153,7 @@ namespace ABQ
             blocked=(goal-Position).sqrMagnitude>.18f*.18f;
             Check(!blocked,$"route {goal} {shot} reached={Position}");
             if(blocked || shot==null)yield break;
-            float floor=shot=="Garage"?0:.13f;
+            float floor=shot is "Crawl" or "Vent"?-1.38f:shot=="Hatch"?.13f:Outside || shot=="Garage"?0:.13f;
             Check(Mathf.Abs(transform.position.y-floor)<.055f,$"{shot} floor y={transform.position.y:F3}");
             var cam=walker.view;
             cam.transform.GetPositionAndRotation(out var pos,out var rot);
@@ -161,7 +165,7 @@ namespace ABQ
                 CapturingHead=true;
                 cam.cullingMask=mask&~(1<<8);
                 cam.fieldOfView=71;
-                cam.transform.SetPositionAndRotation(transform.position+Vector3.up*1.54f,Quaternion.Euler(pitch,yaw,0));
+                cam.transform.SetPositionAndRotation(transform.position+Vector3.up*(floor<0?.74f:1.54f),Quaternion.Euler(pitch,yaw,0));
                 yield return Snap(shot);
             }
             finally
@@ -172,6 +176,114 @@ namespace ABQ
                 CapturingHead=false;
                 walker.enabled=true;
             }
+        }
+
+        IEnumerator CrossHatch(bool descend)
+        {
+            if(blocked)yield break;
+            Check(walker.menu.HatchHint!=null,"hatch prompt");
+            UseHatch=true;
+            yield return null;
+            UseHatch=false;
+            yield return Hold(Vector2.zero,descend?1.33f:1.04f);
+            yield return Snap(descend?"Shaft":"Climb");
+            if(descend)
+            {
+                var before=transform.position;
+                walker.menu.SetPaused(true);
+                try
+                {
+                    for(int i=0;i<5;i++)yield return null;
+                    Check(walker.menu.UsingHatch && transform.position==before,"pause in hatch");
+                }
+                finally { walker.menu.SetPaused(false); }
+            }
+            yield return Hold(Vector2.zero,descend?1.56f:1.86f);
+            var controller=GetComponent<CharacterController>();
+            blocked=!controller.enabled || Mathf.Abs(transform.position.y-(descend?-1.38f:.13f))>.05f;
+            Check(!blocked && controller.isGrounded && !walker.menu.UsingHatch,
+                $"hatch descent={descend} floor={transform.position.y:F3}");
+            yield return Snap(descend?"Below":"Return");
+            walker.SetOrbit(0,8,2.31f);
+        }
+
+        IEnumerator OutsideTour()
+        {
+            walker.SetOrbit(0,8,2.31f);
+            yield return Visit(1.81f,-2.36f);
+            yield return Visit(1.81f,3.54f);
+            yield return Visit(1.56f,5.63f);
+            yield return Visit(.87f,5.73f);
+            yield return Visit(.87f,7.92f,"Terrace",-74,7);
+            yield return Visit(.87f,9.85f);
+            yield return Visit(2.94f,10.48f,"Pool",67,10);
+            if(!blocked)
+            {
+                walker.SetOrbit(70,13,2.25f);
+                yield return Snap("PoolWalk");
+                yield return Measure("Deck");
+                walker.menu.SetPaused(true);
+                try { yield return Snap("Plot"); }
+                finally { walker.menu.SetPaused(false); }
+                walker.SetOrbit(0,8,2.31f);
+            }
+            yield return Visit(2.86f,12.46f);
+            yield return Hold(blocked?Vector2.zero:Vector2.right,1.56f);
+            if(!blocked)Check(transform.position.x<4.2f && transform.position.y>-.05f,"solid pool perimeter");
+            yield return Hold(Vector2.zero,.21f);
+            yield return Visit(2.83f,12.47f);
+            yield return Visit(2.83f,10.56f);
+            yield return Visit(2.90f,9.21f);
+            yield return Visit(15.87f,9.21f);
+            yield return Visit(15.87f,15.78f,"Rear",-120,6);
+            yield return Visit(15.87f,9.21f);
+            yield return Visit(2.90f,9.21f);
+            yield return Visit(2.83f,10.56f);
+            yield return Visit(-4.42f,10.56f);
+            yield return Visit(-4.42f,-8.6f);
+            yield return Visit(-3.48f,-8.6f);
+            yield return Visit(-3.48f,-16.3f);
+            yield return Visit(4.09f,-16.3f,"Front",6,-6);
+            yield return Visit(9.23f,-16.3f,"Drive",-24,-6);
+            yield return Visit(4.02f,-9.6f,"GarageFront",38,-12);
+            yield return Visit(3.83f,-3.45f);
+            yield return Visit(1.81f,-3.45f,"Entry",92,4);
+            yield return Visit(1.81f,1.84f);
+            yield return Visit(16.87f,1.84f,"Hatch",80,54);
+            yield return CrossHatch(true);
+            if(blocked)yield break;
+            walker.menu.SetPaused(true);
+            try { yield return Snap("CrawlMap"); }
+            finally { walker.menu.SetPaused(false); }
+            var selector=walker.menu.Selector;
+            selector.Begin();
+            selector.Move(1);
+            selector.End(true);
+            Check(GetComponent<Cast>().IsJesse,"crawl character change");
+            yield return Visit(15.7f,2,"Crawl",-90,6);
+            walker.SetOrbit(-90,8,1.56f);
+            yield return Snap("LowPassage");
+            walker.SetOrbit(0,8,2.31f);
+            yield return Visit(17.39f,2,"Vent",0,3);
+            yield return CrossHatch(false);
+            selector.Begin();
+            selector.Move(-1);
+            selector.End(true);
+            Check(!GetComponent<Cast>().IsJesse,"hall character change");
+            yield return Visit(15.36f,1.84f);
+            // Complete the loop in the other direction, along the bedroom side.
+            yield return Visit(1.81f,1.84f);
+            yield return Visit(1.81f,-3.45f);
+            yield return Visit(3.96f,-3.45f);
+            yield return Visit(3.96f,-10.65f);
+            yield return Visit(19.98f,-10.65f);
+            yield return Visit(19.98f,9.20f);
+            yield return Visit(2.84f,9.20f);
+            yield return Visit(2.84f,8.35f);
+            yield return Visit(.87f,8.35f);
+            yield return Visit(.87f,5.72f);
+            yield return Visit(1.56f,5.63f);
+            if(!blocked)Check(transform.position.y>.1f,"return through patio");
         }
 
         IEnumerator HouseTour()
@@ -185,7 +297,13 @@ namespace ABQ
             walker.SetOrbit(0,8,2.31f);
             yield return Visit(4.56f,3.68f,"Breakfast",23);
             yield return Visit(4.56f,1.84f,"Hall",90,5);
-            yield return Visit(4.56f,-2.85f,"Garage",24,9);
+            // The recessed front porch occupies the old aisle. Follow the
+            // walkway around its corner, past the shelving, into the garage bay.
+            yield return Visit(4.56f,-1.34f);
+            yield return Visit(6.88f,-1.34f);
+            yield return Visit(6.88f,-4.65f,"Garage",-7,7);
+            yield return Visit(6.88f,-1.34f);
+            yield return Visit(4.56f,-1.34f);
             yield return Visit(4.56f,1.84f);
             yield return Visit(8.83f,1.84f,"Fridge",42,7);
             yield return Visit(8.83f,3.39f,"Kitchen",15);
@@ -312,6 +430,13 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Outside)
+            {
+                yield return OutsideTour();
+                Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
             yield return Snap("Start");
             foreach(var lamp in lamps)
                 if(lamp.name=="Reading lamp")

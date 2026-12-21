@@ -89,7 +89,7 @@ def garage():
     soap(7.467,-.322,.862,'GMat',1.2)
 
     # The left rack and vacuum are in silhouette from the car side.
-    group('Garage rack')
+    group('Garage rack',(1.71,-1.69,0))
     def carton(x,y,z,w,d,h,open_top=False):
         if open_top:
             box('Shadow',x,y,z+.012,w,d,.024)
@@ -105,7 +105,7 @@ def garage():
             box('GKraft',x,y,z+h,w,.048,.004)
             box('GKraft',x+w*.5,y,z+h-.042,.004,.048,.085)
             box('Milk',x+w*.5+.002,y+.078,z+.096,.004,.084,.056)
-    block('Garage rack',3.391,-3.467,.544,2.393,2.207)
+    block('Garage rack',5.101,-5.157,.544,2.393,2.207)
     for x in (3.156,3.635):
         for y in (-2.309,-3.461,-4.625):
             box('Cast',x,y,1.108,.039,.037,2.216)
@@ -124,6 +124,7 @@ def garage():
         box('GTrack',3.574,y,z+.151,.018,.116,.031)
     carton(3.393,-2.988,2.214,.395,.464,.297)
     carton(3.393,-3.775,2.214,.414,.556,.281)
+    group('Garage tools')
     # Hand tools hang by the upright vacuum.
     box('Oak',3.164,-1.67,1.853,.084,1.019,.103)
     for i in range(3):
@@ -149,7 +150,7 @@ def garage():
 
     # Stored cartons at the edges of the parking bay leave the walk to the hall clear.
     group('Garage storage')
-    for i,(x,y) in enumerate(((4.169,-4.183),(4.907,-4.618),(8.995,-3.755),(9.238,-3.097))):
+    for i,(x,y) in enumerate(((5.236,-7.161),(5.971,-7.313),(8.995,-3.755),(9.238,-3.097))):
         carton(x,y,0,.62,.503,.451, i%2==0)
         if i%2:
             carton(x-.047,y-.016,.452,.466,.421,.311,True)
@@ -157,8 +158,8 @@ def garage():
 
     # The single wide opening faces the driveway, as seen from across the street
     # in 5x09. Panel joints and runners are a simplified interior construction.
-    group('Garage door')
-    block('Garage door',6.47,-5.692,5.166,.177,2.308)
+    group('Garage door',(.86,-2.445,0))
+    block('Garage door',7.33,-8.137,5.166,.177,2.308)
     box('Cast',6.47,-5.756,1.142,5.048,.043,2.284)
     for i in range(4):
         z=.295+.563*i

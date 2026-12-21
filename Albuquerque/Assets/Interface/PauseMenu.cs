@@ -8,6 +8,8 @@ namespace ABQ
     {
         public Transform player;
         public bool rayTracingAvailable;
+        internal string HatchHint;
+        internal bool UsingHatch;
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
         internal void PreviewTrace(bool enabled) => rayTracing=enabled;
@@ -190,6 +192,7 @@ namespace ABQ
             Phone?.Dispose();
             cues?.Dispose(); Destroy(pointer);
             Destroy(wing);
+            HousePlan.Release();
             Destroy(shade);
         }
 
@@ -292,8 +295,8 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
-            if (!Paused && Selector.HandleKeys()) return;
-            if (!Paused && Phone.HandleKeys()) return;
+            if (!Paused && !UsingHatch && Selector.HandleKeys()) return;
+            if (!Paused && !UsingHatch && Phone.HandleKeys()) return;
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 Back();
@@ -538,6 +541,10 @@ namespace ABQ
                     Text(rx+20,y+171,rw-36,53,"Смена персонажа",28,Ivory,true);
                     Text(rx+20,y+224,rw-32,40,"Выберите героя и отпустите Alt",20,Muted);
                     Text(rx+20,y+269,rw-32,33,"Alt — быстрая смена, Esc — отмена",19,Gold);
+                    Box(rx,y+326,rw,151,Black);
+                    Text(rx+20,y+334,rw-36,53,"Люк в подсобке",28,Ivory,true);
+                    Text(rx+20,y+387,rw-32,40,"Уберите телефон и подойдите к люку",20,Muted);
+                    Text(rx+20,y+432,rw-32,33,"E — спуститься или подняться",19,Gold);
                 }
             }
             float by=top+918;
@@ -610,7 +617,7 @@ namespace ABQ
         void DrawPlan(Rect r,bool large)
         {
             if(!map||!player)return;
-            float size=large?HousePlan.Fit(r)*zoom:r.height/6.8f;
+            float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
             Vector2 point=HousePlan.Draw(r,player.position,size,scale,map,wing);
             float px=point.x,py=point.y,s=large?57:37;
@@ -639,6 +646,13 @@ namespace ABQ
             Box(mini.x+1,mini.yMax+3,marker,3,Lime);
             Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
             Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
+            if(HatchHint!=null && !Phone.Visible)
+            {
+                float middle=sw*.5f;
+                Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
+                Box(middle-175,y-61,4,55,Lime);
+                Text(middle-175,y-61,350,55,HatchHint,23,Ivory,true,TextAnchor.MiddleCenter);
+            }
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
             if(a<=0 || Phone.Visible)return;

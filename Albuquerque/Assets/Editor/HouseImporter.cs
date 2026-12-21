@@ -68,6 +68,13 @@ public sealed class ArtDefaults:AssetPostprocessor
         t.alphaSource=TextureImporterAlphaSource.None;
         t.anisoLevel=8;
         t.textureCompression=TextureImporterCompression.CompressedHQ;
+        if(assetPath=="Assets/Art/Canopy.png")
+        {
+            t.alphaSource=TextureImporterAlphaSource.FromInput;
+            t.alphaIsTransparency=true;
+            t.mipMapsPreserveCoverage=true;
+            t.alphaTestReferenceValue=.49f;
+        }
         if(assetPath.EndsWith("_Mask.png"))
         {
             t.sRGBTexture=false;

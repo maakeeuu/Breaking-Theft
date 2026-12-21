@@ -49,7 +49,7 @@ zone='Dining'
 block('Overhead ceiling',7.75,1,21.9,12.4,.15,2.90)
 for y in (-2.64,2.62,5.86):block('Overhead beam',0,y,5.91,.16,.23,2.67)
 block('Floor Dining',-.04,4.335,5.98,3.49,.20,-.07)
-block('Wall Patio',0,6.17,6.06,.18,2.9,0)
+
 block('Wall West dining',-3.04,4.38,.18,3.76,2.9,0)
 block('Dining table',0,4.25,1.31,1.31,.79)
 for xx in [-.67,.67]:
@@ -60,8 +60,13 @@ group('Joinery')
 shift=.88
 # Hall and entry thresholds share the dining elevation. The garage stays one step below.
 slab('Corridor','Flax',2.95,15.93,.12,1.80)
-slab('Heater','Oak',15.93,18.55,.12,1.80)
-slab('Garage','Concrete',3.11,9.92,-5.78,.12,0)
+# Leave a real opening through every layer of the service-room floor.
+slab('Utility left','Oak',15.93,17.17,.12,1.80)
+slab('Utility right','Oak',17.97,18.55,.12,1.80)
+slab('Utility sill','Oak',17.17,17.97,.12,.72)
+slab('Utility edge','Oak',17.17,17.97,1.52,1.80)
+slab('Garage','Concrete',3.11,9.92,-3.24,.12,0)
+slab('Garage bay','Concrete',4.74,9.92,-8.30,-3.24,0)
 slab('Nursery','Flax',9.92,14.05,-3.96,.12)
 slab('Junior','Flax',14.05,18.55,-3.96,.12)
 slab('Den','Walnut',2.95,7.39,1.80,6.08)
@@ -72,18 +77,21 @@ slab('Closet','Flax',15.93,18.55,1.80,3.24)
 slab('Bath','Milk',15.93,18.55,3.24,6.08)
 for x0,x1,y0 in [(3.06,9.92,-5.87),(9.92,18.65,-4.04)]:
     box('Ceiling',(x0+x1)/2,(6.16+y0)/2,2.97,x1-x0,6.16-y0,.14)
-for i in range(13):
-    box('Pecan' if i%3==0 else 'Oak',16.031+i*.201,.96,.131,.200,1.38,.006)
+for i in range(6):
+    box('Pecan' if i%3==0 else 'Oak',16.032+i*.206,.96,.131,.205,1.38,.006)
 for i in range(20):
     box(random.choice(['Cherry','Pecan','Oak','Oak']),3.062+i*.222,3.94,.131,.221,4.28,.006)
 for i in range(1,8):box('Edging',15.94+.326*i,4.66,.131,.005,2.84,.002)
 for i in range(1,9):box('Edging',17.24,3.24+.32*i,.131,2.62,.005,.002)
-partition('Entry',False,3.03,-5.79,6.08,[(.28,1.64),(2.12,4.67)],trim=False)
+partition('Entry',False,3.03,-5.96,6.08,[(-4.86,-3.74),(.28,1.64),(2.12,4.67)],trim=False)
 # The garage return, master and utility closet are offset from the old lounge.
 partition('Hall south',True,.20,3.11,18.55,[(4.04,5.08),(11.465,12.505),(16.71,17.75)])
 partition('Hall north',True,1.72,3.11,18.55,[(4,6.95),(7.63,10.43),(11.95,13)])
-partition('Garage',True,-5.86,3.11,9.84,trim=False)
-partition('Garage return',False,9.92,-5.94,.12,trim=False)
+partition('Garage',True,-8.30,4.66,9.84,trim=False)
+partition('Garage side',False,4.74,-8.22,-3.32,trim=False)
+partition('Porch',True,-3.24,3.11,4.82,trim=False)
+box('Ceiling',7.33,-7.10,2.97,5.34,2.46,.14)
+partition('Garage return',False,9.92,-8.38,.12,trim=False)
 partition('Nursery',True,-4.04,10,13.97,[(11.77,12.97,1.38,2.52,P,None)],'Peach')
 partition('Junior',True,-4.04,14.13,18.55,[(15.695,16.945,1.38,2.52,P,None)],'Mist')
 partition('Junior interior',False,14.05,-4.12,.12,k='Mist')

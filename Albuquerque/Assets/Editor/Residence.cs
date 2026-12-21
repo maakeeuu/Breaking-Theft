@@ -25,7 +25,7 @@ public static class Residence
         public bool flat;
     }
     const string Generated="Assets/Materials/";
-    static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow","HallLight"};
+    static readonly HashSet<string> NoShade=new(){"Day","Sheer","Shade","Opal","LnGlow","HallLight","WindowFilm","CwVent","YWater","BronzeGlass"};
     static T Asset<T>(string path) where T:Object => AssetDatabase.LoadAssetAtPath<T>(path);
     static Dictionary<string,Material> Load(string folder,string data) =>
         Load(folder,JsonUtility.FromJson<Data>(File.ReadAllText(folder+data)).materials);
@@ -50,6 +50,12 @@ public static class Residence
                 texture=Asset<Texture2D>(folder+s.texture);
                 if(!texture)Debug.LogWarning("Texture missing "+s.texture);
                 m.SetTexture("_BaseColorMap",texture);
+                if(s.texture=="Canopy.png")
+                {
+                    m.SetFloat("_AlphaCutoffEnable",1);
+                    m.SetFloat("_AlphaCutoff",.49f);
+                    m.SetTexture("_NormalMap",null);
+                }
                 if (s.texture=="JPAtlas.png")
                 {
                     m.SetTexture("_MaskMap",Asset<Texture2D>(folder+"JPAtlas_Mask.png"));
@@ -72,7 +78,22 @@ public static class Residence
                 m.SetFloat("_UseEmissiveIntensity",0);
                 m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
+            if(s.name is "WindowFilm" or "YWater")
+            {
+                m.SetFloat("_SurfaceType",1);
+                m.SetFloat("_BlendMode",0);
+                m.SetFloat("_ZWrite",0);
+                m.SetFloat("_DoubleSidedEnable",1);
+                c.a=s.name=="YWater"?.87f:.16f;
+                m.SetColor("_BaseColor",c);
+                if(s.name=="YWater")
+                {
+                    m.SetTexture("_NormalMap",Asset<Texture2D>(folder+"Pool_Normal.png"));
+                    m.SetFloat("_NormalScale",.54f);
+                }
+            }
             HDMaterial.ValidateMaterial(m);
+            if(s.name is "WindowFilm" or "YWater")m.renderQueue=3000;
             if(create)AssetDatabase.CreateAsset(m,file);
             else EditorUtility.SetDirty(m);
             dict.Add(s.name,m);
@@ -142,15 +163,35 @@ public static class Residence
     {
         var surfaces=Load("Assets/Art/","House.json");
         var room=Spawn("Assets/Art/WhiteHouse.abq");
+        Transform Leaf(string name,Vector3 pivot,Vector3 center,Vector3 size)
+        {
+            var leaf=new GameObject(name,typeof(BoxCollider));
+            leaf.transform.position=pivot;
+            var box=leaf.GetComponent<BoxCollider>();
+            box.center=center;
+            box.size=size;
+            return leaf.transform;
+        }
+        var front=Leaf("Front hinge",new(3.03f,0,-2.89f),new(0,1.094f,-.53f),new(.08f,2.18f,1.042f));
+        var patio=Leaf("Patio slider",new(.811f,0,6.126f),new(0,1.235f,0),new(1.62f,2.18f,.05f));
+        var hatch=Leaf("Floor hatch",new(17.57f,.13f,2.4f),new(0,-.02f,-.40f),new(.80f,.055f,.80f));
         foreach(var mr in room.GetComponentsInChildren<MeshRenderer>())
         {
             int suffix=mr.name.IndexOf("__",StringComparison.Ordinal);
             var surface=suffix<0?mr.name:mr.name.Substring(suffix+2);
             mr.sharedMaterial=surfaces[surface];
+            if(surface=="YWater")mr.gameObject.AddComponent<PoolSurface>();
             if(NoShade.Contains(surface))
             {
                 mr.shadowCastingMode=ShadowCastingMode.Off;
                 mr.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
+            }
+            var hinge=mr.name.StartsWith("EntryLeaf__")?front:mr.name.StartsWith("Slider__")?patio:
+                mr.name.StartsWith("Hatch__")?hatch:null;
+            if(hinge)
+            {
+                mr.transform.SetParent(hinge,true);
+                continue;
             }
             mr.gameObject.isStatic=true;
             mr.staticShadowCaster=true;
@@ -167,6 +208,7 @@ public static class Residence
         Box("Carpet",0,-1.155f,6.02f,7.49f,.2f,-.2f);
         foreach(var b in JsonUtility.FromJson<Data>(File.ReadAllText("Assets/Art/House.json")).blocks)
             Box(b.name,b.x,b.z,b.w,b.d,b.h,b.baseY);
+        Box("Garage soffit",7.33f,-6.29f,5.34f,2.18f,.15f,2.90f);
         Box("South window",0,-5,6.2f,.23f);
         Box("West",-3,-1.15f,.24f,7.99f);
         Box("Hearth",-2.58f,0,.79f,3.04f,1.19f);
@@ -241,7 +283,7 @@ public static class Residence
     static Light Lights()
     {
         var honey=new Color(1,.82f,.624f);
-        var sun=Lamp("Late afternoon",LightType.Directional,new Vector3(-4,3,2),new Vector3(1,-.399f,-.405f),honey,1300,30,true);
+        var sun=Lamp("Late afternoon",LightType.Directional,new Vector3(-4,3,2),new Vector3(.92f,-.75f,.49f),new Color(1,.875f,.737f),1120,30,true);
         RenderSettings.sun=sun;
         for(int i=-1;i<=1;i+=2)
             Lamp("Clerestory "+i,LightType.Rectangle,new Vector3(-2.797f,1.587f,1.94f*i),new Vector3(1,-.22f,-.26f),new Color(1,.894f,.716f),124,7,false,0,.695f,1.58f);
@@ -262,6 +304,12 @@ public static class Residence
     {
         var daylight=new Color(1,.933f,.814f);
         var warm=new Color(1,.79f,.563f);
+        Lamp("Foundation grille",LightType.Rectangle,new Vector3(17.57f,-.70f,6.74f),
+            new Vector3(0,-.14f,-1),daylight,294,6,false,0,.64f,.32f);
+        Lamp("Foundation louvers",LightType.Rectangle,new Vector3(18.35f,-.70f,3.88f),
+            new Vector3(-1,-.14f,0),daylight,226,6,false,0,.47f,.24f);
+        Bulb("Soil bounce",13.5f,-.53f,2,10,6);
+        Bulb("Floor bounce",17.57f,-.44f,2,11,4);
         void Window(string name,float x,float y,float z,float w,float h,float nits)
         {
             Lamp(name,LightType.Rectangle,new Vector3(x,y,z),new Vector3(.06f,-.24f,z>0?-1:1),
@@ -291,7 +339,9 @@ public static class Residence
         Bulb("Vanity",17.43f,2.17f,5.24f,44,3.4f);
         Bulb("Bath transom",17.8f,2.38f,6.55f,22,2.75f);
         Bulb("Closet",17.23f,2.41f,3.68f,21,2.49f);
-        Bulb("Utility",17.04f,2.42f,1.84f,27,2.72f);
+        Bulb("Utility",17.04f,2.42f,1.84f,48,3.54f);
+        Lamp("Utility bounce",LightType.Rectangle,new Vector3(17.39f,1.98f,1.82f),
+            new Vector3(0,-1,.10f),daylight,63,2.35f,false,0,1.21f,.95f);
         foreach(float x in new[]{4.56f,5.91f,7.12f})Bulb("Laundry",x,2.56f,.26f,36,5.15f);
     }
 
@@ -309,10 +359,13 @@ public static class Residence
         }
         Part<VisualEnvironment>().skyType.Override((int)SkyType.Gradient);
         var sky=Part<GradientSky>();
-        sky.top.Override(new Color(.49f,.665f,.902f));
-        sky.middle.Override(new Color(.923f,.804f,.655f));
-        sky.bottom.Override(new Color(.475f,.32f,.236f));
-        sky.exposure.Override(1.93f);
+        sky.top.Override(new Color(.21f,.425f,.847f));
+        sky.middle.Override(new Color(.624f,.793f,.975f));
+        sky.bottom.Override(new Color(.288f,.213f,.174f));
+        sky.exposure.Override(6.23f);
+        var indirect=Part<IndirectLightingController>();
+        indirect.indirectDiffuseLightingMultiplier.Override(.066f);
+        indirect.reflectionLightingMultiplier.Override(.066f);
         var exposure=Part<Exposure>();
         exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(4.36f);
         Part<Tonemapping>().mode.Override(TonemappingMode.ACES);

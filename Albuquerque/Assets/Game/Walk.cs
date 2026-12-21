@@ -14,6 +14,11 @@ namespace ABQ
         public Light sun;
         CharacterController body;
         WalterMotion motion;
+        YardAccess access;
+        Exposure exposure;
+        IndirectLightingController indirect;
+        float daylight;
+        float indoorEV;
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
@@ -28,6 +33,10 @@ namespace ABQ
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
             motion.OnStep+=sound.Step;
+            access=new YardAccess(this,body,motion);
+            lighting.profile.TryGet(out exposure);
+            lighting.profile.TryGet(out indirect);
+            indoorEV=exposure.fixedExposure.value;
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
@@ -73,6 +82,23 @@ namespace ABQ
                 return;
             }
             if(menu.Paused||dt<=0)return;
+            var position=transform.position;
+            // The global sky probe also reaches rooms behind the exterior walls.
+            // Fade its contribution while the camera adapts to crossing a threshold.
+            daylight=Mathf.MoveTowards(daylight,HousePlan.Outside(position.x,position.z)?1:0,dt*1.45f);
+            float level=Mathf.SmoothStep(0,1,daylight);
+            float sky=Mathf.Lerp(.066f,1,level);
+            indirect.indirectDiffuseLightingMultiplier.value=sky;
+            indirect.reflectionLightingMultiplier.value=sky;
+            exposure.fixedExposure.value=indoorEV+1.16f*level-1.42f*Mathf.InverseLerp(.08f,-1.34f,position.y);
+            bool use=Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
+            if(access.Tick(dt,use))
+            {
+                menu.UsingHatch=access.Moving;
+                velocity=Vector3.zero;
+                turnRate=0;
+                return;
+            }
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             if(!Probe.Active)
@@ -92,7 +118,7 @@ namespace ABQ
                 desired*=Mathf.Clamp01(Vector3.Dot(transform.forward,desired));
             }
             else turnRate=0;
-            velocity=Vector3.MoveTowards(velocity,desired*1.39f,dt*(desired==Vector3.zero?9:6.4f));
+            velocity=Vector3.MoveTowards(velocity,desired*(access.Below?.64f:1.39f),dt*(desired==Vector3.zero?9:6.4f));
             var before=transform.position;
             body.Move((velocity+Vector3.down*1.5f)*dt);
             var delta=transform.position-before;
@@ -103,9 +129,14 @@ namespace ABQ
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing)return;
+            if(access.Moving)
+            {
+                access.View();
+                return;
+            }
             var rot=Quaternion.Euler(pitch,yaw,0);
-            Vector3 pivot=transform.position+Vector3.up*1.48f;
-            Vector3 ray=rot*new Vector3(.38f,0,-distance);
+            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f);
+            Vector3 ray=rot*new Vector3(access.Below?.25f:.38f,0,access.Below?-Mathf.Min(distance,1.42f):-distance);
             float reach=ray.magnitude;
             if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);

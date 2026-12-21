@@ -329,13 +329,7 @@ def _ensuite(grid):
 
 
 def _utility():
- # Closed hatch. Retain the continuous collision floor through this narrow closet.
  group('Heater',(0,0,.13))
- box('Walnut',17.675,1.174,.006,.773,.765,.011)
- box('Pecan',17.675,1.174,.013,.719,.711,.011)
- box('Brass',17.386,1.174,.022,.056,.063,.009)
- box('Walnut',17.38,1.174,.028,.011,.04,.004)
- for y in [.94,1.409]:box('Cast',18.035,y,.024,.046,.056,.008)
  # Wall heater with service lines, flue and lower control plate.
  box('Milk',18.35,.972,1.5,.265,.584,.938,.018)
  box('Edging',18.21,1.135,1.306,.019,.172,.197,.003)
@@ -349,7 +343,7 @@ def _utility():
  box('Navy',18.135,.541,.087,.503,.413,.163,.021)
  box('Oak',18.136,.535,.316,.442,.378,.304,.004)
  box('Shadow',18.136,.535,.472,.442,.014,.006)
- block('Water heater',18.227,.796,.61,1.028,2.05)
+ block('Water heater',18.26,.796,.54,1.028,2.05)
  box('Tin',16.833,.362,1.709,.36,.134,.457,.009)
  box('Cast',16.833,.435,1.709,.29,.021,.378,.003)
  box('Tin',16.833,.449,1.709,.278,.017,.367,.003)
