@@ -63,6 +63,14 @@ public static class Residence
                     m.SetFloat("_SmoothnessRemapMin",.05f);
                     m.SetFloat("_SmoothnessRemapMax",.68f);
                 }
+                if(s.texture=="JPFace.png")
+                {
+                    var skinMask=Asset<Texture2D>(folder+"JPFace_Mask.png");
+                    if(!skinMask) throw new InvalidDataException("Missing Jesse skin mask.");
+                    m.SetTexture("_MaskMap",skinMask);
+                    m.SetFloat("_SmoothnessRemapMin",0);
+                    m.SetFloat("_SmoothnessRemapMax",1);
+                }
                 string map=folder+Path.GetFileNameWithoutExtension(s.texture)+"_Normal"+Path.GetExtension(s.texture);
                 var normal=Asset<Texture2D>(map);
                 if(normal)
@@ -71,6 +79,22 @@ public static class Residence
                     m.SetFloat("_NormalScale",s.name=="WW_Complexion"?1.5f:s.name.StartsWith("Brick")?.87f:.58f);
                 }
             }
+            if(s.name=="JP_Fibres")
+            {
+                m.SetFloat("_AlphaCutoffEnable",1);
+                m.SetFloat("_AlphaCutoff",.31f);
+                m.SetFloat("_AlphaCutoffShadow",.42f);
+            }
+            if(s.name is "JPFaceCopper" or "JPFaceBrow" or "JP_Fibres" or "JP_Umber" or "JP_Walnut"
+                or "JP_Chestnut" or "JP_Shadow" or "JP_LightBrown" or "JP_Locks")
+            {
+                m.SetFloat("_MaterialID",4);
+                m.SetFloat("_DoubleSidedEnable",1);
+                m.SetColor("_SpecularColor",new Color(.025f,.019f,.015f,1f));
+                m.SetFloat("_Smoothness",.13f);
+                m.SetFloat("_ReceivesSSR",0);
+            }
+            if(s.name.StartsWith("JPFace"))m.SetFloat("_DoubleSidedEnable",1);
             if(s.glow>0)
             {
                 if(texture)m.SetTexture("_EmissiveColorMap",texture);
@@ -123,9 +147,20 @@ public static class Residence
             var skins = fb.GetComponentsInChildren<SkinnedMeshRenderer>();
             if (skins.Length==0 || !skins.Any(r=>r.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName)>=0))
                 throw new InvalidDataException("Missing Jesse rig or handset grip.");
+            var eyes=skins.SingleOrDefault(r=>r.sharedMesh.GetBlendShapeIndex("JPBlink")>=0);
+            if(!eyes || eyes.sharedMesh.GetBlendShapeIndex("JPLookLeft")<0 ||
+                eyes.sharedMesh.GetBlendShapeIndex("JPLookRight")<0)
+                throw new InvalidDataException("Jesse FBX needs blink and both gaze poses.");
+            var faceLayers = skins.Where(r=>r.sharedMesh.GetBlendShapeIndex("JPFocus") >= 0).ToArray();
+            if (faceLayers.Length != 2 || faceLayers.Any(r=>r.sharedMesh.GetBlendShapeIndex("JPBreath") < 0))
+                throw new InvalidDataException("Jesse needs JPFocus and JPBreath on both the skin and facial hair.");
+            Debug.Log("ABQ face layers: " + string.Join(", ", faceLayers.Select(r=>r.name)));
+            Debug.Log($"ABQ eye poses: {eyes.sharedMesh.blendShapeCount} on {eyes.name}");
             foreach(var r in skins)
             {
                 r.sharedMaterials=r.sharedMaterials.Select(m=>materials.TryGetValue(m.name,out Material found)?found:throw new Exception("Unmapped actor material: "+m.name)).ToArray();
+                // The sub-millimetre beard tubes cannot resolve in a room shadow map.
+                if (r.name.EndsWith("Expression")) r.shadowCastingMode = ShadowCastingMode.Off;
                 r.updateWhenOffscreen=true;
             }
             Debug.Log($"ABQ Jesse: {skins.Length} skins, {skins.Sum(r=>r.sharedMesh.vertexCount)} vertices");
@@ -146,14 +181,38 @@ public static class Residence
             new Surface { name="VelaMetal", color="#b1bac8", smoothness=.74f, metallic=.7f },
             new Surface { name="VelaKeys", color="#ffffff", smoothness=.57f, texture="Vela.png", glow=3.5f },
             new Surface { name="VelaLCD", color="#ffffff", smoothness=.38f, texture="Lcd.png", glow=32f });
-        var prop = Spawn("Assets/Art/Vela.abq");
+        SavePhone("Vela", "Handset", materials);
+    }
+
+    [MenuItem("ABQ/Rebuild Somsoung Star")]
+    public static void PrepareStar()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        var atlas = Asset<Texture2D>(folder+"StarLcd.png");
+        if (!atlas || atlas.width != 1920 || atlas.height != 3200)
+            throw new InvalidDataException("Expected 4 x 4 Star LCD atlas at 480 x 800 per tile.");
+        var materials = Load(folder,
+            new Surface { name="StarFront", color="#ffffff", smoothness=.68f, texture="StarFront.png" },
+            new Surface { name="StarBack", color="#ffffff", smoothness=.57f, texture="StarBack.png" },
+            new Surface { name="StarRose", color="#ec92a6", smoothness=.68f, metallic=.34f },
+            new Surface { name="StarTrim", color="#d38a99", smoothness=.82f, metallic=.78f },
+            new Surface { name="StarChrome", color="#ddd8d6", smoothness=.79f, metallic=.82f },
+            new Surface { name="StarDark", color="#261b26", smoothness=.54f, metallic=.17f },
+            new Surface { name="StarLens", color="#14203a", smoothness=.89f, metallic=.4f },
+            new Surface { name="StarLCD", color="#ffffff", smoothness=.38f, texture="StarLcd.png", glow=28f });
+        SavePhone("Star", "StarHandset", materials);
+    }
+
+    static void SavePhone(string model, string prefab, Dictionary<string, Material> materials)
+    {
+        var prop = Spawn("Assets/Art/"+model+".abq");
         try
         {
-            prop.name="Vela";
+            prop.name=model;
             foreach (var t in prop.GetComponentsInChildren<Transform>()) t.gameObject.layer=8;
             foreach (var r in prop.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=materials[r.name];
-            PrefabUtility.SaveAsPrefabAsset(prop,folder+"Handset.prefab",out bool success);
-            if(!success) throw new Exception("Could not save Vela prefab");
+            PrefabUtility.SaveAsPrefabAsset(prop,"Assets/Interface/Resources/NM/"+prefab+".prefab",out bool success);
+            if(!success) throw new Exception("Could not save " + model + " prefab");
             AssetDatabase.SaveAssets();
         }
         finally { Object.DestroyImmediate(prop); }

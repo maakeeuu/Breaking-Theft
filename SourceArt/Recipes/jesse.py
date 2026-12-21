@@ -1,5 +1,5 @@
 """Blender 5.3. Assemble the shared bind pose, fitted hoodie, printed tee and supporting pieces.
-Run with --background --factory-startup --python jesse.py. Run jesse_face, jesse_hands and jesse_jeans first.
+Run with --background --factory-startup --python jesse.py. Run jesse_face, jesse_ears, jesse_hands and jesse_jeans first.
 """
 from pathlib import Path
 import bpy, bmesh, sys, json, math, numpy as np
@@ -333,12 +333,14 @@ for s in [-1,1]:
 hood.end('JP_Hood')
 
 
-for part in ['face','hands','jeans']:
+for part in ['face','ears','hands','jeans']:
     if study and not (out/(part+'.blend')).is_file(): continue
     for ob in append(out/(part+'.blend'),lambda name:True):
         if ob.type!='MESH':
             bpy.data.objects.remove(ob,do_unlink=True)
             continue
+        if part=='ears':
+            ob.vertex_groups.new(name='WW_Head').add(list(range(len(ob.data.vertices))),1.,'REPLACE')
         if part=='face':
             for key in ['WW_Head','WW_Chest','WW_Neck']:
                 group=ob.vertex_groups.new(name=key)
@@ -354,6 +356,12 @@ for ob in sc.objects:
     if ob.type=='MESH' and (ob.name.startswith('JP •') or ob.name=='JP_SweptHair'):
         for vertex in ob.data.vertices:
             vertex.co.z-=.026*ramp(1.462,1.562,vertex.co.z)
+        if ob.data.shape_keys:
+            # Blender stores absolute coordinates for every pose, including Basis.
+            for pose in ob.data.shape_keys.key_blocks:
+                for point in pose.data:
+                    point.co.z-=.026*ramp(1.462,1.562,point.co.z)
+            assert all(abs(v.co.z-p.co.z)<1e-5 for v,p in zip(ob.data.vertices,ob.data.shape_keys.key_blocks[0].data))
         ob.data.update()
 bpy.ops.outliner.orphans_purge(do_recursive=True)
 bpy.context.view_layer.update()
@@ -364,24 +372,79 @@ for ob in sc.objects:
         for v in ob.data.vertices:
             assert .998<sum(g.weight for g in v.groups if ob.vertex_groups[g.group].name in rig.data.bones)<1.002,(ob.name,v.index)
 print('triangles',sum(len(ob.data.loop_triangles) for ob in sc.objects if ob.type=='MESH'),flush=True)
+# Build matching poses on the head and the fine brow & stubble strands.
+# Evaluate in the final rest frame (eye line at 1659 mm) to keep both meshes
+# attached despite differing tessellation. Keep the eyelid seams fixed.
+def expressions(ob):
+    data=ob.data
+    coords=np.empty(len(data.vertices)*3,'f')
+    data.vertices.foreach_get('co',coords)
+    coords=coords.reshape(-1,3)
+    x,y,z=coords.T*1000
+    z=z-1659
+    u=abs(x)
+    def g(a,w):return np.exp(-np.square(a/w))
+    def fade(v):
+        v=np.clip(v,0,1)
+        return v*v*(3-2*v)
+    front=fade((-y-35)/37)
+    arch=g(u-23,19)*g(z-13-.084*(u-22),7.8)*fade((z-6)/5)
+    glabella=g(x,12)*g(z-15,12)
+    cheek=g(u-42,18)*g(z+23,14)*fade((-z-7)/6)
+    mouth=g(u,27)*g(z+65,12)
+    corner=g(u-22,9)*g(z+66,8)
+    chin=g(x,31)*g(z+94,22)
+    nostril=g(u-13,6)*g(z+39,6)
+    sign=np.sign(x)
+    def pose(name,dx,dy,dz):
+        key=ob.shape_key_add(name=name,from_mix=False)
+        key.value=0.
+        delta=np.column_stack([dx,dy,dz])*(front[:,None]*.001)
+        key.data.foreach_set('co',(coords+delta).astype('f').ravel())
+    ob.shape_key_add(name='Basis',from_mix=False)
+    pose('JPFocus',sign*(-1.45*arch+.47*corner-.37*cheek),
+         -.51*arch-.45*glabella-.58*cheek+.38*mouth,
+         (-1.52+.009*x)*arch-.56*glabella+.81*cheek+.38*mouth-.64*corner)
+    lower=fade((-z-62)/8)
+    pose('JPBreath',sign*(.39*nostril-.32*mouth),-.37*nostril+.48*chin+.31*mouth,
+         -.91*chin-.68*mouth*lower+.14*nostril+.24*arch)
+
 if not study:
     assert all(m.name in {s['name'] for s in meta} for ob in sc.objects if ob.type=='MESH' for m in ob.data.materials)
     (actor/'JesseMaterials.json').write_text(json.dumps({'materials':meta},indent=2))
     # Keep authored geometry in the .blend. Apply reduction only to the FBX.
-    # Hand vertex IDs and normal seams for the grip are excluded entirely.
-    ratios={'JP • Face':.27,'JP • Expression':.46,'JPJeans':.58,'JP_SweptHair':.67,
+    # The grip requires the complete hand mesh in its original vertex order.
+    # Each facial hair has only two or three rings. Quadric collapse can move
+    # a ring several millimetres off the skin and create broad black facets.
+    expressions(sc.objects['JP • Expression'])
+    ratios={'JP • Face':.31,'JP • Ear R':.34,'JP • Ear L':.34,'JPJeans':.58,'JP_SweptHair':.64,
             'JP_Zipfront':.52,'JP_Tee':.57,'JP_Hood':.57,'JP_SleeveR':.58,'JP_SleeveL':.58}
+    # Decimate cannot run on shape keys. Apply it on disposable copies first,
+    # author the poses there for export, then restore the full source meshes.
+    original={}
     for ob in sc.objects:
         if ob.name not in ratios:continue
+        if ob.name=='JP • Face':
+            original[ob]=ob.data
+            ob.data=ob.data.copy()
         mod=ob.modifiers.new('Game mesh','DECIMATE');mod.ratio=ratios[ob.name]
         ob.modifiers.move(len(ob.modifiers)-1,0)
+        if ob in original:
+            with bpy.context.temp_override(object=ob,active_object=ob):
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            expressions(ob)
     bpy.context.view_layer.update()
     deps=bpy.context.evaluated_depsgraph_get()
     print('FBX triangles',sum(len(ob.evaluated_get(deps).data.loop_triangles) for ob in sc.objects if ob.type=='MESH'),flush=True)
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.fbx(filepath=str(actor/'Jesse.fbx'),use_selection=True,apply_scale_options='FBX_SCALE_ALL',mesh_smooth_type='OFF',axis_forward='-Z',axis_up='Y',use_tspace=False,add_leaf_bones=False,bake_anim=False,path_mode='RELATIVE',object_types={'ARMATURE','MESH'})
     for ob in sc.objects:
-        if ob.name in ratios:ob.modifiers.remove(ob.modifiers['Game mesh'])
+        if ob in original:
+            game=ob.data
+            ob.data=original[ob]
+            bpy.data.meshes.remove(game)
+            expressions(ob)
+        elif ob.name in ratios:ob.modifiers.remove(ob.modifiers['Game mesh'])
     for img in bpy.data.images:
         if img.source=='FILE' and img.filepath:
             path=Path(bpy.path.abspath(img.filepath))
@@ -398,7 +461,7 @@ if not study:
             assert Path(bpy.path.abspath(img.filepath)).is_file(),img.filepath
 def aim(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
 sc.world=bpy.data.worlds.new("Graphite");sc.world.color=(.045,.047,.05)
-sc.cycles.samples=4 if study else 10
+sc.cycles.samples=6 if study else 15
 sc.view_settings.view_transform='Khronos PBR Neutral';sc.view_settings.exposure=-.89
 for pos,en,col,size in [((-1.5,-1.9,2.95),166,(1,.91,.8),1.24),((1.58,-1.74,2.07),93,(.79,.88,1),1.25),((.5,1.4,2.6),166,(1,.97,.94),1.2),((-1.3,1.4,1.9),79,(.87,.88,1),1.3),((.14,-1.84,.4),41,(1,.97,.92),1.6)]:
     d=bpy.data.lights.new('Softbox','AREA');d.energy=en;d.color=col;d.shape='DISK';d.size=size
@@ -415,7 +478,7 @@ if "--collar" in args:
     for key,ang in [("front",.01),("quarter",.82),("rear",3.42)]:render("hood_"+key,ang,1.478,.53,620,382,.66)
 if not study:render('JessePortrait',-.10,1.634,.37,512,512,.092,True)
 if '--hair' in args or not study:
-    for name,a in [('bust',-.39),('side',1.38),('facial',0),('nape',-2.58)]:render(name,a,1.611,.414,642,616,.09)
+    for name,a in [('bust',-.39),('side',1.38),('facial',0),('nape',-2.58)]:render(name,a,1.611,.414,824,788,.09)
 if '--hair' not in args:
     for name,a in [('fit',0),('back',3.14),('profile',1.36)]:render(name,a,1.204,.86,530,676)
     for s,k in [(-1,'R'),(1,'L')]:

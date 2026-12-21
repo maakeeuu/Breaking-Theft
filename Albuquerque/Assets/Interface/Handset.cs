@@ -2,69 +2,105 @@ using UnityEngine;
 
 namespace ABQ
 {
-    // One LCD atlas supplies both the small mesh in the hand and the large HUD.
-    // Tile 0 is standby, tiles 1..9 are the same menu with a different focus.
     internal sealed class Handset
     {
+        sealed class Device
+        {
+            public readonly GameObject Model;
+            public readonly Texture2D Cover;
+            public readonly PhoneDisplay Display;
+            public readonly int Rows;
+
+            public Device(Transform parent, string prefab, string cover, string lcd, int rows)
+            {
+                Rows = rows;
+                Cover = Resources.Load<Texture2D>("NM/" + cover);
+                Model = Object.Instantiate(Resources.Load<GameObject>("NM/" + prefab), parent, false);
+                Model.SetActive(false);
+                var panel = Model.transform.Find(cover + "LCD").GetComponent<Renderer>();
+                Display = new PhoneDisplay(panel, lcd, cover == "Star");
+            }
+
+            public void Dispose()
+            {
+                Object.Destroy(Display.Image);
+                Object.Destroy(Model);
+            }
+        }
+
+        // Star's three home pages surround its main wallpaper at tile zero.
+        static readonly int[] desktops = { 13, 0, 14 };
         readonly WalterMotion actor;
         readonly MenuAudio cues;
-        readonly GameObject model;
-        readonly Texture2D cover, lcd;
-        readonly Mesh panel;
-        readonly Vector2[] baseUV, mapped;
-        Rect tile;
+        readonly Device vela, star;
+        Device active;
+        readonly GameClock clock;
+        internal PhoneDisplay Display => active.Display;
         public bool Open { get; private set; }
         public bool Visible => actor.PhonePose > 0;
         public int Page { get; private set; }
-        public bool Raised => actor.PhonePose >= 1 && model.activeSelf;
+        public bool Raised => actor.PhonePose >= 1 && active.Model.activeSelf &&
+                              vela.Model.activeSelf != star.Model.activeSelf;
 
-        public Handset(WalterMotion actor, MenuAudio cues)
+        public Handset(WalterMotion actor, MenuAudio cues, GameClock clock)
         {
+            this.clock = clock;
             this.actor = actor;
             this.cues = cues;
-            cover = Resources.Load<Texture2D>("NM/Vela");
-            lcd = Resources.Load<Texture2D>("NM/Lcd");
-            model = Object.Instantiate(Resources.Load<GameObject>("NM/Handset"), actor.transform, false);
-            model.SetActive(false);
-            actor.Handset = model.transform;
-            // Instance just the four LCD vertices. No changes to the shared asset.
-            panel = model.transform.Find("VelaLCD").GetComponent<MeshFilter>().mesh;
-            baseUV = panel.uv;
-            mapped = new Vector2[baseUV.Length];
+            vela = new Device(actor.transform, "Handset", "Vela", "Lcd", 3);
+            star = new Device(actor.transform, "StarHandset", "Star", "StarLcd", 4);
+            active = vela;
+            actor.Handset = active.Model.transform;
             Select(0);
         }
 
         public void Dispose()
         {
-            Object.Destroy(panel);
-            Object.Destroy(model);
+            vela.Dispose();
+            star.Dispose();
         }
 
         void Select(int page)
         {
             Page = page;
-            float size = lcd.width / 4f;
-            tile = new Rect((page % 4 * size + .5f) / lcd.width,
-                ((2 - page / 4) * size + .5f) / lcd.height,
-                (size - 1f) / lcd.width, (size - 1f) / lcd.height);
-            for (int i = 0; i < mapped.Length; i++)
-                mapped[i] = Rect.NormalizedToPoint(tile, baseUV[i]);
-            panel.uv = mapped;
+            Display.Show(page, clock.Now);
         }
 
         internal void Toggle()
         {
             Open = !Open;
-            if (Open) { Select(0); cues.Accept(); }
-            else cues.Back();
+            if (!Open) { cues.Back(); return; }
+
+            // Cast is added after the handset is constructed. Resolve the owner
+            // on pickup and keep that device attached until the arm is lowered.
+            var cast = actor.GetComponent<Cast>();
+            var next = cast && cast.IsJesse ? star : vela;
+            if (next != active)
+            {
+                active.Model.SetActive(false);
+                active = next;
+                actor.Handset = active.Model.transform;
+            }
+            Select(0);
+            cues.Accept();
         }
 
         internal void Navigate(int dx, int dy)
         {
-            if (Page == 0) { Select(1); cues.Accept(); return; }
+            if (Page == 0 || Page > 3 * active.Rows)
+            {
+                if (active == star && dx != 0)
+                {
+                    int i = System.Array.IndexOf(desktops, Page);
+                    Select(desktops[(i + dx + desktops.Length) % desktops.Length]);
+                    cues.Tick();
+                }
+                else { Select(1); cues.Accept(); }
+                return;
+            }
             if (dx == 0 && dy == 0) return; // Applications are visual placeholders.
             int col = ((Page - 1) % 3 + dx + 3) % 3;
-            int row = ((Page - 1) / 3 + dy + 3) % 3;
+            int row = ((Page - 1) / 3 + dy + active.Rows) % active.Rows;
             Select(1 + 3 * row + col);
             cues.Tick();
         }
@@ -100,7 +136,8 @@ namespace ABQ
         {
             actor.PhonePose = Mathf.MoveTowards(actor.PhonePose, Open ? 1f : 0f, dt / (Open ? .58f : .45f));
             bool inHand = actor.PhonePose >= .22f;
-            if (model.activeSelf != inHand) model.SetActive(inHand);
+            if (inHand) Display.Show(Page, clock.Now);
+            if (active.Model.activeSelf != inHand) active.Model.SetActive(inHand);
         }
 
         public void Draw()
@@ -109,18 +146,21 @@ namespace ABQ
             if (t <= 0f) return;
             float height = Mathf.Min(Mathf.Min(Screen.width * .79f, Screen.height * .73f),
                 Mathf.Max(494f, Screen.height * .58f));
-            float unit = Mathf.Round(height * .25f) / 300f;
-            // The camera in vela.py sees a 480 x 1200 plate, LCD from (90,225) to (390,525).
-            float x = Mathf.Round(Screen.width - 480 * unit - .029f * Screen.width);
-            float y = Mathf.Round(Screen.height - t * (1200 * unit + .037f * Screen.height));
-            var body = new Rect(x, y, 480 * unit, 1200 * unit);
+
+            // Match the orthographic plates exported by star.py and vela.py.
+            bool touch = active == star;
+            float unit = touch ? height / 1250f : Mathf.Round(height * .25f) / 300f;
+            float w = (touch ? 650 : 480) * unit, h = (touch ? 1250 : 1200) * unit;
+            float x = Mathf.Round(Screen.width - w - .029f * Screen.width);
+            float y = Mathf.Round(Screen.height - t * (h + .037f * Screen.height));
             GUI.color = new Color(0,0,0,.37f);
-            GUI.DrawTexture(new Rect(x + 6*unit, y + 13*unit, body.width, body.height), cover);
+            GUI.DrawTexture(new Rect(x + 6*unit, y + 13*unit, w, h), active.Cover);
             GUI.color = Color.white;
-            GUI.DrawTexture(body, cover);
-            var screen = new Rect(Mathf.Round(x + 90*unit), Mathf.Round(y + 225*unit),
-                300*unit, 300*unit);
-            GUI.DrawTextureWithTexCoords(screen, lcd, tile, false);
+            GUI.DrawTexture(new Rect(x, y, w, h), active.Cover);
+            var screen = touch
+                ? new Rect(Mathf.Round(x + 91*unit), Mathf.Round(y + 238*unit), 468*unit, 780*unit)
+                : new Rect(Mathf.Round(x + 90*unit), Mathf.Round(y + 225*unit), 300*unit, 300*unit);
+            GUI.DrawTexture(screen, Display.Image, ScaleMode.StretchToFill, false);
         }
     }
 }

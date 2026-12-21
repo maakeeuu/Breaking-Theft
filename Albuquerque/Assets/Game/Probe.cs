@@ -386,6 +386,17 @@ namespace ABQ
             view.transform.GetPositionAndRotation(out var position, out var rotation);
             float fov = view.fieldOfView;
             float drift = 0f, turn = 0f, zoom = 0f;
+            var cast = GetComponent<Cast>();
+            var layers = new System.Collections.Generic.List<(SkinnedMeshRenderer mesh, int focus, int breath)>();
+            if (cast.IsJesse)
+                foreach (var mesh in transform.Find("Jesse").GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    int focus = mesh.sharedMesh.GetBlendShapeIndex("JPFocus");
+                    int breath = mesh.sharedMesh.GetBlendShapeIndex("JPBreath");
+                    if (focus >= 0 && breath >= 0) layers.Add((mesh, focus, breath));
+                }
+            float minBreath = 100, maxBreath = 0, peakFocus = 0, lastFocus = 0;
+            bool matched = true;
             int samples = 0;
             var endOfFrame = new WaitForEndOfFrame();
             foreach (bool opening in new[] { true, false })
@@ -395,6 +406,18 @@ namespace ABQ
                 do
                 {
                     yield return endOfFrame;
+                    if (layers.Count == 2)
+                    {
+                        var a = layers[0];
+                        var b = layers[1];
+                        lastFocus = a.mesh.GetBlendShapeWeight(a.focus);
+                        float weight = a.mesh.GetBlendShapeWeight(a.breath);
+                        matched &= Mathf.Abs(lastFocus - b.mesh.GetBlendShapeWeight(b.focus)) < .001f
+                                && Mathf.Abs(weight - b.mesh.GetBlendShapeWeight(b.breath)) < .001f;
+                        peakFocus = Mathf.Max(peakFocus, lastFocus);
+                        minBreath = Mathf.Min(minBreath, weight);
+                        maxBreath = Mathf.Max(maxBreath, weight);
+                    }
                     drift = Mathf.Max(drift, Vector3.Distance(position, view.transform.position));
                     turn = Mathf.Max(turn, Quaternion.Angle(rotation, view.transform.rotation));
                     zoom = Mathf.Max(zoom, Mathf.Abs(fov - view.fieldOfView));
@@ -403,9 +426,184 @@ namespace ABQ
                 if (opening ? !phone.Raised : phone.Visible)
                     Debug.LogError("ABQ TEST incomplete phone transition");
             }
+            if (cast.IsJesse)
+                Check(layers.Count == 2 && matched && maxBreath - minBreath > 2f && peakFocus > 45f && peakFocus - lastFocus > 8f,
+                    $"Jesse face layers={layers.Count} synced={matched} breath={minBreath:F1}..{maxBreath:F1} focus={peakFocus:F1}->{lastFocus:F1}");
             string report = $"ABQ CAMERA frames={samples} position={drift:F6}m rotation={turn:F4}deg fov={zoom:F4}deg";
             if (drift > .0001f || turn > .001f || zoom > .001f) Debug.LogError(report);
             else Debug.Log(report);
+        }
+
+        IEnumerator CheckStar()
+        {
+            var selector=walker.menu.Selector;
+            var phone=walker.menu.Phone;
+            var camera=walker.view;
+            float previousFov=camera.fieldOfView;
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            selector.Begin();
+            if(selector.Active)Debug.LogError("ABQ TEST selector active with phone");
+            var handset = GetComponent<WalterMotion>().Handset;
+            Check(phone.Raised && phone.Page == 0 && handset.Find("StarLCD"), "Star pickup");
+            if (!handset.Find("StarLCD")) yield break;
+            bool StarPage(int n) => phone.Page == n && phone.Display.Page == n && DisplayMatches("StarLCD");
+            walker.SetOrbit(145,3,1.35f);
+            yield return Snap("StarHome");
+            phone.Navigate(-1,0);
+            Check(StarPage(13), "Star clock");
+            yield return Snap("StarWidgets");
+            phone.Navigate(-1,0);
+            Check(StarPage(14), "Star weather");
+            yield return Snap("StarWeather");
+            phone.Navigate(1,0);
+            phone.Navigate(1,0);
+            Check(StarPage(0), "Star desktops wrap");
+            phone.Navigate(0,0);
+            for (int i=1;i<=12;i++)
+            {
+                phone.Navigate(0,0);
+                Check(StarPage(i), $"Star app {i}");
+                phone.Navigate(1,0);
+                if (i%3==0) phone.Navigate(0,1);
+            }
+            phone.Navigate(-1,0);
+            phone.Navigate(0,-1);
+            Check(StarPage(12), "Star settings wrap");
+            yield return Snap("StarMenu");
+            phone.Back();
+            Check(phone.Raised && StarPage(0), "Star wallpaper restored");
+            walker.enabled=false;
+            CapturingHead=true;
+            try
+            {
+                camera.fieldOfView=34;
+                FrameDetail(new Vector3(.05f,1.395f,.13f),68f,6f,1.42f);
+                yield return Snap("JessePhone");
+                FrameDetail(handset.localPosition,152f,33f,.395f);
+                yield return Snap("JesseGrip");
+                FrameDetail(handset.localPosition,28f,2f,.43f);
+                yield return Snap("StarBack");
+            }
+            finally
+            {
+                camera.fieldOfView=previousFov;
+                CapturingHead=false;
+                walker.enabled=true;
+            }
+            phone.Toggle();
+            yield return new WaitForSeconds(.55f);
+        }
+
+        IEnumerator CheckVelaReturn()
+        {
+            var phone=walker.menu.Phone;
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            Check(phone.Raised && phone.Page == 0 && GetComponent<WalterMotion>().Handset.Find("VelaLCD"),
+                "Vela pickup after Star");
+            phone.Back();
+            yield return new WaitForSeconds(.55f);
+            Check(!phone.Visible, "Vela stowed after Star");
+        }
+
+        bool DisplayMatches(string screenName)
+        {
+            var phone = walker.menu.Phone;
+            var panel = GetComponent<WalterMotion>().Handset.Find(screenName);
+            if (!panel || !phone.Raised || phone.Display.Stamp != walker.menu.Clock.Now) return false;
+            var props = new MaterialPropertyBlock();
+            panel.GetComponent<Renderer>().GetPropertyBlock(props);
+            return props.GetTexture("_BaseColorMap") == phone.Display.Image &&
+                   props.GetTexture("_EmissiveColorMap") == phone.Display.Image;
+        }
+
+        IEnumerator ClockOnly()
+        {
+            var clock = walker.menu.Clock;
+            var phone = walker.menu.Phone;
+            var cast = GetComponent<Cast>();
+            var sample = new GameClock();
+            void At(double elapsed, int day, int hour, int minute)
+            {
+                sample.Advance(elapsed - sample.ActiveSeconds);
+                Check(sample.Now == new DateTime(2009,6,day,hour,minute,0), $"clock {sample.Now:dd HH:mm}");
+            }
+            At(0,9,17,4);
+            At(1776,9,22,0);
+            At(2136,10,0,0);
+            At(3216,10,6,0);
+            At(7200,10,17,4);
+            At(8976,10,22,0);
+
+            walker.SetOrbit(145,3,1.35f);
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            Check(DisplayMatches("VelaLCD"), "clock Vela home");
+            yield return Snap("TimeVela");
+            var before = clock.Now;
+            yield return new WaitForSeconds(6.1f);
+            Check(clock.Now > before && DisplayMatches("VelaLCD"), "clock daytime tick");
+            phone.Navigate(0,0);
+            yield return Snap("TimeVelaMenu");
+            walker.menu.SetPaused(true);
+            double paused = clock.ActiveSeconds;
+            yield return new WaitForSecondsRealtime(.32f);
+            Check(clock.ActiveSeconds == paused, "clock pause");
+            walker.menu.SetPaused(false);
+            phone.Toggle();
+            yield return new WaitForSeconds(.55f);
+            double closed = clock.ActiveSeconds;
+            cast.SwitchTo(true);
+            yield return new WaitForSeconds(.4f);
+            Check(clock.ActiveSeconds > closed && !phone.Visible, "clock stowed and switched");
+            phone.Toggle();
+            yield return new WaitForSeconds(.72f);
+            Check(DisplayMatches("StarLCD"), "clock Star home");
+            phone.Navigate(-1,0);
+            // Skip the wait in this probe only. Let the normal update cross midnight.
+            clock.Advance(2133.1 - clock.ActiveSeconds);
+            yield return null;
+            Check(clock.Now.Hour == 23 && clock.Now.Minute == 59 && DisplayMatches("StarLCD"), "clock before midnight");
+            yield return Snap("TimeBefore");
+            yield return new WaitForSeconds(2.95f);
+            Check(clock.Now.Day == 10 && clock.Now.Hour == 0 && DisplayMatches("StarLCD"), "clock midnight");
+            yield return Snap("TimeAfter");
+            phone.Navigate(0,0);
+            yield return Snap("TimeStarMenu");
+            phone.Back();
+            phone.Navigate(-1,0);
+            var view = walker.view;
+            float fov = view.fieldOfView;
+            walker.enabled = false;
+            CapturingHead = true;
+            try
+            {
+                view.fieldOfView = 28;
+                FrameDetail(GetComponent<WalterMotion>().Handset.localPosition,152f,33f,.395f);
+                yield return Snap("TimeGrip");
+            }
+            finally
+            {
+                view.fieldOfView = fov;
+                CapturingHead = false;
+                walker.enabled = true;
+            }
+            Debug.Log($"ABQ CLOCK complete. Passed = {!failed}");
+            Application.Quit(failed?1:0);
+        }
+
+        IEnumerator PhoneOnly()
+        {
+            var cast=GetComponent<Cast>();
+            cast.SwitchTo(true);
+            yield return new WaitForSeconds(.48f);
+            yield return CheckPhoneCamera();
+            yield return CheckStar();
+            cast.SwitchTo(false);
+            yield return CheckVelaReturn();
+            Debug.Log($"ABQ PHONE complete. Passed = {!failed}");
+            Application.Quit(failed?1:0);
         }
 
         IEnumerator Start()
@@ -435,6 +633,16 @@ namespace ABQ
                 else yield return OutsideTour();
                 Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
                 Application.Quit(failed?1:0);
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqClock") >= 0)
+            {
+                yield return ClockOnly();
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPhone") >= 0)
+            {
+                yield return PhoneOnly();
                 yield break;
             }
             yield return Snap("Start");
@@ -680,11 +888,18 @@ namespace ABQ
             try
             {
                 camera.fieldOfView=33;
+                Check(cast.PoseEyes(0,0), "Jesse neutral eyes");
                 FrameDetail(Vector3.up*1.25f,22,6,1.97f);
                 yield return Snap("JesseFront");
-                FrameDetail(new Vector3(0,1.64f,.022f),-22,5,.75f);
+                FrameDetail(new Vector3(0,1.614f,.022f),-22,3,.78f);
                 yield return Snap("JesseHead");
-                FrameDetail(new Vector3(0,1.65f,.022f),86,2,.75f);
+                FrameDetail(new Vector3(0,1.651f,.066f),5,1,.43f);
+                Check(cast.PoseEyes(0,.8f), "Jesse gaze");
+                yield return Snap("JesseGaze");
+                Check(cast.PoseEyes(1,0), "Jesse closed lids");
+                yield return Snap("JesseBlink");
+                Check(cast.PoseEyes(0,0), "Jesse open lids");
+                FrameDetail(new Vector3(0,1.615f,.022f),86,2,.78f);
                 yield return Snap("JesseProfile");
             }
             finally
@@ -693,28 +908,7 @@ namespace ABQ
                 CapturingHead=false;
                 walker.enabled=true;
             }
-            phone.Toggle();
-            yield return new WaitForSeconds(.72f);
-            selector.Begin();
-            if(selector.Active)Debug.LogError("ABQ TEST selector active with phone");
-            walker.enabled=false;
-            CapturingHead=true;
-            try
-            {
-                camera.fieldOfView=34;
-                FrameDetail(new Vector3(.05f,1.395f,.13f),68f,6f,1.42f);
-                yield return Snap("JessePhone");
-                FrameDetail(GetComponent<WalterMotion>().Handset.localPosition,135f,27f,.52f);
-                yield return Snap("JesseGrip");
-            }
-            finally
-            {
-                camera.fieldOfView=previousFov;
-                CapturingHead=false;
-                walker.enabled=true;
-            }
-            phone.Toggle();
-            yield return new WaitForSeconds(.55f);
+            yield return CheckStar();
             walker.SetOrbit(0,12,2.34f);
             InputVector=Vector2.up;
             yield return new WaitForSeconds(.56f);
@@ -726,7 +920,24 @@ namespace ABQ
             selector.Move(-1);
             selector.End(true);
             if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
+            yield return CheckVelaReturn();
             Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
+            // Check the portrait under the existing window light after the return test.
+            cast.SwitchTo(true);
+            transform.rotation=Quaternion.Euler(0,-133,0);
+            yield return new WaitForSeconds(.65f);
+            walker.enabled=false;
+            CapturingHead=true;
+            camera.fieldOfView=33;
+            cast.PoseEyes(0,0);
+            FrameDetail(new Vector3(0,1.608f,.026f),23,2,.765f);
+            yield return Snap("JesseWindow");
+            FrameDetail(new Vector3(0,1.644f,.055f),6,1,.49f);
+            cast.PoseFace(0,0);
+            yield return Snap("JesseRest");
+            cast.PoseFace(1,1);
+            yield return Snap("JesseFocus");
+            cast.SwitchTo(false);
             Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
             Application.Quit(failed?1:0);
         }

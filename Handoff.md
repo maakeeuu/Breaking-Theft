@@ -4,19 +4,21 @@
 
 ## Джесси в ветке владельца
 
-Игровые ресурсы уже собраны. В [Jesse.blend](SourceArt/Jesse.blend) редактируется полная сетка. Для её текстур оставьте относительное расположение папок SourceArt и Albuquerque. В игре используется упрощённый FBX. Исходная геометрия Tripo недоступна, имеющаяся развёртка сделана вручную под отдельные участки предоставленных карт. Лицо, волосы, одежда и кисти созданы заново. Волосы и складки одежды закреплены весами на скелете. Симуляции ткани и мимики пока нет.
+Игровые ресурсы уже собраны. В [Jesse.blend](SourceArt/Jesse.blend) редактируется полная сетка. Для её текстур оставьте относительное расположение папок SourceArt и Albuquerque. В игре используется упрощённый FBX. Исходная геометрия Tripo недоступна, имеющаяся развёртка сделана вручную под отдельные участки предоставленных карт. Лицо, волосы, одежда и кисти созданы заново. Волосы и складки одежды закреплены весами на скелете. В Cast.cs подключены моргание и горизонтальное движение глаз. Формы JPFocus и JPBreath управляют лицом и волосками синхронно. WalterMotion передаёт в Cast.DriveFace дыхание грудной клетки, скорость поворота, подъём телефона и интенсивность шага. При замене FBX сохраните обе формы на двух сетках, а также JPBlink, JPLookLeft и JPLookRight на глазах. Симуляции ткани пока нет.
 
-Для полной повторной генерации в Blender 5.3 из корня репозитория запустите в указанном порядке команды ниже. Сохраните ручные правки отдельно, скрипты заменяют результаты. Рабочие файлы создаются в `../work/jesse`. Скрипт сборки сам вызывает `jesse_groom.py` и читает из Walter.blend только арматуру WalterRig. Не запускайте генератор поверх вручную отредактированного FBX.
+**После изменения модели** запустите ABQ → Rebuild Jesse, затем ABQ → Build for Windows и проверьте `-abqTest -abqHouse` в одном разрешении 1920×1080. Сравните JesseRest и JesseFocus и обновите снимки из игры после проверки. Скрипт jesse_face.py сам вызывает jesse_eyes.py.
+
+Для полной повторной генерации в Blender 5.3 из корня репозитория запустите в указанном порядке команды ниже. Сохраните ручные правки отдельно, скрипты заменяют результаты. Рабочие файлы создаются в `../work/jesse`. Для повторного запекания лица сохраните [студийный портрет второго сезона](https://static.wikia.nocookie.net/breakingbad/images/0/05/Season_2_-_Jesse.jpg/revision/latest?cb=20090617154632) из [галереи Джесси](https://breakingbad.fandom.com/wiki/Jesse_Pinkman) в `../work/jesse/studio.webp` (405 × 540). Он нужен только для jesse_face.py. Для игры и просмотра готовой сцены все карты идут с проектом. Скрипт сборки сам вызывает `jesse_groom.py` и читает из Walter.blend только арматуру WalterRig. Не запускайте генератор поверх вручную отредактированного FBX.
 
 ```powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
-foreach ($file in 'jesse_face','jesse_jeans','jesse_hands','jesse') {
-    & $blender --background --factory-startup --python-exit-code 1 --python ".\SourceArt\Recipes\$file.py" -- --mask
+foreach ($file in 'jesse_face','jesse_ears','jesse_jeans','jesse_hands','jesse') {
+    & $blender --background --factory-startup --python-exit-code 1 --python ".\SourceArt\Recipes\$file.py" -- --mask --fibres
     if ($LASTEXITCODE -ne 0) { throw $file }
 }
 ```
 
-После импорта в Unity выполните **ABQ → Rebuild Jesse**, затем **ABQ → Build for Windows**. В журнале проверьте `ABQ handset grip: 3630` для JP_Hands и строку `ABQ Jesse`. Для кисти Джесси используется отдельный JesseGrip.bytes. При смене топологии заново проверьте хват и число вершин. Готовый префаб лежит в `Resources/NM/Jesse`. Не запускайте пересоздание комнаты ради смены одежды.
+После импорта в Unity выполните **ABQ → Rebuild Jesse**, затем **ABQ → Build for Windows**. В журнале проверьте `ABQ handset grip: 3630` для JP_Hands и строку `ABQ Jesse`. Префаб содержит 13 сеток. В журнале `ABQ face layers` должны быть `JP • Expression` и `JP • Face`. Скрипт `Editor/JesseFaceImport.cs` пересчитывает изменения нормалей и касательных кожи относительно исходной формы. Сетку `JP • Expression` экспортируйте без упрощения, иначе отдельные волоски около губ могут стать широкими тёмными гранями. Для причёски у JPGroom.png должен сохраняться альфа-канал при генерации mip-уровней. Для кисти Джесси используется отдельный JesseGrip.bytes. При смене топологии заново проверьте хват и число вершин. Готовый префаб лежит в `Resources/NM/Jesse`. Не запускайте пересоздание комнаты ради смены одежды.
 
 ## Первое сообщение агенту
 
@@ -55,7 +57,7 @@ git status --short --branch
 | [HouseImporter.cs](Albuquerque/Assets/Editor/HouseImporter.cs) | Импорт WhiteHouse.abq и подготовка текстур и модели. |
 | [PauseMenu.cs](Albuquerque/Assets/Interface/PauseMenu.cs) | Навигация, стартовое качество, настройки экрана и PlayerPrefs. |
 | [MenuAudio.cs](Albuquerque/Assets/Interface/MenuAudio.cs) | Звуки меню паузы. План, вкладки, HUD и ввод находятся в PauseMenu.cs. |
-| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Телефон Vela. Владелец объекта — PauseMenu. Одна плитка атласа определяет вид LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
+| [Handset.cs](Albuquerque/Assets/Interface/Handset.cs) | Vela у Уолтера и Somsoung Star у Джесси. Владелец объекта — PauseMenu. PhoneDisplay собирает одну текстуру для LCD в руке и в HUD. Поза и хват в WalterMotion. Обычная камера Walk не зависит от состояния телефона. Проверка полного цикла подъёма и опускания — в Probe.CheckPhoneCamera. |
 | [HousePlan.cs](Albuquerque/Assets/Interface/HousePlan.cs) | Карта и мини-карта. Границы помещений берутся из Collision при загрузке сцены. Интерьер и источники собраны в [Interiors.md](Interiors.md). |
 | [RoomSound.cs](Albuquerque/Assets/Audio/RoomSound.cs) | Пространственный звук, шаги и загрузка клипов. |
 | [Probe.cs](Albuquerque/Assets/Game/Probe.cs) | Автоматический прогон собранной игры по ключу -abqTest. |
@@ -66,7 +68,29 @@ git status --short --branch
 
 В Git есть [Walter.blend](SourceArt/Walter.blend), готовая геометрия комнаты в `Albuquerque/Assets/Art/WhiteHouse.abq` и [скрипты Blender](SourceArt/Recipes). Отдельные файлы мебели и комнаты восстанавливаются по [инструкции](README.md#исходники). Генератор комнаты заменяет геометрию и House.json. Качалка сделана в Blender по превью Tripo, экспорт GLB был недоступен. Повторно заказывать модель не нужно.
 
-## Как обновить телефон
+## Общие часы
+
+[GameClock.cs](Albuquerque/Assets/Game/GameClock.cs) отсчитывает активные секунды от старта сессии. Один экземпляр хранится в PauseMenu. Оба телефона читают Clock.Now. Когда игра на паузе или открыт выбор героя, отсчёт стоит. Новый запуск возвращает 9 июня 2009 года, 17:04. Дата меняется в полночь. День с 06:00 до 22:00 занимает 96 реальных минут, ночь до 06:00 занимает 24 минуты. За минуту до границы и минуту после неё скорость плавно меняется, сохраняя длительность обоих периодов. Сохранение времени между запусками, рабочие смены и управление светом пока не реализованы.
+
+[PhoneDisplay.cs](Albuquerque/Assets/Interface/PhoneDisplay.cs) копирует фон при смене страницы. Цифры обновляются при смене минуты, календарь при смене даты. HUD и обе карты HDRP на дисплее получают одну текстуру устройства. Для Windows у Lcd.png, StarLcd.png и ClockFaces.png оставьте RGBA32 без mip-уровней. Для StarLcd нужен лимит 4096. Не забудьте файлы .meta. Для пересборки цифр используйте `python -B .\SourceArt\Recipes\clock_faces.py` из корня репозитория с Pillow, NumPy и шрифтами Windows. Проверка только часов описана в [Testing.md](Testing.md).
+
+## Телефон Джесси
+
+Готовая модель находится в [Star.blend](SourceArt/Star.blend), префаб в `Resources/NM/StarHandset`. Скрипт Handset выбирает устройство при открытии по Cast.IsJesse. Пока оно поднято, выбор героя заблокирован. Для фона страницы используется участок StarLcd.png. В атласе 4 × 4 плитки по 480 × 800. Номер 0 соответствует заставке Hello Kitty, 1–12 меню из star_menu.py, 13 и 14 часам и погоде. Картинка экрана занимает 468 × 780 от (91, 238) на проекции корпуса 650 × 1250.
+
+Сохраните ручные изменения перед повторной генерацией. Нужны Blender 5.3 и Python с Pillow, NumPy и шрифтами Windows Arial и Tahoma. Для обновления только хвата достаточно третьей и четвёртой команд после задания пути Blender.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+python -B .\SourceArt\Recipes\star_art.py
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\star.py
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\jesse_hands.py -- --grip-only
+& $blender --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\test_star.py
+```
+
+Команда **ABQ → Rebuild Somsoung Star** пересобирает материалы и префаб телефона из Star.abq. Обновление JesseGrip.bytes вызывает повторный импорт кисти из Jesse.fbx. Ожидается 3 630 точек. При правке телефона проверяйте только его через `-abqTest -abqPhone` в 1920×1080. Подробности в [Testing.md](Testing.md). Для студийного кадра обеих сторон запустите в Blender скрипт star_studio.py после star.py.
+
+## Телефон Уолтера
 
 Готовый префаб загружается из `Resources/NM/Handset`. Для запуска генерация не нужна. Форма кисти W175Grip добавляется при импорте Walter.fbx через [HandsetGrip.cs](Albuquerque/Assets/Editor/HandsetGrip.cs). В журнале ожидается 2062 совпавшие вершины. Для пересборки отдельных частей из корня репозитория в PowerShell используйте следующие команды. Они заменят соответствующие ресурсы.
 

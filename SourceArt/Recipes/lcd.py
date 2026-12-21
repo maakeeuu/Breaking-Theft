@@ -59,7 +59,7 @@ def gradient(d, bounds, c1, c2):
         d.line((x, j, x1, j), blend(c1, c2, (j-y)/(y1-y)))
 
 
-def beach():
+def beach(show_clock=True):
     img = Image.new("RGB", (SIZE, SIZE))
     rng = Random(217)
     clouds = [(35, 20, 10, 6), (50, 23, 12, 7), (69, 32, 24, 10),
@@ -98,6 +98,8 @@ def beach():
                 if abs(y-break_y) < 1:
                     pixel = blend(pixel, (255, 255, 255), rng.uniform(.25, .92))
             img.putpixel((x, y), pixel)
+    if not show_clock:
+        return img
     d = ImageDraw.Draw(img)
     label(d, (54, 43), "09/07/08", "#091224", (2, 3), "white")
     label(d, (111, 111), "11:35", "#091224", (3, 3), "white")
@@ -264,4 +266,3 @@ def build():
 
 if __name__ == "__main__":
     build()
-

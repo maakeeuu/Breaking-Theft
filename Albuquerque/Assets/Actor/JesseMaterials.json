@@ -80,51 +80,30 @@
       "texture": "JPFace.png"
     },
     {
-      "name": "JPFaceLimbal",
-      "color": "#263236",
-      "smoothness": 0.71,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
       "name": "JPFaceIris",
-      "color": "#425753",
-      "smoothness": 0.74,
+      "color": "#ffffff",
+      "smoothness": 0.76,
+      "metallic": 0,
+      "texture": "JPEyes.png"
+    },
+    {
+      "name": "JPFaceCherry",
+      "color": "#a57065",
+      "smoothness": 0.62,
       "metallic": 0,
       "texture": ""
     },
     {
-      "name": "JPFaceSclera",
-      "color": "#746560",
-      "smoothness": 0.6799999999999999,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFacePupil",
-      "color": "#121914",
-      "smoothness": 0.79,
+      "name": "JPFaceLid",
+      "color": "#39251e",
+      "smoothness": 0.31000000000000005,
       "metallic": 0,
       "texture": ""
     },
     {
       "name": "JPFaceCatchlight",
-      "color": "#fdf7e4",
+      "color": "#f5eddf",
       "smoothness": 0.84,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceCherry",
-      "color": "#a86e5e",
-      "smoothness": 0.32999999999999996,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceEar",
-      "color": "#c6917c",
-      "smoothness": 0.33999999999999997,
       "metallic": 0,
       "texture": ""
     },
@@ -143,18 +122,11 @@
       "texture": ""
     },
     {
-      "name": "JPFaceRay",
-      "color": "#50645d",
-      "smoothness": 0.7,
-      "metallic": 0,
-      "texture": ""
-    },
-    {
-      "name": "JPFaceLid",
-      "color": "#95685b",
-      "smoothness": 0.36,
-      "metallic": 0,
-      "texture": ""
+      "name": "JPEar",
+      "color": "#ffffff",
+      "texture": "JPEar.png",
+      "smoothness": 0.39,
+      "metallic": 0
     },
     {
       "name": "JP_Hands",
@@ -228,33 +200,33 @@
     },
     {
       "name": "JP_Umber",
-      "color": "#241a15",
+      "color": "#2f251e",
       "texture": "",
-      "smoothness": 0.47,
+      "smoothness": 0.2,
       "metallic": 0,
       "flat": true
     },
     {
       "name": "JP_Walnut",
-      "color": "#37261e",
+      "color": "#4e4133",
       "texture": "",
-      "smoothness": 0.5,
+      "smoothness": 0.22,
       "metallic": 0,
       "flat": true
     },
     {
       "name": "JP_LightBrown",
-      "color": "#4c3628",
+      "color": "#695746",
       "texture": "",
-      "smoothness": 0.48,
+      "smoothness": 0.31,
       "metallic": 0,
       "flat": true
     },
     {
       "name": "JP_Chestnut",
-      "color": "#5b402c",
+      "color": "#8b7255",
       "texture": "",
-      "smoothness": 0.52,
+      "smoothness": 0.28,
       "metallic": 0,
       "flat": true
     },
@@ -270,7 +242,15 @@
       "name": "JP_Locks",
       "color": "#ffffff",
       "texture": "JPLocks.png",
-      "smoothness": 0.33,
+      "smoothness": 0.21,
+      "metallic": 0,
+      "flat": true
+    },
+    {
+      "name": "JP_Fibres",
+      "color": "#ffffff",
+      "texture": "JPGroom.png",
+      "smoothness": 0.13,
       "metallic": 0,
       "flat": true
     }

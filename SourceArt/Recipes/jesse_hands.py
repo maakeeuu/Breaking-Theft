@@ -1,4 +1,4 @@
-"""Blender 5.3 -b --factory-startup --python jesse_hands.py [-- --preview]
+"""Blender 5.3 -b --factory-startup --python jesse_hands.py [-- --grip-only | --preview]
 Build both hands in millimetres. Form the grip alongside the open pose with
 identical topology, then serialize the right hand in Unity mesh coordinates.
 """
@@ -11,7 +11,8 @@ from mathutils.kdtree import KDTree
 
 root = Path(__file__).resolve().parents[2]
 work = root.parent/'work/jesse'
-work.mkdir(exist_ok=True, parents=True)
+grip_only = '--grip-only' in sys.argv
+if not grip_only:work.mkdir(exist_ok=True, parents=True)
 assets = root/'Albuquerque/Assets'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
@@ -92,7 +93,7 @@ def strip(a,b,v,y,slot=0,offset=0):
 
 # Dorsal and radial axes of the two palms. Each finger shares its basal
 # web with its neighbour. The outer contour terminates the palm loft.
-web=[]; rim=[]; thumb_base=[]; palm=[]; smooth={}
+web=[]; rim=[]; thumb_base=[]; palm=[]; smooth={}; thenar_relax={}
 def digit(i,rest,hold,r):
     thumb=i==4
     f=V((1,-.28,0)) if thumb else V((0,-1,0))
@@ -143,6 +144,7 @@ def digit(i,rest,hold,r):
                         di=(7 if k in (6,8,14,0) else 0)*math.copysign(1,ca)
                 q.append(p+di*d+si*u)
             row.append(point(*q))
+        if thumb and j<10:thenar_relax.update({k:1.-.1*(j-4) for k in row})
         if j<=5: smooth.update({k:1.0-j*.16 for k in row})
         if not j or thumb and j==4:
             if thumb:thumb_base.extend(row)
@@ -172,14 +174,17 @@ for i,(h,length,rad) in enumerate([(83,80,9.45),(87,87,9.62),(84,82,9.22),(77,68
     rest=[p+V((bend*(1+.115*i),(.7*i-1)*j*.59,-length*z)) for j,(bend,z) in enumerate(
             [(0,0),(1,.19),(4,.39),(9,.58),(16,.76),(24,.89),(32,.96)])]
     v=10-19.75*i
+    # The little finger supports the lower left corner, the others curl
+    # around the straight side of the Star's wider touchscreen housing.
+    corner=3 if i==3 else 0
     hold=[(x,v-fall,z) for x,z,fall in [
-          (5-i,23-i,0),(-9,21-i,.3),(-22,18-i*.5,1.2),(-31.8,11,2),
-          (-33,0,3),(-30,-11,4),(-18+(2 if i==1 else -4 if i==3 else 0),-16,6)]]
+          (5-i,23-i,0),(-11,21-i,.3),(-25,18-i*.5,1.2),(-36+corner,11,2),
+          (-36.5+corner,0,3),(-35+corner,-12.1,4),(-20+(2 if i==1 else -3 if i==3 else 0),-15,6)]]
     digit(i,rest,hold,rad)
 digit(4,[wrist+V(v) for v in [(4,-22,-33),(9,-32,-44),(14,-42,-55),
       (18,-47,-68),(20,-49,-81),(21,-49,-93),(24,-47,-103)]],
-      [(49,-29,7),(43,-21,1),(37,-13,-6),(30,-10,-15),
-       (20,-9,-19),(10,-10,-19),(1,-12,-18)],11.7)
+      [(49,-29,7),(45,-21,1),(41,-14,-6),(34,-14,-15),
+       (25,-16,-18),(16,-20,-17),(8,-25,-16)],11.7)
 
 rim=web[0][:7]+sum((row[1:7] for row in web[1:]),[])+web[3][7:9]
 rim+=web[3][9:15]+sum((row[9:15] for row in web[2::-1]),[])+[web[0][15]]
@@ -234,26 +239,34 @@ smooth.update({i:1. for i in thumb_base+base})
 for j,row in enumerate(palm):
     for k,i in enumerate(row):
         smooth[i]=max(ga(j-16,3.8),ga(j-8,3)*ga(k-45,4))
-neighbours={i:set() for i in smooth}
+        thenar_relax[i]=min(1,2*ga(j-8,3)*ga(k-45,5))
+neighbours={i:set() for i in smooth.keys()|thenar_relax.keys()}
 for poly in faces:
     for a,b in zip(poly,poly[1:]+poly[:1]):
         if a in neighbours:neighbours[a].add(b)
         if b in neighbours:neighbours[b].add(a)
-for p in (points,posed):
-    for _ in range(8):
-        updates={i:p[i].lerp(sum((p[j] for j in adj),V())/len(adj),.48*smooth[i])
-                 for i,adj in neighbours.items() if adj}
+def relax(p,weights,steps,strength):
+    for _ in range(steps):
+        updates={i:p[i].lerp(sum((p[j] for j in adj),V())/len(adj),strength*weights[i])
+                 for i,adj in neighbours.items() if adj and i in weights}
         for i,q in updates.items():p[i]=q
-# Settle the soft pads against the rounded case and keycaps. End
-# deformation well before the wrist, which stays inside the sleeve.
+for p in (points,posed):relax(p,smooth,8,.48)
+# Smooth the opposed thumb into the palm without moving any bind vertices.
+relax(posed,thenar_relax,24,.5)
+# Settle the pads on a 53 x 104 x 11.9 mm case with 8 mm corners.
+# Use the nearest point of the rounded outline for the little finger.
 for i,xyz in enumerate(posed):
     p=frame(xyz*1000)
-    r=2.7
-    half=V((22.5,54.,6.57 if p.z>0 else 6.18))
-    normal=V([math.copysign(max(0,abs(v)+r-h),v) for v,h in zip(p,half)])
-    gap=normal.length-r
+    radial=V((p.x-min(18.5,max(-18.5,p.x)),p.y-min(44,max(-44,p.y)),0))
+    side=radial.length-8
+    flat=abs(p.z)-5.95
+    normal=radial.normalized()*max(0,side+1)
+    normal.z=math.copysign(max(0,flat+1),p.z)
+    gap=normal.length-1
     if gap<8:
-        p-=normal.normalized()*(gap-.10)*ga(gap,3.8)
+        # Leave room for edges spanning the transition from glass to rim.
+        clearance=.14+1.32*ga(side-flat,2.7)
+        p+=normal.normalized()*(clearance-gap)*ga(max(0,gap),3.8)
         posed[i]=hand(p)*.001
 order=[i for i in range(len(points)) if i not in inside]
 remap={v:i for i,v in enumerate(order)}
@@ -285,7 +298,7 @@ def material(name,color,smooth,img=None):
         ma.node_tree.links.new(node.outputs['Color'],p.inputs['Base Color'])
     mesh.materials.append(ma)
     meta.append(dict(name=name,color='#'+color,smoothness=smooth,metallic=0,texture=img.name if img else ''))
-material('JP_Hands','ffffff',.43,skin_map())
+material('JP_Hands','ffffff',.43,None if grip_only else skin_map())
 material('JP_Nails','c39181',.59)
 material('JP_NailEdge','d3b3a3',.52)
 uv=mesh.uv_layers.new(name='UVMap')
@@ -319,8 +332,9 @@ with path.open('wb') as stream:
         stream.write(struct.pack('<9f',*unity(p),*unity(v.co),*unity(v.normal)))
 for i,p in enumerate(points[:count]):mesh.vertices[i].co=p
 mesh.update()
-(work/'hands.json').write_text(json.dumps({'materials':meta},indent=2),encoding='utf-8')
-bpy.ops.wm.save_as_mainfile(filepath=str(work/'hands.blend'))
+if not grip_only:
+    (work/'hands.json').write_text(json.dumps({'materials':meta},indent=2),encoding='utf-8')
+    bpy.ops.wm.save_as_mainfile(filepath=str(work/'hands.blend'))
 
 if '--preview' in sys.argv:
     scene.render.engine='CYCLES'
@@ -356,14 +370,24 @@ if '--preview' in sys.argv:
         p=frame(q*1000)
         mesh.vertices[i].co=V((p.x,p.z,p.y))*.001
     mesh.update()
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    phone=bpy.context.object
-    phone.dimensions=(.045,.014,.108)
-    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    # Rounded Star proxy in preview coordinates (X, depth, height).
+    contour=[]
+    for i,(x,y) in enumerate(((18.5,44),(-18.5,44),(-18.5,-44),(18.5,-44))):
+        for j in range(13):
+            a=(i+j/12)*pi/2
+            contour.append((x+8*cos(a),y+8*sin(a)))
+    n=len(contour)
+    verts=[V((x,z,y))*.001 for z in (-5.95,5.95) for x,y in contour]
+    shell=[[i,n+i,n+(i+1)%n,(i+1)%n] for i in range(n)]
+    shell.extend([list(range(n)),list(range(2*n-1,n-1,-1))])
+    model=bpy.data.meshes.new('Star')
+    model.from_pydata(verts,[],shell)
+    phone=bpy.data.objects.new('Star',model)
+    scene.collection.objects.link(phone)
     bevel=phone.modifiers.new('Edges','BEVEL')
-    bevel.width=.004;bevel.segments=4
+    bevel.width=.001;bevel.segments=4
     case=bpy.data.materials.new('Phone')
-    case.diffuse_color=(.04,.04,.05,1)
+    case.diffuse_color=(.94,.37,.53,1)
     phone.data.materials.append(case)
     photo('hands_phone',(.25,-1,.3),(.019,0,-.013),.171)
     photo('hands_back',(-.4,1,.4),(.019,0,-.013),.171)

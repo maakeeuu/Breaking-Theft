@@ -320,6 +320,7 @@ namespace ABQ
 
         Joint hips, spine, chest, neck, head;
         Limb first, second;
+        Cast cast;
         readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted, jumping;
@@ -335,6 +336,7 @@ namespace ABQ
         bool Bind()
         {
             attempted = true;
+            cast = GetComponent<Cast>();
             var joints = new Dictionary<string, Transform>();
             foreach (Transform item in GetComponentsInChildren<Transform>(true))
             {
@@ -445,6 +447,7 @@ namespace ABQ
             float glance = turn * 13f + Mathf.Sin(.73f * seconds) * (1f - walk) * 2.5f;
             float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
             float look = Ease((pose - .17f) / .75f);
+            if (cast && cast.IsJesse) cast.DriveFace(dt, breath, turn, look, walk);
             float grip = 100f * Ease(pose / .22f);
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)

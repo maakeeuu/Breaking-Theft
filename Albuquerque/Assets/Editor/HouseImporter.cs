@@ -49,16 +49,29 @@ public sealed class ArtDefaults:AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
-        if(assetPath is "Assets/Interface/Resources/NM/Vela.png" or "Assets/Interface/Resources/NM/Lcd.png" or "Assets/Interface/Resources/NM/JessePortrait.png")
+        const string nm = "Assets/Interface/Resources/NM/";
+        if(assetPath.StartsWith(nm) && Path.GetFileName(assetPath) is
+            "Vela.png" or "Lcd.png" or "ClockFaces.png" or "JessePortrait.png" or "Star.png" or "StarLcd.png" or "StarFront.png" or "StarBack.png")
         {
-            var display = assetPath.EndsWith("/Lcd.png");
+            var display = assetPath == nm+"Lcd.png" || assetPath == nm+"StarLcd.png" || assetPath == nm+"ClockFaces.png";
             var ui = (TextureImporter)assetImporter;
+            if(assetPath.StartsWith(nm+"Star")) ui.maxTextureSize = 4096;
             ui.npotScale = TextureImporterNPOTScale.None;
             ui.filterMode = FilterMode.Bilinear;
             ui.wrapMode = TextureWrapMode.Clamp;
-            ui.alphaIsTransparency = !display;
+            ui.alphaIsTransparency = !display && assetPath != nm+"StarFront.png" && assetPath != nm+"StarBack.png";
             ui.mipmapEnabled = !display;
-            ui.textureCompression = TextureImporterCompression.Uncompressed;
+            if (display)
+            {
+                // D3D cannot sample 24-bit RGB. Match the runtime LCD for GPU region copies.
+                var desktop = ui.GetPlatformTextureSettings("Standalone");
+                desktop.overridden = true;
+                desktop.maxTextureSize = ui.maxTextureSize;
+                desktop.format = TextureImporterFormat.RGBA32;
+                ui.SetPlatformTextureSettings(desktop);
+            }
+            ui.textureCompression = assetPath == nm+"StarFront.png" || assetPath == nm+"StarBack.png"
+                ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
             return;
         }
         if(!assetPath.StartsWith("Assets/Art/")&&!assetPath.StartsWith("Assets/Actor/"))return;
@@ -68,12 +81,13 @@ public sealed class ArtDefaults:AssetPostprocessor
         t.alphaSource=TextureImporterAlphaSource.None;
         t.anisoLevel=8;
         t.textureCompression=TextureImporterCompression.CompressedHQ;
-        if(assetPath=="Assets/Art/Canopy.png")
+        bool canopy=assetPath=="Assets/Art/Canopy.png";
+        if(canopy || assetPath.EndsWith("/JPGroom.png"))
         {
             t.alphaSource=TextureImporterAlphaSource.FromInput;
             t.alphaIsTransparency=true;
             t.mipMapsPreserveCoverage=true;
-            t.alphaTestReferenceValue=.49f;
+            t.alphaTestReferenceValue=canopy?.49f:.31f;
         }
         if(assetPath.EndsWith("_Mask.png"))
         {
