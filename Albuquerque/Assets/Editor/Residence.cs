@@ -130,10 +130,16 @@ public static class Residence
             if(!eyes || eyes.sharedMesh.GetBlendShapeIndex("JPLookLeft")<0 ||
                 eyes.sharedMesh.GetBlendShapeIndex("JPLookRight")<0)
                 throw new InvalidDataException("Jesse FBX needs blink and both gaze poses.");
+            var faceLayers = skins.Where(r=>r.sharedMesh.GetBlendShapeIndex("JPFocus") >= 0).ToArray();
+            if (faceLayers.Length != 2 || faceLayers.Any(r=>r.sharedMesh.GetBlendShapeIndex("JPBreath") < 0))
+                throw new InvalidDataException("Jesse needs JPFocus and JPBreath on both the skin and facial hair.");
+            Debug.Log("ABQ face layers: " + string.Join(", ", faceLayers.Select(r=>r.name)));
             Debug.Log($"ABQ eye poses: {eyes.sharedMesh.blendShapeCount} on {eyes.name}");
             foreach(var r in skins)
             {
                 r.sharedMaterials=r.sharedMaterials.Select(m=>materials.TryGetValue(m.name,out Material found)?found:throw new Exception("Unmapped actor material: "+m.name)).ToArray();
+                // The sub-millimetre beard tubes cannot resolve in a room shadow map.
+                if (r.name.EndsWith("Expression")) r.shadowCastingMode = ShadowCastingMode.Off;
                 r.updateWhenOffscreen=true;
             }
             Debug.Log($"ABQ Jesse: {skins.Length} skins, {skins.Sum(r=>r.sharedMesh.vertexCount)} vertices");

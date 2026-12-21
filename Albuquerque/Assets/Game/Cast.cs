@@ -11,6 +11,8 @@ namespace ABQ
         Renderer[] walter, jesse;
         SkinnedMeshRenderer eyes;
         int blink, left, right;
+        readonly List<(SkinnedMeshRenderer skin, int focus, int breath)> face = new(2);
+        float attention;
         float elapsed, nextBlink, nextLook, gaze, target;
         readonly System.Random rhythm = new System.Random();
         internal bool IsJesse { get; private set; }
@@ -42,6 +44,9 @@ namespace ABQ
             // mesh's bind poses and bone order, replacing only the references.
             foreach (var skin in actor.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
+                int focus = skin.sharedMesh.GetBlendShapeIndex("JPFocus");
+                int breath = skin.sharedMesh.GetBlendShapeIndex("JPBreath");
+                if (focus >= 0 && breath >= 0) face.Add((skin, focus, breath));
                 int lid = skin.sharedMesh.GetBlendShapeIndex("JPBlink");
                 if (lid >= 0)
                 {
@@ -77,6 +82,7 @@ namespace ABQ
                     node.name = "Bind_" + node.name;
             }
             jesse = surfaces;
+            if (face.Count != 2) Debug.LogError("Missing Jesse skin or facial hair poses.", actor);
             if (!eyes || left < 0 || right < 0)
             {
                 Debug.LogError("Missing Jesse eye poses.", actor);
@@ -91,7 +97,8 @@ namespace ABQ
             foreach (var surface in this.jesse) surface.enabled = jesse;
             IsJesse = jesse;
             if (!jesse) return;
-            elapsed = gaze = target = 0;
+            elapsed = gaze = target = attention = 0;
+            PoseFace(0, 0);
             nextBlink = Range(1.7f, 4.1f);
             nextLook = Range(.5f, 1.4f);
             PoseEyes(0, 0);
@@ -110,16 +117,35 @@ namespace ABQ
             return true;
         }
 
-        void LateUpdate()
+        // Apply the same two weights on the skin and on the independent hairs.
+        internal void PoseFace(float focus, float breath)
         {
-            if (!IsJesse || !eyes || Time.deltaTime <= 0 || Probe.CapturingHead) return;
-            elapsed += Time.deltaTime;
+            if (!IsJesse) return;
+            float browWeight = 100 * Mathf.Clamp01(focus);
+            float breathWeight = 100 * Mathf.Clamp01(breath);
+            foreach (var layer in face)
+            {
+                layer.skin.SetBlendShapeWeight(layer.focus, browWeight);
+                layer.skin.SetBlendShapeWeight(layer.breath, breathWeight);
+            }
+        }
+
+        // Driven by the same clock as the chest, hand and head, including pauses.
+        internal void DriveFace(float dt, float breath, float turn, float phone, float walk)
+        {
+            if (!IsJesse || Probe.CapturingHead) return;
+            elapsed += dt;
             if (elapsed >= nextLook)
             {
                 target = Mathf.Abs(target) > .3f ? Range(-.09f, .09f) : Range(-.65f, .65f);
                 nextLook = elapsed + Range(.48f, 2.2f);
             }
-            gaze = Mathf.MoveTowards(gaze, target, 8f * Time.deltaTime);
+            float aim = Mathf.Lerp(target - .52f * turn, -.32f + .12f * target, phone);
+            gaze = Mathf.MoveTowards(gaze, Mathf.Clamp(aim, -1, 1), 8f * dt);
+            float intent = .08f + .18f * Mathf.Abs(gaze) + .28f * Mathf.Abs(turn) + .58f * phone;
+            attention = Mathf.Lerp(attention, intent, 1f - Mathf.Exp(-dt * (intent > attention ? 7f : 3.5f)));
+            PoseFace(attention, (.5f + .5f * breath) * (.58f + .21f * walk));
+            if (!eyes) return;
 
             // Faster downward stroke, brief lid contact, slower reopening.
             float t = elapsed - nextBlink;

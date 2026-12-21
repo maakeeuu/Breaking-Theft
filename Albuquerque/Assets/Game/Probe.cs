@@ -269,6 +269,17 @@ namespace ABQ
             view.transform.GetPositionAndRotation(out var position, out var rotation);
             float fov = view.fieldOfView;
             float drift = 0f, turn = 0f, zoom = 0f;
+            var cast = GetComponent<Cast>();
+            var layers = new System.Collections.Generic.List<(SkinnedMeshRenderer mesh, int focus, int breath)>();
+            if (cast.IsJesse)
+                foreach (var mesh in transform.Find("Jesse").GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    int focus = mesh.sharedMesh.GetBlendShapeIndex("JPFocus");
+                    int breath = mesh.sharedMesh.GetBlendShapeIndex("JPBreath");
+                    if (focus >= 0 && breath >= 0) layers.Add((mesh, focus, breath));
+                }
+            float minBreath = 100, maxBreath = 0, peakFocus = 0, lastFocus = 0;
+            bool matched = true;
             int samples = 0;
             var endOfFrame = new WaitForEndOfFrame();
             foreach (bool opening in new[] { true, false })
@@ -278,6 +289,18 @@ namespace ABQ
                 do
                 {
                     yield return endOfFrame;
+                    if (layers.Count == 2)
+                    {
+                        var a = layers[0];
+                        var b = layers[1];
+                        lastFocus = a.mesh.GetBlendShapeWeight(a.focus);
+                        float weight = a.mesh.GetBlendShapeWeight(a.breath);
+                        matched &= Mathf.Abs(lastFocus - b.mesh.GetBlendShapeWeight(b.focus)) < .001f
+                                && Mathf.Abs(weight - b.mesh.GetBlendShapeWeight(b.breath)) < .001f;
+                        peakFocus = Mathf.Max(peakFocus, lastFocus);
+                        minBreath = Mathf.Min(minBreath, weight);
+                        maxBreath = Mathf.Max(maxBreath, weight);
+                    }
                     drift = Mathf.Max(drift, Vector3.Distance(position, view.transform.position));
                     turn = Mathf.Max(turn, Quaternion.Angle(rotation, view.transform.rotation));
                     zoom = Mathf.Max(zoom, Mathf.Abs(fov - view.fieldOfView));
@@ -286,6 +309,9 @@ namespace ABQ
                 if (opening ? !phone.Raised : phone.Visible)
                     Debug.LogError("ABQ TEST incomplete phone transition");
             }
+            if (cast.IsJesse)
+                Check(layers.Count == 2 && matched && maxBreath - minBreath > 2f && peakFocus > 45f && peakFocus - lastFocus > 8f,
+                    $"Jesse face layers={layers.Count} synced={matched} breath={minBreath:F1}..{maxBreath:F1} focus={peakFocus:F1}->{lastFocus:F1}");
             string report = $"ABQ CAMERA frames={samples} position={drift:F6}m rotation={turn:F4}deg fov={zoom:F4}deg";
             if (drift > .0001f || turn > .001f || zoom > .001f) Debug.LogError(report);
             else Debug.Log(report);
@@ -619,6 +645,11 @@ namespace ABQ
             cast.PoseEyes(0,0);
             FrameDetail(new Vector3(0,1.608f,.026f),23,2,.765f);
             yield return Snap("JesseWindow");
+            FrameDetail(new Vector3(0,1.644f,.055f),6,1,.49f);
+            cast.PoseFace(0,0);
+            yield return Snap("JesseRest");
+            cast.PoseFace(1,1);
+            yield return Snap("JesseFocus");
             cast.SwitchTo(false);
             Debug.Log($"ABQ TEST complete at {transform.position}. Passed = {!failed}");
             Application.Quit(failed?1:0);

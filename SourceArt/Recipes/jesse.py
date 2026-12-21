@@ -414,14 +414,17 @@ if not study:
     (actor/'JesseMaterials.json').write_text(json.dumps({'materials':meta},indent=2))
     # Keep authored geometry in the .blend. Apply reduction only to the FBX.
     # The grip requires the complete hand mesh in its original vertex order.
-    ratios={'JP • Face':.31,'JP • Ear R':.34,'JP • Ear L':.34,'JP • Expression':.76,'JPJeans':.58,'JP_SweptHair':.64,
+    # Each facial hair has only two or three rings. Quadric collapse can move
+    # a ring several millimetres off the skin and create broad black facets.
+    expressions(sc.objects['JP • Expression'])
+    ratios={'JP • Face':.31,'JP • Ear R':.34,'JP • Ear L':.34,'JPJeans':.58,'JP_SweptHair':.64,
             'JP_Zipfront':.52,'JP_Tee':.57,'JP_Hood':.57,'JP_SleeveR':.58,'JP_SleeveL':.58}
     # Decimate cannot run on shape keys. Apply it on disposable copies first,
     # author the poses there for export, then restore the full source meshes.
     original={}
     for ob in sc.objects:
         if ob.name not in ratios:continue
-        if ob.name in ('JP • Face','JP • Expression'):
+        if ob.name=='JP • Face':
             original[ob]=ob.data
             ob.data=ob.data.copy()
         mod=ob.modifiers.new('Game mesh','DECIMATE');mod.ratio=ratios[ob.name]
