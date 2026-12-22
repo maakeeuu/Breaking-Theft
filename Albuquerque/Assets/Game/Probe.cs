@@ -637,8 +637,10 @@ namespace ABQ
             yield return Snap("Weapons");
             wheel.SwitchTab();
             wheel.Cycle(-1);
-            Check(wheel.Selected == Gear.Vela && Array.IndexOf(wheel.Slots, Gear.Keys) < 0 &&
-                Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "phone only before picking up the keys");
+            Check(wheel.Selected == Gear.Wallet && Array.IndexOf(wheel.Slots, Gear.Keys) < 0 &&
+                Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "wallet before picking up the keys");
+            wheel.Cycle(1);
+            Check(wheel.Selected==Gear.Vela,"phone and wallet available");
             yield return Snap("Items");
             wheel.SwitchTab();
             wheel.Cycle(-1);
@@ -755,6 +757,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqWallet")>=0)
+            {
+                yield return WalletOnly();
+                yield break;
+            }
             if(Comms)
             {
                 yield return CommsOnly();

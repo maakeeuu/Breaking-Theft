@@ -98,7 +98,12 @@ namespace ABQ
         bool ClearPath(Vector3 point) =>
             !Physics.Linecast(Chest, point + Vector3.up*.028f, Mask, QueryTriggerInteraction.Ignore);
 
-        bool Reachable(Vector3 point)
+        internal Transform Model => model;
+        internal bool NearRing(Vector3 point) => state==State.Resting && (model.position-point).sqrMagnitude<.14f*.14f;
+        internal float PickupDistance => state==State.Resting && Reachable(model.position)
+            ? (model.position-actor.position).sqrMagnitude : float.PositiveInfinity;
+
+        internal bool Reachable(Vector3 point)
         {
             Vector3 delta = point - actor.position;
             if (delta.y < -.26f || delta.y > 1.28f) return false;
@@ -108,18 +113,28 @@ namespace ABQ
 
         // Test a small footprint so a ring cannot be placed on an edge, inside a
         // vase, on water or on a moving door. Raycasts use the visible geometry.
-        bool Spot(Vector3 point, Quaternion rotation)
+        internal bool Support(Vector3 point, Quaternion rotation, Vector3 offset, Vector3[] footprint,
+                              bool floor, out RaycastHit hit)
         {
-            if (!Physics.Raycast(point + Vector3.up*1.25f,Vector3.down,out var hit,1.12f,Mask)
-                || hit.normal.y < .97f || !walk.Weapon.FixedSurface(hit.collider) || !Reachable(hit.point))
+            float height=floor?.24f:1.25f;
+            if (!Physics.Raycast(point + Vector3.up*height,Vector3.down,out hit,floor?.49f:1.12f,Mask)
+                || hit.normal.y < .97f || !walk.Weapon.FixedSurface(hit.collider) || !Reachable(hit.point)
+                || hit.collider.name.EndsWith("YWater",System.StringComparison.Ordinal))
                 return false;
-            Vector3 centre = hit.point + rotation*Centre;
-            foreach (var corner in corners)
+            Vector3 centre = hit.point + rotation*offset;
+            foreach (var corner in footprint)
             {
                 var from = centre + rotation*corner + Vector3.up*.1f;
                 if (!Physics.Raycast(from,Vector3.down,out var foot,.12f,Mask) ||
                     Mathf.Abs(foot.point.y-hit.point.y)>.006f || foot.normal.y < .95f) return false;
             }
+            return true;
+        }
+
+        bool Spot(Vector3 point, Quaternion rotation)
+        {
+            if (!Support(point,rotation,Centre,corners,false,out var hit) || !walk.Cash.Clear(hit.point))
+                return false;
             destination = hit.point + Vector3.up*.001f;
             orientation = rotation;
             placementSound = hit.collider.name;
@@ -133,7 +148,7 @@ namespace ABQ
 
         bool FindSurface(Vector3 direction)
         {
-            returningHome = Reachable(Home);
+            returningHome = Reachable(Home) && walk.Cash.Clear(Home);
             if (returningHome)
             {
                 destination = Home;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys }
+    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet }
 
     internal sealed class InventoryWheel
     {
@@ -17,6 +17,7 @@ namespace ABQ
             {
                 Weapons[2] = Gear.Hands;
                 Items[0] = jesse ? Gear.Star : Gear.Vela;
+                Items[2] = Gear.Wallet;
                 if (jesse) return;
                 Weapons[1] = Gear.Lcr;
             }
@@ -28,7 +29,7 @@ namespace ABQ
         readonly MenuAudio cues;
         readonly Cast cast;
         internal readonly FocusBackdrop Focus;
-        readonly Texture2D[] icons = new Texture2D[6];
+        readonly Texture2D[] icons = new Texture2D[(int)Gear.Wallet+1];
         float previousSpeed, started;
         Vector2 cursor;
         int consumedFrame = -1;
@@ -56,13 +57,14 @@ namespace ABQ
             Load(Gear.Vela,"Vela");
             Load(Gear.Star,"Star");
             Load(Gear.Keys,"WheelKeys");
+            icons[(int)Gear.Wallet]=menu.Cash.Icon;
         }
 
         internal void FreeHand() => Owner.Weapon = 2;
 
         internal void Begin()
         {
-            if (Active || keys.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
+            if (Active || keys.Busy || menu.Cash.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
             menu.Selector.Cancel();
             Owner.Items[6] = keys.Owned ? Gear.Keys : Gear.None;
             if (Owner.Items[Owner.Item] == Gear.None) Owner.Item = 0;
@@ -119,9 +121,26 @@ namespace ABQ
         {
             if (!Active) return;
             consumedFrame = Time.frameCount;
+            // Keep the wheel's captured background and input ownership until
+            // the player confirms or leaves the wallet.
+            if (apply && Items && Selected==Gear.Wallet && !menu.WalletOpen)
+            {
+                Owner.Item=Index;
+                menu.ShowWallet();
+                cues.Accept();
+                return;
+            }
             Time.timeScale = previousSpeed;
             Focus.End();
+            if(menu.WalletOpen)
+            {
+                menu.HideWallet();
+                Focus.ClearImage();
+                if(apply)cues.Accept(); else cues.Back();
+                return;
+            }
             if (!apply || Selected == Gear.None) { cues.Back(); return; }
+            menu.Cash.Pocket();
             if (Items)
             {
                 Owner.Item = Index;
@@ -142,6 +161,7 @@ namespace ABQ
 
         internal bool HandleKeys()
         {
+            if (menu.WalletOpen) { menu.WalletInput(); return true; }
             if (Input.GetKeyDown(KeyCode.Tab)) Begin();
             if (!Active) return false;
             if (Input.GetKeyDown(KeyCode.Escape)) { End(false); return true; }
@@ -155,7 +175,7 @@ namespace ABQ
 
             if (!Input.GetKey(KeyCode.Tab))
             {
-                if (!moved && Time.unscaledTime - started < .2f && !cast.IsJesse && !keys.InHand)
+                if (!moved && Time.unscaledTime - started < .2f && !cast.IsJesse && !keys.InHand && !menu.Cash.InHand)
                     Index = Equipped ? 2 : 1;
                 End(true);
             }

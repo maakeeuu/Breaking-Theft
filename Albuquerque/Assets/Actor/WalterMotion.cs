@@ -33,11 +33,11 @@ namespace ABQ
         public float AimPitch { get; set; }
         public float Kick { get; set; }
         public float ReloadWeight { get; set; }
-        internal bool HasKeys;
+        internal bool HasKeys, HasCash;
         internal float KeyReach, KeyThrow;
         internal Vector3 KeyTarget;
         internal Vector3 KeyAnchor { get; private set; }
-        bool HandlingKeys => HasKeys || KeyReach > 0 || KeyThrow > 0;
+        bool HandlingKeys => HasKeys || HasCash || KeyReach > 0 || KeyThrow > 0;
         internal bool RightHandBusy => HandlingKeys || PhonePose > 0f || (Revolver && Revolver.gameObject.activeSelf);
 
         const float StepLength = .68f;
@@ -549,7 +549,7 @@ namespace ABQ
             float revolverGrip = armed ? 100f : 0f;
             if (revolverHand && revolverHand.GetBlendShapeWeight(revolverIndex) != revolverGrip)
                 revolverHand.SetBlendShapeWeight(revolverIndex, revolverGrip);
-            float keyBlend = keys ? (HasKeys || toss > 0 ? finish : Ease(reach / .85f)) : 0f;
+            float keyBlend = keys ? (HasKeys || HasCash || toss > 0 ? finish : Ease(reach / .85f)) : 0f;
             float grip = 100f * Mathf.Max(Ease(pose / .22f), keyBlend);
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)

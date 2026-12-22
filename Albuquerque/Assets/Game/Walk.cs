@@ -14,6 +14,7 @@ namespace ABQ
         public Light sun;
         CharacterController body;
         WalterMotion motion;
+        internal CashCarry Cash { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
         internal bool TestAim, TestFire, TestReload;
@@ -42,6 +43,7 @@ namespace ABQ
             motion=GetComponent<WalterMotion>();
             Weapon = new Revolver(motion);
             Keys = new HouseKeys(this,motion);
+            Cash = new CashCarry(this,motion,menu.Ledger);
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
             motion.OnStep+=sound.Step;
@@ -59,6 +61,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Cash?.Dispose();
             Keys?.Dispose();
             Weapon?.Dispose();
         }
@@ -97,7 +100,8 @@ namespace ABQ
             Quality();
             float dt=Mathf.Min(.05f,Time.deltaTime);
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
-            Weapon.Show(!Keys.InHand && !Keys.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
+            if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
+            Weapon.Show(!Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
                 !Jumping && !Pool.Wet && motion.Swim <= 0 && !access.Moving && !access.Below);
             if (menu.Choosing)
             {
@@ -119,8 +123,9 @@ namespace ABQ
                 (outside?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,position.y));
 
             bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
-            Keys.Advance(dt,free);
-            if (Keys.Busy)
+            Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below);
+            Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake);
+            if (Keys.Busy || Cash.Busy)
             {
                 velocity = Vector3.zero;
                 turnRate = 0;
@@ -128,6 +133,7 @@ namespace ABQ
                 Doors.Tick(velocity,dt);
                 motion.Drive(0,dt);
                 Keys.AfterPose();
+                Cash.AfterPose();
                 return;
             }
             bool use=Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
@@ -139,6 +145,7 @@ namespace ABQ
             if(!Pool.Wet && access.Tick(dt,use))
             {
                 Keys.Pocket();
+                Cash.Pocket();
                 Weapon.Show(false);
                 Weapon.Advance(Time.deltaTime,pitch,false,false,false);
                 menu.UsingHatch=access.Moving;
@@ -200,6 +207,7 @@ namespace ABQ
             if(jump && outside && !access.Below && !Jumping && body.isGrounded)
             {
                 Keys.Pocket();
+                Cash.Pocket();
                 Weapon.Show(false);
                 Jumping=true;
                 boardJump=Pool.OnBoard;
@@ -246,6 +254,7 @@ namespace ABQ
                 menu.Quiet=quiet=Jumping=boardJump=false;
                 menu.HandsBusy=true;
                 Keys.Pocket();
+                Cash.Pocket();
                 Weapon.Show(false);
                 motion.Drive(0,dt);
                 return;
@@ -267,6 +276,7 @@ namespace ABQ
             delta.y=0;
             motion.Drive(Jumping?0:Mathf.Min(1.39f,delta.magnitude/dt),dt);
             Keys.AfterPose();
+            Cash.AfterPose();
         }
 
         void LateUpdate()

@@ -90,6 +90,7 @@ namespace ABQ
             cues=new MenuAudio(gameObject);
             string gpu = SystemInfo.graphicsDeviceName;
             bool useHigh = gpu.Contains("RX 580") || gpu.Contains("RTX 2060");
+            Ledger = new Finances(Clock);
             Phone = new Handset(player.GetComponent<WalterMotion>(), cues, Clock);
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
@@ -109,10 +110,12 @@ namespace ABQ
 
         void Start()
         {
-            var cast = player.GetComponent<Cast>();
+            cast = player.GetComponent<Cast>();
             Selector = new CastSelector(this, cast, cues);
             var walker = player.GetComponent<Walk>();
             Keys = walker.Keys;
+            Cash = walker.Cash;
+            Ledger.Changed += Transaction;
             Wheel = new InventoryWheel(this, cast, cues);
             gun = walker.Weapon;
             wheelSkin = Resources.Load<Texture2D>("NM/WheelSkin");
@@ -204,6 +207,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            if (Ledger!=null) Ledger.Changed -= Transaction;
             Wheel?.Dispose();
             Selector?.Dispose();
             Phone?.Dispose();
@@ -310,6 +314,9 @@ namespace ABQ
             if (!Paused && !Choosing)
             {
                 Clock.Advance(Time.unscaledDeltaTime);
+                Ledger.Advance();
+                int owner=cast.IsJesse?1:0;
+                noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
             }
             // In a capture run the probe alone selects pages and advances the camera.
@@ -318,7 +325,7 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
-            if (!Paused && !UsingHatch && !HandsBusy && !Keys.Busy)
+            if (!Paused && !UsingHatch && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
                 if (Wheel.HandleKeys() || Selector.HandleKeys() || Phone.HandleKeys()) return;
             }
@@ -431,11 +438,12 @@ namespace ABQ
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (Paused) DrawPause();
+            else if (WalletOpen) DrawWallet();
             else if (Wheel.Focus.Visible) DrawWheel();
             else if (Selector.Visible) DrawSelector();
             else
             {
-                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawPhoneAlert(); }
+                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); }
                 if (Phone.Visible) Phone.Draw();
             }
             GUI.color = saved;
@@ -480,7 +488,7 @@ namespace ABQ
                 contactIcon.Apply(false,true);
             }
             const float x=63,y=62;
-            bool ready=!HandsBusy && !UsingHatch && !Keys.Busy && !Phone.Open;
+            bool ready=!HandsBusy && !UsingHatch && !Keys.Busy && !Cash.Busy && !Phone.Open;
             string action=call?"Enter   Ответить      Backspace   Отклонить":
                 mobile.CanRead?"Enter   Прочитать":"Enter   Вызовы";
             Box(x,y,446,ready?141:96,Black);
@@ -536,6 +544,7 @@ namespace ABQ
             ("Прыжок на улице или с доски", "Пробел"),
             ("Выйти из бассейна по лестнице", "E"),
             ("Пройти через люк в подсобке без телефона", "E"),
+            ("Кошелёк в разделе ITEMS", "Tab   +   E"),
             ("Вращать камеру", "Мышь"),
             ("Дистанция камеры", "Колесо мыши"),
             ("Скрыть или показать интерфейс", "H"),
@@ -592,7 +601,7 @@ namespace ABQ
                 }
                 if(tab==2)
                 {
-                    const float rowHeight = 44;
+                    const float rowHeight = 41;
                     for (int i = 0; i < Controls.Length; i++)
                     {
                         float py = y + i * rowHeight;
@@ -608,7 +617,7 @@ namespace ABQ
                 Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":"Дом Уайтов",28,Ivory,true);
                 string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта, подсказки, прицел и патроны"};
                 Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
-                Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Приложения пока недоступны":"Альбукерке",19,Gold);
+                Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":"Альбукерке",19,Gold);
                 if (tab == 2)
                 {
                     Box(rx,y+163,rw,151,Black);
@@ -622,7 +631,7 @@ namespace ABQ
                     Text(rx+20,y+469,rw-35,40,"Tab   Достать или убрать оружие",20,Muted);
                     Text(rx+20,y+509,rw-35,40,"ПКМ   Прицелиться",20,Muted);
                     Text(rx+20,y+549,rw-35,40,"ЛКМ   Выстрел или бросок ключей",20,Muted);
-                    Text(rx+20,y+589,rw-35,36,"R   Перезарядка или ключи в карман",19,Gold);
+                    Text(rx+20,y+589,rw-35,36,"R   Перезарядка или убрать предмет",19,Gold);
                     Text(rx+20,y+623,rw-35,31,"F   Взять / положить     G   Уронить",19,Ivory);
                 }
             }
@@ -754,7 +763,7 @@ namespace ABQ
             Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
             Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
             a=Mathf.Clamp01((1-timeInRoom/8)*3);
-            if(a<=0 || Phone.Comms.Alert || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy)return;
+            if(a<=0 || Phone.Comms.Alert || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy || Cash.InHand || Cash.Busy)return;
             if (gun.Drawn)
             {
                 if (gun.Raised > 0) return;

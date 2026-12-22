@@ -21,8 +21,8 @@ namespace ABQ
 
         void Strong(float x,float y,float w,float h,string title,int size,Color ink,TextAnchor anchor=TextAnchor.MiddleLeft)
         {
-            Text(x+2,y+2,w,h,title,size,Black,true,anchor);
-            Text(x-1,y-1,w,h,title,size,Black,true,anchor);
+            Text(x+2,y+2,w,h,title,size,Opacity(Black,Black.a*ink.a),true,anchor);
+            Text(x-1,y-1,w,h,title,size,Opacity(Black,Black.a*ink.a),true,anchor);
             Text(x,y,w,h,title,size,ink,true,anchor);
         }
 
@@ -40,6 +40,7 @@ namespace ABQ
             Gear.Vela => "VELA",
             Gear.Star => "SOMSOUNG STAR",
             Gear.Keys => "КЛЮЧИ ОТ ДОМА",
+            Gear.Wallet => "КОШЕЛЁК",
             _ => "ПУСТО"
         };
 
@@ -48,7 +49,7 @@ namespace ABQ
             Gear.Lcr => "РЕВОЛЬВЕР",
             Gear.Hands => "КУЛАКИ",
             Gear.Vela or Gear.Star => "ТЕЛЕФОН",
-            Gear.Keys => "ЛИЧНЫЕ ВЕЩИ",
+            Gear.Keys or Gear.Wallet => "ЛИЧНЫЕ ВЕЩИ",
             _ => ""
         };
 
@@ -97,7 +98,7 @@ namespace ABQ
                 KeyCap(width-824,y,99,"КОЛЕСО");
                 Strong(width-710,y-3,105,38,"ВЫБОР",22,Ivory);
                 KeyCap(width-591,y,56,"TAB");
-                string action=gear switch { Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
+                string action=gear switch { Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star or Gear.Wallet=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
                 Strong(width-522,y-3,255,38,"ОТПУСТИТЬ · "+action,22,Ivory);
                 KeyCap(width-244,y,56,"ESC");
                 Strong(width-175,y-3,120,38,"ОТМЕНА",22,Ivory);
@@ -170,6 +171,7 @@ namespace ABQ
                 Gear.Star=>"GT-S5230   /   HELLO KITTY EDITION",
                 Gear.Vela=>"МОБИЛЬНЫЙ ТЕЛЕФОН",
                 Gear.Keys=>"ДОМ УАЙТОВ",
+                Gear.Wallet=>"НАЛИЧНЫЕ    "+Dollars(Current.Cash),
                 _=>"СВОБОДНЫЕ РУКИ"
             };
             Text(x+17,y+40,385,34,type,21,Ivory,true);
@@ -183,6 +185,7 @@ namespace ABQ
             {
                 string detail=gear switch
                 {
+                    Gear.Wallet=>"Банковский счёт    "+Dollars(Current.Bank),
                     Gear.Keys=>Keys.InHand?"Убрать в карман":"Достать из кармана",
                     Gear.Vela or Gear.Star=>"Открыть телефон",
                     _=>"Убрать оружие"
@@ -202,24 +205,37 @@ namespace ABQ
 
         void DrawKeys()
         {
-            if (Phone.Open || Phone.Visible || HandsBusy || UsingHatch || Keys.Busy) return;
-            if (Keys.ShowMarker)
+            if (Phone.Open || Phone.Visible || HandsBusy || UsingHatch || Keys.Busy || Cash.Busy) return;
+            bool cash=Cash.ShowMarker && (Cash.CanTake || Cash.InHand || !Keys.CanTake);
+            if (cash || Keys.ShowMarker)
             {
-                var point = Keys.Marker;
+                var point = cash ? Cash.Marker : Keys.Marker;
                 if (point.z > 0 && point.x > .02f && point.x < .98f && point.y > .05f && point.y < .95f)
                 {
                     float x = point.x*sw, y = (1-point.y)*sh;
                     var old = GUI.matrix;
                     GUIUtility.RotateAroundPivot(45,new Vector2(x,y)*scale);
                     Box(x-6,y-6,12,12,Black);
-                    Box(x-4,y-4,8,8,Keys.CanTake || Keys.CanPlace ? Mint : Ivory);
+                    Box(x-4,y-4,8,8,Cash.CanTake || Cash.CanPlace || Keys.CanTake || Keys.CanPlace ? Mint : Ivory);
                     GUI.matrix = old;
                 }
             }
 
             // Keep the bottom centre free for the hatch and pool prompts.
             float top = sh - (Quiet ? 291 : 252);
-            if (Keys.InHand)
+            if (Cash.InHand)
+            {
+                int h=Cash.CanPlace?157:120;
+                top-=h;
+                Box(63,top,291,h,Black);
+                Box(63,top,4,h,Mint);
+                Text(78,top+3,268,36,"В руке    "+Dollars(Cash.Amount),23,Mint,true);
+                float y=top+40;
+                if(Cash.CanPlace){ Text(79,y,263,34,"F      Положить",20,Ivory); y+=37; }
+                Text(79,y,263,34,"G     Уронить",20,Ivory);
+                Text(79,y+37,270,34,"R     В кошелёк",20,Ivory);
+            }
+            else if (Keys.InHand)
             {
                 top -= Keys.CanPlace ? 157 : 116;
                 Box(63,top,291,Keys.CanPlace?157:116,Black);
@@ -236,14 +252,14 @@ namespace ABQ
                 Binding(row++,"ЛКМ","Бросить");
                 Binding(row,"R","В карман");
             }
-            else if (Keys.CanTake || Keys.Returned)
+            else if (Cash.CanTake || Keys.CanTake || Keys.Returned)
             {
                 Box(63,top-52,291,52,Black);
                 Box(63,top-52,4,52,Mint);
-                if (Keys.CanTake)
+                if (Cash.CanTake || Keys.CanTake)
                 {
                     KeyCap(79,top-42,31,"F");
-                    Text(126,top-51,217,50,"Взять ключи",22,Ivory);
+                    Text(126,top-51,217,50,Cash.CanTake?"Взять "+Dollars(Cash.Amount):"Взять ключи",22,Ivory);
                 }
                 else Text(78,top-51,269,50,"Ключи снова на столе",20,Ivory);
             }
