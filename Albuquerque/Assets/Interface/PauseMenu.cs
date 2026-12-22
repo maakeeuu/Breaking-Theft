@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ABQ
 {
     [DefaultExecutionOrder(-200)]
-    public sealed class PauseMenu : MonoBehaviour
+    public sealed partial class PauseMenu : MonoBehaviour
     {
         public Transform player;
         public bool rayTracingAvailable;
@@ -27,7 +27,8 @@ namespace ABQ
         string room;
         float enteredAt;
         internal CastSelector Selector { get; private set; }
-        internal bool Choosing => Selector?.Choosing == true;
+        internal InventoryWheel Wheel { get; private set; }
+        internal bool Choosing => Selector?.Choosing == true || Wheel?.Choosing == true;
         MenuAudio cues;
         internal GameClock Clock { get; } = new GameClock();
         internal Handset Phone { get; private set; }
@@ -100,7 +101,14 @@ namespace ABQ
             SetPaused(false);
         }
 
-        void Start() => Selector = new CastSelector(this, player.GetComponent<Cast>(), cues);
+        void Start()
+        {
+            var cast = player.GetComponent<Cast>();
+            Selector = new CastSelector(this, cast, cues);
+            Wheel = new InventoryWheel(this, cast, cues);
+            gun = player.GetComponent<Walk>().Weapon;
+            wheelSkin = Resources.Load<Texture2D>("NM/WheelSkin");
+        }
 
         static int Get(string key, int fallback, int min, int max)
             => Probe.Active ? fallback : Mathf.Clamp(PlayerPrefs.GetInt(Prefix + key, fallback), min, max);
@@ -152,7 +160,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
-            if (value) Selector?.Cancel();
+            if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;zoom=1; }
             Paused = value;
@@ -170,13 +178,14 @@ namespace ABQ
         void OnApplicationFocus(bool value)
         {
             if (Probe.Active) return;
-            if (!value) Selector?.Cancel();
+            if (!value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
         }
 
         void OnDisable()
         {
+            Wheel?.Cancel();
             Selector?.Cancel();
             Save();
             Time.timeScale = 1;
@@ -187,6 +196,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Wheel?.Dispose();
             Selector?.Dispose();
             Phone?.Dispose();
             cues?.Dispose(); Destroy(pointer);
@@ -285,6 +295,7 @@ namespace ABQ
                 string next=HousePlan.Room(player.position);
                 if(next!=room){enteredAt=timeInRoom;room=next;}
             }
+            Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
             {
@@ -297,6 +308,7 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
+            if (!Paused && Wheel.HandleKeys()) return;
             if (!Paused && Selector.HandleKeys()) return;
             if (!Paused && Phone.HandleKeys()) return;
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
@@ -403,15 +415,16 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
-            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible && !Phone.Visible && !Selector.Visible)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (Paused) DrawPause();
+            else if (Wheel.Focus.Visible) DrawWheel();
             else if (Selector.Visible) DrawSelector();
             else
             {
-                if (HudVisible) DrawHud();
+                if (HudVisible) { DrawHud(); DrawWeapon(); }
                 if (Phone.Visible) Phone.Draw();
             }
             GUI.color = saved;
@@ -543,6 +556,14 @@ namespace ABQ
                     Text(rx+20,y+171,rw-36,53,"Смена персонажа",28,Ivory,true);
                     Text(rx+20,y+224,rw-32,40,"Выберите героя и отпустите Alt",20,Muted);
                     Text(rx+20,y+269,rw-32,33,"Alt — быстрая смена, Esc — отмена",19,Gold);
+                    Box(rx,y+326,rw,332,Black);
+                    Text(rx+20,y+334,rw-36,53,"Инвентарь",28,Ivory,true);
+                    Text(rx+20,y+389,rw-35,40,"Зажмите Tab и выберите мышью",20,Muted);
+                    Text(rx+20,y+429,rw-35,40,"Q / E   Оружие и предметы",20,Muted);
+                    Text(rx+20,y+469,rw-35,40,"Tab   Достать или убрать оружие",20,Muted);
+                    Text(rx+20,y+509,rw-35,40,"ПКМ   Прицелиться",20,Muted);
+                    Text(rx+20,y+549,rw-35,40,"ЛКМ   Выстрелить",20,Muted);
+                    Text(rx+20,y+589,rw-35,40,"R   Перезарядить",20,Gold);
                 }
             }
             float by=top+918;
@@ -661,11 +682,21 @@ namespace ABQ
             Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
             a=Mathf.Clamp01((1-timeInRoom/8)*3);
             if(a<=0)return;
-            Box(64,57,466,126,Opacity(Color.black,.72f*a));
-            Box(64,57,4,126,Opacity(Lime,a));
+            if (gun.Drawn)
+            {
+                if (gun.Raised > 0) return;
+                Box(64,57,446,90,Opacity(Color.black,.72f*a));
+                Box(64,57,4,90,Opacity(Lime,a));
+                Text(84,62,416,35,"ПКМ   Прицел       ЛКМ   Выстрел",22,Opacity(Ivory,a));
+                Text(84,100,416,35,"R   Перезарядка      Tab   Убрать",22,Opacity(Ivory,a));
+                return;
+            }
+            Box(64,57,466,164,Opacity(Color.black,.72f*a));
+            Box(64,57,4,164,Opacity(Lime,a));
             Text(84,62,426,35,"WASD   Ходьба      Мышь   Обзор",22,Opacity(Ivory,a));
             Text(84,100,431,35,"P   Телефон          Esc   Пауза",22,Opacity(Ivory,a));
             Text(84,138,431,35,"Левый Alt   Смена персонажа",22,Opacity(Ivory,a));
+            Text(84,176,431,35,"Tab   Удерживать для инвентаря",22,Opacity(Ivory,a));
         }
 
         static Texture2D MakePointer()

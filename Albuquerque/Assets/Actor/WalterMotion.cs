@@ -16,6 +16,12 @@ namespace ABQ
         public const string GripName = "W175Grip";
         public float PhonePose { get; set; }
         public Transform Handset { get; set; }
+        public const string RevolverGripName = "LCRGrip";
+        public Transform Revolver { get; set; }
+        public float AimWeight { get; set; }
+        public float AimPitch { get; set; }
+        public float Kick { get; set; }
+        public float ReloadWeight { get; set; }
 
         const float StepLength = .68f;
         const float Tau = Mathf.PI * 2f;
@@ -131,8 +137,12 @@ namespace ABQ
                 Quaternion.AngleAxis(25f, Vector3.up) *
                 Quaternion.LookRotation(Vector3.up, Vector3.right);
 
+            // lcr_grip.py authors the shape in prop space, relative to this wrist.
+            static readonly Vector3 CarryWrist = new(.007f, .005f, -.075f);
+            static readonly Quaternion CarryGrip = Quaternion.AngleAxis(-90f, Vector3.right);
+
             public void SwingArm(float wave, float trailing, float weight, float breath, float yaw,
-                                 Transform handset, float pose)
+                                 Transform handset, float pose, WalterMotion armed)
             {
                 // A forward leg is counter-balanced by the opposite arm.
                 float swing = wave * 15f * weight;
@@ -154,6 +164,32 @@ namespace ABQ
                     wrist = Quaternion.Slerp(wrist, sway * Quaternion.Euler(34f, 18f, -1f) * Grip,
                         Ease(pose / .95f));
                 }
+                if (armed && Side > 0f)
+                {
+                    float aim = Mathf.Clamp01(armed.AimWeight);
+                    float kick = Mathf.Clamp01(armed.Kick);
+                    float reload = Mathf.Clamp01(armed.ReloadWeight);
+                    // Carry low, with a damped swing and clearance outside the thigh.
+                    float sway = .45f * swing + .6f * breath;
+                    shoulder = Quaternion.Euler(sway - 2f, yaw, spread + 3f);
+                    forearm = Quaternion.Euler(sway - 9f, yaw, spread + 2f);
+                    var carry = Quaternion.Euler(68f + sway, 6f + yaw, -6f);
+                    var pitch = Quaternion.AngleAxis(armed.AimPitch, Vector3.right);
+                    var upperArm = elbow.Rest - arm.Rest;
+                    var lowerArm = hand.Rest - elbow.Rest;
+                    shoulder = Quaternion.Slerp(shoulder, Quaternion.FromToRotation(upperArm,
+                        pitch * new Vector3(.041f, -.070f + .015f * kick, .25f)), aim);
+                    forearm = Quaternion.Slerp(forearm, Quaternion.FromToRotation(lowerArm,
+                        pitch * new Vector3(-.109f, .094f + .024f * kick, .249f)), aim);
+                    carry = Quaternion.Slerp(carry, pitch, aim);
+                    carry *= Quaternion.Euler(-11f * kick, .9f * kick, 1.5f * kick);
+                    // Bring the prop across the body and roll it to the side.
+                    shoulder = Quaternion.Slerp(shoulder, Quaternion.FromToRotation(upperArm,
+                        new Vector3(.049f, -.211f, .130f)), reload);
+                    forearm = Quaternion.Slerp(forearm, Quaternion.FromToRotation(lowerArm,
+                        new Vector3(-.146f, .034f, .244f)), reload);
+                    wrist = Quaternion.Slerp(carry, Quaternion.Euler(9f, -39f, -45f), reload) * CarryGrip;
+                }
                 arm.Rotate(shoulder);
                 elbow.Rotate(forearm);
                 hand.Rotate(wrist);
@@ -162,12 +198,19 @@ namespace ABQ
                     var rotation = wrist * Quaternion.Inverse(Grip);
                     handset.SetLocalPositionAndRotation(hand.Position - rotation * Wrist, rotation);
                 }
+                else if (armed && Side > 0f)
+                {
+                    var rotation = wrist * Quaternion.Inverse(CarryGrip);
+                    armed.Revolver.SetLocalPositionAndRotation(hand.Position - rotation * CarryWrist, rotation);
+                }
             }
         }
 
         Joint hips, spine, chest, neck, head;
         Limb first, second;
         Cast cast;
+        SkinnedMeshRenderer revolverHand;
+        int revolverIndex;
         readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted;
@@ -213,6 +256,12 @@ namespace ABQ
                 if (!renderer.sharedMesh) continue;
                 int index = renderer.sharedMesh.GetBlendShapeIndex(GripName);
                 if (index >= 0) grips.Add((renderer, index));
+                int lcr = renderer.sharedMesh.GetBlendShapeIndex(RevolverGripName);
+                if (lcr >= 0)
+                {
+                    revolverHand = renderer;
+                    revolverIndex = lcr;
+                }
             }
             if (Probe.Active && grips.Count < 2)
                 Debug.LogError($"ABQ TEST missing W175Grip. Found {grips.Count} hand meshes for two actors.", this);
@@ -260,16 +309,21 @@ namespace ABQ
             float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
             float look = Ease((pose - .17f) / .75f);
             if (cast && cast.IsJesse) cast.DriveFace(dt, breath, turn, look, walk);
+            bool armed = Revolver && Revolver.gameObject.activeSelf && pose == 0f && !(cast && cast.IsJesse);
+            float revolverGrip = armed ? 100f : 0f;
+            if (revolverHand && revolverHand.GetBlendShapeWeight(revolverIndex) != revolverGrip)
+                revolverHand.SetBlendShapeWeight(revolverIndex, revolverGrip);
             float grip = 100f * Ease(pose / .22f);
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)
                     skin.SetBlendShapeWeight(index, grip);
             glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
-            neck.Rotate(Quaternion.Euler(walk * 1.5f + 6f * look, glance * .52f, .5f * lean + lateral * .73f));
-            head.Rotate(Quaternion.Euler(.71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look,
+            float sight = armed ? Mathf.Lerp(AimPitch * AimWeight, 21f, ReloadWeight) : 0f;
+            neck.Rotate(Quaternion.Euler(walk * 1.5f + 6f * look + .32f * sight, glance * .52f, .5f * lean + lateral * .73f));
+            head.Rotate(Quaternion.Euler(.71f * breath + walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look + .84f * sight,
                 glance + .45f * hipYaw, .71f * lean + lateral * .6f + turn * 2f));
-            first.SwingArm(wave, balance, walk, breath, shoulderYaw, Handset, pose);
-            second.SwingArm(-wave, -balance, walk, breath, shoulderYaw, Handset, pose);
+            first.SwingArm(wave, balance, walk, breath, shoulderYaw, Handset, pose, armed ? this : null);
+            second.SwingArm(-wave, -balance, walk, breath, shoulderYaw, Handset, pose, armed ? this : null);
         }
     }
 }

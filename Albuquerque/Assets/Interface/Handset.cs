@@ -66,6 +66,13 @@ namespace ABQ
             Display.Show(page, clock.Now);
         }
 
+        internal Texture2D Preview(bool isStar)
+        {
+            var device = isStar ? star : vela;
+            device.Display.Show(0, clock.Now);
+            return device.Display.Image;
+        }
+
         internal void Toggle()
         {
             Open = !Open;

@@ -9,6 +9,8 @@ using ABQ;
 public sealed class HandsetGrip : AssetPostprocessor
 {
     const string Shape = "Assets/Editor/HandsetGrip.bytes";
+    const string RevolverShape = "Assets/Editor/LcrGrip.bytes";
+    public override uint GetVersion() => 1;
 
     struct Sample
     {
@@ -21,16 +23,18 @@ public sealed class HandsetGrip : AssetPostprocessor
         if (!jesse && assetPath != "Assets/Actor/Walter.fbx") return;
         string shape = jesse ? "Assets/Editor/JesseGrip.bytes" : Shape;
         context.DependsOnSourceAsset(shape);
+        if (!jesse) context.DependsOnSourceAsset(RevolverShape);
         foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             if (renderer.name != (jesse ? "JP_Hands" : "Tailoring")) continue;
-            AddGrip(renderer.sharedMesh, shape);
+            AddGrip(renderer.sharedMesh, shape, WalterMotion.GripName);
+            if (!jesse) AddGrip(renderer.sharedMesh, RevolverShape, WalterMotion.RevolverGripName);
             return;
         }
         throw new InvalidDataException($"No hand mesh found in {assetPath}.");
     }
 
-    static void AddGrip(Mesh mesh, string shape)
+    static void AddGrip(Mesh mesh, string shape, string name)
     {
         // SourceArt/Recipes/handset_grip.py stores three XYZ vectors per vertex.
         using var reader = new BinaryReader(File.OpenRead(shape));
@@ -72,8 +76,9 @@ public sealed class HandsetGrip : AssetPostprocessor
             }
         }
         if (matched != samples.Length)
-            throw new InvalidDataException($"Handset grip matched {matched}/{samples.Length} vertices. Regenerate it against the current {mesh.name} mesh.");
-        mesh.AddBlendShapeFrame(WalterMotion.GripName, 100f, delta, deltaNormal, null);
-        Debug.Log($"ABQ handset grip: {matched} source vertices on {mesh.name}.");
+            throw new InvalidDataException($"{name} matched {matched}/{samples.Length} vertices. Regenerate it against the current {mesh.name} mesh.");
+        mesh.AddBlendShapeFrame(name, 100f, delta, deltaNormal, null);
+        string label = name == WalterMotion.GripName ? "handset" : "LCR";
+        Debug.Log($"ABQ {label} grip: {matched} source vertices on {mesh.name}.");
     }
 }

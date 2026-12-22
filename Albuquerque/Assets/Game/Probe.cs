@@ -92,6 +92,20 @@ namespace ABQ
             {
                 Check(HasPicture(tex), name+" rendering");
                 if(name is "Start" or "Cast")CheckBackdrop(tex,name=="Start");
+                if(name is "Weapons" or "Items" or "JesseItems")
+                {
+                    // Ignore cards, labels and portraits. A black capture with bright UI
+                    // passes HasPicture even if no part of the actual room is visible.
+                    float min = 1, max = 0;
+                    for (int row = 2; row <= 8; row++)
+                        foreach (int x in new[] {1, 2, 3, 4, 5, 6})
+                        {
+                            float light = tex.GetPixel(tex.width*x/24, tex.height*row/10).grayscale;
+                            min = Mathf.Min(min, light);
+                            max = Mathf.Max(max, light);
+                        }
+                    Check(max-min > .08f, $"{name} scene visible behind wheel, contrast={max-min:F2}");
+                }
                 File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
             }
             catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
@@ -489,6 +503,119 @@ namespace ABQ
             Application.Quit(failed?1:0);
         }
 
+        IEnumerator InventoryOnly()
+        {
+            var menu = walker.menu;
+            var wheel = menu.Wheel;
+            var gun = walker.Weapon;
+            var phone = menu.Phone;
+            var cast = GetComponent<Cast>();
+            var actor = GetComponent<WalterMotion>();
+            float speed = Time.timeScale;
+            wheel.Begin();
+            wheel.Point(Vector2.one * 4);
+            menu.Selector.Begin();
+            Check(wheel.Selected == Gear.Lcr && !menu.Selector.Active && Time.timeScale < speed, "Walter weapon slot and focus");
+            yield return new WaitForSecondsRealtime(.48f);
+            yield return Snap("Weapons");
+            wheel.SwitchTab();
+            wheel.Cycle(-1);
+            Check(wheel.Selected == Gear.Keys && Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "items kept separate");
+            yield return Snap("Items");
+            wheel.SwitchTab();
+            wheel.Cycle(-1);
+            wheel.End(true);
+            yield return new WaitForSeconds(.3f);
+            bool grip = false;
+            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                int i = skin.sharedMesh.GetBlendShapeIndex(WalterMotion.RevolverGripName);
+                if (i >= 0 && skin.GetBlendShapeWeight(i) > 90) grip = true;
+            }
+            Check(grip && gun.Drawn && Time.timeScale == speed, "LCR grip and unfreeze");
+            walker.SetOrbit(-65,4,1.86f);
+            walker.TestAim = true;
+            yield return new WaitForSeconds(.48f);
+            yield return Snap("Aim");
+            walker.TestFire = true;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveFrame("Shot");
+            Check(gun.Hits == 1 && gun.Loaded == 4 && gun.Recoil > .9f, "impact and recoil on " + gun.LastSurface);
+            // The PNG readback can consume a large part of a game frame.
+            yield return null;
+            yield return new WaitForSeconds(.34f);
+            walker.enabled = false;
+            CapturingHead = true;
+            float fov = walker.view.fieldOfView;
+            walker.view.fieldOfView = 32;
+            FrameDetail(actor.Revolver.localPosition + new Vector3(0,.036f,.042f),90,12,.49f);
+            yield return Snap("LCRGrip");
+            walker.view.fieldOfView = fov;
+            CapturingHead = false;
+            walker.enabled = true;
+            yield return null;
+            for (int i = 0; i < 4; i++)
+            {
+                walker.SetOrbit(-65 + (i+1)*3,6,1.86f);
+                walker.TestFire = true;
+                yield return new WaitForSeconds(.36f);
+                Check(gun.Loaded == 3-i && gun.Hits == i+2,
+                    $"shot {i+2}, loaded={gun.Loaded}, hits={gun.Hits}, surface={gun.LastSurface}");
+            }
+            int hits = gun.Hits;
+            walker.TestFire = true;
+            yield return new WaitForSeconds(.25f);
+            Check(gun.Loaded == 0 && gun.Hits == hits && hits == 5 && gun.Reserve == 20, "five shots then dry fire");
+            walker.TestReload = true;
+            yield return new WaitForSeconds(.56f);
+            Check(gun.Reloading && gun.Loaded == 0, "reload started");
+            yield return Snap("Reload");
+            yield return new WaitForSeconds(1.85f);
+            Check(!gun.Reloading && gun.Loaded == 5 && gun.Reserve == 15, "reload 5 + 15");
+            walker.TestAim = false;
+            yield return new WaitForSeconds(.4f);
+            wheel.Begin();
+            wheel.SwitchTab();
+            Check(wheel.Selected == Gear.Vela, "Walter phone in items");
+            wheel.End(true);
+            yield return new WaitForSeconds(.75f);
+            wheel.Begin();
+            menu.Selector.Begin();
+            Check(phone.Raised && !gun.Drawn && !wheel.Active && !menu.Selector.Active, "phone excludes weapon and selectors");
+            phone.Toggle();
+            yield return new WaitForSeconds(.6f);
+            Check(gun.Drawn, "return weapon");
+            cast.SwitchTo(true);
+            yield return null;
+            wheel.Begin();
+            Check(!gun.Drawn && wheel.Selected == Gear.Hands && Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "Jesse loadout");
+            wheel.SwitchTab();
+            Check(wheel.Selected == Gear.Star, "Jesse phone in items");
+            yield return new WaitForSecondsRealtime(.26f);
+            yield return Snap("JesseItems");
+            wheel.End(false);
+            cast.SwitchTo(false);
+            yield return null;
+            wheel.Begin();
+            wheel.Point(Vector2.down * 4);
+            Check(wheel.Selected == Gear.None, "empty sector");
+            wheel.End(true);
+            yield return null;
+            wheel.Begin();
+            wheel.Cycle(1);
+            wheel.End(false);
+            yield return null;
+            Check(gun.Drawn && gun.Reserve == 15 && Time.timeScale == speed, "empty slot and cancel preserve loadout");
+            wheel.Begin();
+            wheel.Cycle(1);
+            wheel.End(true);
+            yield return null;
+            Check(!gun.Drawn, "holster");
+            Debug.Log($"ABQ INVENTORY complete. Passed = {!failed}");
+            Application.Quit(failed ? 1 : 0);
+        }
+
         IEnumerator Start()
         {
             folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
@@ -510,6 +637,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqInventory") >= 0)
+            {
+                yield return InventoryOnly();
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqClock") >= 0)
             {
                 yield return ClockOnly();

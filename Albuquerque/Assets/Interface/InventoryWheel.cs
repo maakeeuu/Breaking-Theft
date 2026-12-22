@@ -1,0 +1,164 @@
+using UnityEngine;
+
+namespace ABQ
+{
+    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys }
+
+    internal sealed class InventoryWheel
+    {
+        // Slots run clockwise from the top. Each character keeps a separate loadout.
+        sealed class Loadout
+        {
+            public readonly Gear[] Weapons = new Gear[8];
+            public readonly Gear[] Items = new Gear[8];
+            public int Weapon = 2, Item;
+
+            public Loadout(bool jesse)
+            {
+                Weapons[2] = Gear.Hands;
+                Items[0] = jesse ? Gear.Star : Gear.Vela;
+                if (jesse) return;
+                Weapons[1] = Gear.Lcr;
+                Items[6] = Gear.Keys;
+            }
+        }
+
+        readonly Loadout walter = new(false), jesse = new(true);
+        readonly PauseMenu menu;
+        readonly MenuAudio cues;
+        readonly Cast cast;
+        internal readonly FocusBackdrop Focus;
+        readonly Texture2D[] icons = new Texture2D[6];
+        float previousSpeed, started;
+        Vector2 cursor;
+        int consumedFrame = -1;
+        bool moved;
+        Loadout Owner => cast.IsJesse ? jesse : walter;
+        internal bool Equipped => Owner.Weapons[Owner.Weapon] == Gear.Lcr;
+        internal bool Active => Focus.Active;
+        internal bool Choosing => Active || consumedFrame == Time.frameCount;
+        internal bool Items { get; private set; }
+        internal int Index { get; private set; }
+        internal Gear[] Slots => Items ? Owner.Items : Owner.Weapons;
+        internal Gear Selected => Slots[Index];
+        internal Texture2D Icon(Gear id) => icons[(int)id];
+
+        internal InventoryWheel(PauseMenu menu, Cast cast, MenuAudio cues)
+        {
+            this.menu = menu;
+            this.cast = cast;
+            this.cues = cues;
+            Focus = new FocusBackdrop(menu);
+            void Load(Gear id, string name) => icons[(int)id] = Resources.Load<Texture2D>("NM/" + name);
+            Load(Gear.Lcr,"LCR");
+            Load(Gear.Hands,"WheelFist");
+            Load(Gear.Vela,"Vela");
+            Load(Gear.Star,"Star");
+            Load(Gear.Keys,"WheelKeys");
+        }
+
+        internal void Begin()
+        {
+            if (Active || menu.Paused || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
+            menu.Selector.Cancel();
+            previousSpeed = Time.timeScale;
+            Time.timeScale *= .12f;
+            started = Time.unscaledTime;
+            moved = Items = false;
+            Index = Owner.Weapon;
+            cursor = Vector2.zero;
+            Focus.Begin();
+            cues.Open();
+        }
+
+        internal void SwitchTab()
+        {
+            if (!Active) return;
+            moved = true;
+            Items = !Items;
+            Index = Items ? Owner.Item : Owner.Weapon;
+            cursor = Vector2.zero;
+            cues.Tick();
+        }
+
+        void Highlight(int slot)
+        {
+            moved = true;
+            if (Index != slot) cues.Tick();
+            Index = slot;
+        }
+
+        internal void Point(Vector2 delta)
+        {
+            if (!Active) return;
+            cursor = Vector2.ClampMagnitude(cursor + delta, 4f);
+            if (cursor.sqrMagnitude < .72f) return;
+            int slot = Mathf.RoundToInt(Mathf.Atan2(cursor.x,cursor.y) * 4f / Mathf.PI);
+            Highlight((slot + 8) % 8);
+        }
+
+        internal void Cycle(int step)
+        {
+            if (!Active) return;
+            cursor = Vector2.zero;
+            for (int j = 1; j <= 8; j++)
+            {
+                int next = (Index + step*j + 8) % 8;
+                if (Slots[next] == Gear.None) continue;
+                Highlight(next);
+                return;
+            }
+        }
+
+        internal void End(bool apply)
+        {
+            if (!Active) return;
+            consumedFrame = Time.frameCount;
+            Time.timeScale = previousSpeed;
+            Focus.End();
+            if (!apply || Selected == Gear.None) { cues.Back(); return; }
+            if (Items)
+            {
+                Owner.Item = Index;
+                if (Selected == Gear.Star || Selected == Gear.Vela)
+                    menu.Phone.Toggle();
+            }
+            else Owner.Weapon = Index;
+            cues.Accept();
+        }
+
+        internal bool HandleKeys()
+        {
+            if (Input.GetKeyDown(KeyCode.Tab)) Begin();
+            if (!Active) return false;
+            if (Input.GetKeyDown(KeyCode.Escape)) { End(false); return true; }
+            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.E))
+                SwitchTab();
+            else if (Input.mouseScrollDelta.y > 0 || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.UpArrow))
+                Cycle(-1);
+            else if (Input.mouseScrollDelta.y < 0 || Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.DownArrow))
+                Cycle(1);
+            else Point(new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")));
+
+            if (!Input.GetKey(KeyCode.Tab))
+            {
+                if (!moved && Time.unscaledTime - started < .2f && !cast.IsJesse)
+                    Index = Equipped ? 2 : 1;
+                End(true);
+            }
+            return true;
+        }
+
+        internal void Cancel()
+        {
+            End(false);
+            Focus.ClearImage();
+        }
+
+        internal void Dispose()
+        {
+            Cancel();
+            Focus.Dispose();
+        }
+    }
+}

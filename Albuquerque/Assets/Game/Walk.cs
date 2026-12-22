@@ -14,6 +14,8 @@ namespace ABQ
         public Light sun;
         CharacterController body;
         WalterMotion motion;
+        internal Revolver Weapon { get; private set; }
+        internal bool TestAim, TestFire, TestReload;
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
@@ -25,6 +27,7 @@ namespace ABQ
         {
             if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
+            Weapon = new Revolver(motion);
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
             motion.OnStep+=sound.Step;
@@ -32,6 +35,8 @@ namespace ABQ
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
         }
+
+        void OnDestroy() => Weapon?.Dispose();
 
         void Quality()
         {
@@ -66,6 +71,7 @@ namespace ABQ
         {
             Quality();
             float dt=Mathf.Min(.05f,Time.deltaTime);
+            Weapon.Show(menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible);
             if (menu.Choosing)
             {
                 velocity = Vector3.zero;
@@ -77,13 +83,26 @@ namespace ABQ
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             if(!Probe.Active)
             {
-                yaw+=Input.GetAxisRaw("Mouse X")*2.35f*menu.Sensitivity;
-                pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.93f*menu.Sensitivity,-25,54);
+                float sensitivity=menu.Sensitivity*Mathf.Lerp(1,.58f,Weapon.Raised);
+                yaw+=Input.GetAxisRaw("Mouse X")*2.35f*sensitivity;
+                pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.93f*sensitivity,-25,54);
                 distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
             }
             else input=Probe.InputVector;
+            // The movement cap protects collision steps. Weapon timers follow scaled game time.
+            Weapon.Advance(Time.deltaTime,pitch,Probe.Active ? TestAim : Input.GetMouseButton(1),
+                Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
+                Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
+            TestFire = TestReload = false;
             Vector3 desired=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
-            if(desired.sqrMagnitude>.01f)
+            if (Weapon.Aiming || Weapon.Raised > 0)
+            {
+                float facing = Mathf.MoveTowardsAngle(transform.eulerAngles.y, yaw, 1000f*dt);
+                transform.rotation = Quaternion.Euler(0,facing,0);
+                turnRate = 0;
+                desired *= .63f;
+            }
+            else if(desired.sqrMagnitude>.01f)
             {
                 float target=Mathf.Atan2(desired.x,desired.z)*Mathf.Rad2Deg;
                 float facing=Mathf.SmoothDampAngle(transform.eulerAngles.y,target,ref turnRate,.12f,460f,dt);
@@ -103,15 +122,17 @@ namespace ABQ
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing)return;
-            var rot=Quaternion.Euler(pitch,yaw,0);
-            Vector3 pivot=transform.position+Vector3.up*1.48f;
-            Vector3 ray=rot*new Vector3(.38f,0,-distance);
+            float raised = Mathf.SmoothStep(0,1,Weapon.Raised);
+            var rot=Quaternion.Euler(pitch-Weapon.Recoil*1.8f,yaw,0);
+            Vector3 pivot=transform.position+Vector3.up*(1.48f+.055f*raised);
+            Vector3 ray=rot*new Vector3(.38f+.075f*raised,0,-Mathf.Lerp(distance,.86f,raised));
             float reach=ray.magnitude;
             if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
             boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,Time.deltaTime*3.3f));
             view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);
             view.cullingMask=boom<.45f?~(1<<8):~0;
+            Weapon.ResolveShot(view);
         }
         public void SetOrbit(float horizontal,float vertical,float range)
         {

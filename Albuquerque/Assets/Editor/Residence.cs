@@ -160,7 +160,7 @@ public static class Residence
             new Surface { name="VelaMetal", color="#b1bac8", smoothness=.74f, metallic=.7f },
             new Surface { name="VelaKeys", color="#ffffff", smoothness=.57f, texture="Vela.png", glow=3.5f },
             new Surface { name="VelaLCD", color="#ffffff", smoothness=.38f, texture="Lcd.png", glow=32f });
-        SavePhone("Vela", "Handset", materials);
+        SaveProp("Vela", "Handset", materials);
     }
 
     [MenuItem("ABQ/Rebuild Somsoung Star")]
@@ -179,10 +179,10 @@ public static class Residence
             new Surface { name="StarDark", color="#261b26", smoothness=.54f, metallic=.17f },
             new Surface { name="StarLens", color="#14203a", smoothness=.89f, metallic=.4f },
             new Surface { name="StarLCD", color="#ffffff", smoothness=.38f, texture="StarLcd.png", glow=28f });
-        SavePhone("Star", "StarHandset", materials);
+        SaveProp("Star", "StarHandset", materials);
     }
 
-    static void SavePhone(string model, string prefab, Dictionary<string, Material> materials)
+    static void SaveProp(string model, string prefab, Dictionary<string, Material> materials)
     {
         var prop = Spawn("Assets/Art/"+model+".abq");
         try
@@ -195,6 +195,52 @@ public static class Residence
             AssetDatabase.SaveAssets();
         }
         finally { Object.DestroyImmediate(prop); }
+    }
+
+    [MenuItem("ABQ/Rebuild revolver and impact surfaces")]
+    public static void PrepareRevolver()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        foreach (var icon in new[] { "WheelSkin", "LCR", "WheelKeys", "WheelFist" })
+        {
+            var ti = (TextureImporter)AssetImporter.GetAtPath(folder + icon + ".png");
+            ti.npotScale = TextureImporterNPOTScale.None;
+            ti.alphaIsTransparency = true;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+            ti.mipmapEnabled = false;
+            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.SaveAndReimport();
+        }
+        var materials = Load(folder,
+            new Surface { name="LCRFrame", color="#424853", metallic=.72f, smoothness=.62f },
+            new Surface { name="LCRPolymer", color="#34383e", metallic=.08f, smoothness=.43f },
+            new Surface { name="LCRRubber", color="#202328", smoothness=.30f },
+            new Surface { name="LCRSteel", color="#c3c4c6", metallic=.86f, smoothness=.62f },
+            new Surface { name="LCRPolish", color="#dedee4", metallic=.88f, smoothness=.78f },
+            new Surface { name="LCRDark", color="#0d1016", metallic=.12f, smoothness=.36f });
+        SaveProp("LCR", "Revolver", materials);
+
+        // Separate query meshes keep the existing movement boxes and camera intact.
+        // Bake the collider data with the player, never cook the house on the first shot.
+        var room = Spawn("Assets/Art/WhiteHouse.abq");
+        try
+        {
+            room.name = "ShotTargets";
+            foreach (var filter in room.GetComponentsInChildren<MeshFilter>())
+            {
+                var obj = filter.gameObject;
+                obj.layer = Revolver.TargetLayer;
+                Object.DestroyImmediate(obj.GetComponent<MeshRenderer>());
+                var collider = obj.AddComponent<MeshCollider>();
+                collider.excludeLayers = ~0;
+                collider.sharedMesh = filter.sharedMesh;
+                Object.DestroyImmediate(filter);
+            }
+            PrefabUtility.SaveAsPrefabAsset(room,folder+"ShotTargets.prefab",out bool success);
+            if (!success) throw new Exception("Could not save impact surfaces");
+            AssetDatabase.SaveAssets();
+        }
+        finally { Object.DestroyImmediate(room); }
     }
 
     static void Architecture()
