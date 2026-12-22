@@ -218,6 +218,18 @@ public static class Residence
         finally { Object.DestroyImmediate(prop); }
     }
 
+    [MenuItem("ABQ/Rebuild house keys")]
+    public static void PrepareKeys()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        var materials = Load(folder,
+            new Surface { name="KeyNickel", color="#D1D6DE", metallic=.94f, smoothness=.68f },
+            new Surface { name="KeyBrass", color="#DDA558", metallic=.88f, smoothness=.61f },
+            new Surface { name="KeyTag", color="#119C98", metallic=.08f, smoothness=.38f },
+            new Surface { name="KeyEnamel", color="#F4F1D9", metallic=.02f, smoothness=.44f });
+        SaveProp("HouseKeys", "HouseKeys", materials);
+    }
+
     [MenuItem("ABQ/Rebuild revolver and impact surfaces")]
     public static void PrepareRevolver()
     {

@@ -53,6 +53,8 @@ namespace ABQ
             audio = new RevolverAudio(actor.gameObject);
         }
 
+        internal bool FixedSurface(Collider surface) => surface.transform.parent == targets.transform;
+
         internal void Show(bool draw)
         {
             if (Drawn == draw) return;

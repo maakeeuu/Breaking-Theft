@@ -97,7 +97,7 @@ namespace ABQ
                 KeyCap(width-824,y,99,"КОЛЕСО");
                 Strong(width-710,y-3,105,38,"ВЫБОР",22,Ivory);
                 KeyCap(width-591,y,56,"TAB");
-                string action=gear switch { Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Vela or Gear.Star=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
+                string action=gear switch { Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
                 Strong(width-522,y-3,255,38,"ОТПУСТИТЬ · "+action,22,Ivory);
                 KeyCap(width-244,y,56,"ESC");
                 Strong(width-175,y-3,120,38,"ОТМЕНА",22,Ivory);
@@ -183,7 +183,7 @@ namespace ABQ
             {
                 string detail=gear switch
                 {
-                    Gear.Keys=>"Негра-Арройо-лейн, 308",
+                    Gear.Keys=>Keys.InHand?"Убрать в карман":"Достать из кармана",
                     Gear.Vela or Gear.Star=>"Открыть телефон",
                     _=>"Убрать оружие"
                 };
@@ -198,6 +198,55 @@ namespace ABQ
             Box(x+18,y+36,383,10,Opacity(Ivory,.24f));
             Box(x+18,y+36,383*n/max,10,color);
             if(max>1) for(int i=1;i<max;i++)Box(x+18+i*383f/max-1,y+36,2,10,Black);
+        }
+
+        void DrawKeys()
+        {
+            if (Phone.Open || Phone.Visible || HandsBusy || UsingHatch || Keys.Busy) return;
+            if (Keys.ShowMarker)
+            {
+                var point = Keys.Marker;
+                if (point.z > 0 && point.x > .02f && point.x < .98f && point.y > .05f && point.y < .95f)
+                {
+                    float x = point.x*sw, y = (1-point.y)*sh;
+                    var old = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(45,new Vector2(x,y)*scale);
+                    Box(x-6,y-6,12,12,Black);
+                    Box(x-4,y-4,8,8,Keys.CanTake || Keys.CanPlace ? Mint : Ivory);
+                    GUI.matrix = old;
+                }
+            }
+
+            // Keep the bottom centre free for the hatch and pool prompts.
+            float top = sh - (Quiet ? 291 : 252);
+            if (Keys.InHand)
+            {
+                top -= Keys.CanPlace ? 157 : 116;
+                Box(63,top,291,Keys.CanPlace?157:116,Black);
+                Box(63,top,4,Keys.CanPlace?157:116,Mint);
+                void Binding(int line,string key,string title)
+                {
+                    float y=top+5+line*37;
+                    Text(77,y,47,34,key,22,Mint,true,Centre);
+                    Text(134,y,212,34,title,20,Ivory);
+                }
+                int row=0;
+                if (Keys.CanPlace) Binding(row++,"F",Keys.AtTable?"Вернуть на место":"Положить");
+                Binding(row++,"G","Уронить");
+                Binding(row++,"ЛКМ","Бросить");
+                Binding(row,"R","В карман");
+            }
+            else if (Keys.CanTake || Keys.Returned)
+            {
+                Box(63,top-52,291,52,Black);
+                Box(63,top-52,4,52,Mint);
+                if (Keys.CanTake)
+                {
+                    KeyCap(79,top-42,31,"F");
+                    Text(126,top-51,217,50,"Взять ключи",22,Ivory);
+                }
+                else Text(78,top-51,269,50,"Ключи снова на столе",20,Ivory);
+            }
         }
 
         void DrawWeapon()

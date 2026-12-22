@@ -19,12 +19,12 @@ namespace ABQ
                 Items[0] = jesse ? Gear.Star : Gear.Vela;
                 if (jesse) return;
                 Weapons[1] = Gear.Lcr;
-                Items[6] = Gear.Keys;
             }
         }
 
         readonly Loadout walter = new(false), jesse = new(true);
         readonly PauseMenu menu;
+        readonly HouseKeys keys;
         readonly MenuAudio cues;
         readonly Cast cast;
         internal readonly FocusBackdrop Focus;
@@ -46,6 +46,7 @@ namespace ABQ
         internal InventoryWheel(PauseMenu menu, Cast cast, MenuAudio cues)
         {
             this.menu = menu;
+            keys = menu.Keys;
             this.cast = cast;
             this.cues = cues;
             Focus = new FocusBackdrop(menu);
@@ -57,10 +58,14 @@ namespace ABQ
             Load(Gear.Keys,"WheelKeys");
         }
 
+        internal void FreeHand() => Owner.Weapon = 2;
+
         internal void Begin()
         {
-            if (Active || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
+            if (Active || keys.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
             menu.Selector.Cancel();
+            Owner.Items[6] = keys.Owned ? Gear.Keys : Gear.None;
+            if (Owner.Items[Owner.Item] == Gear.None) Owner.Item = 0;
             previousSpeed = Time.timeScale;
             Time.timeScale *= .12f;
             started = Time.unscaledTime;
@@ -120,10 +125,18 @@ namespace ABQ
             if (Items)
             {
                 Owner.Item = Index;
-                if (Selected == Gear.Star || Selected == Gear.Vela)
+                if (Selected == Gear.Keys) keys.Toggle();
+                else if (Selected == Gear.Star || Selected == Gear.Vela)
+                {
+                    keys.Pocket();
                     menu.Phone.Toggle();
+                }
             }
-            else Owner.Weapon = Index;
+            else
+            {
+                keys.Pocket();
+                Owner.Weapon = Index;
+            }
             cues.Accept();
         }
 
@@ -142,7 +155,7 @@ namespace ABQ
 
             if (!Input.GetKey(KeyCode.Tab))
             {
-                if (!moved && Time.unscaledTime - started < .2f && !cast.IsJesse)
+                if (!moved && Time.unscaledTime - started < .2f && !cast.IsJesse && !keys.InHand)
                     Index = Equipped ? 2 : 1;
                 End(true);
             }

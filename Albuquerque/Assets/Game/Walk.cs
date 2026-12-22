@@ -14,6 +14,7 @@ namespace ABQ
         public Light sun;
         CharacterController body;
         WalterMotion motion;
+        internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
         internal bool TestAim, TestFire, TestReload;
         YardAccess access;
@@ -40,6 +41,7 @@ namespace ABQ
             if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
             Weapon = new Revolver(motion);
+            Keys = new HouseKeys(this,motion);
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
             motion.OnStep+=sound.Step;
@@ -55,7 +57,11 @@ namespace ABQ
             if(Probe.Active) gameObject.AddComponent<Probe>();
         }
 
-        void OnDestroy() => Weapon?.Dispose();
+        void OnDestroy()
+        {
+            Keys?.Dispose();
+            Weapon?.Dispose();
+        }
 
         void Quality()
         {
@@ -90,7 +96,8 @@ namespace ABQ
         {
             Quality();
             float dt=Mathf.Min(.05f,Time.deltaTime);
-            Weapon.Show(menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
+            if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
+            Weapon.Show(!Keys.InHand && !Keys.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
                 !Jumping && !Pool.Wet && motion.Swim <= 0 && !access.Moving && !access.Below);
             if (menu.Choosing)
             {
@@ -111,13 +118,27 @@ namespace ABQ
             exposure.fixedExposure.value=indoorEV+1.16f*level-
                 (outside?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,position.y));
 
+            bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            Keys.Advance(dt,free);
+            if (Keys.Busy)
+            {
+                velocity = Vector3.zero;
+                turnRate = 0;
+                Weapon.Advance(Time.deltaTime,pitch,false,false,false);
+                Doors.Tick(velocity,dt);
+                motion.Drive(0,dt);
+                Keys.AfterPose();
+                return;
+            }
             bool use=Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
+            if (use && menu.HatchHint != null) Keys.Pocket();
             bool jump=Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space);
             bool toggle=Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl);
             menu.MovementHint=null;
             Pool.Flex(dt,body.enabled && body.isGrounded);
             if(!Pool.Wet && access.Tick(dt,use))
             {
+                Keys.Pocket();
                 Weapon.Show(false);
                 Weapon.Advance(Time.deltaTime,pitch,false,false,false);
                 menu.UsingHatch=access.Moving;
@@ -178,6 +199,7 @@ namespace ABQ
             // momentum in flight, with limited steering and no second takeoff.
             if(jump && outside && !access.Below && !Jumping && body.isGrounded)
             {
+                Keys.Pocket();
                 Weapon.Show(false);
                 Jumping=true;
                 boardJump=Pool.OnBoard;
@@ -223,6 +245,7 @@ namespace ABQ
                 vertical=turnRate=motion.Sneak=0;
                 menu.Quiet=quiet=Jumping=boardJump=false;
                 menu.HandsBusy=true;
+                Keys.Pocket();
                 Weapon.Show(false);
                 motion.Drive(0,dt);
                 return;
@@ -243,6 +266,7 @@ namespace ABQ
             var delta=transform.position-position;
             delta.y=0;
             motion.Drive(Jumping?0:Mathf.Min(1.39f,delta.magnitude/dt),dt);
+            Keys.AfterPose();
         }
 
         void LateUpdate()

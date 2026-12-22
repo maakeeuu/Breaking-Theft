@@ -637,7 +637,8 @@ namespace ABQ
             yield return Snap("Weapons");
             wheel.SwitchTab();
             wheel.Cycle(-1);
-            Check(wheel.Selected == Gear.Keys && Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "items kept separate");
+            Check(wheel.Selected == Gear.Vela && Array.IndexOf(wheel.Slots, Gear.Keys) < 0 &&
+                Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "phone only before picking up the keys");
             yield return Snap("Items");
             wheel.SwitchTab();
             wheel.Cycle(-1);

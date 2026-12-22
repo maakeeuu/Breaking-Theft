@@ -32,6 +32,7 @@ namespace ABQ
         string room;
         float enteredAt;
         internal CastSelector Selector { get; private set; }
+        internal HouseKeys Keys { get; private set; }
         internal InventoryWheel Wheel { get; private set; }
         internal bool Choosing => Selector?.Choosing == true || Wheel?.Choosing == true;
         MenuAudio cues;
@@ -110,8 +111,10 @@ namespace ABQ
         {
             var cast = player.GetComponent<Cast>();
             Selector = new CastSelector(this, cast, cues);
+            var walker = player.GetComponent<Walk>();
+            Keys = walker.Keys;
             Wheel = new InventoryWheel(this, cast, cues);
-            gun = player.GetComponent<Walk>().Weapon;
+            gun = walker.Weapon;
             wheelSkin = Resources.Load<Texture2D>("NM/WheelSkin");
         }
 
@@ -314,7 +317,7 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
-            if (!Paused && !UsingHatch && !HandsBusy)
+            if (!Paused && !UsingHatch && !HandsBusy && !Keys.Busy)
             {
                 if (Wheel.HandleKeys() || Selector.HandleKeys() || Phone.HandleKeys()) return;
             }
@@ -431,7 +434,7 @@ namespace ABQ
             else if (Selector.Visible) DrawSelector();
             else
             {
-                if (HudVisible) { DrawHud(); DrawWeapon(); }
+                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); }
                 if (Phone.Visible) Phone.Draw();
             }
             GUI.color = saved;
@@ -587,8 +590,9 @@ namespace ABQ
                     Text(rx+20,y+429,rw-35,40,"Q / E   Оружие и предметы",20,Muted);
                     Text(rx+20,y+469,rw-35,40,"Tab   Достать или убрать оружие",20,Muted);
                     Text(rx+20,y+509,rw-35,40,"ПКМ   Прицелиться",20,Muted);
-                    Text(rx+20,y+549,rw-35,40,"ЛКМ   Выстрелить",20,Muted);
-                    Text(rx+20,y+589,rw-35,40,"R   Перезарядить",20,Gold);
+                    Text(rx+20,y+549,rw-35,40,"ЛКМ   Выстрел или бросок ключей",20,Muted);
+                    Text(rx+20,y+589,rw-35,36,"R   Перезарядка или ключи в карман",19,Gold);
+                    Text(rx+20,y+623,rw-35,31,"F   Взять / положить     G   Уронить",19,Ivory);
                 }
             }
             float by=top+918;
@@ -719,7 +723,7 @@ namespace ABQ
             Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
             Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
             a=Mathf.Clamp01((1-timeInRoom/8)*3);
-            if(a<=0 || UsingHatch || HandsBusy)return;
+            if(a<=0 || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy)return;
             if (gun.Drawn)
             {
                 if (gun.Raised > 0) return;

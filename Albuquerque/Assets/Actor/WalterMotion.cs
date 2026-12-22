@@ -33,7 +33,12 @@ namespace ABQ
         public float AimPitch { get; set; }
         public float Kick { get; set; }
         public float ReloadWeight { get; set; }
-        internal bool RightHandBusy => PhonePose > 0f || (Revolver && Revolver.gameObject.activeSelf);
+        internal bool HasKeys;
+        internal float KeyReach, KeyThrow;
+        internal Vector3 KeyTarget;
+        internal Vector3 KeyAnchor { get; private set; }
+        bool HandlingKeys => HasKeys || KeyReach > 0 || KeyThrow > 0;
+        internal bool RightHandBusy => HandlingKeys || PhonePose > 0f || (Revolver && Revolver.gameObject.activeSelf);
 
         const float StepLength = .68f;
         const float Tau = Mathf.PI * 2f;
@@ -73,6 +78,8 @@ namespace ABQ
                 applied = delta;
                 bone.rotation = root.rotation * delta * bindRotation;
             }
+
+            public Vector3 Offset(Vector3 local) => Position + applied * local;
         }
 
         sealed class Limb
@@ -174,6 +181,33 @@ namespace ABQ
                 Solve(arm, elbow, bicep, forearm, armLength, forearmLength, wrist,
                     new Vector3(Side * .63f, -.8f, -.58f), weight);
                 hand.Mix(Quaternion.FromToRotation(forearm, direction), weight);
+            }
+
+            // Both grips curl the index around the same edge in wrist space.
+            // The ring hangs from the underside of that finger.
+            static readonly Vector3 Ring = new(-.027f, -.119f, .029f);
+
+            public Vector3 HoldKeys(Vector3 target, float reach, float toss, float blend, float swing)
+            {
+                var wrist = new Vector3(.138f, -.464f, .171f + .065f * swing);
+                var twist = Quaternion.Euler(-14f - 6f * swing, 9f, -4f);
+                if (toss > 0)
+                {
+                    // Pass through the release at .75, finishing above it at .84.
+                    float back = Ease(toss / .4f);
+                    float forward = Ease((toss - .4f) / .44f);
+                    wrist = Vector3.Lerp(wrist, new Vector3(.16f, -.365f, -.319f), back);
+                    wrist = Vector3.Lerp(wrist, new Vector3(.065f, .022f, .542f), forward);
+                    twist = Quaternion.Euler(-14f + 48f * back - 124f * forward, 6f, -8f);
+                }
+                wrist += arm.Position;
+                var contact = Quaternion.Euler(-6f, -10f, 4f);
+                wrist = Vector3.Lerp(wrist, target - contact * Ring, reach);
+                wrist.y += .12f * Mathf.Sin(Mathf.PI * reach);
+                Solve(arm, elbow, bicep, forearm, armLength, forearmLength, wrist,
+                    new Vector3(.74f, -.52f, -.63f), blend);
+                hand.Mix(Quaternion.Slerp(twist, contact, reach), blend);
+                return hand.Offset(Ring);
             }
 
             public void Action(WalterMotion actor, float air, float impact, float sneak,
@@ -437,7 +471,16 @@ namespace ABQ
             lastYaw = yaw;
 
             // Match foot travel and cadence as the shorter steps take over.
-            float crouch = Mathf.Clamp01(Crouch);
+            bool keys = HandlingKeys && PhonePose <= 0 && !(Revolver && Revolver.gameObject.activeSelf)
+                && Swim <= 0 && Climb < 0 && Air < 0;
+            Vector3 keyPoint = keys ? transform.InverseTransformPoint(KeyTarget) : Vector3.zero;
+            float reach = keys ? Mathf.Clamp01(KeyReach) : 0f;
+            float toss = keys ? Mathf.Clamp01(KeyThrow) : 0f;
+            float follow = Ease((toss - .4f) / .44f);
+            float wind = Ease(toss / .4f) - follow;
+            float finish = Ease((1f - toss) / .18f);
+            float stoop = reach * Mathf.InverseLerp(1.27f, 0f, keyPoint.y);
+            float crouch = Mathf.Max(Mathf.Clamp01(Crouch), stoop);
             float water = Mathf.Clamp01(Swim);
             float climb = Climb < 0 ? 0 : Ease(Climb / .18f) * Ease((1f - Climb) / .16f);
             float sneak = Mathf.Clamp01(Sneak) * (1f - crouch);
@@ -475,10 +518,13 @@ namespace ABQ
             float bob = .025f * Mathf.Sin(swimCycle * Tau - 1.7f);
             float roll = -lateral * 2.4f - bump * 6f;
             float brace = 21f * bump - 11f * Reach * ReachSide;
+            brace += -16f * reach + 13f * wind - 17f * follow * finish;
             // Sit back into the heels, leaving space for the knees. All joint
             // angles are relative to the bind pose in controller space.
             Vector3 standing = hips.Rest + new Vector3(.021f * lateral + .005f * lean - .027f * bump,
                 -down - .47f * crouch - dip, -.24f * crouch - .48f * dip);
+            // Shift weight toward the object. PlaceFoot keeps the heels planted.
+            standing += new Vector3(.034f, -.112f, .19f) * stoop;
             // Counter the loss of height as the spine leans forward. The same
             // waterline runs across the shoulders while treading and cruising.
             Vector3 buoyant = new Vector3(.019f * Mathf.Sin(swimCycle * Tau),
@@ -503,12 +549,14 @@ namespace ABQ
             float revolverGrip = armed ? 100f : 0f;
             if (revolverHand && revolverHand.GetBlendShapeWeight(revolverIndex) != revolverGrip)
                 revolverHand.SetBlendShapeWeight(revolverIndex, revolverGrip);
-            float grip = 100f * Ease(pose / .22f);
+            float keyBlend = keys ? (HasKeys || toss > 0 ? finish : Ease(reach / .85f)) : 0f;
+            float grip = 100f * Mathf.Max(Ease(pose / .22f), keyBlend);
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)
                     skin.SetBlendShapeWeight(index, grip);
             glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
             float sight = armed ? Mathf.Lerp(AimPitch * AimWeight, 21f, ReloadWeight) : 0f;
+            sight += 25f * reach + 24f * stoop;
             neck.Rotate(Quaternion.Euler(24f * crouch + walk * 1.5f + 6f * look + bend * .58f + 9f * water + .32f * sight,
                 glance * .52f, .5f * lean + lateral * .73f));
             head.Rotate(Quaternion.Euler(7f * crouch + 3f * sneak - 4f * water + .71f * breath +
@@ -518,6 +566,12 @@ namespace ABQ
             second.SwingArm(-wave, -balance, walk, breath, shoulderYaw, Handset, pose, crouch, armed ? this : null);
             first.Action(this, air, impact, sneak, water, effort, climb, wave);
             second.Action(this, air, impact, sneak, water, effort, climb, -wave);
+            if (keys)
+            {
+                var right = first.Side > 0 ? first : second;
+                KeyAnchor = transform.TransformPoint(right.HoldKeys(keyPoint, reach, toss, keyBlend,
+                    -right.Side * first.Side * wave * walk));
+            }
         }
     }
 }
