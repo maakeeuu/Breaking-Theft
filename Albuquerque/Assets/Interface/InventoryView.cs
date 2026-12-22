@@ -39,6 +39,8 @@ namespace ABQ
             Gear.Hands => "БЕЗ ОРУЖИЯ",
             Gear.Vela => "VELA",
             Gear.Star => "SOMSOUNG STAR",
+            Gear.Kit => "АПТЕЧКА",
+            Gear.Pills => "ОБЕЗБОЛИВАЮЩЕЕ",
             Gear.Keys => "КЛЮЧИ ОТ ДОМА",
             Gear.Wallet => "КОШЕЛЁК",
             _ => "ПУСТО"
@@ -49,6 +51,7 @@ namespace ABQ
             Gear.Lcr => "РЕВОЛЬВЕР",
             Gear.Hands => "КУЛАКИ",
             Gear.Vela or Gear.Star => "ТЕЛЕФОН",
+            Gear.Kit or Gear.Pills => "ЛЕЧЕНИЕ",
             Gear.Keys or Gear.Wallet => "ЛИЧНЫЕ ВЕЩИ",
             _ => ""
         };
@@ -98,7 +101,7 @@ namespace ABQ
                 KeyCap(width-824,y,99,"КОЛЕСО");
                 Strong(width-710,y-3,105,38,"ВЫБОР",22,Ivory);
                 KeyCap(width-591,y,56,"TAB");
-                string action=gear switch { Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star or Gear.Wallet=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
+                string action=gear switch { Gear.Kit or Gear.Pills=>Health.Usable(gear==Gear.Pills)?"ПРИМЕНИТЬ":"ЗАКРЫТЬ", Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star or Gear.Wallet=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
                 Strong(width-522,y-3,255,38,"ОТПУСТИТЬ · "+action,22,Ivory);
                 KeyCap(width-244,y,56,"ESC");
                 Strong(width-175,y-3,120,38,"ОТМЕНА",22,Ivory);
@@ -122,7 +125,7 @@ namespace ABQ
             {
                 bool weapon=gear==Gear.Lcr;
                 bool phone=gear is Gear.Vela or Gear.Star;
-                bool band=weapon || gear==Gear.Keys;
+                bool band=weapon || gear is Gear.Keys or Gear.Kit or Gear.Pills;
                 float bar=band?32:0;
                 Color light=gear==Gear.Hands?Pink:Mint;
                 Patch(new Rect(r.x,r.yMax-bar-61,w,61),1200,1760,400,268,light,true);
@@ -148,7 +151,7 @@ namespace ABQ
                         Box(x-1,r.yMax-23,2,15,Muted);
                         Text(x+11,r.yMax-bar-2,67,34,gun.Reserve.ToString(),25,Muted,true);
                     }
-                    else Text(r.x,r.yMax-bar-1,w,bar,"1",23,Ivory,true,Centre);
+                    else Text(r.x,r.yMax-bar-1,w,bar,gear==Gear.Keys?"1":Health.Count(gear==Gear.Pills).ToString(),23,Ivory,true,Centre);
                 }
             }
             if (!selected) return;
@@ -170,6 +173,7 @@ namespace ABQ
                 Gear.Lcr=>"РЕВОЛЬВЕР   /   .38 SPECIAL",
                 Gear.Star=>"GT-S5230   /   HELLO KITTY EDITION",
                 Gear.Vela=>"МОБИЛЬНЫЙ ТЕЛЕФОН",
+                Gear.Kit or Gear.Pills=>"ЗДОРОВЬЕ     "+Health.Hp+" / "+Health.Max,
                 Gear.Keys=>"ДОМ УАЙТОВ",
                 Gear.Wallet=>"НАЛИЧНЫЕ    "+Dollars(Current.Cash),
                 _=>"СВОБОДНЫЕ РУКИ"
@@ -185,6 +189,7 @@ namespace ABQ
             {
                 string detail=gear switch
                 {
+                    Gear.Kit or Gear.Pills=>Treatment(gear==Gear.Pills),
                     Gear.Wallet=>"Банковский счёт    "+Dollars(Current.Bank),
                     Gear.Keys=>Keys.InHand?"Убрать в карман":"Достать из кармана",
                     Gear.Vela or Gear.Star=>"Открыть телефон",

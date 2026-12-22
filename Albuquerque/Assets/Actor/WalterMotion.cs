@@ -16,6 +16,7 @@ namespace ABQ
         public const string GripName = "W175Grip";
         public float Crouch { get; set; }
         public float Sneak { get; set; }
+        internal float Injury;
         public float Bump { get; set; }
         public float Reach { get; set; }
         public float ReachSide { get; set; }
@@ -495,7 +496,8 @@ namespace ABQ
                 swimCycle = Mathf.Repeat(swimCycle + dt * (.56f + .32f * effort), 1f);
             }
             else effort = 0f;
-            float stride = StepLength * (1f - .52f * crouch - .31f * sneak);
+            float limp = Injury * (1f-water) * (1f-crouch) * (1f-air);
+            float stride = StepLength * (1f - .52f * crouch - .31f * sneak) * (1f-.22f*limp);
             float target = Mathf.Clamp01(speed / (1.18f - .59f * crouch - .4f * sneak));
             walk = Mathf.Lerp(walk, target, 1f - Mathf.Exp(-dt * (target > walk ? 19f : 13f)));
             float next = phase + speed * dt / (2f * stride);
@@ -506,7 +508,7 @@ namespace ABQ
             float p = phase * Tau;
             float wave = Mathf.Cos(p);
             float balance = Mathf.Sin(p);
-            float breath = Mathf.Sin(seconds * 1.57f);
+            float breath = Mathf.Lerp(Mathf.Sin(seconds * 1.57f),2.3f*Mathf.Sin(seconds*3.1f),limp);
             float lean = Mathf.Sin(seconds * .81f) * (1f - walk);
             float hipYaw = -first.Side * wave * walk * 5.3f;
             float lateral = first.Side * balance * walk;
@@ -516,7 +518,12 @@ namespace ABQ
             float bend = 15f * sneak + 18f * impact + 14f * climb + 8f * air;
             float swimPitch = 15f + 50f * effort;
             float bob = .025f * Mathf.Sin(swimCycle * Tau - 1.7f);
-            float roll = -lateral * 2.4f - bump * 6f;
+            // Protect one leg on its weight-bearing half of the stride.
+            float load = limp * walk * Mathf.Max(0,first.Side*balance);
+            dip += .063f*load + .022f*limp;
+            bend += 8*limp + 6*load;
+            lateral += .48f*limp + .43f*load;
+            float roll = -lateral * 2.4f - bump * 6f - 4*load;
             float brace = 21f * bump - 11f * Reach * ReachSide;
             brace += -16f * reach + 13f * wind - 17f * follow * finish;
             // Sit back into the heels, leaving space for the knees. All joint

@@ -113,6 +113,7 @@ namespace ABQ
             cast = player.GetComponent<Cast>();
             Selector = new CastSelector(this, cast, cues);
             var walker = player.GetComponent<Walk>();
+            Health = walker.Health;
             Keys = walker.Keys;
             Cash = walker.Cash;
             Ledger.Changed += Transaction;
@@ -309,6 +310,11 @@ namespace ABQ
                 string next=HousePlan.Room(player.position);
                 if(next!=room){enteredAt=timeInRoom;room=next;}
             }
+            if(Health.Dead && !Paused)
+            {
+                Phone.Advance(Time.unscaledDeltaTime);
+                return;
+            }
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -433,11 +439,12 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
-            if (Event.current.type != EventType.Repaint || (!Paused && !HudVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !Health.Dead && !HudVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (Paused) DrawPause();
+            else if (Health.Dead) DrawDeath();
             else if (WalletOpen) DrawWallet();
             else if (Wheel.Focus.Visible) DrawWheel();
             else if (Selector.Visible) DrawSelector();
@@ -540,11 +547,11 @@ namespace ABQ
         static readonly (string action, string key)[] Controls =
         {
             ("Ходьба и плавание", "W A S D"),
-            ("Тихий шаг", "Левый Ctrl"),
+            ("Тихий шаг или нырок в бассейне", "Левый Ctrl"),
             ("Прыжок на улице или с доски", "Пробел"),
             ("Выйти из бассейна по лестнице", "E"),
             ("Пройти через люк в подсобке без телефона", "E"),
-            ("Кошелёк в разделе ITEMS", "Tab   +   E"),
+            ("Кошелёк и лечение в ITEMS", "Tab   +   E"),
             ("Вращать камеру", "Мышь"),
             ("Дистанция камеры", "Колесо мыши"),
             ("Скрыть или показать интерфейс", "H"),
@@ -726,9 +733,10 @@ namespace ABQ
         void DrawHud()
         {
             float x=sw-65,y=sh-66;
-            Rect mini=new Rect(63,sh-233,291,168);
+            Rect mini=new Rect(63,sh-264,291,168);
             Box(mini,new Color(.015f,.033f,.027f,.59f));
             DrawPlan(mini,false);
+            DrawVitals(mini);
             Box(mini.x,mini.yMax+2,mini.width,5,Black);
             float marker=(mini.width-2)*(player?HousePlan.Across(player.position):.5f);
             Box(mini.x+1,mini.yMax+3,marker,3,Lime);

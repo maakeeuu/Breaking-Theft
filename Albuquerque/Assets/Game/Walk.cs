@@ -14,6 +14,8 @@ namespace ABQ
         public Light sun;
         CharacterController body;
         WalterMotion motion;
+        internal VitalSigns Health { get; private set; }
+        Pose spawn;
         internal CashCarry Cash { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
@@ -49,6 +51,8 @@ namespace ABQ
             motion.OnStep+=sound.Step;
             access=new YardAccess(this,body,motion);
             Pool=new PoolTravel(this,body,motion);
+            spawn=new Pose(transform.position,transform.rotation);
+            Health=new VitalSigns(this);
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
             lighting.profile.TryGet(out exposure);
@@ -61,6 +65,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Health?.Dispose();
             Cash?.Dispose();
             Keys?.Dispose();
             Weapon?.Dispose();
@@ -95,9 +100,38 @@ namespace ABQ
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
 
+        void Revive()
+        {
+            Pool.Reset();
+            body.enabled=false;
+            transform.SetPositionAndRotation(spawn.position,spawn.rotation);
+            body.stepOffset=groundStep;
+            body.enabled=true;
+            velocity=Vector3.zero;
+            vertical=turnRate=impactCooldown=0;
+            quiet=boardJump=Jumping=menu.HandsBusy=menu.Quiet=false;
+            menu.MovementHint=menu.HatchHint=null;
+            motion.Air=-1;
+            motion.Injury=motion.Sneak=motion.Bump=motion.Land=motion.Crouch=0;
+            sound.StepVolume=1;
+            SetOrbit(-28,9,1.86f);
+            motion.Drive(0,.05f);
+        }
+
         void Update()
         {
             Quality();
+            if(Health.Dead)
+            {
+                if(menu.Paused)return;
+                if(Health.DeathFrame(Time.unscaledDeltaTime))Revive();
+                else
+                {
+                    if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
+                    motion.Drive(0,Time.deltaTime);
+                }
+                return;
+            }
             float dt=Mathf.Min(.05f,Time.deltaTime);
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
             if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
@@ -110,6 +144,10 @@ namespace ABQ
                 return;
             }
             if(menu.Paused||dt<=0)return;
+            Health.Advance(Time.deltaTime,body.enabled && body.isGrounded && !Jumping && !access.Moving &&
+                !Keys.Busy && !Cash.Busy && velocity.sqrMagnitude<.001f && !Weapon.Aiming && !Weapon.Reloading);
+            if(Health.Dead)return;
+            motion.Injury=Health.Injury;
             var position=transform.position;
             // The global sky probe also reaches rooms behind the exterior walls.
             // Fade its contribution while the camera adapts to crossing a threshold.
@@ -230,6 +268,7 @@ namespace ABQ
             if(!Jumping)
             {
                 float speed=access.Below?.64f:Mathf.Lerp(1.39f,.76f,motion.Sneak);
+                speed*=1-.43f*Health.Injury;
                 velocity=Vector3.MoveTowards(velocity,desired*speed,dt*(desired==Vector3.zero?9:6.4f));
             }
             else if(!boardJump && desired.sqrMagnitude>.01f)
@@ -265,6 +304,7 @@ namespace ABQ
                 {
                     motion.Land=Mathf.Clamp01(-vertical/5);
                     sound.Land(motion.Land);
+                    if(!access.Below)Health.Land(-vertical);
                     velocity*=.72f;
                 }
                 Jumping=boardJump=false;
@@ -281,7 +321,7 @@ namespace ABQ
 
         void LateUpdate()
         {
-            if(menu.Paused || menu.Choosing)return;
+            if(menu.Paused || menu.Choosing || Health.Dead)return;
             float raised = Mathf.SmoothStep(0,1,Weapon.Raised);
             if(access.Moving)
             {

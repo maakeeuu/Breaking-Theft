@@ -19,6 +19,16 @@ namespace ABQ
         Vector3 velocity,approach;
         Quaternion facing;
         public bool Wet { get; private set; }
+        internal bool Submerged => Wet && !Climbing && walk.transform.position.y<surface-1.72f;
+        internal bool TestDive;
+        internal void Reset()
+        {
+            if(Wet)water.SetSwimmer(walk.transform.position,Vector3.zero,false,0);
+            Wet=TestDive=false;
+            pose.Swim=pose.Stroke=0;
+            pose.Climb=climb=-1;
+            velocity=Vector3.zero;
+        }
         public bool Climbing => Wet && climb>=0;
         public bool OnBoard => !Wet && OnPlank(walk.transform.position);
 
@@ -197,6 +207,13 @@ namespace ABQ
             float bottom=Bottom(next);
             float depth=surface-bottom;
             float dip=.39f*plunge*(1-Ease(.19f,.60f,elapsed));
+            if(depth>1.8f && elapsed>.6f)
+            {
+                bool dive=Probe.Active?TestDive:Input.GetKey(KeyCode.LeftControl);
+                if(dive)dip=.46f;
+                if(walk.menu.MovementHint==null)
+                    walk.menu.MovementHint=dive?"Отпустите Ctrl, чтобы всплыть":"Левый Ctrl   Нырнуть";
+            }
             float target=Mathf.Max(bottom+.012f,surface-1.43f-dip);
             if(next.x<3.87f)target=Mathf.Lerp(target,.01f,Ease(3.87f,3.37f,next.x));
             // Damped buoyancy, with a brief immersion on fast entry.

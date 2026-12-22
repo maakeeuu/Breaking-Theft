@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet }
+    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet, Kit, Pills }
 
     internal sealed class InventoryWheel
     {
@@ -18,6 +18,8 @@ namespace ABQ
                 Weapons[2] = Gear.Hands;
                 Items[0] = jesse ? Gear.Star : Gear.Vela;
                 Items[2] = Gear.Wallet;
+                Items[3] = Gear.Kit;
+                Items[5] = Gear.Pills;
                 if (jesse) return;
                 Weapons[1] = Gear.Lcr;
             }
@@ -29,7 +31,7 @@ namespace ABQ
         readonly MenuAudio cues;
         readonly Cast cast;
         internal readonly FocusBackdrop Focus;
-        readonly Texture2D[] icons = new Texture2D[(int)Gear.Wallet+1];
+        readonly Texture2D[] icons = new Texture2D[(int)Gear.Pills+1];
         float previousSpeed, started;
         Vector2 cursor;
         int consumedFrame = -1;
@@ -58,13 +60,15 @@ namespace ABQ
             Load(Gear.Star,"Star");
             Load(Gear.Keys,"WheelKeys");
             icons[(int)Gear.Wallet]=menu.Cash.Icon;
+            icons[(int)Gear.Kit]=HealthIcons.Create(false);
+            icons[(int)Gear.Pills]=HealthIcons.Create(true);
         }
 
         internal void FreeHand() => Owner.Weapon = 2;
 
         internal void Begin()
         {
-            if (Active || keys.Busy || menu.Cash.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
+            if (Active || menu.Health.Dead || keys.Busy || menu.Cash.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
             menu.Selector.Cancel();
             Owner.Items[6] = keys.Owned ? Gear.Keys : Gear.None;
             if (Owner.Items[Owner.Item] == Gear.None) Owner.Item = 0;
@@ -140,6 +144,12 @@ namespace ABQ
                 return;
             }
             if (!apply || Selected == Gear.None) { cues.Back(); return; }
+            if(Selected is Gear.Kit or Gear.Pills)
+            {
+                if(menu.Health.Treat(Selected==Gear.Pills))Owner.Item=Index;
+                else cues.Back();
+                return;
+            }
             menu.Cash.Pocket();
             if (Items)
             {
@@ -191,6 +201,8 @@ namespace ABQ
         internal void Dispose()
         {
             Cancel();
+            Object.Destroy(icons[(int)Gear.Kit]);
+            Object.Destroy(icons[(int)Gear.Pills]);
             Focus.Dispose();
         }
     }
