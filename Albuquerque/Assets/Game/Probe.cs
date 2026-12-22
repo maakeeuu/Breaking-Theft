@@ -11,6 +11,7 @@ namespace ABQ
     public sealed partial class Probe:MonoBehaviour
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
+        internal static readonly bool Comms=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqComms")>=0;
         static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
         static readonly bool Outside=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqOutside")>=0;
         public static bool UseHatch, Jump, ToggleQuiet;
@@ -476,7 +477,6 @@ namespace ABQ
             phone.Navigate(0,0);
             for (int i=1;i<=12;i++)
             {
-                phone.Navigate(0,0);
                 Check(StarPage(i), $"Star app {i}");
                 phone.Navigate(1,0);
                 if (i%3==0) phone.Navigate(0,1);
@@ -755,6 +755,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Comms)
+            {
+                yield return CommsOnly();
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqInventory") >= 0)
             {
                 yield return InventoryOnly();
@@ -841,7 +846,6 @@ namespace ABQ
             phone.Navigate(0,0);
             for (int i = 1; i <= 9; i++)
             {
-                phone.Navigate(0,0);
                 if (phone.Page != i) Debug.LogError($"ABQ TEST invalid app tile {i}");
                 phone.Navigate(1,0);
                 if (i % 3 == 0) phone.Navigate(0,1);

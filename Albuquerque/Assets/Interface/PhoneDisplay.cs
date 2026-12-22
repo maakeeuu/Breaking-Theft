@@ -10,6 +10,8 @@ namespace ABQ
         readonly Texture2D pages, faces;
         readonly bool star;
         internal readonly Texture2D Image;
+        PhoneCanvas canvas;
+        int revision=-1, second=-1;
         internal int Page { get; private set; } = -1;
         internal DateTime Stamp { get; private set; }
 
@@ -25,11 +27,31 @@ namespace ABQ
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
-            Image.Apply(false, true);
+            Image.Apply(false, false);
             var props = new MaterialPropertyBlock();
             props.SetTexture("_BaseColorMap", Image);
             props.SetTexture("_EmissiveColorMap", Image);
             lcd.SetPropertyBlock(props);
+        }
+
+        internal void ShowApp(Mobile mobile, DateTime now)
+        {
+            int elapsed = mobile.State==Mobile.Line.Talking ? mobile.Seconds : 0;
+            if (Page==-2 && revision==mobile.Revision && second==elapsed && Stamp==now) return;
+            int w=Image.width, h=Image.height, status=star?44:16;
+            if (Page!=-2 || revision!=mobile.Revision || second!=elapsed)
+            {
+                canvas ??= new PhoneCanvas(w,h,star);
+                Image.SetPixels32(canvas.Draw(mobile));
+                Image.Apply(false,false);
+                Graphics.CopyTexture(pages,0,0,w,pages.height-status,w,status,Image,0,0,0,h-status);
+            }
+            Page=-2;
+            if (star) Star(now,false);
+            else Vela(now,false);
+            revision=mobile.Revision;
+            second=elapsed;
+            Stamp=now;
         }
 
         internal void Show(int page, DateTime now)

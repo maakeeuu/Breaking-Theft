@@ -207,6 +207,7 @@ namespace ABQ
             Wheel?.Dispose();
             Selector?.Dispose();
             Phone?.Dispose();
+            Destroy(contactIcon);
             cues?.Dispose(); Destroy(pointer);
             Destroy(wing);
             HousePlan.Release();
@@ -434,7 +435,7 @@ namespace ABQ
             else if (Selector.Visible) DrawSelector();
             else
             {
-                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); }
+                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawPhoneAlert(); }
                 if (Phone.Visible) Phone.Draw();
             }
             GUI.color = saved;
@@ -464,6 +465,36 @@ namespace ABQ
             =>Label(new Rect(x,y,w,h),s,size,c,align,bold);
         static Color Gold => new Color32(246,199,99,255);
         static Color Black => new Color(0,0,0,.81f);
+        Texture2D contactIcon;
+
+        void DrawPhoneAlert()
+        {
+            var mobile=Phone.Comms;
+            if(!mobile.Alert)return;
+            bool call=mobile.State==Mobile.Line.Ringing;
+            if(call && Phone.Visible)return;
+            if(!contactIcon)
+            {
+                contactIcon=new Texture2D(96,96,TextureFormat.RGBA32,false);
+                contactIcon.SetPixels32(PhoneCanvas.Silhouette(96));
+                contactIcon.Apply(false,true);
+            }
+            const float x=63,y=62;
+            bool ready=!HandsBusy && !UsingHatch && !Keys.Busy && !Phone.Open;
+            string action=call?"Enter   Ответить      Backspace   Отклонить":
+                mobile.CanRead?"Enter   Прочитать":"Enter   Вызовы";
+            Box(x,y,446,ready?141:96,Black);
+            float vibration=call?Mathf.Round(1.7f*Mathf.Sin(Time.time*92)):0;
+            Box(new Rect(x+16+vibration,y+15,66,66),Color.white,contactIcon);
+            Text(x+100,y+9,316,32,call?"Входящий вызов":mobile.Notice,21,Lime);
+            Text(x+100,y+35,331,51,call?mobile.Caller.Name:mobile.NoticeName,31,Ivory,true);
+            if(ready)
+            {
+                Box(x+18,y+96,410,1,Rule);
+                Text(x+19,y+98,415,39,action,19,Ivory);
+            }
+        }
+
         void DrawSelector()
         {
             float a = Selector.DrawBackground();
@@ -512,8 +543,8 @@ namespace ABQ
             ("Сменить вкладку", "Q   /   E"),
             ("Выбрать", "Enter"),
             ("Достать телефон", "P   /   ↑"),
-            ("Меню телефона и выбор значка", "Enter   /   стрелки"),
-            ("Назад в телефоне", "Backspace"),
+            ("Меню телефона, SMS и вызовы", "Enter   /   стрелки"),
+            ("Назад в телефоне или отбой", "Backspace"),
             ("Сменить персонажа", "Левый Alt + A / D")
         };
 
@@ -723,7 +754,7 @@ namespace ABQ
             Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
             Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
             a=Mathf.Clamp01((1-timeInRoom/8)*3);
-            if(a<=0 || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy)return;
+            if(a<=0 || Phone.Comms.Alert || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy)return;
             if (gun.Drawn)
             {
                 if (gun.Raised > 0) return;
