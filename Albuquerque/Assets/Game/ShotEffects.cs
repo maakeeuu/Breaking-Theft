@@ -29,12 +29,13 @@ namespace ABQ
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
         readonly Quad[] marks = new Quad[MarkLimit], particles = new Quad[PoolSize];
+        readonly Transform[] anchors = new Transform[MarkLimit];
         readonly List<Vector3> vertices = new(Capacity);
         readonly List<Color> colors = new(Capacity);
         readonly List<Vector4> uv = new(Capacity);
         readonly List<int> indices = new(Capacity * 3 / 2);
         readonly System.Random random = new();
-        int markHead, count;
+        int markHead, retained, moving, count;
         float flashAge = 1;
         internal int ImpactCount { get; private set; }
 
@@ -97,8 +98,23 @@ namespace ABQ
         public void Impact(RaycastHit hit)
         {
             string key = hit.collider.name;
+            bool mobile = key.StartsWith("EntryLeaf__") || key.StartsWith("Slider__")
+                || key.StartsWith("GarageLeaf__") || key.StartsWith("UtilityLeaf__")
+                || key.StartsWith("Hatch__") || key.StartsWith("Springboard__");
             int split = key.LastIndexOf("__", System.StringComparison.Ordinal);
             if (split >= 0) key = key.Substring(split + 2);
+            ImpactCount++;
+            if (key == "YWater")
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    var spray = new Vector3(Roll(-.46f,.46f), Roll(.7f,1.9f), Roll(-.46f,.46f));
+                    Emit(Shape.Chip, hit.point, spray, new Color(.65f,.87f,1f,.79f),
+                        Roll(.006f,.014f), Roll(.13f,.31f));
+                }
+                Rebuild();
+                return;
+            }
             bool metal = key is "Tin" or "Brass" or "Cast" or "GTrack" or "GCorrugated" or "Enamel"
                 or "LnSterling" or "LnLead" || key.StartsWith("LnBrass");
             bool wood = key is "Walnut" or "Pecan" or "Oak" or "Cherry" or "Mahogany" or "Cane"
@@ -112,13 +128,18 @@ namespace ABQ
                 : new Color(.64f, .56f, .45f);
             var normal = hit.normal.normalized;
             var point = hit.point + normal * .0014f;
+            if (anchors[markHead]) moving--;
+            Transform anchor = anchors[markHead] = mobile ? hit.collider.transform : null;
+            if (anchor) moving++;
             marks[markHead] = new Quad {
-                shape = Shape.Mark, point = point, axis = normal, color = tint,
+                shape = Shape.Mark, color = tint,
+                point = anchor ? anchor.InverseTransformPoint(point) : point,
+                axis = anchor ? anchor.InverseTransformDirection(normal) : normal,
                 size = Roll(.016f, .024f) * (metal || fabric ? .79f : 1f),
                 angle = Roll(-3.14f, 3.14f)
             };
             markHead = (markHead + 1) % MarkLimit;
-            ImpactCount++;
+            retained = Mathf.Min(retained + 1, MarkLimit);
 
             var u = Vector3.Cross(normal, Mathf.Abs(normal.y) > .9f ? Vector3.right : Vector3.up).normalized;
             var v = Vector3.Cross(normal, u);
@@ -173,11 +194,19 @@ namespace ABQ
             Rebuild();
         }
 
+        // Called after the doors, board and hatch have moved. These transforms
+        // belong to the dedicated hit proxies, never to the visible door panels.
+        public void SyncMarks()
+        {
+            if (moving == 0) return;
+            for (int i = 0; i < retained; i++)
+                if (anchors[i] && anchors[i].hasChanged) { Rebuild(); break; }
+        }
+
         void Rebuild()
         {
             vertices.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
-            int retained = Mathf.Min(ImpactCount, MarkLimit);
-            for (int i = 0; i < retained; i++) Draw(marks[i]);
+            for (int i = 0; i < retained; i++) Draw(marks[i], anchors[i]);
             for (int i = 0; i < count; i++) Draw(particles[i]);
             mesh.Clear();
             renderer.enabled = vertices.Count > 0;
@@ -188,7 +217,7 @@ namespace ABQ
             mesh.SetTriangles(indices, 0, true);
         }
 
-        void Draw(Quad p)
+        void Draw(Quad p, Transform anchor = null)
         {
             bool fixedMark = p.shape == Shape.Mark;
             float t = fixedMark ? 0f : p.age / p.lifetime;
@@ -204,6 +233,13 @@ namespace ABQ
             if (p.shape == Shape.Spark)
                 x = Vector3.ProjectOnPlane(p.velocity, axis).normalized * r;
             var y = Vector3.Cross(axis, x);
+            if (anchor)
+            {
+                p.point = anchor.TransformPoint(p.point);
+                x = anchor.TransformDirection(x);
+                y = anchor.TransformDirection(y);
+                anchor.hasChanged = false;
+            }
             if (p.shape == Shape.Spark) y *= .067f;
             if (p.shape == Shape.Chip) y *= .46f;
             int k = vertices.Count;

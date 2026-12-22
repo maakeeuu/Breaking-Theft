@@ -59,7 +59,7 @@ namespace ABQ
 
         internal void Begin()
         {
-            if (Active || menu.Paused || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
+            if (Active || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
             menu.Selector.Cancel();
             previousSpeed = Time.timeScale;
             Time.timeScale *= .12f;

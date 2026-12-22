@@ -16,6 +16,18 @@ namespace ABQ
         WalterMotion motion;
         internal Revolver Weapon { get; private set; }
         internal bool TestAim, TestFire, TestReload;
+        YardAccess access;
+        internal PoolTravel Pool { get; private set; }
+        internal Passage Doors { get; private set; }
+        internal bool Jumping { get; private set; }
+        const float Gravity=12.8f;
+        float vertical, launchSpeed, impactCooldown;
+        bool quiet, boardJump;
+        float groundStep;
+        Exposure exposure;
+        IndirectLightingController indirect;
+        float daylight;
+        float indoorEV;
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
@@ -31,6 +43,13 @@ namespace ABQ
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
             motion.OnStep+=sound.Step;
+            access=new YardAccess(this,body,motion);
+            Pool=new PoolTravel(this,body,motion);
+            Doors=new Passage(transform,motion);
+            groundStep=body.stepOffset;
+            lighting.profile.TryGet(out exposure);
+            lighting.profile.TryGet(out indirect);
+            indoorEV=exposure.fixedExposure.value;
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
@@ -71,7 +90,8 @@ namespace ABQ
         {
             Quality();
             float dt=Mathf.Min(.05f,Time.deltaTime);
-            Weapon.Show(menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible);
+            Weapon.Show(menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
+                !Jumping && !Pool.Wet && motion.Swim <= 0 && !access.Moving && !access.Below);
             if (menu.Choosing)
             {
                 velocity = Vector3.zero;
@@ -79,6 +99,40 @@ namespace ABQ
                 return;
             }
             if(menu.Paused||dt<=0)return;
+            var position=transform.position;
+            // The global sky probe also reaches rooms behind the exterior walls.
+            // Fade its contribution while the camera adapts to crossing a threshold.
+            bool outside=HousePlan.Outside(position.x,position.z);
+            daylight=Mathf.MoveTowards(daylight,outside?1:0,dt*1.45f);
+            float level=Mathf.SmoothStep(0,1,daylight);
+            float sky=Mathf.Lerp(.066f,1,level);
+            indirect.indirectDiffuseLightingMultiplier.value=sky;
+            indirect.reflectionLightingMultiplier.value=sky;
+            exposure.fixedExposure.value=indoorEV+1.16f*level-
+                (outside?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,position.y));
+
+            bool use=Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
+            bool jump=Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space);
+            bool toggle=Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl);
+            menu.MovementHint=null;
+            Pool.Flex(dt,body.enabled && body.isGrounded);
+            if(!Pool.Wet && access.Tick(dt,use))
+            {
+                Weapon.Show(false);
+                Weapon.Advance(Time.deltaTime,pitch,false,false,false);
+                menu.UsingHatch=access.Moving;
+                menu.Quiet=quiet=false;
+                motion.Sneak=vertical=turnRate=0;
+                velocity=Vector3.zero;
+                Doors.Tick(velocity,dt);
+                return;
+            }
+            if(toggle && !access.Below && !Pool.Wet && !Jumping)quiet=!quiet;
+            menu.Quiet=quiet;
+            motion.Sneak=Mathf.MoveTowards(motion.Sneak,quiet && !Jumping?1:0,dt*4.2f);
+            motion.Land=Mathf.MoveTowards(motion.Land,0,dt*4.6f);
+            sound.StepVolume=Pool.Wet?0:Mathf.Lerp(1,.17f,motion.Sneak);
+
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             if(!Probe.Active)
@@ -102,30 +156,113 @@ namespace ABQ
                 turnRate = 0;
                 desired *= .63f;
             }
-            else if(desired.sqrMagnitude>.01f)
+            else if(desired.sqrMagnitude>.01f && !Pool.Climbing && !boardJump)
             {
                 float target=Mathf.Atan2(desired.x,desired.z)*Mathf.Rad2Deg;
-                float facing=Mathf.SmoothDampAngle(transform.eulerAngles.y,target,ref turnRate,.12f,460f,dt);
+                float facing=Mathf.SmoothDampAngle(transform.eulerAngles.y,target,ref turnRate,
+                    Pool.Wet?.19f:.12f,Pool.Wet?280:460,dt);
                 transform.rotation=Quaternion.Euler(0,facing,0);
-                // Brake before reversing and regain speed as the body faces the new heading.
                 desired*=Mathf.Clamp01(Vector3.Dot(transform.forward,desired));
             }
             else turnRate=0;
-            velocity=Vector3.MoveTowards(velocity,desired*1.39f,dt*(desired==Vector3.zero?9:6.4f));
-            var before=transform.position;
-            body.Move((velocity+Vector3.down*1.5f)*dt);
-            var delta=transform.position-before;
+
+            if(Pool.Wet)
+            {
+                Doors.Tick(Vector3.zero,dt);
+                Pool.Move(desired,use,dt);
+                menu.HandsBusy=Pool.Wet;
+                return;
+            }
+
+            // Only a supported outdoor stance can initiate a jump. Preserve
+            // momentum in flight, with limited steering and no second takeoff.
+            if(jump && outside && !access.Below && !Jumping && body.isGrounded)
+            {
+                Weapon.Show(false);
+                Jumping=true;
+                boardJump=Pool.OnBoard;
+                launchSpeed=vertical=boardJump?5.65f:3.98f;
+                if(menu.Phone.Open)menu.Phone.Toggle();
+                if(boardJump)
+                {
+                    Pool.Launch();
+                    velocity=new Vector3(-3.73f,0,Mathf.Clamp((12.475f-position.z)*2,-.55f,.55f));
+                }
+                else velocity+=desired*.77f;
+            }
+            if(boardJump)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.Euler(0,-90,0),dt*490);
+            if(!access.Below)
+            {
+                bool nearBoard=position.x>13 && position.x<15.62f && Mathf.Abs(position.z-12.475f)<.78f;
+                float step=Jumping?0:nearBoard?.39f:groundStep;
+                if(body.stepOffset!=step)body.stepOffset=step;
+            }
+            if(!Jumping)
+            {
+                float speed=access.Below?.64f:Mathf.Lerp(1.39f,.76f,motion.Sneak);
+                velocity=Vector3.MoveTowards(velocity,desired*speed,dt*(desired==Vector3.zero?9:6.4f));
+            }
+            else if(!boardJump && desired.sqrMagnitude>.01f)
+                velocity=Vector3.MoveTowards(velocity,desired*2.19f,dt*1.24f);
+
+            Doors.Tick(Jumping?Vector3.zero:velocity,dt);
+            impactCooldown-=dt;
+            if(Mathf.Abs(motion.Bump)>.33f && impactCooldown<=0)
+            {
+                sound.Bump(Mathf.Abs(motion.Bump));
+                impactCooldown=.68f;
+            }
+            if(!Jumping && body.isGrounded)vertical=-1.5f;
+            float mid=vertical-.5f*Gravity*dt;
+            vertical=Mathf.Max(-13,vertical-Gravity*dt);
+            var flags=body.Move((velocity+Doors.Deflection+Vector3.up*mid)*dt);
+            if((flags&CollisionFlags.Above)!=0)vertical=Mathf.Min(vertical,0);
+            if(vertical<0 && !access.Below && Pool.Enter(velocity,vertical))
+            {
+                velocity=Vector3.zero;
+                vertical=turnRate=motion.Sneak=0;
+                menu.Quiet=quiet=Jumping=boardJump=false;
+                menu.HandsBusy=true;
+                Weapon.Show(false);
+                motion.Drive(0,dt);
+                return;
+            }
+            if((flags&CollisionFlags.Below)!=0 && vertical<=0)
+            {
+                if(Jumping || vertical< -3.2f)
+                {
+                    motion.Land=Mathf.Clamp01(-vertical/5);
+                    sound.Land(motion.Land);
+                    velocity*=.72f;
+                }
+                Jumping=boardJump=false;
+                vertical=-1.5f;
+            }
+            motion.Air=Jumping?Mathf.Clamp01(.5f-.5f*vertical/launchSpeed):-1;
+            menu.HandsBusy=Jumping;
+            var delta=transform.position-position;
             delta.y=0;
-            motion.Drive(Mathf.Min(1.39f,delta.magnitude/dt),dt);
+            motion.Drive(Jumping?0:Mathf.Min(1.39f,delta.magnitude/dt),dt);
         }
 
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing)return;
             float raised = Mathf.SmoothStep(0,1,Weapon.Raised);
-            var rot=Quaternion.Euler(pitch-Weapon.Recoil*1.8f,yaw,0);
-            Vector3 pivot=transform.position+Vector3.up*(1.48f+.055f*raised);
-            Vector3 ray=rot*new Vector3(.38f+.075f*raised,0,-Mathf.Lerp(distance,.86f,raised));
+            if(access.Moving)
+            {
+                access.View();
+                Weapon.ResolveShot(view);
+                return;
+            }
+            // Merge the shoulder camera with the lower stance and waterline.
+            float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
+            var rot=Quaternion.Euler(elevation,yaw,0);
+            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
+            pivot.y-=motion.Sneak*.14f+motion.Land*.067f;
+            if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
+            float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
+            Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
             float reach=ray.magnitude;
             if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);

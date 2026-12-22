@@ -81,12 +81,13 @@ public sealed class ArtDefaults:AssetPostprocessor
         t.alphaSource=TextureImporterAlphaSource.None;
         t.anisoLevel=8;
         t.textureCompression=TextureImporterCompression.CompressedHQ;
-        if(assetPath.EndsWith("/JPGroom.png"))
+        bool canopy=assetPath=="Assets/Art/Canopy.png";
+        if(canopy || assetPath.EndsWith("/JPGroom.png"))
         {
             t.alphaSource=TextureImporterAlphaSource.FromInput;
             t.alphaIsTransparency=true;
             t.mipMapsPreserveCoverage=true;
-            t.alphaTestReferenceValue=.31f;
+            t.alphaTestReferenceValue=canopy?.49f:.31f;
         }
         if(assetPath.EndsWith("_Mask.png"))
         {

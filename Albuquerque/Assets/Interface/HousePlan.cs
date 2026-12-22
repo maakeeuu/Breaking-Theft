@@ -4,12 +4,48 @@ namespace ABQ
 {
     internal static class HousePlan
     {
-        const float West=-3.4f, Join=2.95f, South=-5.3f, East=18.95f, North=7.3f;
-        const int Density=100;
-        internal static float Fit(Rect r)=>Mathf.Min(r.width/(East-West),r.height/(North-South));
-        internal static float Across(Vector3 p)=>Mathf.InverseLerp(West,East,p.x);
+        const float Join=2.95f;
+        static readonly Rect Lounge=Rect.MinMaxRect(-3.4f,-5.3f,Join,6.5f);
+        static readonly Rect Wing=Rect.MinMaxRect(Join,-7.76f,18.95f,7.3f);
+        static readonly Rect House=Rect.MinMaxRect(Lounge.xMin,Wing.yMin,Wing.xMax,Wing.yMax);
+        static readonly Rect Plot=Rect.MinMaxRect(-6.25f,-18f,21.8f,20.75f);
+        static readonly Rect Crawl=Rect.MinMaxRect(9.7f,-3.3f,18.95f,7.3f);
+        static Texture2D yard,basement;
+
+        internal static bool Outside(float x,float z)
+        {
+            if(x< -3.13f||x>18.71f)return true;
+            if(x<3.03f)return z< -5.08f||z>6.17f;
+            if(z>7.12f)return true;
+            if(x<4.66f)return z< -2.44f;
+            return z<(x<10f?-7.50f:-3.24f);
+        }
+        static Rect Area(Vector3 p)=>Outside(p.x,p.z)?Plot:p.y<-.5f?Crawl:House;
+        internal static float Fit(Rect r,Vector3 p)
+        {
+            Rect area=Area(p);
+            return Mathf.Min(r.width/area.width,r.height/area.height);
+        }
+        internal static float Across(Vector3 p)
+        {
+            Rect area=Area(p);
+            return Mathf.InverseLerp(area.xMin,area.xMax,p.x);
+        }
         internal static string Room(Vector3 p)
         {
+            if(p.y<-.5f)return Outside(p.x,p.z)?"Бассейн":"Подпол";
+            if(Outside(p.x,p.z))
+            {
+                if(p.z>6.17f)
+                {
+                    if(p.z<9.3f&&p.x> -3.68f&&p.x<2.35f)return "Терраса";
+                    return p.x>3&&p.x<15.3f&&p.z>9&&p.z<16?"У бассейна":"Задний двор";
+                }
+                if(p.z< -15.65f)return "Тротуар";
+                if(p.x>3&&p.x<4.66f&&p.z> -5.08f)return "Крыльцо";
+                if(p.z> -3.24f)return "Вдоль дома";
+                return "Передний двор";
+            }
             if(p.x<3)return p.z<2.59f?"Гостиная":"Столовая";
             if(p.z<1.08f)return p.x<9.92f?"Гараж":p.x<14.05f?"Детская Холли":"Комната Уолтера-мл.";
             if(p.z<2.60f)return p.x<15.93f?"Коридор":"Подсобка";
@@ -24,39 +60,62 @@ namespace ABQ
         {
             float Centre(float value,float lo,float hi,float half)=>hi-lo<=2*half?(lo+hi)*.5f:
                 Mathf.Clamp(value,lo+half,hi-half);
-            float cx=Centre(p.x,West,East,r.width/(2*size)),cz=Centre(p.z,South,North,r.height/(2*size));
+            Rect area=Area(p);
+            float cx=Centre(p.x,area.xMin,area.xMax,r.width/(2*size));
+            float cz=Centre(p.z,area.yMin,area.yMax,r.height/(2*size));
             Vector2 origin=r.center+new Vector2(-cx,cz)*size;
             Vector2 ScreenPoint(float x,float z)=>origin+new Vector2(x,-z)*size;
-            void Panel(Texture2D tex,float left,float right,float north,bool rotate)
+            void Panel(Texture2D tex,Rect world,bool rotate=false)
             {
-                float x0=Mathf.Max(left,(r.xMin-origin.x)/size),x1=Mathf.Min(right,(r.xMax-origin.x)/size);
-                float z0=Mathf.Max(South,(origin.y-r.yMax)/size),z1=Mathf.Min(north,(origin.y-r.yMin)/size);
+                if(!tex)return;
+                float x0=Mathf.Max(world.xMin,(r.xMin-origin.x)/size),x1=Mathf.Min(world.xMax,(r.xMax-origin.x)/size);
+                float z0=Mathf.Max(world.yMin,(origin.y-r.yMax)/size),z1=Mathf.Min(world.yMax,(origin.y-r.yMin)/size);
                 if(x0>=x1||z0>=z1)return;
                 Vector2 a=Vector2Int.RoundToInt(ScreenPoint(x0,z1)*scale),b=Vector2Int.RoundToInt(ScreenPoint(x1,z0)*scale);
                 if(!rotate)
                 {
-                    GUI.DrawTextureWithTexCoords(new Rect(a,b-a),tex,new Rect((x0-left)/(right-left),
-                        (z0-South)/(north-South),(x1-x0)/(right-left),(z1-z0)/(north-South)));
+                    GUI.DrawTextureWithTexCoords(new Rect(a,b-a),tex,new Rect((x0-world.xMin)/world.width,
+                        (z0-world.yMin)/world.height,(x1-x0)/world.width,(z1-z0)/world.height));
                     return;
                 }
                 Matrix4x4 saved=GUI.matrix;
                 GUIUtility.RotateAroundPivot(-90,a);
                 GUI.DrawTextureWithTexCoords(new Rect(a.x-(b.y-a.y),a.y,b.y-a.y,b.x-a.x),tex,
-                    new Rect((z0-South)/11.8f,(3.4f-x1)/6.8f,(z1-z0)/11.8f,(x1-x0)/6.8f));
+                    new Rect((z0-world.yMin)/world.height,(3.4f-x1)/6.8f,(z1-z0)/world.height,(x1-x0)/6.8f));
                 GUI.matrix=saved;
             }
-            Panel(original,West,wing?Join:3.4f,6.5f,true);
-            if(wing)Panel(wing,Join,East,North,false);
+            if(area==Crawl)Panel(basement,Crawl);
+            else
+            {
+                if(area==Plot)Panel(yard,Plot);
+                Panel(original,Lounge,true);
+                Panel(wing,Wing);
+            }
             return ScreenPoint(p.x,p.z);
         }
 
-        // Build once at scene load. Use the same outlines for all zoom levels.
+        internal static void Release()
+        {
+            Object.Destroy(yard);
+            Object.Destroy(basement);
+            yard=basement=null;
+        }
+
+        // All layers share the collision geometry. Only the detailed indoor map
+        // needs 100 pixels per metre. Drop the CPU copies after mip generation.
         internal static Texture2D Build()
         {
             var root=GameObject.Find("Collision");
             if(!root)return null;
             var boxes=root.GetComponentsInChildren<BoxCollider>();
-            int width=Mathf.RoundToInt((East-Join)*Density),height=Mathf.RoundToInt((North-South)*Density);
+            yard=Layer(boxes,Plot,32);
+            basement=Layer(boxes,Crawl,60);
+            return Layer(boxes,Wing,100);
+        }
+
+        static Texture2D Layer(BoxCollider[] boxes,Rect area,int density)
+        {
+            int width=Mathf.RoundToInt(area.width*density),height=Mathf.RoundToInt(area.height*density);
             var t=new Texture2D(width,height,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
             var pixels=t.GetPixelData<Color32>(0);
             Color32 ink=new(29,40,36,255),wall=new(238,241,231,255),glass=new(177,205,202,255);
@@ -65,9 +124,9 @@ namespace ABQ
             for(int i=0;i<pixels.Length;i++)pixels[i]=default;
             void Paint(Rect b,Color32 colour,float pad=0,float curve=0)
             {
-                int x0=Mathf.RoundToInt((b.xMin+pad-Join)*Density),x1=Mathf.RoundToInt((b.xMax-pad-Join)*Density);
-                int y0=Mathf.RoundToInt((b.yMin+pad-South)*Density),y1=Mathf.RoundToInt((b.yMax-pad-South)*Density);
-                int radius=Mathf.Min(Mathf.RoundToInt(curve*Density),Mathf.Min(x1-x0,y1-y0)/2);
+                int x0=Mathf.RoundToInt((b.xMin+pad-area.xMin)*density),x1=Mathf.RoundToInt((b.xMax-pad-area.xMin)*density);
+                int y0=Mathf.RoundToInt((b.yMin+pad-area.yMin)*density),y1=Mathf.RoundToInt((b.yMax-pad-area.yMin)*density);
+                int radius=Mathf.Min(Mathf.RoundToInt(curve*density),Mathf.Min(x1-x0,y1-y0)/2);
                 for(int y=Mathf.Max(0,y0);y<Mathf.Min(height,y1);++y)
                 {
                     int d=radius-Mathf.Min(y-y0,y1-1-y);
@@ -80,15 +139,73 @@ namespace ABQ
             {
                 Paint(b,ink,0,.066f);Paint(b,edge,.024f,.043f);Paint(b,oak,.04f,.031f);
             }
-            Paint(Rect.MinMaxRect(Join,-3.08f,18.55f,6.96f),rug);
-            Paint(Rect.MinMaxRect(Join,-4.90f,9.92f,1.08f),oak);
-            foreach(var box in boxes)
+            void Hatch()
             {
-                if(!box.name.StartsWith("Floor "))continue;
-                Bounds b=box.bounds;
-                if(b.max.x<=3)continue;
-                Paint(Rect.MinMaxRect(b.min.x,b.min.z,b.max.x,b.max.z),rug);
+                Rect lid=new Rect(17.17f,1.6f,.8f,.8f);
+                Paint(lid,ink,-.04f);
+                Paint(lid,new Color32(209,200,125,255));
+                Paint(lid,wood,.075f);
+                for(int i=1;i<=3;i++)Paint(new Rect(17.32f,1.6f+i*.183f,.5f,.06f),rug);
             }
+            if(area==Crawl)
+            {
+                Paint(Rect.MinMaxRect(10.12f,-2.9f,18.5f,6.9f),grain);
+                foreach(var collider in boxes)
+                {
+                    Bounds b=collider.bounds;
+                    var rect=Rect.MinMaxRect(b.min.x,b.min.z,b.max.x,b.max.z);
+                    if(collider.name=="Overhead crawl post")
+                    {
+                        Paint(rect,ink,-.05f);
+                        Paint(rect,edge,.01f);
+                    }
+                    else if(collider.name=="Overhead crawl foundation")Paint(rect,wall);
+                }
+                Hatch();
+                t.Apply(true,true);
+                return t;
+            }
+            if(area==Plot)
+            {
+                Color32 garden=new(76,98,72,255),water=new(61,131,141,255);
+                Paint(Rect.MinMaxRect(-5.85f,-17.5f,21.4f,20.5f),grain);
+                Paint(Rect.MinMaxRect(-5.85f,-15.65f,21.4f,-3.24f),seat);
+                Paint(Rect.MinMaxRect(4.66f,-15.65f,10f,-7.5f),edge);
+                Paint(Rect.MinMaxRect(2.95f,-9.22f,4.66f,-2.44f),edge);
+                Paint(Rect.MinMaxRect(-5.85f,-17.5f,21.4f,-15.65f),oak);
+                Paint(Rect.MinMaxRect(-5.85f,6.26f,21.4f,20.5f),oak);
+                foreach(var collider in boxes)
+                {
+                    Bounds b=collider.bounds;
+                    var rect=Rect.MinMaxRect(b.min.x,b.min.z,b.max.x,b.max.z);
+                    string name=collider.name;
+                    if(name=="Detail Pool rim")
+                    {
+                        // Adjacent strips share their x edges. Only expand the
+                        // coping north and south to keep their joins invisible.
+                        Paint(new Rect(rect.x,rect.y-.12f,rect.width,rect.height+.24f),wall);
+                        Paint(rect,water);
+                    }
+                    else if(name.Contains("shrub")||name=="Detail Timber retaining bed"||name=="Overhead yard tree")
+                    {
+                        Paint(rect,ink,-.055f,.29f);
+                        Paint(rect,garden,0,.24f);
+                    }
+                    else if(name=="Wall Garden"||name=="Wall Rear"||name=="Overhead Chimney")
+                        Paint(rect,wall);
+                    else if(rect.center.y>6.26f&&name.StartsWith("Detail "))
+                    {
+                        float radius=(name=="Detail Patio table"||name=="Detail Grill") ? .9f : .05f;
+                        Paint(rect,ink,-.035f,radius);
+                        Paint(rect,edge,0,radius);
+                        Paint(rect,seat,.064f,radius);
+                    }
+                }
+                t.Apply(true,true);
+                return t;
+            }
+            Paint(Rect.MinMaxRect(Join,-2.36f,18.55f,6.96f),rug);
+            Paint(Rect.MinMaxRect(9.92f,-3.08f,18.55f,-2.36f),rug);
             // Staggered boards, concrete and bathroom tiles.
             void Floor(float x,float z,float w,float h,float dx,float dz,bool stagger)
             {
@@ -100,13 +217,14 @@ namespace ABQ
             }
             Floor(Join,2.60f,7.39f-Join,4.36f,.22f,1.51f,true);
             Floor(15.93f,1.08f,2.62f,1.52f,.20f,1.38f,true);
-            Floor(Join,-4.9f,9.92f-Join,5.98f,1.38f,1.48f,false);
+            Floor(Join,-2.36f,9.92f-Join,3.44f,1.38f,1.48f,false);
+            Floor(4.74f,-7.42f,5.18f,5.06f,1.38f,1.48f,false);
             Floor(15.93f,4.12f,2.62f,2.84f,.34f,.34f,false);
             foreach(var box in boxes)
             {
                 string name=box.name;
                 Bounds b=box.bounds;
-                if(b.max.x<Join)continue;
+                if(b.max.x<Join||Outside(b.center.x,b.center.z)||name.Contains("shrub"))continue;
                 var rect=Rect.MinMaxRect(b.min.x,b.min.z,b.max.x,b.max.z);
                 float x=rect.x,y=rect.y,w=rect.width,h=rect.height;
                 if(name.StartsWith("Wall ")||name.StartsWith("Window "))
@@ -147,6 +265,7 @@ namespace ABQ
                     }
                 }
             }
+            Hatch();
             t.Apply(true,true);
             return t;
         }

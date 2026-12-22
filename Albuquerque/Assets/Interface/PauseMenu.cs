@@ -8,6 +8,11 @@ namespace ABQ
     {
         public Transform player;
         public bool rayTracingAvailable;
+        internal string HatchHint;
+        internal string MovementHint;
+        internal bool HandsBusy;
+        internal bool Quiet;
+        internal bool UsingHatch;
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
         internal void PreviewTrace(bool enabled) => rayTracing=enabled;
@@ -201,6 +206,7 @@ namespace ABQ
             Phone?.Dispose();
             cues?.Dispose(); Destroy(pointer);
             Destroy(wing);
+            HousePlan.Release();
             Destroy(shade);
         }
 
@@ -308,9 +314,10 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 return;
             }
-            if (!Paused && Wheel.HandleKeys()) return;
-            if (!Paused && Selector.HandleKeys()) return;
-            if (!Paused && Phone.HandleKeys()) return;
+            if (!Paused && !UsingHatch && !HandsBusy)
+            {
+                if (Wheel.HandleKeys() || Selector.HandleKeys() || Phone.HandleKeys()) return;
+            }
             if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 Back();
@@ -488,6 +495,25 @@ namespace ABQ
             Text(x-71,key,51,30,"ALT",21,Opacity(Ink,a),true,TextAnchor.MiddleCenter);
         }
 
+        static readonly (string action, string key)[] Controls =
+        {
+            ("Ходьба и плавание", "W A S D"),
+            ("Тихий шаг", "Левый Ctrl"),
+            ("Прыжок на улице или с доски", "Пробел"),
+            ("Выйти из бассейна по лестнице", "E"),
+            ("Пройти через люк в подсобке без телефона", "E"),
+            ("Вращать камеру", "Мышь"),
+            ("Дистанция камеры", "Колесо мыши"),
+            ("Скрыть или показать интерфейс", "H"),
+            ("Пауза и возврат в игру", "Esc"),
+            ("Сменить вкладку", "Q   /   E"),
+            ("Выбрать", "Enter"),
+            ("Достать телефон", "P   /   ↑"),
+            ("Меню телефона и выбор значка", "Enter   /   стрелки"),
+            ("Назад в телефоне", "Backspace"),
+            ("Сменить персонажа", "Левый Alt + A / D")
+        };
+
         void DrawPause()
         {
             Box(0,0,sw,sh,new Color(.016f,.047f,.039f,.61f));
@@ -532,14 +558,13 @@ namespace ABQ
                 }
                 if(tab==2)
                 {
-                    string[] keys={"W A S D","Мышь","Колесо мыши","H","Esc","Q   /   E","Enter","P   /   ↑","Enter   /   стрелки","Backspace","Левый Alt + A / D"};
-                    string[] actions={"Ходьба","Вращать камеру","Дистанция камеры","Скрыть или показать интерфейс","Пауза и возврат в игру","Сменить вкладку","Выбрать","Достать телефон","Меню телефона и выбор значка","Назад в телефоне","Сменить персонажа"};
-                    for(int i=0;i<keys.Length;i++)
+                    const float rowHeight = 44;
+                    for (int i = 0; i < Controls.Length; i++)
                     {
-                        float py=y+i*Step;
-                        Box(x,py,W,Step-2,Black);
-                        Text(x+20,py,W-285,Step,actions[i],25,Ivory);
-                        Text(x+W-260,py,235,Step,keys[i],23,Gold,false,TextAnchor.MiddleRight);
+                        float py = y + i * rowHeight;
+                        Box(x,py,W,rowHeight-2,Black);
+                        Text(x+20,py,W-285,rowHeight,Controls[i].action,23,Ivory);
+                        Text(x+W-260,py,235,rowHeight,Controls[i].key,22,Gold,false,TextAnchor.MiddleRight);
                     }
                 }
                 if(tab==3)
@@ -547,7 +572,7 @@ namespace ABQ
                 float rx=x+W+16,rw=span-W-21;
                 Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
                 Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":"Дом Уайтов",28,Ivory,true);
-                string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта и подсказки в игре"};
+                string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта, подсказки, прицел и патроны"};
                 Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
                 Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Приложения пока недоступны":"Альбукерке",19,Gold);
                 if (tab == 2)
@@ -636,7 +661,7 @@ namespace ABQ
         void DrawPlan(Rect r,bool large)
         {
             if(!map||!player)return;
-            float size=large?HousePlan.Fit(r)*zoom:r.height/6.8f;
+            float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
             Vector2 point=HousePlan.Draw(r,player.position,size,scale,map,wing);
             float px=point.x,py=point.y,s=large?57:37;
@@ -665,6 +690,19 @@ namespace ABQ
             Box(mini.x+1,mini.yMax+3,marker,3,Lime);
             Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
             Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
+            if(Quiet && !Phone.Visible)
+            {
+                Box(mini.x,mini.y-39,180,36,Opacity(Color.black,.76f));
+                Text(mini.x+13,mini.y-39,164,36,"Тихий шаг",20,Lime,true);
+            }
+            string prompt=MovementHint??HatchHint;
+            if(prompt!=null && !Phone.Visible)
+            {
+                float middle=sw*.5f;
+                Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
+                Box(middle-175,y-61,4,55,Lime);
+                Text(middle-175,y-61,350,55,prompt,22,Ivory,true,TextAnchor.MiddleCenter);
+            }
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
             if(a<=0 || Phone.Visible)return;
@@ -681,7 +719,7 @@ namespace ABQ
             Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
             Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
             a=Mathf.Clamp01((1-timeInRoom/8)*3);
-            if(a<=0)return;
+            if(a<=0 || UsingHatch || HandsBusy)return;
             if (gun.Drawn)
             {
                 if (gun.Raised > 0) return;

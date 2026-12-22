@@ -17,11 +17,11 @@ def mat(k,hex,rou=.64,metal=0,tex='',scale=1,glow=0,flat=False):
  col=[(int(hex[i:i+2],16)/255)**2.2 for i in [0,2,4]]
  p.inputs['Base Color'].default_value=col+[1];m.diffuse_color=col+[1];p.inputs['Metallic'].default_value=metal;p.inputs['Roughness'].default_value=rou
  if tex:
-  im=nt.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load(str(art/(tex+'.jpg')),check_existing=True);im.location=(-655,200)
+  im=nt.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load(str(art/(tex if tex.endswith('.png') else tex+'.jpg')),check_existing=True);im.location=(-655,200)
   mix=nt.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[1].default_value=col+[1];mix.location=(-420,200)
   nt.links.new(im.outputs[0],mix.inputs[2]);nt.links.new(mix.outputs[0],p.inputs['Base Color'])
  if glow:p.inputs['Emission Color'].default_value=col+[1];p.inputs['Emission Strength'].default_value=glow/10
- table[k]=dict(name=k,color='#'+hex,texture=tex+'.jpg' if tex else '',smoothness=1-rou,metallic=metal,glow=glow,flat=flat)
+ table[k]=dict(name=k,color='#'+hex,texture=(tex if tex.endswith('.png') else tex+'.jpg') if tex else '',smoothness=1-rou,metallic=metal,glow=glow,flat=flat)
  mats[k]=m;uvscale[k]=scale
 mat('Eggshell','f4e4cc',.89,0,'Plaster',1.8);mat('Ceiling','fffafa',.78,0,'Plaster',2)
 mat('Sage','94a069',.47);mat('Edging','e6d6b3',.45);mat('Brass','d1a462',.27,.85);mat('Tin','a8a397',.27,.84);mat('Walnut','82563a',.36,0,'Pecan',.9)
@@ -107,9 +107,18 @@ for side in [-1,1]:
  box('Edging',2.93*side,.55,2.837,.08,11.1,.14,.006)
  box('Edging',2.936*side,-1.15 if side<0 else -1.87,.058,.033,7.53 if side<0 else 6.06,.114,.004)
  box('Edging',2.917*side,-1.15 if side<0 else -1.87,.115,.033,7.53 if side<0 else 6.06,.018,.005)
+mat('Sash','45362c',.48)
+mat('BronzeGlass','60717a',.19,.47)
 def window(x,y,z,w,h,ang,plaid=True):
  group('Window',(x,y,z),ang)
- box('Day',-.2,0,0,.018,w+.33,h+.3)
+ box('Day',-.115,0,0,.014,w+.055,h+.06)
+ # The two faces of a window must read differently indoors and in daylight.
+ box('BronzeGlass',-.187,0,0,.016,w,h)
+ for sign in (-1,1):
+  box('Sash',-.20,sign*w*.5,0,.06,.066,h+.10)
+  box('Sash',-.20,0,sign*h*.5,.06,w+.06,.072)
+ box('Sash',-.202,0,0,.057,.043,h)
+ box('Sash',-.201,0,.11,.056,w,.038)
  for i in [-1,1]:
   box('Oak',0,i*(w*.5),0,.15,.082,h+.09,.009)
   box('Oak',0,0,i*(h*.5),.154,w+.078,.078,.007)
@@ -145,28 +154,13 @@ def wall(x,y,w,rot,win=0,z=1.5,h=1.9,plaid=True):
  box('Eggshell',-.09,0,bot*.5,.18,win,bot);box('Eggshell',-.09,0,(top+2.9)*.5,.18,win,2.9-top)
  window(x,y,z,win,h,rot,plaid)
 wall(0,-4.9,6.16,P,3.39,1.55,1.87)
-wall(0,6.08,6.16,-P,3.35,1.41,2.25)
+# Rear slider and track are built with the exterior.
 wall(-2.95,4.33,3.5,0,1.85)
 wall(-2.95,-3.73,2.35,0)
 wall(-2.95,-1.93,1.25,0,.765,1.53,1.68,False)
 wall(-2.95,1.94,1.28,0,.765,1.53,1.68,False)
 wall(-2.95,0,2.61,0)
 
-# recessed panel entry doors, panelling and hallway arch
-def door(x,y,z):
- group('Door',(x,y,z),pi)
- box('Walnut',.033,0,1.108,.06,1.1,2.216,.006)
- box('Oak',.072,0,1.075,.07,.948,2.14,.005)
- for s in [-1,1]:
-  box('Edging',.091,s*.547,1.128,.112,.09,2.256,.006)
-  for zz,h in [(.53,.71),(1.525,.96)]:
-   box('Cherry',.12,.215*s,zz,.03,.35,h,.009)
-   box('Oak',.143,.215*s,zz,.024,.283,h-.08,.008)
- box('Edging',.091,0,2.223,.116,1.17,.094,.007)
- for z in [.93,1.082]:
-  rod('Brass',(.11,-.398,z),(.15,-.398,z),.04)
- ball('Brass',.184,-.398,.93,.037)
-door(2.95,-3.42,0)
 group('Paneling')
 for j in range(23):box(random.choice(['Mahogany','Cherry','Cherry']),2.934,-1.875+j*.13,1.3,.05,.128,2.6,.0015)
 box('Walnut',2.92,-.405,2.596,.09,3.09,.064,.006)
@@ -289,13 +283,13 @@ for s in [-1,1]:box('Woven',.684*s,-.067,.687,.406,.202,.45,.096,s*.319,rx=.25,r
 group('South')
 artprint(-2.898,2.791,1.624,.393,.481,2)
 # Keep one coordinate system for joinery, room batches and collision.
-for script in ('kitchen','master','kids','garage','wing'):
+for script in ('kitchen','master','kids','garage','wing','yard_surfaces','crawl','yard','front','exterior'):
  path=src/'Recipes'/(script+'.py')
  exec(compile(path.read_text(encoding='utf-8-sig'),str(path),'exec'))
 # Bake planar UVs in local space, respecting grain direction
 for o in list(sc.objects):
  me=o.data;k=me.materials[0].name
- if not table[k]['texture']:continue
+ if not table[k]['texture'] or me.uv_layers:continue
  u=me.uv_layers.new();sc1=uvscale[k];off=r(-1,1)
  for f in me.polygons:
   axis=max(range(3),key=lambda j: abs(f.normal[j]))

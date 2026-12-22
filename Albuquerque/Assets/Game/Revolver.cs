@@ -12,6 +12,7 @@ namespace ABQ
         const int Capacity = 5;
         readonly WalterMotion pose;
         readonly GameObject model, targets;
+        readonly System.Collections.Generic.List<Transform> movingTargets = new();
         readonly ShotEffects fx;
         readonly RevolverAudio audio;
         float cooldown, reloadTime, settle;
@@ -34,6 +35,20 @@ namespace ABQ
             model.SetActive(false);
             pose.Revolver = model.transform;
             targets = Object.Instantiate(Resources.Load<GameObject>("NM/ShotTargets"));
+            // The archive stores closed panels in world space. Bind only the matching
+            // proxies to the pivots already used by the scene before any panel moves.
+            foreach (string name in new[] { "Front hinge", "Garage hinge", "Utility hinge",
+                        "Patio slider", "Floor hatch", "Springboard" })
+            {
+                var pivot = GameObject.Find(name).transform;
+                for (int i = pivot.childCount - 1; i >= 0; --i)
+                {
+                    var proxy = targets.transform.Find(pivot.GetChild(i).name);
+                    if (!proxy) continue;
+                    proxy.SetParent(pivot, true);
+                    movingTargets.Add(proxy);
+                }
+            }
             fx = new ShotEffects(actor.transform);
             audio = new RevolverAudio(actor.gameObject);
         }
@@ -91,6 +106,7 @@ namespace ABQ
         // Resolve after the arm animation and the shoulder camera have both updated.
         internal void ResolveShot(Camera view)
         {
+            fx.SyncMarks();
             if (!queued || Raised < .99f || !Drawn) return;
             queued = false;
             cooldown = .28f;
@@ -104,7 +120,7 @@ namespace ABQ
             var target = onSurface ? crosshair.point : centre.GetPoint(80);
             // A nearby edge can stand between the hand and the crosshair. Also
             // check the reach of the extended arm so it cannot fire through a wall.
-            Vector3 shoulder = pose.transform.TransformPoint(.14f,1.44f,0);
+            Vector3 shoulder = pose.transform.TransformPoint(.14f,1.44f-.156f*pose.Sneak,0);
             bool blocked = Physics.Linecast(shoulder, muzzle, out var hit, Mask);
             // Preserve a confirmed surface even if the second ray ends on a triangle seam.
             bool intercepted = blocked || Physics.Linecast(muzzle, target, out hit, Mask);
@@ -124,6 +140,8 @@ namespace ABQ
             audio.Dispose();
             fx.Dispose();
             if (model) Object.Destroy(model);
+            foreach (var proxy in movingTargets)
+                if (proxy) Object.Destroy(proxy.gameObject);
             if (targets) Object.Destroy(targets);
         }
     }
