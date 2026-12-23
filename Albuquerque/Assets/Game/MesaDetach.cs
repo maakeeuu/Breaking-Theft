@@ -345,7 +345,7 @@ namespace ABQ
         }
         public void Dispose()
         {
-            enabled=false;foreach(var d in loose)d.Release();loose.Clear();
+            if(this)enabled=false;foreach(var d in loose)d.Release();loose.Clear();
             foreach(var p in parts)if(p.Owned){if(p.Filter)p.Filter.sharedMesh=p.Source;Object.Destroy(p.Owned);p.Owned=null;}
             if(contact){Object.Destroy(contact);contact=null;}
         }

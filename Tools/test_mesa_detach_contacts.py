@@ -82,4 +82,9 @@ class MesaDetachContacts(unittest.TestCase):
         self.assertIn('proxy.excludeLayers=~1',src)
         self.assertIn('Time.time>=loose[i].Expires',src)
         self.assertNotIn('RecalculateNormals()',src)
+    def test_dispose_does_not_enable_destroyed_component(self):
+        src=(ROOT/'Albuquerque/Assets/Game/MesaDetach.cs').read_text()
+        dispose=src.split('public void Dispose()',1)[1].split('void OnDestroy',1)[0]
+        self.assertIn('if(this)enabled=false;',dispose)
+
 if __name__=='__main__':unittest.main()

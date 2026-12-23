@@ -197,6 +197,6 @@ namespace ABQ
             }
             UpdateGeometry(true);
         }
-        internal void Dispose(){if(mesh)Object.Destroy(mesh);if(gameObject)Object.Destroy(gameObject);}
+        internal void Dispose(){if(mesh){Object.Destroy(mesh);mesh=null;}if(this)Object.Destroy(gameObject);}
     }
 }

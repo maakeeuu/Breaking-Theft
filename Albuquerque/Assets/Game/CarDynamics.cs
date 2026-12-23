@@ -10,6 +10,8 @@ namespace ABQ
         internal const float BreakawayClosing=6.5f;
         const float Wheelbase=2.75f;
         const float HalfTrack=.794f;
+        internal const float EjectClosing=12f, WalkOffLimit=1.65f;
+        float crashClosing; Vector3 crashVelocity; bool unattended;
         float speed,steer,wheelAngle,turnRate,slip,gas,brake,skid;
         float tilt,lean,bounce,tiltRate,leanRate,bounceRate;
         float spinUp,shiftWait,directionWait,contactTime,impactCooldown;
@@ -49,6 +51,11 @@ namespace ABQ
             Vector3 motion=point-previousPoint;
             float closing=-Vector3.Dot(motion,normal)/h;
             if(closing<=2.4f)return;
+            if((Seated || ExitingAtSpeed) && closing>=EjectClosing)
+            {
+                crashClosing=closing;
+                crashVelocity=rotation*new Vector3(slip,0,speed);
+            }
             float strength=Mathf.InverseLerp(2.4f,17f,closing);
             impactCooldown=.42f;
             Condition=Mathf.Max(0,Condition-.32f*strength);

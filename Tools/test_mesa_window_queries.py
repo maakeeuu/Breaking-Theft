@@ -119,5 +119,11 @@ class CarGlassQueries(unittest.TestCase):
                 self.assertEqual(hit,name)
                 self.assertEqual(nearest(self.chunks,add(point,mul(dir,2)),mul(dir,-1),limit=d-.01)[0],None)
 
+    def test_destroyed_glass_component_does_not_access_game_object(self):
+        source=(ARCHIVE.parents[3]/'Game/MesaGlassBurst.cs').read_text(encoding='utf-8')
+        dispose=source.split('internal void Dispose()',1)[1]
+        self.assertNotIn('if(gameObject)',dispose)
+        self.assertIn('if(this)Object.Destroy(gameObject);',dispose)
+
 if __name__=='__main__':unittest.main()
 
