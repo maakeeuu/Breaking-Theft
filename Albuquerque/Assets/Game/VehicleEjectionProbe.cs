@@ -39,9 +39,16 @@ namespace ABQ
                     }
                     yield return null;
                 }
+                Vector3 release=Quaternion.Euler(0,-car.Heading,0)*(tumble.StartFocus-car.Position);
+                Vector3 outward=Quaternion.Euler(0,car.Heading,0)*Vector3.left;
                 Check(open && tumble.Active && !car.Occupied && !body.enabled &&
                     Vector3.Distance(carStart,car.Position)>.5f && !tumble.StartedInSeat,
                     label+" door opened and animation completed on the moving car");
+                Check(release.x< -1.0f && release.y>.42f && release.y<1.05f &&
+                    Vector3.Dot(tumble.LastLaunch,outward)>1.7f && tumble.LastLaunch.y<.8f &&
+                    tumble.TorsoTilt>38 && tumble.DamageEvents==0 && health.Hp==tumble.StartHealth,
+                    label+" low sideways push from bent body, no standing or upfront injury");
+                yield return Shot(label+"PushOff");
             }
 
             IEnumerator Accelerate(float target)
@@ -125,12 +132,40 @@ namespace ABQ
                 }
                 Debug.Log($"ABQ EJECTION {label} approach={approach:F2} launch={tumble.LastLaunch} travel={travel:F2} roll={roll:F1} torsoTilt={tilt:F1} hp={health.Hp}");
             }
+            IEnumerator CrashSequence()
+            {
+                bool before=!tumble.CrossedWindshield && !car.WindshieldBroken;
+                int frames=0;
+                var head=tumble.VisualHead;var camera=walker.view.transform.position;
+                float maxStep=0,maxCameraStep=0;
+                if(before)yield return Shot("MesaCrashBeforeGlass");
+                for(float t=0;t<1.8f && !tumble.CrossedWindshield && tumble.Active;t+=Step)
+                {
+                    yield return null;
+                    frames++;
+                    maxStep=Mathf.Max(maxStep,Vector3.Distance(head,tumble.VisualHead));
+                    maxCameraStep=Mathf.Max(maxCameraStep,Vector3.Distance(camera,walker.view.transform.position));
+                    head=tumble.VisualHead;camera=walker.view.transform.position;
+                }
+                Check(before && frames>0 && tumble.CrossedWindshield && car.WindshieldBroken &&
+                       maxStep<1.8f && maxCameraStep<2.8f && !health.Dead,
+                       "actual visible pre/crossing glass sequence, bounded character/camera travel, driver alive");
+                yield return Shot("MesaCrashAtGlass");
+                yield return null;
+                yield return Shot("MesaCrashAfterGlass");
+                Debug.Log($"ABQ EJECTION CROSS frames={frames} headStep={maxStep:F2} cameraStep={maxCameraStep:F2} hp={health.Hp}");
+            }
+
             IEnumerator FatalOutcome(string label,int cashBefore)
             {
                 for(float t=0;t<6 && !health.Dead && tumble.Active;t+=Step)yield return null;
                 Check(health.Dead && !health.Drowned && health.Hp==0 && tumble.Active && !car.Occupied,
                     label+" fatal trauma uses the normal death path with the ragdoll still present");
                 if(!health.Dead)yield break;
+                Check(tumble.DamageEvents>=4 && tumble.FirstDamageHealth>0 && tumble.FirstDamageHealth<tumble.StartHealth &&
+                    tumble.FatalAge-tumble.FirstDamageAge>=.58f,
+                    label+" multiple spaced actual impacts reduce health progressively before death");
+                Debug.Log($"ABQ EJECTION PROGRESSION initial={tumble.StartHealth} afterFirst={tumble.FirstDamageHealth} count={tumble.DamageEvents} firstTime={tumble.FirstDamageAge:F2} fatalTime={tumble.FatalAge:F2}");
                 int expectedFee=Mathf.Min(200,Mathf.CeilToInt(cashBefore*.1f));
                 var ledger=menu.Ledger.For(GetComponent<Cast>().IsJesse);
                 Check(health.Fee==expectedFee && ledger.Cash==cashBefore-expectedFee,
@@ -194,7 +229,7 @@ namespace ABQ
                     }
                     Check(recovering>1.2f && recoveryLocked,"survivor plays grounded get-up with controls locked before standing");
                     yield return Hold(Vector2.zero,.4f);
-                    Check(!health.Dead && health.Hp<hp && health.Hp>0 &&
+                    Check(!health.Dead && health.Hp<hp && health.Hp>0 && tumble.DamageEvents>=1 &&
                           !tumble.Active && tumble.PartCount==0 && body.enabled && body.isGrounded &&
                           !menu.HandsBusy && car.Speed==0 && Vector3.Dot(car.Position-exitPoint,forward)>.5f,
                         "moderate moving exit injures but recovers; abandoned car coasts independently then stops");
@@ -248,6 +283,7 @@ namespace ABQ
                     Check(tumble.StartedInSeat && Mathf.Abs(seat.x+.39f)<.23f &&
                         Mathf.Abs(seat.y-.695f)<.30f && Mathf.Abs(seat.z-.155f)<.25f,
                         "launch begins at actual seated pelvis, not a doorstep or walking pose");
+                    yield return CrashSequence();
                 }
                 else yield return AnimatedExit("MesaFastExit");
                 yield return ObserveFall(facing,severeSpeed,name,false);

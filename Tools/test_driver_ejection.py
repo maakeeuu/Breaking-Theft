@@ -35,11 +35,24 @@ class DriverEjection(unittest.TestCase):
     def test_moving_exit_and_standup_delay_controls(self):
         car=(GAME/'Car.cs').read_text()
         self.assertIn('state=State.MovingLeaving',car)
-        self.assertIn('pose.Motorist(seat,0,0,dt)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
+        self.assertIn('pose.Bailout(phase,dt)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
         rig=(GAME/'DriverFall.cs').read_text()
         self.assertIn('BeginRecovery(',rig)
         self.assertIn('GettingUp',rig)
         self.assertIn('RiseFromFall(',rig)
+    def test_progressive_real_contacts_no_launch_damage(self):
+        rig=(GAME/'DriverFall.cs').read_text()
+        self.assertNotIn('launchEnergy',rig)
+        self.assertIn('hit.impulse',rig)
+        self.assertIn('nextImpact=age+.20f',rig)
+        self.assertIn('VehicleTraumaDose(',rig)
+        self.assertIn('OnCollisionStay', (GAME/'DriverFallContact.cs').read_text())
+    def test_crash_camera_uses_rendered_pose_and_limited_readability(self):
+        rig=(GAME/'DriverFall.cs').read_text()
+        self.assertIn('parts[3].Body.transform.position',rig)
+        self.assertIn('AdvanceCrashView(dt)',rig)
+        self.assertIn('Time.timeScale=.24f',rig)
+        self.assertIn('Quaternion.Slerp(cam.rotation',rig)
     def test_recovery_and_revive_release_body(self):
         walk=(GAME/'Walk.cs').read_text()
         self.assertIn('Fall?.Clear();',walk.split('void Revive()',1)[1].split('void Update',1)[0])

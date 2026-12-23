@@ -25,6 +25,7 @@ namespace ABQ
         internal bool Occupied=>state!=State.Parked;
         internal bool Seated=>state==State.Driving;
         internal bool ExitingAtSpeed=>state==State.MovingLeaving;
+        internal Vector3 WindshieldFocus=>model.Body.TransformPoint(new Vector3(-.39f,1.37f,.73f));
         internal float ExitProgress=>ExitingAtSpeed?phase:0;
         internal bool Locked=>locked;
         internal bool Inside {get; private set;}
@@ -141,21 +142,19 @@ namespace ABQ
                 crashClosing=0;
                 return;
             }
-            phase=Mathf.Min(1,phase+dt/.78f);
+            phase=Mathf.Min(1,phase+dt/.72f);
             var root=model.Root;
-            float seat=1-.90f*Ease(.18f,1f,phase);
             Vector3 doorstep=root.TransformPoint(threshold);
-            doorstep.y=Street.Height(doorstep)+.12f;
-            model.Door(Ease(0,.42f,phase));
-            walk.transform.SetPositionAndRotation(Vector3.Lerp(doorstep,model.Body.position,seat),
-                Quaternion.Slerp(root.rotation*Quaternion.Euler(0,90,0),model.Body.rotation,seat));
-            pose.Motorist(seat,0,0,dt);
+            doorstep.y=Street.Height(doorstep);
+            model.Door(Ease(0,.40f,phase));
+            walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
+            pose.Bailout(phase,dt);
             if(phase<1)return;
             Vector3 velocity=root.rotation*new Vector3(slip,0,speed);
-            // At the end of the real doorway pose the hands are off the wheel,
-            // knees are still flexed and the actor carries the vehicle velocity.
+            // Follow the accelerating lateral push at the end of the animation.
+            // Keep the lift small: he throws his body out, not a vertical jump.
             releasedDoor=1;
-            ReleaseDriver(velocity-root.right*1.35f+Vector3.up*1.05f,0,doorstep);
+            ReleaseDriver(velocity-root.right*2.65f+Vector3.up*.32f,0,doorstep);
         }
 
         void Eject(Vector3 velocity,float closing)

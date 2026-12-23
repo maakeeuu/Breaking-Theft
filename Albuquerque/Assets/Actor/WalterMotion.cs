@@ -278,6 +278,23 @@ namespace ABQ
                 ReachPalm(palm,Vector3.down,weight);
             }
 
+            // Moving exit: the left foot and palm find the sill/frame while the
+            // right leg stays bent to push; neither foot goes to a standing pose.
+            public void BailoutBrace(float gather,float push)
+            {
+                bool left=Side<0;
+                var footTarget=Vector3.Lerp(left?new Vector3(-.90f,.29f,.08f):new Vector3(-.53f,.22f,.46f),
+                    left?new Vector3(-1.32f,.46f,.06f):new Vector3(-.94f,.37f,.40f),push);
+                float blend=Mathf.Clamp01(gather*1.4f);
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,footTarget,
+                    new Vector3(-.75f,.23f,left?.65f:.95f),blend);
+                foot.Mix(Quaternion.Euler(12f*push,-40f*push,Side*9f),blend);
+                var brace=left?new Vector3(-.80f,1.12f,.36f):new Vector3(-.63f,.99f,.47f);
+                var release=left?new Vector3(-1.64f,1.04f,.19f):new Vector3(-1.08f,1.15f,.47f);
+                var palm=Vector3.Lerp(brace,release,push);
+                ReachPalm(palm,left?Vector3.left:new Vector3(-.5f,-.6f,.6f),blend);
+            }
+
             // Both grips curl the index around the same edge in wrist space.
             // The ring hangs from the underside of that finger.
             static readonly Vector3 Ring = new(-.027f, -.119f, .029f);
@@ -616,6 +633,27 @@ namespace ABQ
             Quaternion rim=Quaternion.AngleAxis(-94*steer,new Vector3(0,-.343f,.939f));
             first.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
             second.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
+        }
+
+        // A separate quick dismount, not reverse playback of the parked exit.
+        // Root follows the sprung car throughout; the rig braces, gathers its
+        // feet on the threshold and pushes out laterally from a crouched seat.
+        internal void Bailout(float progress,float dt)
+        {
+            float gather=Ease((progress-.08f)/.47f);
+            float push=Mathf.Pow(Mathf.Clamp01((progress-.54f)/.46f),1.65f);
+            Motorist(Mathf.Lerp(1f,.20f,gather),0,0,dt);
+            if(hips==null)return;
+            poseRotation=transform.rotation;
+            var braced=new Vector3(-.39f-.43f*gather-.43f*push,
+                .695f+.09f*gather+.075f*push,.155f+.04f*push);
+            hips.Position=braced;
+            hips.Rotate(Quaternion.Euler(-6f+11f*gather,-38f*gather,23f*gather+32f*push));
+            spine.Rotate(Quaternion.Euler(5f+17f*gather,-34f*gather,32f*gather+39f*push));
+            chest.Rotate(Quaternion.Euler(4f+15f*gather,-28f*gather,31f*gather+42f*push));
+            neck.Rotate(Quaternion.Euler(11f-4f*gather,-22f*gather,21f*gather+36f*push));
+            head.Rotate(Quaternion.Euler(2f,-22f*gather,12f*gather+35f*push));
+            first.BailoutBrace(gather,push);second.BailoutBrace(gather,push);
         }
 
         // Called only after the physics bodies have stopped and their final pose

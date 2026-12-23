@@ -99,11 +99,9 @@ namespace ABQ
             if(speed>7)Damage(Mathf.Ceil(speed*speed-49),false);
         }
 
-        internal void VehicleTrauma(float impact,float scale)
-        {
-            // Tuned in game units. Harmless low-speed contact, rising energy for hard impacts.
-            Damage(Mathf.Max(0,impact*impact-16f)*scale,false);
-        }
+        // Caller supplies one capped dose for the entire articulated impact, not
+        // a separate health decrement for each limb in contact with the road.
+        internal void VehicleTraumaDose(float amount)=>Damage(amount,false);
 
         void Damage(float amount,bool underwater)
         {
