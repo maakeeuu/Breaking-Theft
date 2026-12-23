@@ -34,6 +34,20 @@ namespace ABQ
             lcd.SetPropertyBlock(props);
         }
 
+        internal void ShowAlarm(PhoneAlarm alarm,DateTime now)
+        {
+            if(Page==-3 && revision==alarm.Version && Stamp==now)return;
+            int w=Image.width,h=Image.height,status=star?44:16;
+            canvas ??= new PhoneCanvas(w,h,star);
+            Image.SetPixels32(canvas.DrawAlarm(alarm,now));
+            Image.Apply(false,false);
+            Graphics.CopyTexture(pages,0,0,w,pages.height-status,w,status,Image,0,0,0,h-status);
+            Page=-3;
+            if(star)Star(now,false);else Vela(now,false);
+            revision=alarm.Version;
+            Stamp=now;
+        }
+
         internal void ShowApp(Mobile mobile, DateTime now)
         {
             int elapsed = mobile.State==Mobile.Line.Talking ? mobile.Seconds : 0;

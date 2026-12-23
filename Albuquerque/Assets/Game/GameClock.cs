@@ -16,12 +16,33 @@ namespace ABQ
         {
             if (activeSeconds <= 0) return;
             ActiveSeconds += activeSeconds;
-            double seconds = StartMinute / DayRate + ActiveSeconds;
+            Now = AtSeconds(ActiveSeconds);
+        }
+
+        // Invert the same smoothed day/night curve, including both rate transitions.
+        // Return the first instant of the requested minute so the next tick is stable.
+        internal void SkipTo(DateTime when)
+        {
+            if (when <= Now) return;
+            double lo = ActiveSeconds;
+            double hi = lo + ((when - Now).TotalDays + 1) * Cycle;
+            for (int i = 0; i < 42; ++i)
+            {
+                double mid = (lo + hi) * .5;
+                if (AtSeconds(mid) < when) lo = mid;
+                else hi = mid;
+            }
+            Advance(hi - ActiveSeconds);
+        }
+
+        internal DateTime AtSeconds(double activeSeconds)
+        {
+            double seconds = StartMinute / DayRate + activeSeconds;
             double offset = seconds % Cycle;
             double minute = offset < Day
                 ? Minutes(offset, Day, DayRate)
                 : 16 * 60 + Minutes(offset - Day, Night, NightRate);
-            Now = FirstDawn.AddMinutes(Math.Floor(seconds / Cycle) * 1440 + Math.Floor(minute));
+            return FirstDawn.AddMinutes(Math.Floor(seconds / Cycle) * 1440 + Math.Floor(minute));
         }
 
         // Ease the rate on both sides of 06:00 and 22:00. The correction vanishes

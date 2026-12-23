@@ -37,6 +37,32 @@ namespace ABQ
         readonly GameClock clock;
         readonly PhoneAudio calls;
         internal readonly Mobile Comms;
+        readonly PhoneAlarm[] alarms={new(),new()};
+        internal PhoneAlarm Alarm => alarms[Comms.Star?1:0];
+        internal string AlarmBanner { get; private set; }
+        float alarmBannerTime;
+        void Banner(string text)
+        {
+            AlarmBanner=text;
+            alarmBannerTime=3;
+        }
+
+        internal bool CheckAlarm()
+        {
+            alarms[Comms.Star?0:1].Trigger(clock.Now);
+            if(!Alarm.Trigger(clock.Now))return false;
+            calls.Wake();
+            Banner("Будильник   "+clock.Now.ToString("HH:mm"));
+            return true;
+        }
+
+        internal void DisableAlarm()
+        {
+            Alarm.Disable();
+            Banner("Будильник выключен");
+            Refresh();
+            cues.Back();
+        }
         Cast owner;
         float reading;
         internal PhoneDisplay Display => active.Display;
@@ -76,6 +102,7 @@ namespace ABQ
         void Refresh()
         {
             if (Comms.InApp) Display.ShowApp(Comms,clock.Now);
+            else if(Alarm.Editing)Display.ShowAlarm(Alarm,clock.Now);
             else Display.Show(Page,clock.Now);
         }
 
@@ -92,6 +119,7 @@ namespace ABQ
             if (!Open)
             {
                 if (Comms.State!=Mobile.Line.Idle) Comms.HangUp();
+                Alarm.Close();
                 Comms.Reset();
                 cues.Back();
                 return;
@@ -121,6 +149,25 @@ namespace ABQ
                 if (select) cues.Accept(); else cues.Tick();
                 return;
             }
+            if(Alarm.Editing)
+            {
+                if(select)
+                {
+                    Alarm.Save(clock.Now);
+                    Banner("Будильник на "+Alarm.Due.Value.ToString("HH:mm"));
+                    cues.Accept();
+                }
+                else { Alarm.Change(dx,dy); cues.Tick(); }
+                Refresh();
+                return;
+            }
+            if(select && Page==(Comms.Star?11:7))
+            {
+                Alarm.Open();
+                Refresh();
+                cues.Accept();
+                return;
+            }
             if (Page == 0 || Page > 3 * active.Rows)
             {
                 if (active == star && dx != 0)
@@ -148,6 +195,7 @@ namespace ABQ
                 cues.Back();
                 return;
             }
+            if(Alarm.Editing){ Alarm.Close(); Refresh(); cues.Back(); return; }
             if (Page == 0) { Toggle(); return; }
             Select(0);
             cues.Back();
@@ -178,7 +226,8 @@ namespace ABQ
                 return true;
             }
             if (!Open) return false;
-            if (back) Back();
+            if(Alarm.Editing && !Comms.InApp && Input.GetKeyDown(KeyCode.Delete))DisableAlarm();
+            else if (back) Back();
             else if (enter) Navigate(0,0);
             else if (up) Navigate(0,-1);
             else if (Input.GetKeyDown(KeyCode.DownArrow)) Navigate(0,1);
@@ -191,14 +240,22 @@ namespace ABQ
         void SyncOwner()
         {
             if (!owner) owner=actor.GetComponent<Cast>();
+            if(owner && owner.IsJesse!=Comms.Star)
+            {
+                Alarm.Close();
+                AlarmBanner=null;
+            }
             Comms.SetOwner(owner && owner.IsJesse);
         }
 
         public void Advance(float dt)
         {
             SyncOwner();
+            alarmBannerTime-=dt;
+            if(alarmBannerTime<=0)AlarmBanner=null;
+            CheckAlarm();
             if (!Probe.Active || Probe.Comms) Comms.Advance();
-            reading=Mathf.MoveTowards(reading,Comms.InApp && Open?1:0,dt*6);
+            reading=Mathf.MoveTowards(reading,(Comms.InApp || Alarm.Editing) && Open?1:0,dt*6);
             actor.PhonePose = Mathf.MoveTowards(actor.PhonePose, Open ? 1f : 0f, dt / (Open ? .58f : .45f));
             bool inHand = actor.PhonePose >= .22f;
             if (inHand && Open) Refresh();

@@ -133,6 +133,17 @@ namespace ABQ
                 return;
             }
             float dt=Mathf.Min(.05f,Time.deltaTime);
+            if(menu.SleepBusy)
+            {
+                velocity=Vector3.zero;
+                turnRate=0;
+                if(menu.Paused || menu.SleepPicking)return;
+                menu.Quiet=quiet=false;
+                motion.Sneak=motion.Bump=0;
+                if(menu.LyingDown)motion.Recline(menu.OnSofa,dt);
+                else motion.Drive(0,dt);
+                return;
+            }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
             if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
             Weapon.Show(!Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
@@ -191,6 +202,13 @@ namespace ABQ
                 motion.Sneak=vertical=turnRate=0;
                 velocity=Vector3.zero;
                 Doors.Tick(velocity,dt);
+                return;
+            }
+            if(free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading &&
+                menu.RestNearby(position,use))
+            {
+                velocity=Vector3.zero;
+                turnRate=0;
                 return;
             }
             if(toggle && !access.Below && !Pool.Wet && !Jumping)quiet=!quiet;
@@ -322,6 +340,17 @@ namespace ABQ
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing || Health.Dead)return;
+            if(menu.LyingDown)
+            {
+                bool sofa=menu.OnSofa;
+                Vector3 centre=sofa?new Vector3(0,.71f,-4.17f):new Vector3(13.31f,.92f,5.77f);
+                Vector3 offset=sofa?new Vector3(-.48f,1.24f,1.76f):new Vector3(-1.39f,1.33f,-1.15f);
+                view.transform.SetPositionAndRotation(centre+offset*(1-.055f*menu.SleepProgress),
+                    Quaternion.LookRotation(-offset));
+                view.cullingMask=~0;
+                return;
+            }
+            if(menu.SleepPicking)return;
             float raised = Mathf.SmoothStep(0,1,Weapon.Raised);
             if(access.Moving)
             {

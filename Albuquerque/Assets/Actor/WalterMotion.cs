@@ -176,6 +176,24 @@ namespace ABQ
                 foot.Rotate(Quaternion.Euler(footPitch, 0f, 0f));
             }
 
+            public void Relax(bool sofa,float breath)
+            {
+                // Leave one knee raised and let the other leg rest on its heel.
+                bool bent=sofa?Side<0:Side>0;
+                float tuck=bent?(sofa?.31f:.095f):(sofa?.145f:.025f);
+                float spread=sofa?(bent?.148f:.032f):.052f*Side;
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,
+                    foot.Rest+new Vector3(spread,tuck,-.037f),
+                    new Vector3(Side*(sofa?.22f:.55f),0,1),1);
+                foot.Rotate(Quaternion.Euler(22,Side*22,Side*7));
+                if(Side>0 || sofa)
+                {
+                    Vector3 palm=new(.026f*Side,1.10f+Side*.067f,(sofa && Side<0?.145f:.178f)+breath*.004f);
+                    ReachPalm(palm,new Vector3(-Side,-.25f,0),1);
+                }
+                else ReachPalm(new Vector3(-.325f,.91f,-.062f),new Vector3(.24f,-1,0),1);
+            }
+
             void ReachPalm(Vector3 contact, Vector3 direction, float weight)
             {
                 Vector3 wrist = contact - direction.normalized * .078f;
@@ -458,6 +476,28 @@ namespace ABQ
             if (Probe.Active && grips.Count < 2)
                 Debug.LogError($"ABQ TEST missing W175Grip. Found {grips.Count} hand meshes for two actors.", this);
             return true;
+        }
+
+        // Pose the common skeleton in its own frame, then place the hips on the
+        // cushion. The controller and the player's free camera never leave the floor.
+        internal void Recline(bool sofa,float dt)
+        {
+            Drive(0,dt);
+            if(hips==null)return;
+            float breath=Mathf.Sin(seconds*1.35f);
+            hips.Position=hips.Rest;
+            hips.Rotate(Quaternion.identity);
+            spine.Rotate(Quaternion.Euler(2,0,0));
+            chest.Rotate(Quaternion.Euler((sofa?10:12)+breath*.85f,0,0));
+            neck.Rotate(Quaternion.Euler(20,sofa?17:-13,0));
+            head.Rotate(Quaternion.Euler(16,sofa?28:-26,-5));
+            first.Relax(sofa,breath);
+            second.Relax(sofa,breath);
+            if(sofa)cast.PoseEyes(1,0);
+            Vector3 position=sofa?new Vector3(.026f,.625f,-4.122f):new Vector3(13.23f,.889f,5.697f);
+            hips.Position=transform.InverseTransformPoint(position);
+            hips.Rotate(Quaternion.Inverse(transform.rotation)*
+                Quaternion.LookRotation(Vector3.up,sofa?Vector3.right:Vector3.forward));
         }
 
         public void Drive(float actualSpeed, float deltaTime)

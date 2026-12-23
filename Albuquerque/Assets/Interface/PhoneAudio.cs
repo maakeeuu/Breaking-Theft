@@ -8,7 +8,7 @@ namespace ABQ
     {
         const int Rate = 16000;
         readonly AudioSource line;
-        readonly AudioClip vela, star, velaSms, starSms, dial, end;
+        readonly AudioClip vela, star, velaSms, starSms, dial, end, alarm;
 
         internal PhoneAudio(GameObject host)
         {
@@ -32,7 +32,18 @@ namespace ABQ
             Tone(y, 0, .085, 784, .10);
             Tone(y, .11, .12, 523, .10);
             end = Clip("Disconnect", y);
+            y = new float[Rate * 2];
+            for(int i=0;i<3;i++)
+                for(int j=0;j<3;j++)
+                {
+                    double at=.62*i+.115*j;
+                    Tone(y,at,.1,j==2?1319:988,.125,4);
+                    Tone(y,at,.1,j==2?2638:1976,.027,9);
+                }
+            alarm=Clip("Alarm",y);
         }
+
+        internal void Wake() { if(line)line.PlayOneShot(alarm); }
 
         internal void Ring(bool star) => Loop(star ? this.star : vela);
         internal void Dial() => Loop(dial);
@@ -144,7 +155,7 @@ namespace ABQ
         {
             Stop();
             if (line) Object.Destroy(line);
-            foreach (var clip in new[] { vela, star, velaSms, starSms, dial, end })
+            foreach (var clip in new[] { vela, star, velaSms, starSms, dial, end, alarm })
                 if (clip) Object.Destroy(clip);
         }
     }

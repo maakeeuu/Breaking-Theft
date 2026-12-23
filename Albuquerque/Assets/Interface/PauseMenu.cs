@@ -315,10 +315,16 @@ namespace ABQ
                 Phone.Advance(Time.unscaledDeltaTime);
                 return;
             }
+            if(!Paused && SleepBusy)
+            {
+                AdvanceSleep(Time.unscaledDeltaTime);
+                return;
+            }
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
             {
+                wakeTime=Mathf.Max(0,wakeTime-Time.unscaledDeltaTime);
                 Clock.Advance(Time.unscaledDeltaTime);
                 Ledger.Advance();
                 int owner=cast.IsJesse?1:0;
@@ -439,18 +445,19 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
-            if (Event.current.type != EventType.Repaint || (!Paused && !Health.Dead && !HudVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
+            else if (SleepBusy) DrawSleep();
             else if (WalletOpen) DrawWallet();
             else if (Wheel.Focus.Visible) DrawWheel();
             else if (Selector.Visible) DrawSelector();
             else
             {
-                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); }
+                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); DrawWakeNote(); }
                 if (Phone.Visible) Phone.Draw();
             }
             GUI.color = saved;
@@ -549,7 +556,7 @@ namespace ABQ
             ("Ходьба и плавание", "W A S D"),
             ("Тихий шаг или нырок в бассейне", "Левый Ctrl"),
             ("Прыжок на улице или с доски", "Пробел"),
-            ("Выйти из бассейна по лестнице", "E"),
+            ("Лечь спать или выйти по лестнице бассейна", "E"),
             ("Пройти через люк в подсобке без телефона", "E"),
             ("Кошелёк и лечение в ITEMS", "Tab   +   E"),
             ("Вращать камеру", "Мышь"),
@@ -559,7 +566,7 @@ namespace ABQ
             ("Сменить вкладку", "Q   /   E"),
             ("Выбрать", "Enter"),
             ("Достать телефон", "P   /   ↑"),
-            ("Меню телефона, SMS и вызовы", "Enter   /   стрелки"),
+            ("Телефон, SMS, звонки и будильник", "Enter   /   стрелки"),
             ("Назад в телефоне или отбой", "Backspace"),
             ("Сменить персонажа", "Левый Alt + A / D")
         };

@@ -362,6 +362,34 @@ namespace ABQ
             else Keys(talking?"Завершить":"Отмена","");
         }
 
+        internal Color32[] DrawAlarm(PhoneAlarm alarm,DateTime now)
+        {
+            Array.Fill(pixels,light);
+            Header("Будильник");
+            Centre(alarm.Next(now).Date==now.Date?"Сегодня":"Завтра",Size(49,191),Size(12,35),muted);
+            int cy=Size(79,326),width=Size(45,132),height=Size(32,112),gap=Size(8,23);
+            Centre(":",cy,Size(16,42),ink);
+            for(int i=0;i<2;i++)
+            {
+                int x=w/2+(i==0?-gap-width:gap);
+                bool focus=alarm.MinutesSelected==(i==1);
+                Fill(x,cy-height/2,width,height,focus?accent:white);
+                Fill(x,cy+height/2-2,width,2,focus?deep:line);
+                Text((i==0?alarm.Hour:alarm.Minute).ToString("00"),x,cy,Size(16,42),focus?white:ink,width,1);
+                if(focus)
+                    for(int j=0;j<Size(3,10);j++)
+                    {
+                        Fill(x+width/2-j,cy-height/2+2+j,2*j+1,1,white);
+                        Fill(x+width/2-j,cy+height/2-4-j,2*j+1,1,white);
+                    }
+            }
+            Centre(alarm.Due.HasValue?"Задан на "+alarm.Due.Value.ToString("HH:mm"):"Выключен",
+                Size(108,489),Size(12,32),deep);
+            Centre(alarm.Due.HasValue?"Del   Выключить":"Один раз",Size(125,567),Size(11,28),muted);
+            Keys("Сохранить");
+            return pixels;
+        }
+
         internal Color32[] Draw(Mobile m)
         {
             Array.Fill(pixels,light);

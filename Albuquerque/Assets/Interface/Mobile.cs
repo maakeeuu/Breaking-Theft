@@ -110,7 +110,7 @@ namespace ABQ
             noticeUntil=clock.ActiveSeconds+5.5;
         }
 
-        void Receive(Mailbox phone,int id,string body,DateTime time)
+        void Receive(Mailbox phone,int id,string body,DateTime time,bool silent=false)
         {
             phone.Add(id,body,time,false);
             if(phone!=Book)return;
@@ -124,7 +124,7 @@ namespace ABQ
                 if(Screen==View.Messages)Index=0;
                 Notify(id,"Новое SMS");
             }
-            if(State==Line.Idle)audio.SMS(Star);
+            if(!silent && State==Line.Idle)audio.SMS(Star);
             Revision++;
         }
 
@@ -184,43 +184,60 @@ namespace ABQ
             Revision++;
         }
 
-        // Dispatch once per game minute, including minutes crossed by a time skip.
-        void Events(DateTime at)
+        // The minute of waking belongs to the skip. It must not start a live call.
+        int Scan(DateTime until,bool asleep)
         {
-            int m=at.Hour*60+at.Minute;
-            if(m==17*60+7 || m==8*60+5 || m==20*60+20)
-            {
-                int w=at.Hour==8?7:at.Hour==20?2:1, j=at.Hour==8?4:at.Hour==20?2:1;
-                Receive(phones[0],w,phones[0].People[w].Prompt,at);
-                Receive(phones[1],j,phones[1].People[j].Prompt,at);
-            }
-            else if(m==17*60+14 || m==1*60+15)
-            {
-                int id=at.Hour==1?0:Star?3:1;
-                if(State==Line.Idle && clock.Now==at)BeginCall(id,true);
-                else
-                {
-                    Book.Calls.Insert(0,(id,"Пропущен",at));
-                    Book.Missed++;
-                    Revision++;
-                }
-            }
-        }
-
-        internal void Advance()
-        {
-            if(clock.ActiveSeconds>=noticeUntil)Notice=null;
-            while(scanned<clock.Now)
+            int sms=0;
+            while(scanned<until)
             {
                 scanned=scanned.AddMinutes(1);
-                Events(scanned);
+                int m=scanned.Hour*60+scanned.Minute;
+                if(m==17*60+7 || m==8*60+5 || m==20*60+20)
+                {
+                    int w=scanned.Hour==8?7:scanned.Hour==20?2:1, j=scanned.Hour==8?4:scanned.Hour==20?2:1;
+                    Receive(phones[0],w,phones[0].People[w].Prompt,scanned,asleep);
+                    Receive(phones[1],j,phones[1].People[j].Prompt,scanned,asleep);
+                    sms++;
+                }
+                else if(m==17*60+14 || m==1*60+15)
+                {
+                    int id=scanned.Hour==1?0:Star?3:1;
+                    if(!asleep && State==Line.Idle && clock.Now==scanned)BeginCall(id,true);
+                    else
+                    {
+                        Book.Calls.Insert(0,(id,"Пропущен",scanned));
+                        Book.Missed++;
+                        if(asleep)Notify(id,"Пропущенный вызов");
+                        Revision++;
+                    }
+                }
             }
+            return sms;
+        }
+
+        (int sms,int missed) Dispatch(bool asleep)
+        {
+            int missed=Book.Missed,sms=0;
+            if(asleep || clock.ActiveSeconds>=noticeUntil)Notice=null;
             while(pending.Count>0 && pending[0].Due<=clock.ActiveSeconds)
             {
                 var reply=pending[0];
                 pending.RemoveAt(0);
-                Receive(reply.Phone,reply.Id,reply.Body,clock.Now);
+                // A reply already in flight must precede later scheduled messages.
+                var at=clock.AtSeconds(reply.Due);
+                sms+=Scan(at,asleep);
+                Receive(reply.Phone,reply.Id,reply.Body,at,asleep);
+                if(reply.Phone==Book)sms++;
             }
+            sms+=Scan(clock.Now,asleep);
+            return (sms,Book.Missed-missed);
+        }
+
+        internal (int sms,int missed) SleepThrough() => Dispatch(true);
+
+        internal void Advance()
+        {
+            Dispatch(false);
             if(State==Line.Ringing && Seconds>=16)HangUp(true);
             else if(State==Line.Dialing && Seconds>=2)Connect();
             else if(State==Line.Talking && Seconds>=20)HangUp();

@@ -59,6 +59,20 @@ namespace ABQ
             return true;
         }
 
+        internal int AfterSleep(double hours) =>
+            Mathf.Min(Max,Hp+Mathf.FloorToInt(Max*(float)hours/8f));
+
+        internal void Recover(double hours,float seconds)
+        {
+            var c=Current;
+            c.Hp=AfterSleep(hours);
+            c.Rest=Flash=0;
+            c.Relief=Mathf.Max(0,c.Relief-seconds);
+            if(Hp==Max)marks.Reset(cast.IsJesse);
+            vignette.intensity.value=darkness+.13f*Injury;
+            sound.Reset();
+        }
+
         internal void Advance(float dt,bool resting)
         {
             var c=Current;
