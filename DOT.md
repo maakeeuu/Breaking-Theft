@@ -63,6 +63,12 @@ Add a dated entry under the appropriate section:
 - Next: Windows build and runtime validation per Tools/VehicleEjectionQA.md and Tools/House-glazing.md before publication.
 
 
+#### 2026-12-23 — Vex — Unity graphics serialization correction
+- First integrated Windows build succeeded with one Unity serialization error: `SystemInfo.supportsDynamicResolution` in `GraphicsUpscaler` constructor, invoked by `PauseMenu` during deserialization.
+- Moved capability query to existing camera `Attach` during `Walk.Awake`, retaining DLSS/FSR2 provider setup and native fallback. Regression reproduced the previous initializer; 78/78 offline tests pass with correction.
+- Runtime and next build not yet verified.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->

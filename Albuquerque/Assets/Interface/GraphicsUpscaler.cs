@@ -144,7 +144,7 @@ namespace ABQ
         HDAdditionalCameraData hd;
         IGraphicsUpscalerProvider provider;
         internal UpscalerBackend ActiveBackend { get; private set; } = UpscalerBackend.NativeFullResolution;
-        internal bool SupportsNativeDynamicResolution { get; } = SystemInfo.supportsDynamicResolution;
+        internal bool SupportsNativeDynamicResolution { get; private set; }
 
         internal bool OptionalBackendAvailable
         {
@@ -170,6 +170,8 @@ namespace ABQ
         internal void Attach(Camera target)
         {
             camera = target;
+            // SystemInfo is only safe after Unity has deserialized the component.
+            SupportsNativeDynamicResolution = camera != null && SystemInfo.supportsDynamicResolution;
             hd = camera ? camera.GetComponent<HDAdditionalCameraData>() : null;
             ApplyNative();
         }
