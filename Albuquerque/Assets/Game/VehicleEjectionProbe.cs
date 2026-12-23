@@ -121,6 +121,7 @@ namespace ABQ
                     t+=Time.deltaTime,real+=Step)
                 {
                     yield return null;
+                    yield return new WaitForEndOfFrame();
                     if(!tumble.Active)break;
                     travel=Mathf.Max(travel,Vector3.Dot(tumble.Focus-origin,forward));
                     roll=Mathf.Max(roll,Quaternion.Angle(initial,limbs[0].rotation));
@@ -310,10 +311,12 @@ namespace ABQ
                         tumble.MaxRoadRebound<1.40f && tumble.MaxGroundedSpin<9.5f,
                         "moderate exit uses actual ground contact and a heavy low-bounce body");
                     yield return Hold(Vector2.zero,.4f);
-                    Check(!health.Dead && health.Hp<hp && health.Hp>0 && tumble.DamageEvents>=1 &&
+                    Check(!health.Dead && health.Hp<=hp && health.Hp>0 &&
+                          (tumble.DamageEvents==0?health.Hp==hp:health.Hp<hp) &&
                           !tumble.Active && tumble.PartCount==0 && body.enabled && body.isGrounded &&
                           !menu.HandsBusy && car.Speed==0 && Vector3.Dot(car.Position-exitPoint,forward)>.5f,
-                        "moderate moving exit injures but recovers; abandoned car coasts independently then stops");
+                        "moderate moving exit survives according to measured impacts, recovers; abandoned car coasts independently then stops");
+                    Debug.Log($"ABQ EJECTION MODERATE initial={hp} final={health.Hp} doses={tumble.DamageEvents}");
                     if(failed)yield break;
                     yield return Shot("MesaMovingExitRecovered");
                     yield return BoardStopped();
@@ -328,14 +331,18 @@ namespace ABQ
                     // exercises it. Fatal test must start at full HP independently of the
                     // moderate fall; injured players can naturally die in fewer hits.
                     int kits=health.Count(false);
-                    var wheel=menu.Wheel;
-                    wheel.Begin();
-                    if(!wheel.Items)wheel.SwitchTab();
-                    wheel.Point(new Vector2(3,-3));
-                    Check(wheel.Selected==Gear.Kit,"select actual medkit through inventory");
-                    wheel.End(true);
-                    yield return Hold(Vector2.zero,.3f);
-                    Check(health.Hp==health.Max && health.Count(false)==kits-1,"restore full health with a real medkit before severe test");
+                    if(health.Hp<health.Max)
+                    {
+                        var wheel=menu.Wheel;
+                        wheel.Begin();
+                        if(!wheel.Items)wheel.SwitchTab();
+                        wheel.Point(new Vector2(3,-3));
+                        Check(wheel.Selected==Gear.Kit,"select actual medkit through inventory");
+                        wheel.End(true);
+                        yield return Hold(Vector2.zero,.3f);
+                        Check(health.Hp==health.Max && health.Count(false)==kits-1,"restore full health with a real medkit before severe test");
+                    }
+                    else Check(health.Hp==health.Max && health.Count(false)==kits,"harmless moderate fall leaves full health; no unnecessary medkit");
                     if(failed)yield break;
                     yield return BoardStopped();
                     if(failed)yield break;

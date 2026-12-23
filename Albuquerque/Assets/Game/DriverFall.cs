@@ -13,12 +13,12 @@ namespace ABQ
         GameObject root;
         float age,settled,nextImpact,contactPeak,pendingCrash,riseTime,crashRead;
         float stepPeak,stepSlide,slideWork,lastFixed=-1,preTravel,stepTravel,pendingGlassDose,glassSpeed,lastContactAge,lastHoodFixed,traumaReserve;
-        float savedFixed,cameraAge,startFov,startNear,savedBlur,launchFixed,lastRoadFixed;
+        float savedFixed,cameraAge,startFov,startNear,savedBlur,launchFixed,lastRoadFixed,nextHoodShift;
         bool blurOverride;
         MotionBlur blur;
         PhysicsMaterial roadContact;
         Vector3 startEye,cameraInitial,lastCameraFocus;
-        bool roadCandidateLogged;
+        bool roadCandidateLogged,supportLogged;
         Quaternion startRotation;
         bool grounded,faceUp,crashSlow;
         int damageEvents;float peakContactSpeed;
@@ -26,6 +26,8 @@ namespace ABQ
         Vector3 cameraBack,lastSafe,oldHead,standFeet;
         readonly List<BoneSnapshot> fallenPose=new(),initialPose=new();
         readonly List<Part> parts=new();
+        readonly Dictionary<(int,int),float> lastLoadedContact=new();
+        const float UsefulContactEnergy=6.25f;
         internal bool Active=>root!=null;
         internal int PartCount=>parts.Count;
         internal bool GettingUp{get;private set;}
@@ -79,7 +81,7 @@ namespace ABQ
         {
             if(Active)return;
             var bones=new Dictionary<string,Transform>();
-            initialPose.Clear();
+            initialPose.Clear();lastLoadedContact.Clear();
             foreach(var b in walk.transform.Find("Walter").GetComponentsInChildren<Transform>(true))
                 if(b.name.StartsWith("WW_"))
                 {
@@ -94,7 +96,7 @@ namespace ABQ
             stepPeak=stepSlide=slideWork=pendingGlassDose=glassSpeed=traumaReserve=0;lastFixed=lastHoodFixed=lastContactAge=-1;HoodContacts=0;
             preTravel=stepTravel=launch.magnitude;GroundedCarLead=GroundedSpeedGap=0;
             FirstGroundAge=FirstCoreGroundAge=-1;FirstGroundTravel=FirstCoreGroundTravel=FirstGroundImpulse=MaxRoadRebound=MaxGroundedSpin=0;FirstGroundWasCore=false;
-            LaunchGroundClearance=float.PositiveInfinity;roadCandidateLogged=false;
+            LaunchGroundClearance=float.PositiveInfinity;roadCandidateLogged=supportLogged=false;nextHoodShift=0;
             launchFixed=Time.fixedTime;lastRoadFixed=-10;
             cameraAge=0;startEye=walk.view.transform.position;startRotation=walk.view.transform.rotation;
             startFov=walk.view.fieldOfView;startNear=walk.view.nearClipPlane;
@@ -297,7 +299,7 @@ namespace ABQ
             }
             if(hit.collider && hit.collider.gameObject.layer==MesaHood.Layer && lastHoodFixed!=Time.fixedTime)
             {HoodContacts++;lastHoodFixed=Time.fixedTime;}
-            float normalSpeed=0,tangentSpeed=0,frictionImpulse=0;bool onGround=false,realRoad=false;
+            float normalSpeed=0,tangentSpeed=0,frictionImpulse=0,strongestNormalImpulse=0;bool onGround=false,realRoad=false;
             float roadSeparation=float.PositiveInfinity,roadGap=float.PositiveInfinity,normalImpulse=0;
             bool world=hit.collider && hit.collider.gameObject.layer==0;
             var capsule=limb.GetComponent<CapsuleCollider>();
@@ -311,6 +313,7 @@ namespace ABQ
                 normalSpeed=Mathf.Max(normalSpeed,normal);
                 tangentSpeed=Mathf.Max(tangentSpeed,slip,Mathf.Sqrt(Mathf.Max(0,speed*speed-normal*normal)));
                 frictionImpulse=Mathf.Max(frictionImpulse,Vector3.ProjectOnPlane(hit.impulse,c.normal).magnitude);
+                strongestNormalImpulse=Mathf.Max(strongestNormalImpulse,Mathf.Abs(Vector3.Dot(hit.impulse,c.normal)));
                 if(c.normal.y>.4f)
                 {
                     onGround=true;
@@ -355,11 +358,26 @@ namespace ABQ
             // A rapidly spinning wrist is not equivalent to the entire driver
             // hitting at that speed. COM travel limits the local lever's severity;
             // lighter limbs contribute less than pelvis/chest or head contact.
-            float weight=Mathf.Clamp(limb.mass/9f,.38f,1f);
-            normalSpeed=Mathf.Min(normalSpeed,stepTravel*.75f+2.0f);
+            float weight=Mathf.Clamp(limb.mass/9f,.50f,1f);
+            float normalDelta=strongestNormalImpulse/Mathf.Max(.5f,limb.mass);
+            normalSpeed=Mathf.Min(Mathf.Max(normalSpeed,normalDelta),stepTravel*.75f+2.0f);
             tangentSpeed=Mathf.Min(tangentSpeed,stepTravel+1.4f);
-            if(entered && hit.impulse.magnitude>=limb.mass*.015f)
-                stepPeak=Mathf.Max(stepPeak,weight*(normalSpeed*normalSpeed+.40f*tangentSpeed*tangentSpeed));
+            // ContinuousSpeculative can call Enter before anything is touched.
+            // The first genuinely loaded Stay is the real impact in that case.
+            // Separate distant bounces, but not additional callbacks in one load.
+            var key=(limb.GetInstanceID(),hit.collider?hit.collider.GetInstanceID():0);
+            bool loaded=hit.impulse.magnitude>=limb.mass*.015f && (!world || !onGround || realRoad);
+            bool fresh=loaded && (entered || !lastLoadedContact.TryGetValue(key,out float last) ||
+                Time.fixedTime-last>Time.fixedDeltaTime*1.6f);
+            if(loaded)lastLoadedContact[key]=Time.fixedTime;
+            else lastLoadedContact.Remove(key);
+            if(fresh)
+            {
+                float energy=weight*(normalSpeed*normalSpeed+.40f*tangentSpeed*tangentSpeed);
+                stepPeak=Mathf.Max(stepPeak,energy);
+                if(Probe.Active && energy>UsefulContactEnergy)
+                    Debug.Log($"ABQ EJECTION LOADED IMPACT part={limb.name} enter={entered} normal={normalSpeed:F2} slip={tangentSpeed:F2} delta={normalDelta:F2} energy={energy:F2}");
+            }
             else if(realRoad && tangentSpeed>5f)
             {
                 float friction=frictionImpulse/Mathf.Max(.5f,limb.mass);
@@ -368,6 +386,49 @@ namespace ABQ
             }
             if(stepPeak>0 || stepSlide>0)lastContactAge=age;
             peakContactSpeed=Mathf.Max(peakContactSpeed,speed,tangentSpeed);
+        }
+
+        // Contact enter/stay may be predictive, or PhysX may stop callbacks
+        // when a body sleeps. Recovery needs physical SUPPORT, not necessarily
+        // a new damage event. Probe from all actual capsule extents, never from
+        // an arbitrary tall ray under the player's nominal controller root.
+        bool RestingSupport(out bool hoodOnly)
+        {
+            bool road=false,hood=false,coreHood=false;
+            int layers=StartedInSeat?1|(1<<MesaHood.Layer):1;
+            for(int i=0;i<parts.Count;i++)
+            {
+                var capsule=parts[i].Body.GetComponent<CapsuleCollider>();
+                var b=capsule.bounds;
+                var from=b.center+Vector3.up*.07f;
+                if(!Physics.Raycast(from,Vector3.down,out var surface,b.extents.y+.17f,layers,QueryTriggerInteraction.Ignore) ||
+                   surface.normal.y<.43f || Vector3.Distance(capsule.ClosestPoint(surface.point),surface.point)>.13f)
+                    continue;
+                bool onHood=surface.collider.gameObject.layer==MesaHood.Layer;
+                hood|=onHood;road|=!onHood;coreHood|=onHood && i<4;
+            }
+            grounded|=road;hoodOnly=coreHood || hood && !road;
+            if((road || hood) && !supportLogged)
+            {
+                supportLogged=true;
+                if(Probe.Active)Debug.Log($"ABQ EJECTION REST SUPPORT t={age:F2} road={road} hood={hood} coreHood={coreHood} pelvis={parts[0].Body.position}");
+            }
+            return road || hood;
+        }
+
+        void ShiftFromHood()
+        {
+            if(age<nextHoodShift)return;
+            nextHoodShift=age+1.2f;
+            // If the survivor comes to rest on the hood, a small sideways
+            // body roll moves him off its real surface. Gravity and contacts
+            // finish the descent. Do not remove the hood or place him on-road.
+            var right=Vector3.Cross(Vector3.up,walk.Car.ReleaseForward).normalized;
+            if(Vector3.Dot(Focus-walk.Car.Position,right)<0)right=-right;
+            if(Physics.SphereCast(Focus,.20f,right,out _,1.1f,1,QueryTriggerInteraction.Ignore))right=-right;
+            foreach(var p in parts)p.Body.AddForce(right*1.55f+Vector3.up*.08f,ForceMode.VelocityChange);
+            settled=0;
+            if(Probe.Active)Debug.Log($"ABQ EJECTION HOOD SHIFT t={age:F2} pelvis={Focus} direction={right}");
         }
 
         internal bool Step(float dt,out Vector3 feet)
@@ -384,18 +445,21 @@ namespace ABQ
             // retain the maximum dose until it is due. No injury at launch.
             if(pendingCrash>0 && age>.27f && contactPeak+slideWork>0)ApplyCrashTrauma();
             if(pendingCrash<=0 && age>=nextImpact && !walk.Health.Dead &&
-                (contactPeak>9f || slideWork>9f || pendingGlassDose>0))
+                (contactPeak>UsefulContactEnergy || slideWork>UsefulContactEnergy || pendingGlassDose>0))
             {
                 float energy=Mathf.Max(contactPeak,slideWork);
-                float observed=Mathf.Max(Mathf.Max(0,energy-9f)*.59f,pendingGlassDose);
+                float observed=Mathf.Max(Mathf.Max(0,energy-UsefulContactEnergy)*.59f,pendingGlassDose);
                 float available=observed+traumaReserve;
                 float damage=Mathf.Min(walk.Health.Max*.23f,available);
                 traumaReserve=Mathf.Min(walk.Health.Max*1.0f,Mathf.Max(0,available-damage));
                 // Only a new independently measured contact group can consume
                 // reserve; stillness, flight, and elapsed time alone do not.
-                Dose(damage,pendingGlassDose>0?"windshield/contact group":"road/object",
+                // Sub-point harmless contacts do not produce an invisible injury
+                // or a misleading event count. Significant physical injury is kept
+                // in actual health units and can accumulate through later contacts.
+                if(damage>=1f)Dose(damage,pendingGlassDose>0?"windshield/contact group":"road/object",
                     Mathf.Max(peakContactSpeed,glassSpeed));
-                if(Probe.Active)Debug.Log($"ABQ EJECTION ENERGY observed={observed:F1} retained={traumaReserve:F1} dose={damage:F1}");
+                if(Probe.Active && damage>=1f)Debug.Log($"ABQ EJECTION ENERGY observed={observed:F1} retained={traumaReserve:F1} dose={damage:F1}");
                 nextImpact=age+.24f;
                 contactPeak=slideWork=peakContactSpeed=pendingGlassDose=glassSpeed=0;
             }
@@ -404,10 +468,10 @@ namespace ABQ
             preTravel=BodyTravel();TrackCoast();
             if(walk.Health.Dead)return false;
             var pelvis=parts[0].Body;
-            // Require actual settling and a nearby support surface, rather than
-            // letting a timer stand up a body that is still in flight.
-            bool support=grounded && Physics.Raycast(pelvis.position+Vector3.up*.18f,Vector3.down,
-                out var under,.85f,1,QueryTriggerInteraction.Ignore) && under.normal.y>.5f;
+            // Actual near-capsule support remains valid after PhysX stops sending
+            // contact callbacks on sleeping bodies; no recovery while airborne.
+            bool hoodOnly=false;
+            bool support=age>.65f && RestingSupport(out hoodOnly);
             bool down=support;
             bool recentRoad=FirstGroundAge>=0 && Time.fixedTime-lastRoadFixed<.18f;
             float sum=0;Vector3 com=Vector3.zero;
@@ -422,7 +486,7 @@ namespace ABQ
                     if(!StartedInSeat && p.Body.angularVelocity.sqrMagnitude>7.2f*7.2f)
                         p.Body.angularVelocity=p.Body.angularVelocity.normalized*7.2f;
                 }
-                else p.Body.angularDamping=StartedInSeat?.42f:.75f;
+                else p.Body.angularDamping=support?1.8f:StartedInSeat?.42f:.75f;
                 if(support && age>1) p.Body.linearDamping=.58f;
                 if(p.Body.linearVelocity.sqrMagnitude>1.35f || p.Body.angularVelocity.sqrMagnitude>3.2f)down=false;
                 com+=p.Body.worldCenterOfMass*p.Body.mass;sum+=p.Body.mass;
@@ -434,6 +498,7 @@ namespace ABQ
             }
             settled=down?settled+dt:0;
             if(age<.9f || settled<.45f)return false;
+            if(hoodOnly){ShiftFromHood();return false;}
             // Find a clear spot on actual world ground, not inside the car or a wall.
             for(int i=0;i<17;i++)
             {
@@ -585,7 +650,7 @@ namespace ABQ
             if(!GettingUp)foreach(var b in initialPose)b.Bone.SetLocalPositionAndRotation(b.Position,b.Rotation);
             if(Probe.Active && !StartedInSeat)
                 Debug.Log($"ABQ EJECTION COAST car={walk.Car.Position} pelvis={Focus} carSpeed={walk.Car.Speed:F2} initialLead={StartCarLead:F2} groundedMaxLead={GroundedCarLead:F2} speedGap={GroundedSpeedGap:F2} firstGround={FirstGroundAge:F3}s groundTravel={FirstGroundTravel:F2} maxCOMHeight={MaxRoadRebound:F2} peakPelvisSpin={MaxGroundedSpin:F2} mass={BodyMass:F1}");
-            Object.Destroy(root);root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();GettingUp=false;pendingCrash=traumaReserve=0;
+            Object.Destroy(root);root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();lastLoadedContact.Clear();GettingUp=false;pendingCrash=traumaReserve=0;
             if(roadContact)Object.Destroy(roadContact);roadContact=null;
         }
     }

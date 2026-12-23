@@ -49,9 +49,10 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('nextImpact=age+.24f',rig)
         self.assertIn('frictionImpulse',rig)
         self.assertIn('FlushContactStep()',rig)
-        self.assertIn('float observed=Mathf.Max(Mathf.Max(0,energy-9f)*.59f,pendingGlassDose)',rig)
+        self.assertIn('float observed=Mathf.Max(Mathf.Max(0,energy-UsefulContactEnergy)*.59f,pendingGlassDose)',rig)
+        self.assertIn('fresh=loaded && (entered || !lastLoadedContact.TryGetValue',rig)
         self.assertIn('available=observed+traumaReserve',rig)
-        self.assertIn('contactPeak>9f || slideWork>9f || pendingGlassDose>0',rig)
+        self.assertIn('contactPeak>UsefulContactEnergy || slideWork>UsefulContactEnergy || pendingGlassDose>0',rig)
         self.assertIn('VehicleTraumaDose(',rig)
         self.assertIn('OnCollisionStay', (GAME/'DriverFallContact.cs').read_text())
     def test_crash_camera_uses_rendered_pose_and_limited_readability(self):
@@ -91,5 +92,8 @@ class DriverEjection(unittest.TestCase):
     def test_recovery_and_revive_release_body(self):
         walk=(GAME/'Walk.cs').read_text()
         self.assertIn('Fall?.Clear();',walk.split('void Revive()',1)[1].split('void Update',1)[0])
+        rig=(GAME/'DriverFall.cs').read_text()
+        self.assertIn('RestingSupport(out hoodOnly)',rig)
+        self.assertIn('ShiftFromHood();return false;',rig)
         self.assertIn('if(Fall.Active)', walk)
         self.assertIn('Car.Occupied',walk)
