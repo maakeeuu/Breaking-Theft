@@ -114,17 +114,8 @@ class StreetFoliage(unittest.TestCase):
         self.assertIn('const string Batch = "Street__FtLeaf2";',src)
         self.assertIn("public int callbackOrder => -200;",src)
         for forbidden in ("void Update(", "void LateUpdate(", "SetActive(", ".enabled =", "DestroyImmediate(r",
-                          "RecalculateNormals(", "RecalculateTangents("):
+                          "RecalculateNormals(", "RecalculateTangents(", "AssetDatabase.CreateAsset("):
             self.assertNotIn(forbidden, src)
-        # Production still creates no persistent assets. Only the opt-in PVS test
-        # can serialize its temporary scene partitions inside the scratch scope.
-        trial_start = src.index("internal static void PreparePvsPartitions")
-        trial_end = src.index("static void Partition(", trial_start + 1)
-        ordinary = src[:trial_start] + src[trial_end:]
-        self.assertNotIn("AssetDatabase.CreateAsset(", ordinary)
-        trial = src[trial_start:trial_end]
-        self.assertIn("scene.path!=HouseOcclusionTrial.SceneCopy", trial)
-        self.assertIn("HouseOcclusionTrial.Scratch+", trial)
 
 if __name__ == "__main__":
     unittest.main()

@@ -85,7 +85,8 @@ namespace ABQ
 
         bool Spot(Vector3 sample,bool floor)
         {
-            if(!walk.Keys.Support(sample,orientation,Vector3.zero,corners,floor,true,out var hit))return false;
+            if(!walk.Keys.Support(sample,orientation,Vector3.zero,corners,floor,out var hit))return false;
+            if(!Clear(hit.point) || walk.Keys.NearRing(hit.point))return false;
             destination=hit.point+Vector3.up*.002f;
             return true;
         }
@@ -115,8 +116,7 @@ namespace ABQ
         void LookForBundle()
         {
             if(loose.Count==0)return;
-            float best=float.PositiveInfinity, closest=2.65f*2.65f;
-            bool checkedKeys=false;
+            float best=walk.Keys.PickupDistance, closest=2.65f*2.65f;
             var eye=walk.view.transform;
             var actorPosition=actor.position;
             foreach(var b in loose)
@@ -125,8 +125,6 @@ namespace ABQ
                 float distance=(p-actorPosition).sqrMagnitude;
                 // Once pickup wins, a farther marker cannot affect the displayed selection.
                 if(distance>=closest || (nearby!=null && distance>=best))continue;
-                // Only a bundle that might actually win pickup needs the ring's LOS test.
-                if(!checkedKeys && distance<=2.5f){best=walk.Keys.PickupDistance;checkedKeys=true;}
                 if(distance>=best || distance>2.5f || !walk.Keys.Reachable(p))
                 {
                     if(!Physics.Linecast(eye.position,p+Vector3.up*.03f,1<<Revolver.TargetLayer,

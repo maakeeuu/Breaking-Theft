@@ -22,10 +22,9 @@ namespace ABQ
                 internal int Group;
                 internal Vector3 Center => (A.P+B.P+C.P)/3;
             }
-            internal readonly Vector3[] Original,Normal,Centers;
+            internal readonly Vector3[] Original,Normal,Position,Shading,Centers;
             internal readonly Vector2[] UV;
-            internal readonly int[] Index;
-            internal readonly byte[] Owner;
+            internal readonly int[] Index,Owner;
             static int Compare(Vector3 a,Vector3 b)
             {
                 int x=a.x.CompareTo(b.x);if(x!=0)return x;
@@ -76,21 +75,9 @@ namespace ABQ
                 }
                 for(int i=0;i<groups;i++)if(weights[i]>0)Centers[i]=totals[i]/weights[i];
                 var vertices=new List<Vector3>();var normals=new List<Vector3>();
-                var uvs=new List<Vector2>();var owned=new List<byte>();var indices=new List<int>();
-                // Share only exact attribute matches within a single moving shard. Distinct normals,
-                // bevel faces, UV seams and independently rotating neighbours remain distinct.
-                var unique=new Dictionary<(byte,Vector3,Vector3,Vector2),int>();
+                var uvs=new List<Vector2>();var owned=new List<int>();
                 var edges=new Dictionary<(int,Vector3,Vector3),(int,Sample,Sample,Vector3)>();
-                void Put(Sample v,int g)
-                {
-                    var local=v.P-Centers[g];var key=((byte)g,local,v.N,v.U);
-                    if(!unique.TryGetValue(key,out var index))
-                    {
-                        index=vertices.Count;unique.Add(key,index);vertices.Add(local);
-                        normals.Add(v.N);uvs.Add(v.U);owned.Add((byte)g);
-                    }
-                    indices.Add(index);
-                }
+                void Put(Sample v,int g){vertices.Add(v.P-Centers[g]);normals.Add(v.N);uvs.Add(v.U);owned.Add(g);}
                 void Edge(int g,Sample a,Sample b,Vector3 n)
                 {
                     var key=Compare(a.P,b.P)<=0?(g,a.P,b.P):(g,b.P,a.P);
@@ -120,22 +107,21 @@ namespace ABQ
                     Put(a,g);Put(a2,g);Put(b2,g);Put(a,g);Put(b2,g);Put(b,g);
                 }
                 Original=vertices.ToArray();Normal=normals.ToArray();UV=uvs.ToArray();Owner=owned.ToArray();
-                Index=indices.ToArray();
+                Position=new Vector3[Original.Length];Shading=new Vector3[Original.Length];
+                Index=new int[Original.Length];for(int i=0;i<Index.Length;i++)Index[i]=i;
             }
         }
 
         struct Motion { internal Vector3 Position,Velocity,Axis; internal Quaternion Rotation; internal float Twirl,Life,Size; }
         readonly Motion[] pieces=new Motion[16];
         Template shape;Mesh mesh;MeshRenderer display;AudioSource audioSource;
-        Vector3[] positions,shading; // only the two simultaneously visible bursts need writable buffers
         float age,floor;
 
-        internal static MesaGlassBurst Make(int capacity)
+        internal static MesaGlassBurst Make()
         {
             var go=new GameObject("Mesa glass fragments",typeof(MeshFilter),typeof(MeshRenderer));
             go.SetActive(false);
             var b=go.AddComponent<MesaGlassBurst>();
-            b.positions=new Vector3[capacity];b.shading=new Vector3[capacity];
             b.mesh=new Mesh{name="Mesa transient glass fragments"};b.mesh.MarkDynamic();
             go.GetComponent<MeshFilter>().sharedMesh=b.mesh;b.display=go.GetComponent<MeshRenderer>();
             b.display.shadowCastingMode=ShadowCastingMode.Off;
@@ -187,12 +173,10 @@ namespace ABQ
             for(int i=0;i<shape.Original.Length;i++)
             {
                 ref var p=ref pieces[shape.Owner[i]];
-                positions[i]=p.Position+p.Rotation*(shape.Original[i]*p.Size);
-                shading[i]=p.Rotation*shape.Normal[i];
+                shape.Position[i]=p.Position+p.Rotation*(shape.Original[i]*p.Size);
+                shape.Shading[i]=p.Rotation*shape.Normal[i];
             }
-            int count=shape.Original.Length;
-            mesh.SetVertices(positions,0,count,MeshUpdateFlags.DontRecalculateBounds);
-            mesh.SetNormals(shading,0,count,MeshUpdateFlags.DontRecalculateBounds);
+            mesh.SetVertices(shape.Position);mesh.SetNormals(shape.Shading);
             if(bounds)mesh.RecalculateBounds();
         }
         void Update()

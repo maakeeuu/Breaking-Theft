@@ -1,7 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using Unity.Collections;
-using UnityEngine.Rendering;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -39,8 +36,6 @@ namespace ABQ
         readonly MesaGlassBurst.Template[] artwork = new MesaGlassBurst.Template[9];
         readonly MesaGlassBurst[] bursts = new MesaGlassBurst[2];
         readonly Transform root;
-        Mesh.MeshDataArray snapshots;
-        bool haveSnapshots;
         readonly AudioClip chime;
         int damageVersion, removed, nextBurst;
         internal int Broken { get; private set; }
@@ -61,70 +56,27 @@ namespace ABQ
         // allocating query colliders, changing the movement matrix, or rebuilding a physics mesh.
         sealed class Data
         {
-            // Archive originals are immutable: dents and broken panes use private mesh copies.
-            // A native read-only view avoids copying every solid's vertices/triangles into the
-            // managed heap. Kept until Dispose. Never keep a snapshot of a mutable dent mesh.
-            [StructLayout(LayoutKind.Sequential,Size=48)]
-            struct Vertex48 { internal Vector3 Position; } // remaining attributes are not read
-            readonly NativeArray<Vector3> tight;
-            readonly NativeArray<Vertex48> interleaved;
-            readonly NativeArray<float> packed;
-            readonly int strideFloats,offsetFloats;
-            readonly NativeArray<ushort> shortIndex;
-            readonly NativeArray<uint> longIndex;
-            readonly int indexStart,baseVertex;
-            internal readonly int[] Index;             // panes, mutable or unsupported layouts only
-            internal readonly List<Vector3> Vertex;
+            internal readonly int[] Index;
+            internal readonly List<Vector3> Vertex = new();
             internal readonly Bounds[] Chunks;
-            internal readonly int IndexCount;
-
-            internal static bool Supported(Mesh m)
-            {
-                if(!m.HasVertexAttribute(VertexAttribute.Position) ||
-                   m.GetVertexAttributeFormat(VertexAttribute.Position)!=VertexAttributeFormat.Float32 ||
-                   m.GetVertexAttributeDimension(VertexAttribute.Position)!=3)return false;
-                int stride=m.GetVertexBufferStride(m.GetVertexAttributeStream(VertexAttribute.Position));
-                int offset=m.GetVertexAttributeOffset(VertexAttribute.Position);
-                return (stride&3)==0 && (offset&3)==0 && offset>=0 && offset+12<=stride;
-            }
-            internal Data(Mesh mesh,Mesh.MeshData view)
-            {
-                int stream=mesh.GetVertexAttributeStream(VertexAttribute.Position);
-                int stride=mesh.GetVertexBufferStride(stream),offset=mesh.GetVertexAttributeOffset(VertexAttribute.Position);
-                if(offset==0 && stride==12)tight=view.GetVertexData<Vector3>(stream);
-                else if(offset==0 && stride==48)interleaved=view.GetVertexData<Vertex48>(stream);
-                else {packed=view.GetVertexData<float>(stream);strideFloats=stride/4;offsetFloats=offset/4;}
-                var sub=view.GetSubMesh(0);
-                indexStart=sub.indexStart;baseVertex=sub.baseVertex;IndexCount=sub.indexCount;
-                if(view.indexFormat==IndexFormat.UInt16)shortIndex=view.GetIndexData<ushort>();
-                else longIndex=view.GetIndexData<uint>();
-                Chunks=new Bounds[(IndexCount/3+ChunkSize-1)/ChunkSize];BuildBounds();
-            }
+            internal Bounds Bounds;
             internal Data(Mesh mesh)
             {
-                Index=mesh.triangles;IndexCount=Index.Length;
-                Vertex=new List<Vector3>(mesh.vertexCount);
-                Chunks=new Bounds[(IndexCount/3+ChunkSize-1)/ChunkSize];Refit(mesh);
+                Index=mesh.triangles;
+                Chunks=new Bounds[(Index.Length/3+ChunkSize-1)/ChunkSize];
+                Refit(mesh);
             }
-            internal Vector3 Corner(int corner)
+            internal void Refit(Mesh mesh)
             {
-                if(Index!=null)return Vertex[Index[corner]];
-                int offset=indexStart+corner;
-                int i=baseVertex+(shortIndex.IsCreated?shortIndex[offset]:(int)longIndex[offset]);
-                if(interleaved.IsCreated)return interleaved[i].Position;
-                if(tight.IsCreated)return tight[i];
-                int p=i*strideFloats+offsetFloats;return new Vector3(packed[p],packed[p+1],packed[p+2]);
-            }
-            internal void Refit(Mesh mesh){mesh.GetVertices(Vertex);BuildBounds();}
-            void BuildBounds()
-            {
-                for(int start=0,k=0;start<IndexCount;start+=ChunkSize*3,k++)
+                mesh.GetVertices(Vertex);
+                Bounds=mesh.bounds;
+                for(int start=0,k=0;start<Index.Length;start+=ChunkSize*3,k++)
                 {
-                    Vector3 lo=Corner(start),hi=lo;
-                    int end=Mathf.Min(IndexCount,start+ChunkSize*3);
+                    Vector3 lo=Vertex[Index[start]],hi=lo;
+                    int end=Mathf.Min(Index.Length,start+ChunkSize*3);
                     for(int i=start+1;i<end;i++)
                     {
-                        Vector3 p=Corner(i);
+                        Vector3 p=Vertex[Index[i]];
                         lo=Vector3.Min(lo,p); hi=Vector3.Max(hi,p);
                     }
                     var box=new Bounds();box.SetMinMax(lo,hi);Chunks[k]=box;
@@ -132,70 +84,33 @@ namespace ABQ
             }
         }
 
-        static bool PaneKey(string n)=>n is "Body__Windshield" or "Door__Windshield" or "Body__DarkGlass" or "Body__RearGlass";
-
         internal MesaWindows(Transform car)
         {
             root=car;
-            var originals=new List<Mesh>();
-            var slot=new Dictionary<Mesh,int>();
+            var shared=new Dictionary<Mesh,Data>();
             foreach(var view in car.GetComponentsInChildren<MeshRenderer>())
             {
                 var filter=view.GetComponent<MeshFilter>();
                 var m=filter?filter.sharedMesh:null;
                 if(!m || !m.isReadable || m.subMeshCount!=1 || m.GetTopology(0)!=MeshTopology.Triangles)continue;
-                parts.Add(new Part{Pose=view.transform,View=view,Filter=filter,Original=m,Name=view.name});
-                if(!PaneKey(view.name) && !slot.ContainsKey(m) && Data.Supported(m))
-                {slot.Add(m,originals.Count);originals.Add(m);}
-            }
-            if(originals.Count>0)
-            {
-                snapshots=Mesh.AcquireReadOnlyMeshData(originals);
-                haveSnapshots=true;
-            }
-            try
-            {
-                var shared=new Dictionary<Mesh,Data>();
-                bool audit=Probe.Active && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqVerifyMeshQueries")>=0;
-                int audited=0;
-                int maxBurstVertices=0;
-                foreach(var part in parts)
+                if(!shared.TryGetValue(m,out var data))shared.Add(m,data=new Data(m));
+                var part=new Part{Pose=view.transform,View=view,Filter=filter,Original=m,Name=view.name,Geometry=data};
+                parts.Add(part);
+                if(TryIdentify(view.name,data,out var ids))
                 {
-                    var m=part.Original;
-                    bool pane=PaneKey(part.Name);
-                    if(!shared.TryGetValue(m,out var data))
-                    {
-                        shared.Add(m,data=!pane && slot.TryGetValue(m,out int i)?new Data(m,snapshots[i]):new Data(m));
-                        if(audit && data.Index==null)
-                        {
-                            var reference=m.vertices;var indices=m.triangles;
-                            if(indices.Length!=data.IndexCount)throw new System.Exception("Mesa query index count: "+m.name);
-                            for(int c=0;c<indices.Length;c++)
-                                if(!data.Corner(c).Equals(reference[indices[c]]))
-                                    throw new System.Exception("Mesa query corner mismatch: "+m.name+"/"+c);
-                            ++audited;
-                        }
-                    }
-                    // A future prefab can share one asset between a normal renderer and a named pane.
-                    // Need ordinary arrays for pane identification; don't replace the other part's data.
-                    if(pane && data.Index==null)data=new Data(m);
-                    part.Geometry=data;
-                    if(!pane || !TryIdentify(part.Name,data,out var ids))continue;
                     part.PerFace=ids;
-                    var normals=m.normals;var uv=m.uv;
+                    var normals=m.normals;
+                    var uv=m.uv;
                     for(int id=0;id<byPane.Length;id++)
                     {
                         if(System.Array.IndexOf(ids,id)<0)continue;
                         byPane[id]=part;
                         artwork[id]=new MesaGlassBurst.Template(data.Vertex,data.Index,ids,id,normals,uv);
-                        maxBurstVertices=Mathf.Max(maxBurstVertices,artwork[id].Original.Length);
                     }
                 }
-                if(audit)Debug.Log("ABQ PERF Mesa exact native mesh views="+audited+" total unique solids/panes="+shared.Count);
-                chime=MesaGlassBurst.MakeChime();
-                for(int i=0;i<bursts.Length;i++)bursts[i]=MesaGlassBurst.Make(maxBurstVertices);
             }
-            catch {Dispose();throw;}
+            chime=MesaGlassBurst.MakeChime();
+            for(int i=0;i<bursts.Length;i++)bursts[i]=MesaGlassBurst.Make();
         }
         internal void GeometryChanged() => ++damageVersion;
 
@@ -292,12 +207,12 @@ namespace ABQ
                 for(int k=0;k<d.Chunks.Length;k++)
                 {
                     if(!Crosses(d.Chunks[k],local,last))continue;
-                    int start=k*ChunkSize*3,end=Mathf.Min(start+ChunkSize*3,d.IndexCount);
+                    int start=k*ChunkSize*3,end=Mathf.Min(start+ChunkSize*3,d.Index.Length);
                     for(int i=start;i<end;i+=3)
                     {
                         int id=p.PerFace==null ? -1 : p.PerFace[i/3];
                         if(id>=0 && (removed&(1<<id))!=0)continue;
-                        if(!Triangle(local,d.Corner(i),d.Corner(i+1),d.Corner(i+2),
+                        if(!Triangle(local,d.Vertex[d.Index[i]],d.Vertex[d.Index[i+1]],d.Vertex[d.Index[i+2]],
                                 last,out float t,out var norm))continue;
                         last=t;best=t/scale;found=true;
                         hit=new MesaSurface { Point=ray.GetPoint(best),Normal=inverse.transpose.MultiplyVector(norm).normalized,
@@ -338,8 +253,6 @@ namespace ABQ
             foreach(var p in parts)
                 if(p.BrokenCopy){if(p.Filter)p.Filter.sharedMesh=p.Original;Object.Destroy(p.BrokenCopy);}
             parts.Clear();
-            // NativeArrays in Data are borrowed views and must not be disposed individually.
-            if(haveSnapshots){snapshots.Dispose();haveSnapshots=false;}
             if(chime)Object.Destroy(chime);
         }
     }

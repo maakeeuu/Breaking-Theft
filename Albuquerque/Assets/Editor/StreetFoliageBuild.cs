@@ -40,29 +40,6 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 #endif
     }
 
-    // The isolated native-occlusion trial must bake against the same split mesh IDs it
-    // will draw. Build copies skip this class's normal path guard; persist the six
-    // meshes under their temporary directory before the trial scene is saved.
-    internal static void PreparePvsPartitions(Scene scene)
-    {
-        if (scene.path!=HouseOcclusionTrial.SceneCopy) throw new InvalidOperationException("PVS scratch only");
-#if ABQ_ORIGINAL_LEAF_BATCH || ABQ_ORIGINAL_INTERIOR_BATCH
-        throw new InvalidOperationException("Trial requires the shipping partitions without control defines");
-#else
-        foreach (bool seats in new[]{false,true})
-        {
-            string batch=seats?Seats:Batch;
-            string reason=TryPartition(scene,seats,batch);
-            if (reason!=null) throw new InvalidOperationException("PVS trial: "+reason);
-            var meshes=scene.GetRootGameObjects().SelectMany(go=>go.GetComponentsInChildren<MeshFilter>(true))
-                .Select(mf=>mf.sharedMesh).Where(m=>m && !AssetDatabase.Contains(m) &&
-                    m.name.StartsWith(batch+"_cell",StringComparison.Ordinal)).Distinct().ToArray();
-            if (meshes.Length!=(seats?2:4)) throw new InvalidOperationException("PVS trial part count: "+batch);
-            foreach (var mesh in meshes) AssetDatabase.CreateAsset(mesh,HouseOcclusionTrial.Scratch+"/"+mesh.name+".asset");
-        }
-#endif
-    }
-
     static void Partition(Scene scene, bool seats)
     {
         string batch = seats ? Seats : Batch;

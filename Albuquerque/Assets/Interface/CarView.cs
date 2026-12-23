@@ -64,8 +64,7 @@ namespace ABQ
             Vector2 point=r.size*.5f;
             Vector2 origin=point+new Vector2(-p.x,p.z)*size;
             var viewport=new Rect(Vector2.zero,r.size);
-            var group=Pixels(r);
-            GUI.BeginGroup(group);
+            GUI.BeginGroup(Pixels(r));
             var plot=new Rect(origin.x-6.25f*size,origin.y-20.75f*size,28.05f*size,38.75f*size);
             if(viewport.Overlaps(plot))HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
             float street=origin.y+17.5f*size;
@@ -73,20 +72,10 @@ namespace ABQ
             if(viewport.Overlaps(road))
             {
                 Box(road,new Color32(68,79,75,240));
-                // IMGUI clips the group after submission. Reject only fully clipped
-                // or zero-area pixel rectangles; leave visible edge pixels untouched.
-                var clip=new Rect(Vector2.zero,group.size);
-                void Mark(float x,float y,float width,float height,Color color)
-                {
-                    var pixels=Pixels(new Rect(x,y,width,height));
-                    if(pixels.width<=0 || pixels.height<=0 || !clip.Overlaps(pixels))return;
-                    GUI.color=color;
-                    GUI.DrawTexture(pixels,Texture2D.whiteTexture);
-                }
-                Mark(road.x,street,road.width,.19f*size,Muted);
-                Mark(road.x,road.yMax-.19f*size,road.width,.19f*size,Muted);
+                Box(road.x,street,road.width,.19f*size,Muted);
+                Box(road.x,road.yMax-.19f*size,road.width,.19f*size,Muted);
                 for(int i=-42;i<50;i+=6)
-                    Mark(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
+                    Box(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
             }
             Vector2 park=origin+new Vector2(car.Position.x,-car.Position.z)*size;
             if(!car.Occupied && viewport.Overlaps(new Rect(park.x-23,park.y-23,46,46)))

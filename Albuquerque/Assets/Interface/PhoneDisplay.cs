@@ -11,7 +11,6 @@ namespace ABQ
         readonly bool star;
         internal readonly Texture2D Image;
         PhoneCanvas canvas;
-        Texture2D timerBand;
         int revision=-1, second=-1;
         bool alarmToday;
         internal int Page { get; private set; } = -1;
@@ -34,12 +33,6 @@ namespace ABQ
             props.SetTexture("_BaseColorMap", Image);
             props.SetTexture("_EmissiveColorMap", Image);
             lcd.SetPropertyBlock(props);
-        }
-
-        internal void Dispose()
-        {
-            UnityEngine.Object.Destroy(timerBand);
-            UnityEngine.Object.Destroy(Image);
         }
 
         internal void ShowAlarm(PhoneAlarm alarm,DateTime now)
@@ -68,31 +61,16 @@ namespace ABQ
             int elapsed = mobile.State==Mobile.Line.Talking ? mobile.Seconds : 0;
             if (Page==-2 && revision==mobile.Revision && second==elapsed && Stamp==now) return;
             int w=Image.width, h=Image.height, status=star?44:16;
-            bool redraw=Page!=-2 || revision!=mobile.Revision;
-            if (redraw)
+            if (Page!=-2 || revision!=mobile.Revision || second!=elapsed)
             {
                 canvas ??= new PhoneCanvas(w,h,star);
                 Image.SetPixels32(canvas.Draw(mobile));
                 Image.Apply(false,false);
                 Graphics.CopyTexture(pages,0,0,w,pages.height-status,w,status,Image,0,0,0,h-status);
             }
-            else if (second!=elapsed)
-            {
-                // A continuing call only changes the header. Keep the existing
-                // status bar, portrait, greeting and soft keys on the display.
-                int y=h-canvas.HeaderBottom, rows=canvas.HeaderBottom-status;
-                if (!timerBand)
-                    timerBand=new Texture2D(w,rows,TextureFormat.RGBA32,false,false);
-                timerBand.SetPixelData(canvas.DrawTimer(elapsed),0,y*w);
-                timerBand.Apply(false,false);
-                Graphics.CopyTexture(timerBand,0,0,0,0,w,rows,Image,0,0,0,y);
-            }
             Page=-2;
-            if (redraw || Stamp!=now)
-            {
-                if (star) Star(now,false);
-                else Vela(now,false);
-            }
+            if (star) Star(now,false);
+            else Vela(now,false);
             revision=mobile.Revision;
             second=elapsed;
             Stamp=now;
