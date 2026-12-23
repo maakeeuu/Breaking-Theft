@@ -56,6 +56,8 @@ namespace ABQ
             }
             return passed>=distance-.08f;
         }
+        internal Vector3 ReleaseForward {get;private set;}
+        internal float ReleaseSpeed {get;private set;}
         MesaHood hood;
         internal void EnableHoodContact()
         {

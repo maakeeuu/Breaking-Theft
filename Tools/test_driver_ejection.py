@@ -14,6 +14,8 @@ class DriverEjection(unittest.TestCase):
     def test_voluntary_and_forced_paths_share_exit(self):
         car=(GAME/'Car.cs').read_text()
         self.assertIn('if(Mathf.Abs(speed)>WalkOffLimit)',car)
+        self.assertIn('internal Vector3 ReleaseForward {get;private set;}',car)
+        self.assertIn('internal float ReleaseSpeed {get;private set;}',car)
         self.assertIn('Eject(crashVelocity,crashClosing)',car)
         self.assertIn('!walk.menu.Phone.Open && !walk.menu.Phone.Visible',car)
     def test_articulated_temporary_body(self):
