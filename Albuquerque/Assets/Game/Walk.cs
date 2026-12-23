@@ -129,7 +129,7 @@ namespace ABQ
         {
             Quality();
             Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
-            if(!menu.Paused && !menu.Choosing)Car.Coast(Mathf.Min(.05f,Time.deltaTime));
+            if(!menu.Paused && !menu.Choosing)Car.Coast(Time.deltaTime); // align vehicle coast with full PhysX simulation time
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -146,7 +146,7 @@ namespace ABQ
             if(Fall.Active)
             {
                 if(!menu.Paused && !menu.Choosing && dt>0)Health.Advance(Time.deltaTime,false);
-                if(!menu.Paused && !menu.Choosing && dt>0 && Fall.Step(dt,out var feet))
+                if(!menu.Paused && !menu.Choosing && dt>0 && Fall.Step(Time.deltaTime,out var feet))
                 {
                     Fall.Clear();
                     transform.position=feet;

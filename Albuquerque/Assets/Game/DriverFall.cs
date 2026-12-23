@@ -12,10 +12,11 @@ namespace ABQ
         readonly Walk walk;
         GameObject root;
         float age,settled,nextImpact,contactPeak,pendingCrash,riseTime,crashRead;
-        float stepPeak,stepSlide,slideWork,lastFixed=-1,preTravel,stepTravel,pendingGlassDose,glassSpeed,lastContactAge,lastHoodFixed;
+        float stepPeak,stepSlide,slideWork,lastFixed=-1,preTravel,stepTravel,pendingGlassDose,glassSpeed,lastContactAge,lastHoodFixed,traumaReserve;
         float savedFixed,cameraAge,startFov,startNear,savedBlur;
         bool blurOverride;
         MotionBlur blur;
+        PhysicsMaterial roadContact;
         Vector3 startEye,cameraInitial;
         Quaternion startRotation;
         bool grounded,faceUp,crashSlow;
@@ -32,6 +33,9 @@ namespace ABQ
         internal float HoodPenetration{get;private set;}
         internal int HoodContacts{get;private set;}
         internal float InitialForwardVelocity{get;private set;}
+        internal float GroundedCarLead{get;private set;}
+        internal float GroundedSpeedGap{get;private set;}
+        internal float StartCarLead{get;private set;}
         internal float FallAge=>age;
         internal int StartHealth{get;private set;}
         internal int FirstDamageHealth{get;private set;}
@@ -76,19 +80,19 @@ namespace ABQ
             GettingUp=CrossedWindshield=false;
             StartedInSeat=closing>0;pendingCrash=closing;
             StartHealth=walk.Health.Hp;damageEvents=0;peakContactSpeed=0;HoodPenetration=0;
-            stepPeak=stepSlide=slideWork=pendingGlassDose=glassSpeed=0;lastFixed=lastHoodFixed=lastContactAge=-1;HoodContacts=0;
-            preTravel=stepTravel=launch.magnitude;
+            stepPeak=stepSlide=slideWork=pendingGlassDose=glassSpeed=traumaReserve=0;lastFixed=lastHoodFixed=lastContactAge=-1;HoodContacts=0;
+            preTravel=stepTravel=launch.magnitude;GroundedCarLead=GroundedSpeedGap=0;
             cameraAge=0;startEye=walk.view.transform.position;startRotation=walk.view.transform.rotation;
             startFov=walk.view.fieldOfView;startNear=walk.view.nearClipPlane;
             FirstDamageHealth=StartHealth;FirstDamageAge=FatalAge=-1;
             crashSlow=StartedInSeat && !walk.Health.Dead;
-            crashRead=crashSlow?.64f:0;
+            crashRead=crashSlow?.78f:0;
             // Short accent with finer collision steps, restored on exit/death.
             // Lower initial scale makes the actual seat-to-glass travel legible.
             if(crashSlow)
             {
-                savedFixed=Time.fixedDeltaTime;Time.fixedDeltaTime=savedFixed*.36f;
-                Time.timeScale=.12f;
+                savedFixed=Time.fixedDeltaTime;Time.fixedDeltaTime=savedFixed*.25f;
+                Time.timeScale=.075f;
                 if(walk.lighting.profile.TryGet(out blur))
                 {
                     savedBlur=blur.intensity.value;blurOverride=blur.intensity.overrideState;
@@ -99,9 +103,13 @@ namespace ABQ
             cameraBack=Vector3.ProjectOnPlane(eye-walk.transform.position,Vector3.up).normalized;
             cameraInitial=cameraBack;
             if(cameraBack.sqrMagnitude<.1f || StartedInSeat)
-                cameraBack=(-Vector3.ProjectOnPlane(launch,Vector3.up).normalized*.72f-walk.transform.right*.68f).normalized;
+                cameraBack=(Vector3.ProjectOnPlane(launch,Vector3.up).normalized*.26f-walk.transform.right*.96f).normalized;
             if(cameraBack.sqrMagnitude<.1f)cameraBack=-walk.transform.forward;
             if(cameraInitial.sqrMagnitude<.1f)cameraInitial=cameraBack;
+            if(!StartedInSeat)
+                roadContact=new PhysicsMaterial("Driver clothing on road"){
+                    dynamicFriction=.92f,staticFriction=.98f,bounciness=.035f,
+                    frictionCombine=PhysicsMaterialCombine.Maximum,bounceCombine=PhysicsMaterialCombine.Minimum};
             int Link(string name,string tip,int parent,float radius,float mass,float swing,float extension=0)
             {
                 var bone=bones[name];
@@ -119,6 +127,7 @@ namespace ABQ
                 capsule.center=Vector3.up*(segment.magnitude*.5f);
                 capsule.height=Mathf.Max(radius*2,segment.magnitude+radius*.65f);
                 capsule.excludeLayers=StartedInSeat?~(1|(1<<MesaHood.Layer)):~1;capsule.layerOverridePriority=100;
+                if(roadContact)capsule.material=roadContact;
                 if(parent>=0)
                 {
                     var joint=obj.AddComponent<CharacterJoint>();
@@ -173,6 +182,9 @@ namespace ABQ
             }
             InitialForwardVelocity=Vector3.Dot(parts[0].Body.linearVelocity,walk.Car.ReleaseForward);
             StartFocus=parts[0].Body.position;
+            StartCarLead=Vector3.Dot(walk.Car.Position-StartFocus,walk.Car.ReleaseForward);
+            if(Probe.Active && !StartedInSeat)
+                Debug.Log($"ABQ EJECTION RELEASE car={walk.Car.Position} pelvis={StartFocus} carSpeed={walk.Car.ReleaseSpeed:F2} pelvisSpeed={InitialForwardVelocity:F2} initialLead={StartCarLead:F2}");
             oldHead=parts[3].Body.transform.position;
         }
 
@@ -208,15 +220,28 @@ namespace ABQ
             if(pendingCrash<=0)return;
             // Queue alongside road/dash contacts from this same physics interval.
             // Do not debit two severe impacts for one collision instant.
-            pendingGlassDose=Mathf.Min(walk.Health.Max*.18f,Mathf.Max(0,pendingCrash*pendingCrash-16f)*.15f);
+            // Preserve finite trauma from the actual confirmed impact rather than
+            // deleting all energy beyond a single dose. Later real contacts can
+            // expose that injury; without them the reserve never changes HP.
+            pendingGlassDose=Mathf.Min(walk.Health.Max*1.20f,Mathf.Max(0,pendingCrash*pendingCrash-16f)*.15f);
             glassSpeed=pendingCrash;pendingCrash=0;
         }
 
-        float BodyTravel()
+        Vector3 BodyVelocity()
         {
             float mass=0;Vector3 v=Vector3.zero;
             foreach(var p in parts){v+=p.Body.linearVelocity*p.Body.mass;mass+=p.Body.mass;}
-            return mass>0?v.magnitude/mass:0;
+            return mass>0?v/mass:Vector3.zero;
+        }
+        float BodyTravel()=>BodyVelocity().magnitude;
+
+        void TrackCoast()
+        {
+            if(StartedInSeat || !grounded || GettingUp)return;
+            float lead=Vector3.Dot(walk.Car.Position-parts[0].Body.position,walk.Car.ReleaseForward);
+            GroundedCarLead=Mathf.Max(GroundedCarLead,lead);
+            float driver=Vector3.Dot(BodyVelocity(),walk.Car.ReleaseForward);
+            GroundedSpeedGap=Mathf.Max(GroundedSpeedGap,Mathf.Abs(walk.Car.Speed)-Mathf.Max(0,driver));
         }
 
         void FlushContactStep()
@@ -287,15 +312,21 @@ namespace ABQ
                 (contactPeak>9f || slideWork>9f || pendingGlassDose>0))
             {
                 float energy=Mathf.Max(contactPeak,slideWork);
-                float damage=Mathf.Min(walk.Health.Max*.23f,Mathf.Max(0,energy-9f)*.59f);
-                Dose(Mathf.Max(damage,pendingGlassDose),pendingGlassDose>0?"windshield/contact group":"road/object",
+                float observed=Mathf.Max(Mathf.Max(0,energy-9f)*.59f,pendingGlassDose);
+                float available=observed+traumaReserve;
+                float damage=Mathf.Min(walk.Health.Max*.23f,available);
+                traumaReserve=Mathf.Min(walk.Health.Max*1.0f,Mathf.Max(0,available-damage));
+                // Only a new independently measured contact group can consume
+                // reserve; stillness, flight, and elapsed time alone do not.
+                Dose(damage,pendingGlassDose>0?"windshield/contact group":"road/object",
                     Mathf.Max(peakContactSpeed,glassSpeed));
+                if(Probe.Active)Debug.Log($"ABQ EJECTION ENERGY observed={observed:F1} retained={traumaReserve:F1} dose={damage:F1}");
                 nextImpact=age+.24f;
                 contactPeak=slideWork=peakContactSpeed=pendingGlassDose=glassSpeed=0;
             }
             else if(age>=nextImpact && pendingCrash<=0 && age-lastContactAge>.36f)
                 contactPeak=slideWork=peakContactSpeed=0;
-            preTravel=BodyTravel();
+            preTravel=BodyTravel();TrackCoast();
             if(walk.Health.Dead)return false;
             var pelvis=parts[0].Body;
             // Require actual settling and a nearby support surface, rather than
@@ -389,7 +420,7 @@ namespace ABQ
             crashRead=Mathf.Max(0,crashRead-Mathf.Min(dt,.075f));
             if(crashRead<=0){EndCrashView();return;}
             float ramp=CrossedWindshield?1-Mathf.Clamp01(crashRead/.30f):0;
-            Time.timeScale=Mathf.Lerp(.12f,1,Mathf.SmoothStep(0,1,ramp));
+            Time.timeScale=Mathf.Lerp(.075f,1,Mathf.SmoothStep(0,1,ramp));
         }
 
         internal void Display(float dt)
@@ -397,7 +428,7 @@ namespace ABQ
             AdvanceCrashView(dt);
             if(!GettingUp)
             {
-                CheckWindshield();SyncBones();
+                CheckWindshield();SyncBones();TrackCoast();
                 if(StartedInSeat)
                     foreach(var part in parts)HoodPenetration=Mathf.Max(HoodPenetration,walk.Car.HoodDepth(part.Bone.position));
             }
@@ -405,19 +436,19 @@ namespace ABQ
             // Never leap to a different azimuth/radius on the first rendered frame.
             // Unscaled transition is independent of the short physics accent.
             float frame=Mathf.Min(dt,.05f);
-            float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/.56f));
+            float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/(StartedInSeat?.38f:.56f)));
             var back=Vector3.Slerp(cameraInitial,cameraBack,blend);
-            float accent=StartedInSeat?Mathf.SmoothStep(0,1,Mathf.Clamp01(crashRead/.64f)):0;
+            float accent=StartedInSeat?Mathf.SmoothStep(0,1,Mathf.Clamp01(crashRead/.78f)):0;
             var offset=back*Mathf.Lerp(3.8f,4.45f,accent)+Vector3.up*Mathf.Lerp(1.65f,1.85f,accent);
             var pivot=Vector3.Lerp(focus+Vector3.up*.28f,walk.Car.WindshieldFocus,accent*.50f);
             var direction=offset.normalized;float reach=offset.magnitude;
             int viewMask=StartedInSeat && blend<.98f?1:mask; // do not snap the camera inside the owner cabin box
             if(Physics.SphereCast(pivot,.13f,direction,out var hit,reach,viewMask,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.22f,hit.distance-.07f);
-            var target=Vector3.Lerp(startEye,pivot+direction*reach,blend);
+            var target=Vector3.Lerp(startEye,pivot+direction*reach,Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/.13f)));
             var cam=walk.view.transform;
             var smooth=Vector3.Lerp(cam.position,target,1-Mathf.Exp(-17f*frame));
-            cam.position=Vector3.MoveTowards(cam.position,smooth,(crashSlow?18f:32f)*frame);
+            cam.position=Vector3.MoveTowards(cam.position,smooth,(crashSlow?22f:32f)*frame);
             if((pivot-cam.position).sqrMagnitude>.001f)
             {
                 var rot=Quaternion.Slerp(startRotation,Quaternion.LookRotation(pivot-cam.position),blend);
@@ -435,7 +466,10 @@ namespace ABQ
             EndCrashView();walk.Car.DisableHoodContact();
             walk.view.fieldOfView=walk.Car.OnFootFov;walk.view.nearClipPlane=walk.Car.OnFootNear;
             if(!GettingUp)foreach(var b in initialPose)b.Bone.SetLocalPositionAndRotation(b.Position,b.Rotation);
-            Object.Destroy(root);root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();GettingUp=false;pendingCrash=0;
+            if(Probe.Active && !StartedInSeat)
+                Debug.Log($"ABQ EJECTION COAST car={walk.Car.Position} pelvis={Focus} carSpeed={walk.Car.Speed:F2} initialLead={StartCarLead:F2} groundedMaxLead={GroundedCarLead:F2} speedGap={GroundedSpeedGap:F2}");
+            Object.Destroy(root);root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();GettingUp=false;pendingCrash=traumaReserve=0;
+            if(roadContact)Object.Destroy(roadContact);roadContact=null;
         }
     }
 }

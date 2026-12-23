@@ -124,7 +124,8 @@ namespace ABQ
                     tilt=Mathf.Max(tilt,tumble.TorsoTilt);
                     separation=Mathf.Max(separation,Vector3.Dot(car.Position-tumble.Focus,forward));
                 }
-                if(!tumble.StartedInSeat)Check(separation>.10f,label+" coasting car moves ahead of fallen driver");
+                // The first airborne frames may remain parallel. Check the
+                // rolling/grounded separation over the complete fall below.
                 Check(travel>.18f && roll>8 && tilt>42,label+" physical forward travel, rotation and visible torso tips away from vertical");
                 if(tumble.Active)
                 {
@@ -138,6 +139,7 @@ namespace ABQ
             IEnumerator CrashSequence()
             {
                 bool before=!tumble.CrossedWindshield && !car.WindshieldBroken;
+                bool visibleBefore=before && car.WindshieldReadable(walker.view);
                 int frames=0;
                 var head=tumble.VisualHead;var camera=walker.view.transform.position;
                 float maxStep=0,maxCameraStep=0;
@@ -149,14 +151,21 @@ namespace ABQ
                     maxStep=Mathf.Max(maxStep,Vector3.Distance(head,tumble.VisualHead));
                     maxCameraStep=Mathf.Max(maxCameraStep,Vector3.Distance(camera,walker.view.transform.position));
                     head=tumble.VisualHead;camera=walker.view.transform.position;
+                    if(!visibleBefore && !tumble.CrossedWindshield && car.WindshieldReadable(walker.view))
+                    {
+                        visibleBefore=true;
+                        yield return Shot("MesaCrashVisibleBeforeGlass");
+                    }
                 }
+                bool visibleAt=car.WindshieldReadable(walker.view) && car.DriverReadable(walker.view,tumble.VisualHead);
                 Check(before && frames>=2 && tumble.CrossedWindshield && car.WindshieldBroken &&
                        maxStep<1.8f && maxCameraStep<2.8f && !health.Dead,
                        "actual visible pre/crossing glass sequence, bounded character/camera travel, driver alive");
+                Check(visibleBefore && visibleAt,"same live gameplay camera actually sees windshield and driver at crossing");
                 yield return Shot("MesaCrashAtGlass");
                 yield return null;
                 yield return Shot("MesaCrashAfterGlass");
-                Debug.Log($"ABQ EJECTION CROSS frames={frames} headStep={maxStep:F2} cameraStep={maxCameraStep:F2} hp={health.Hp}");
+                Debug.Log($"ABQ EJECTION CROSS frames={frames} headStep={maxStep:F2} cameraStep={maxCameraStep:F2} visibleBefore={visibleBefore} visibleAt={visibleAt} hp={health.Hp}");
             }
 
             IEnumerator FatalOutcome(string label,int cashBefore)
@@ -165,6 +174,9 @@ namespace ABQ
                 Check(health.Dead && !health.Drowned && health.Hp==0 && tumble.Active && !car.Occupied,
                     label+" fatal trauma uses the normal death path with the ragdoll still present");
                 if(!health.Dead)yield break;
+                if(!tumble.StartedInSeat)
+                    Check(tumble.GroundedCarLead>.25f && tumble.GroundedSpeedGap>.6f,
+                        label+" real road friction slows driver; unrestricted coast pulls ahead");
                 Check(tumble.StartHealth==health.Max && tumble.DamageEvents>=5 &&
                     tumble.FirstDamageHealth>0 && tumble.FirstDamageHealth<tumble.StartHealth &&
                     tumble.FatalAge-tumble.FirstDamageAge>=.85f,
@@ -232,6 +244,8 @@ namespace ABQ
                         yield return null;
                     }
                     Check(recovering>1.2f && recoveryLocked,"survivor plays grounded get-up with controls locked before standing");
+                    Check(tumble.GroundedCarLead>.25f && tumble.GroundedSpeedGap>.6f,
+                        "ground friction slows moderate bail while independent coasting car pulls ahead");
                     yield return Hold(Vector2.zero,.4f);
                     Check(!health.Dead && health.Hp<hp && health.Hp>0 && tumble.DamageEvents>=1 &&
                           !tumble.Active && tumble.PartCount==0 && body.enabled && body.isGrounded &&

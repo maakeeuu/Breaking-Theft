@@ -20,7 +20,7 @@ namespace ABQ
         readonly Vector3 threshold=new(-1.47f,0,.15f);
         State state;
         Pose start,viewStart;
-        float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach;
+        float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach,crashOrbit;
         string message;
         int signal;
         bool cancelArmed,hazards,shut,locked=true;
@@ -30,6 +30,21 @@ namespace ABQ
         internal bool Seated=>state==State.Driving;
         internal bool ExitingAtSpeed=>state==State.MovingLeaving;
         internal Vector3 WindshieldFocus=>model.Body.TransformPoint(new Vector3(-.39f,1.37f,.73f));
+        // Probe-only geometric visibility: a real windshield/near side glass is
+        // transmissive, whereas a rear panel, roof, dashboard or solid wall is not.
+        internal bool WindshieldReadable(Camera camera)=>ViewPoint(camera,WindshieldFocus,true);
+        internal bool DriverReadable(Camera camera,Vector3 point)=>ViewPoint(camera,point,false);
+        bool ViewPoint(Camera camera,Vector3 point,bool glass)
+        {
+            var uv=camera.WorldToViewportPoint(point);
+            if(uv.z<=0 || uv.x<.04f || uv.x>.96f || uv.y<.05f || uv.y>.95f)return false;
+            var direction=point-camera.transform.position;float distance=direction.magnitude;
+            if(distance<.10f)return false;
+            direction/=distance;
+            if(Physics.Raycast(camera.transform.position,direction,Mathf.Max(0,distance-.13f),1,QueryTriggerInteraction.Ignore))return false;
+            if(!model.Windows.Query(new Ray(camera.transform.position,direction),distance+.12f,out var hit))return true;
+            return hit.Distance>=distance-.13f || hit.Pane==0 || hit.Pane==2 || !glass && hit.Pane==1;
+        }
         internal Vector3 ReleaseForward {get;private set;}
         internal float ReleaseSpeed {get;private set;}
         MesaHood hood;
@@ -110,7 +125,7 @@ namespace ABQ
             walk.transform.GetPositionAndRotation(out start.position,out start.rotation);
             walk.view.transform.GetPositionAndRotation(out viewStart.position,out viewStart.rotation);
             state=State.Entering;
-            phase=notice=lookDelay=orbit=lookPitch=0;
+            phase=notice=lookDelay=orbit=lookPitch=crashOrbit=0;
             reach=5.8f;
             followYaw=Heading;
             shut=false;
@@ -295,7 +310,7 @@ namespace ABQ
                     // A hard cut must not reproject pixels from the previous viewpoint.
                     HDCamera.GetOrCreate(walk.view).Reset();
                     Inside=!Inside;
-                    orbit=lookPitch=lookDelay=0;
+                    orbit=lookPitch=lookDelay=crashOrbit=0;
                     followYaw=Heading;
                 }
                 Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);
@@ -333,6 +348,24 @@ namespace ABQ
             audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt);
         }
 
+        // A modest continuous driver-side bias only when a real solid obstacle
+        // lies in a high-closing-speed forward path. Avoid hidden camera cuts.
+        void ApproachImpactView()
+        {
+            float wanted=0;
+            if(Seated && !Inside && speed>=EjectClosing)
+            {
+                var root=model.Root;
+                float range=Mathf.Clamp(speed*.42f,4f,18f);
+                var nose=root.TransformPoint(new Vector3(0,.82f,2.24f));
+                if(Physics.BoxCast(nose,new Vector3(.77f,.33f,.12f),root.forward,out var hit,
+                    root.rotation,range,1,QueryTriggerInteraction.Ignore) &&
+                    Mathf.Abs(hit.normal.y)<.55f && -Vector3.Dot(root.forward*speed,hit.normal)>=EjectClosing)
+                    wanted=74f*Mathf.SmoothStep(0,1,1-hit.distance/range);
+            }
+            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,Mathf.Min(Time.unscaledDeltaTime,.08f)*100f);
+        }
+
         internal void View(float dt)
         {
             var camera=walk.view;
@@ -368,7 +401,8 @@ namespace ABQ
             float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
             followYaw=Mathf.LerpAngle(followYaw,Heading,1-Mathf.Exp(-6.8f*dt));
             // Look over the open door during the transfer, then settle behind the axle.
-            float side=Seated?0:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
+            ApproachImpactView();
+            float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
             var pivot=Position+Vector3.up*.92f;
             float yaw=followYaw+orbit+side;
             var rotation=Quaternion.Euler(17+lookPitch,yaw,0);
