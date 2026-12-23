@@ -13,6 +13,7 @@ namespace ABQ
         readonly Walk walk;
         readonly WalterMotion pose;
         readonly PatioGlass glass;
+        readonly HouseWindows windows;
         int keyHits, vehicleHits;
         readonly System.Func<Camera,Vector3,bool> keyVisible;
         bool clickedKey;
@@ -32,7 +33,7 @@ namespace ABQ
         internal float Recoil => pose.Kick;
         internal float Raised => pose.AimWeight;
         internal bool Aiming => Drawn && !Reloading && (settle > 0 || queued);
-        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + vehicleHits;
+        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + windows.Broken + vehicleHits;
         internal string LastSurface { get; private set; }
 
         internal Revolver(Walk walk, WalterMotion actor)
@@ -60,6 +61,7 @@ namespace ABQ
                 }
             }
             glass = new PatioGlass(targets);
+            windows = new HouseWindows(targets);
             fx = new ShotEffects(actor.transform);
             audio = new RevolverAudio(actor.gameObject);
         }
@@ -145,7 +147,7 @@ namespace ABQ
         {
             hit=default;
             if(reach<=0f)return false;
-            bool house=Physics.Raycast(ray,out hit.house,reach,Mask);
+            bool house=Physics.Raycast(ray,out hit.house,reach,Mask) && windows.ThroughSheer(ray,reach,ref hit.house);
             float limit=house?hit.house.distance:reach;
             if(walk.Car!=null && walk.Car.TryRaySurface(ray,limit,out var vehicle) &&
                 (!house || vehicle.Distance<limit))
@@ -154,6 +156,9 @@ namespace ABQ
             }
             return house;
         }
+
+        internal string ProbeSurface(Ray ray,float reach) =>
+            !SceneFirst(ray,reach,out var hit) ? null : hit.vehicle ? hit.car.Name : hit.house.collider.name;
 
         bool KeyVisible(Camera view,Vector3 point) => VisiblePoint(view,point,out _);
 
@@ -235,7 +240,7 @@ namespace ABQ
                 else
                 {
                     LastSurface=hit.house.collider.name;
-                    if(!glass.TryBreak(hit.house))fx.Impact(hit.house);
+                    if(!glass.TryBreak(hit.house) && !windows.TryBreak(hit.house,blocked?arm.normalized:path.direction))fx.Impact(hit.house);
                 }
             }
             fx.Flash(blocked?hit.Point+hit.Normal*.045f:muzzle,barrel.forward);
@@ -245,6 +250,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            windows.Dispose();
             glass.Dispose();
             audio.Dispose();
             fx.Dispose();
