@@ -284,7 +284,7 @@ namespace ABQ
             {
                 bool left=Side<0;
                 var footTarget=Vector3.Lerp(left?new Vector3(-.90f,.29f,.08f):new Vector3(-.53f,.22f,.46f),
-                    left?new Vector3(-1.32f,.52f,.06f):new Vector3(-.94f,.46f,.40f),push);
+                    left?new Vector3(-1.32f,.58f,.06f):new Vector3(-.94f,.54f,.40f),push);
                 float blend=Mathf.Clamp01(gather*1.4f);
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,footTarget,
                     new Vector3(-.75f,.23f,left?.65f:.95f),blend);
@@ -294,6 +294,9 @@ namespace ABQ
                 var palm=Vector3.Lerp(brace,release,push);
                 ReachPalm(palm,left?Vector3.left:new Vector3(-.5f,-.6f,.6f),blend);
             }
+
+            public float BailoutLow=>Mathf.Min(thigh.Position.y-.09f,shin.Position.y-.09f,
+                foot.Position.y-.08f,arm.Position.y-.065f,elbow.Position.y-.065f,hand.Position.y-.06f);
 
             // Both grips curl the index around the same edge in wrist space.
             // The ring hangs from the underside of that finger.
@@ -654,6 +657,12 @@ namespace ABQ
             neck.Rotate(Quaternion.Euler(11f-4f*gather,-22f*gather,21f*gather+36f*push));
             head.Rotate(Quaternion.Euler(2f,-22f*gather,12f*gather+35f*push));
             first.BailoutBrace(gather,push);second.BailoutBrace(gather,push);
+            // During the final push (not at the physics hand-off), lift any
+            // unusually low bent limb clear of the sill/road. The pelvis and
+            // dependent bones remain a continuous animated pose.
+            float low=Mathf.Min(first.BailoutLow,second.BailoutLow,hips.Position.y-.127f,
+                spine.Position.y-.12f,chest.Position.y-.14f,head.Position.y-.105f);
+            hips.Position+=Vector3.up*Mathf.Min(.17f,Mathf.Max(0,.35f-low))*Ease((push-.35f)/.65f);
         }
 
         // Called only after the physics bodies have stopped and their final pose

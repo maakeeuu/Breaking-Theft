@@ -13,6 +13,7 @@ namespace ABQ
             var menu=walker.menu;
             var tumble=walker.Fall;
             GameObject pole=null;
+            float normalFixedStep=Time.fixedDeltaTime;
             Vector3 Forward()=>Quaternion.Euler(0,car.Heading,0)*Vector3.forward;
             IEnumerator TapDoor()
             {
@@ -48,7 +49,7 @@ namespace ABQ
                     Vector3.Dot(tumble.LastLaunch,outward)>1.7f && tumble.LastLaunch.y>0 &&
                     tumble.LastLaunch.y*tumble.LastLaunch.y/(2*Physics.gravity.magnitude)<.12f &&
                     Vector3.Dot(tumble.LastLaunch,car.ReleaseForward)<=car.ReleaseSpeed+.12f &&
-                    tumble.InitialForwardVelocity<=car.ReleaseSpeed+.12f && tumble.TorsoTilt>38 && tumble.DamageEvents==0 && health.Hp==tumble.StartHealth,
+                    tumble.InitialForwardVelocity<=car.ReleaseSpeed+.12f && tumble.LaunchGroundClearance>.10f && tumble.TorsoTilt>38 && tumble.DamageEvents==0 && health.Hp==tumble.StartHealth,
                     label+" low sideways push from bent body, no standing or upfront injury");
                 yield return Shot(label+"PushOff");
             }
@@ -113,6 +114,7 @@ namespace ABQ
                 Vector3 origin=tumble.Focus;
                 Quaternion initial=limbs[0].rotation;
                 float travel=0,roll=0,tilt=tumble.TorsoTilt,separation=0;
+                bool playerFramed=true;
                 // Observe enough *simulation* time even if the death effect runs
                 // at 0.16x; still sample the physical torso axis, not only a proxy.
                 for(float t=0,real=0;t<.55f && real<2.6f && tumble.Active && !tumble.GettingUp;
@@ -124,10 +126,16 @@ namespace ABQ
                     roll=Mathf.Max(roll,Quaternion.Angle(initial,limbs[0].rotation));
                     tilt=Mathf.Max(tilt,tumble.TorsoTilt);
                     separation=Mathf.Max(separation,Vector3.Dot(car.Position-tumble.Focus,forward));
+                    if(!tumble.StartedInSeat && t>.10f)
+                    {
+                        var uv=walker.view.WorldToViewportPoint(tumble.Focus);
+                        playerFramed&=uv.z>0 && uv.x>.04f && uv.x<.96f && uv.y>.04f && uv.y<.96f;
+                    }
                 }
                 // The first airborne frames may remain parallel. Check the
                 // rolling/grounded separation over the complete fall below.
                 Check(travel>.18f && roll>8 && tilt>42,label+" physical forward travel, rotation and visible torso tips away from vertical");
+                if(!tumble.StartedInSeat)Check(playerFramed,label+" current player stays in live follow camera during slow frames");
                 if(tumble.Active)
                 {
                     Vector3 sight=tumble.Focus-walker.view.transform.position;
@@ -181,14 +189,21 @@ namespace ABQ
                 {
                     Check(tumble.GroundedCarLead>.25f && tumble.GroundedSpeedGap>.6f,
                         label+" real road friction slows driver; unrestricted coast pulls ahead");
-                    Check(tumble.FirstGroundAge>=.28f && tumble.FirstGroundAge<=.56f &&
-                        tumble.FirstGroundTravel>=6f &&
+                    bool cleanFlight=tumble.FirstGroundAge>=.28f && tumble.FirstGroundAge<=.56f &&
+                        tumble.FirstGroundTravel>=6f;
+                    // A genuinely light foot/hand brush after substantial flight
+                    // differs from load-bearing torso contact. Preserve both
+                    // measured events and reject any immediate ground spawn.
+                    bool lightBrush=!tumble.FirstGroundWasCore && tumble.FirstGroundImpulse<1.8f &&
+                        tumble.FirstGroundAge>=.22f && tumble.FirstGroundTravel>=4.5f &&
+                        tumble.FirstCoreGroundAge>=.28f && tumble.FirstCoreGroundTravel>=6f;
+                    Check(tumble.LaunchGroundClearance>.10f && (cleanFlight || lightBrush) &&
                         tumble.FirstGroundTravel<=tumble.InitialForwardVelocity*(tumble.FirstGroundAge+.09f),
-                        label+" clear airborne forward inertia before first physical road contact");
+                        label+" clear airborne forward inertia before real landing (light limb brush and core landing measured separately)");
                     Check(tumble.BodyMass>=65f && tumble.BodyMass<=82f &&
                         tumble.MaxRoadRebound<1.40f && tumble.MaxGroundedSpin<9.5f,
                         label+" human-sized mass, low rebound and damped grounded spin");
-                    Debug.Log($"ABQ EJECTION FLIGHT t={tumble.FirstGroundAge:F3}s distance={tumble.FirstGroundTravel:F2} COMpeak={tumble.MaxRoadRebound:F2} spin={tumble.MaxGroundedSpin:F2} mass={tumble.BodyMass:F1}");
+                    Debug.Log($"ABQ EJECTION FLIGHT t={tumble.FirstGroundAge:F3}s distance={tumble.FirstGroundTravel:F2} coreT={tumble.FirstCoreGroundAge:F3} coreDistance={tumble.FirstCoreGroundTravel:F2} clearance={tumble.LaunchGroundClearance:F3} firstImpulse={tumble.FirstGroundImpulse:F2} COMpeak={tumble.MaxRoadRebound:F2} spin={tumble.MaxGroundedSpin:F2} mass={tumble.BodyMass:F1}");
                 }
                 Check(tumble.StartHealth==health.Max && tumble.DamageEvents>=5 &&
                     tumble.FirstDamageHealth>0 && tumble.FirstDamageHealth<tumble.StartHealth &&
@@ -208,6 +223,38 @@ namespace ABQ
                       ledger.Cash==cashBefore-expectedFee,
                     label+" respawn clears all physics bodies, restores controls and does not repeat the fee");
                 yield return Shot(label+"Respawn");
+            }
+
+            IEnumerator CrashOutcome(string label,int cashBefore)
+            {
+                float gettingUp=0;bool recoveryLocked=true;
+                for(float t=0;t<25 && tumble.Active && !health.Dead;t+=Step)
+                {
+                    if(tumble.GettingUp)
+                    {
+                        if(gettingUp==0)yield return Shot(label+"GetUp");
+                        gettingUp+=Step;
+                        recoveryLocked&=!body.enabled && menu.HandsBusy && !health.Dead;
+                    }
+                    yield return null;
+                }
+                Check(tumble.HoodPenetration<.16f,"hood clearance maintained across whole crash fall");
+                if(health.Dead)
+                {
+                    yield return FatalOutcome(label,cashBefore);
+                    yield break;
+                }
+                // The impact's actual energy and contacts choose the outcome.
+                // Do not demand a death where the fully simulated driver survives.
+                yield return Hold(Vector2.zero,.40f);
+                var ledger=menu.Ledger.For(GetComponent<Cast>().IsJesse);
+                Check(!health.Dead && health.Hp>0 && health.Hp<health.Max && tumble.DamageEvents>=2 &&
+                    tumble.FirstDamageHealth>0 && !tumble.Active && !car.Occupied && tumble.PartCount==0 &&
+                    body.enabled && body.isGrounded && !menu.HandsBusy && recoveryLocked && gettingUp>1.2f &&
+                    ledger.Cash==cashBefore && Time.timeScale==1 && Mathf.Approximately(Time.fixedDeltaTime,normalFixedStep),
+                    "actual surviving crash: progressive injury, physical settle/get-up, control and physics restored with no death charge");
+                Debug.Log($"ABQ EJECTION CRASH SURVIVOR hp={health.Hp} contacts={tumble.DamageEvents} getUp={gettingUp:F2} hoodDepth={tumble.HoodPenetration:F3}");
+                yield return Shot(label+"Recovered");
             }
 
             try
@@ -341,7 +388,8 @@ namespace ABQ
                     Check(tumble.HoodPenetration<.16f,$"driver stays above solid hood, depth={tumble.HoodPenetration:F3}, real hood contacts={tumble.HoodContacts}");
                 }
                 if(failed)yield break;
-                yield return FatalOutcome(name,cash);
+                if(crash)yield return CrashOutcome(name,cash);
+                else yield return FatalOutcome(name,cash);
             }
             finally
             {

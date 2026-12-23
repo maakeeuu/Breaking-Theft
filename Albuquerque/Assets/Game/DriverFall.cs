@@ -17,7 +17,8 @@ namespace ABQ
         bool blurOverride;
         MotionBlur blur;
         PhysicsMaterial roadContact;
-        Vector3 startEye,cameraInitial;
+        Vector3 startEye,cameraInitial,lastCameraFocus;
+        bool roadCandidateLogged;
         Quaternion startRotation;
         bool grounded,faceUp,crashSlow;
         int damageEvents;float peakContactSpeed;
@@ -37,6 +38,11 @@ namespace ABQ
         internal float GroundedSpeedGap{get;private set;}
         internal float FirstGroundAge{get;private set;}
         internal float FirstGroundTravel{get;private set;}
+        internal float FirstCoreGroundAge{get;private set;}
+        internal float FirstCoreGroundTravel{get;private set;}
+        internal bool FirstGroundWasCore{get;private set;}
+        internal float FirstGroundImpulse{get;private set;}
+        internal float LaunchGroundClearance{get;private set;}
         internal float MaxRoadRebound{get;private set;}
         internal float MaxGroundedSpin{get;private set;}
         internal float BodyMass{get;private set;}
@@ -87,7 +93,8 @@ namespace ABQ
             StartHealth=walk.Health.Hp;damageEvents=0;peakContactSpeed=0;HoodPenetration=0;
             stepPeak=stepSlide=slideWork=pendingGlassDose=glassSpeed=traumaReserve=0;lastFixed=lastHoodFixed=lastContactAge=-1;HoodContacts=0;
             preTravel=stepTravel=launch.magnitude;GroundedCarLead=GroundedSpeedGap=0;
-            FirstGroundAge=-1;FirstGroundTravel=MaxRoadRebound=MaxGroundedSpin=0;
+            FirstGroundAge=FirstCoreGroundAge=-1;FirstGroundTravel=FirstCoreGroundTravel=FirstGroundImpulse=MaxRoadRebound=MaxGroundedSpin=0;FirstGroundWasCore=false;
+            LaunchGroundClearance=float.PositiveInfinity;roadCandidateLogged=false;
             launchFixed=Time.fixedTime;lastRoadFixed=-10;
             cameraAge=0;startEye=walk.view.transform.position;startRotation=walk.view.transform.rotation;
             startFov=walk.view.fieldOfView;startNear=walk.view.nearClipPlane;
@@ -100,11 +107,13 @@ namespace ABQ
             {
                 savedFixed=Time.fixedDeltaTime;Time.fixedDeltaTime=savedFixed*.25f;
                 Time.timeScale=.075f;
-                if(walk.lighting.profile.TryGet(out blur))
-                {
-                    savedBlur=blur.intensity.value;blurOverride=blur.intensity.overrideState;
-                    blur.intensity.Override(0);
-                }
+            }
+            // Preserve the user's normal graphics settings. Suppress blur only
+            // during this fall/short glass accent, then restore it exactly.
+            if(walk.lighting.profile.TryGet(out blur))
+            {
+                savedBlur=blur.intensity.value;blurOverride=blur.intensity.overrideState;
+                blur.intensity.Override(0);
             }
             var eye=walk.view.transform.position;
             cameraBack=Vector3.ProjectOnPlane(eye-walk.transform.position,Vector3.up).normalized;
@@ -169,6 +178,17 @@ namespace ABQ
             Vector3 centre=Vector3.zero;float total=0;
             foreach(var part in parts){centre+=part.Body.worldCenterOfMass*part.Body.mass;total+=part.Body.mass;}
             centre/=total;BodyMass=total;
+            string lowest=null;
+            foreach(var part in parts)
+            {
+                var bounds=part.Body.GetComponent<CapsuleCollider>().bounds;
+                float surface=Street.Height(bounds.center);
+                if(Physics.Raycast(bounds.center+Vector3.up*.4f,Vector3.down,out var ground,2.7f,1,QueryTriggerInteraction.Ignore))
+                    surface=ground.point.y;
+                float gap=bounds.min.y-surface;
+                if(gap<LaunchGroundClearance){LaunchGroundClearance=gap;lowest=part.Bone.name;}
+            }
+            if(Probe.Active)Debug.Log($"ABQ EJECTION LAUNCH CLEARANCE lowest={lowest} gap={LaunchGroundClearance:F3} seat={StartedInSeat}");
             Vector3 travel=Vector3.ProjectOnPlane(launch,Vector3.up).normalized;
             if(travel.sqrMagnitude<.1f)travel=walk.transform.forward;
             // Crash still pitches through the glass. Voluntary bailout has a
@@ -195,7 +215,7 @@ namespace ABQ
                 }
             }
             InitialForwardVelocity=Vector3.Dot(parts[0].Body.linearVelocity,walk.Car.ReleaseForward);
-            StartFocus=parts[0].Body.position;
+            StartFocus=parts[0].Body.position;lastCameraFocus=StartFocus;
             StartCarLead=Vector3.Dot(walk.Car.Position-StartFocus,walk.Car.ReleaseForward);
             if(Probe.Active && !StartedInSeat)
                 Debug.Log($"ABQ EJECTION RELEASE car={walk.Car.Position} pelvis={StartFocus} carSpeed={walk.Car.ReleaseSpeed:F2} pelvisSpeed={InitialForwardVelocity:F2} initialLead={StartCarLead:F2}");
@@ -277,7 +297,10 @@ namespace ABQ
             }
             if(hit.collider && hit.collider.gameObject.layer==MesaHood.Layer && lastHoodFixed!=Time.fixedTime)
             {HoodContacts++;lastHoodFixed=Time.fixedTime;}
-            float normalSpeed=0,tangentSpeed=0,frictionImpulse=0;bool onGround=false;
+            float normalSpeed=0,tangentSpeed=0,frictionImpulse=0;bool onGround=false,realRoad=false;
+            float roadSeparation=float.PositiveInfinity,roadGap=float.PositiveInfinity,normalImpulse=0;
+            bool world=hit.collider && hit.collider.gameObject.layer==0;
+            var capsule=limb.GetComponent<CapsuleCollider>();
             float speed=hit.relativeVelocity.magnitude;
             for(int i=0;i<hit.contactCount;i++)
             {
@@ -288,18 +311,45 @@ namespace ABQ
                 normalSpeed=Mathf.Max(normalSpeed,normal);
                 tangentSpeed=Mathf.Max(tangentSpeed,slip,Mathf.Sqrt(Mathf.Max(0,speed*speed-normal*normal)));
                 frictionImpulse=Mathf.Max(frictionImpulse,Vector3.ProjectOnPlane(hit.impulse,c.normal).magnitude);
-                if(c.normal.y>.4f)onGround=true;
+                if(c.normal.y>.4f)
+                {
+                    onGround=true;
+                    if(world)
+                    {
+                        // ContinuousSpeculative can report advance-of-surface contacts.
+                        // Actual road loading requires the capsule to reach the
+                        // contact-offset neighborhood and have a real normal impulse.
+                        float gap=Vector3.Distance(capsule.ClosestPoint(c.point),c.point);
+                        float impulse=Mathf.Abs(Vector3.Dot(hit.impulse,c.normal));
+                        roadSeparation=Mathf.Min(roadSeparation,c.separation);roadGap=Mathf.Min(roadGap,gap);
+                        normalImpulse=Mathf.Max(normalImpulse,impulse);
+                        float skin=Mathf.Max(.004f,Physics.defaultContactOffset);
+                        if(c.separation<=skin*1.25f && impulse>=limb.mass*.015f)realRoad=true;
+                    }
+                }
             }
-            grounded|=onGround;
-            bool road=onGround && hit.collider && hit.collider.gameObject.layer==0;
-            if(road)
+            if(world && onGround && !roadCandidateLogged)
+            {
+                roadCandidateLogged=true;
+                if(Probe.Active)Debug.Log($"ABQ EJECTION ROAD CANDIDATE t={Time.fixedTime-launchFixed:F3} part={limb.name} object={hit.collider.name} separation={roadSeparation:F4} gap={roadGap:F4} impulse={normalImpulse:F3} loaded={realRoad}");
+            }
+            grounded|=realRoad;
+            if(realRoad)
             {
                 lastRoadFixed=Time.fixedTime;
+                bool core=limb==parts[0].Body || limb==parts[1].Body || limb==parts[2].Body || limb==parts[3].Body;
                 if(FirstGroundAge<0)
                 {
+                    FirstGroundWasCore=core;FirstGroundImpulse=normalImpulse/Mathf.Max(.5f,limb.mass);
                     FirstGroundAge=Mathf.Max(0,Time.fixedTime-launchFixed);
                     FirstGroundTravel=Vector3.Dot(parts[0].Body.position-StartFocus,walk.Car.ReleaseForward);
-                    if(Probe.Active)Debug.Log($"ABQ EJECTION LAND t={FirstGroundAge:F3} travel={FirstGroundTravel:F2} mass={BodyMass:F1} car={walk.Car.Position} pelvis={parts[0].Body.position}");
+                    if(Probe.Active)Debug.Log($"ABQ EJECTION LAND t={FirstGroundAge:F3} travel={FirstGroundTravel:F2} mass={BodyMass:F1} part={limb.name} object={hit.collider.name} separation={roadSeparation:F4} gap={roadGap:F4} impulse={normalImpulse:F3} car={walk.Car.Position} pelvis={parts[0].Body.position}");
+                }
+                if(core && FirstCoreGroundAge<0)
+                {
+                    FirstCoreGroundAge=Mathf.Max(0,Time.fixedTime-launchFixed);
+                    FirstCoreGroundTravel=Vector3.Dot(parts[0].Body.position-StartFocus,walk.Car.ReleaseForward);
+                    if(Probe.Active)Debug.Log($"ABQ EJECTION CORE LAND t={FirstCoreGroundAge:F3} travel={FirstCoreGroundTravel:F2} part={limb.name}");
                 }
             }
             // A rapidly spinning wrist is not equivalent to the entire driver
@@ -308,9 +358,9 @@ namespace ABQ
             float weight=Mathf.Clamp(limb.mass/9f,.38f,1f);
             normalSpeed=Mathf.Min(normalSpeed,stepTravel*.75f+2.0f);
             tangentSpeed=Mathf.Min(tangentSpeed,stepTravel+1.4f);
-            if(entered)
+            if(entered && hit.impulse.magnitude>=limb.mass*.015f)
                 stepPeak=Mathf.Max(stepPeak,weight*(normalSpeed*normalSpeed+.40f*tangentSpeed*tangentSpeed));
-            else if(onGround && tangentSpeed>5f)
+            else if(realRoad && tangentSpeed>5f)
             {
                 float friction=frictionImpulse/Mathf.Max(.5f,limb.mass);
                 if(friction>.025f)
@@ -447,12 +497,17 @@ namespace ABQ
                 p.Bone.SetPositionAndRotation(p.Body.transform.position,p.Body.transform.rotation*p.Offset);
         }
 
+        void RestoreBlur()
+        {
+            if(blur){blur.intensity.value=savedBlur;blur.intensity.overrideState=blurOverride;}
+            blur=null;
+        }
+
         void EndCrashView()
         {
             if(!crashSlow)return;
             crashSlow=false;crashRead=0;Time.fixedDeltaTime=savedFixed;
-            if(blur){blur.intensity.value=savedBlur;blur.intensity.overrideState=blurOverride;}
-            blur=null;
+            RestoreBlur();
             if(!walk.menu.Paused && !walk.Health.Dead)Time.timeScale=1;
         }
 
@@ -491,7 +546,8 @@ namespace ABQ
             int viewMask=StartedInSeat && blend<.98f?1:mask; // do not snap the camera inside the owner cabin box
             if(Physics.SphereCast(pivot,.13f,direction,out var hit,reach,viewMask,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.22f,hit.distance-.07f);
-            var target=Vector3.Lerp(startEye,pivot+direction*reach,Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/.13f)));
+            var anchor=StartedInSeat?startEye:startEye+focus-StartFocus;
+            var target=Vector3.Lerp(anchor,pivot+direction*reach,Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/.13f)));
             float returnView=GettingUp?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.85f,1.73f,riseTime)):0;
             var standRotation=Quaternion.Euler(10,walk.transform.eulerAngles.y,0);
             if(returnView>0)
@@ -504,6 +560,9 @@ namespace ABQ
                 target=Vector3.Lerp(target,standPivot+ray.normalized*range,returnView);
             }
             var cam=walk.view.transform;
+            if(!StartedInSeat && !GettingUp)
+                cam.position+=focus-lastCameraFocus; // continuous player translation; ease only the relative camera offset
+            lastCameraFocus=focus;
             var smooth=Vector3.Lerp(cam.position,target,1-Mathf.Exp(-17f*frame));
             cam.position=Vector3.MoveTowards(cam.position,smooth,(crashSlow?22f:32f)*frame);
             if((pivot-cam.position).sqrMagnitude>.001f)
@@ -521,7 +580,7 @@ namespace ABQ
         {
             if(!Active)return;
             root.SetActive(false);
-            EndCrashView();walk.Car.DisableHoodContact();
+            EndCrashView();RestoreBlur();walk.Car.DisableHoodContact();
             walk.view.fieldOfView=walk.Car.OnFootFov;walk.view.nearClipPlane=walk.Car.OnFootNear;
             if(!GettingUp)foreach(var b in initialPose)b.Bone.SetLocalPositionAndRotation(b.Position,b.Rotation);
             if(Probe.Active && !StartedInSeat)
