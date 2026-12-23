@@ -69,6 +69,17 @@ Add a dated entry under the appropriate section:
 - Runtime and next build not yet verified.
 
 
+#### 2026-12-24 — Vex — verified Windows build and ejection/house-glass acceptance
+- Branch: `dot-dev-optimization-vex`; compiled source commit `42845455e3f03c90c192f4d13297d28ec8c61efa`; integrated peer `dev-optimization-alpha-test` commit `ced22bbeef1adfa2c9ace8cc96a4d94443c07dd9`. Main, Astra and peer branches were not written.
+- Scope: independent house windows (11 apertures), integrated graphics capability fix, articulated voluntary and crash ejection, continuous camera, actual windshield crossing/hood collision, staged impact trauma, get-up and normal death/respawn; scene teardown guards.
+- Offline: all 86 source tests passed on the exact final compiled source commit; deterministic pane generator --check also passed. Incremental Unity 6000.7.1f1 Win64 build exited 0 with `PLAYER BUILD: Succeeded errors: 0`.
+- Real Windows Player, Radeon RX 580, D3D11, 1920×1080, visible QA: `-abqTest -abqCar -abqEjection`, `-abqTest -abqCar -abqCrashEjection`, `-abqTest -abqHouseWindows` all exited 0 with `Passed = True`, no test failures or runtime exception markers.
+- Moderate ejection first loaded knee ground contact 0.420 s / 2.76 m; core contact 0.540 s; health 100→94→88; recovered with control restored. Fast ejection mass 74.5 kg, vehicle 24.32 m/s vs player 22.83 m/s at release; first loaded road contact 0.540 s / 11.84 m (core 0.600 s / 13.00 m), measured road rebound 0.34 m, roll 167.8°, grounded car lead 31.77 m. Five actual impact-dose events reduced HP 100→77→54→31→8→0 from 0.540 s to 1.724 s; normal death/respawn validated.
+- Crash at 26.37 m/s launches from the actual driver's seat; pre/crossing view checks all true; measured head step 0.50 m and camera step 0.01 m; only the real windshield breaks. No hood penetration (0.000 m; 54 physical hood contacts), roll 178.7°, five contacts reduce HP100→0 over 1.096 s, and the ordinary death fee/respawn path passes.
+- Legacy patio/vehicle glass, keys, normal driving, phone, bumper, and garage impact scenarios passed on earlier integrated local Windows revisions; latest final build was rechecked for the three critical scenarios above. Visual frames and exact logs retained in the dedicated VEX QA directories; results are functional QA, not measured FPS or a guarantee for all possible impacts.
+- Deliver complete Windows folder, not ZIP; maintain newest plus at most two earlier manifest-owned VEX versions. This documentation-only entry follows the compiled source commit.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
