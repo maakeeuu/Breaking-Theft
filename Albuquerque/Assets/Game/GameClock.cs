@@ -35,14 +35,20 @@ namespace ABQ
             Advance(hi - ActiveSeconds);
         }
 
-        internal DateTime AtSeconds(double activeSeconds)
+        // Keep sub-minute precision for the sky, but dispatch phone events at
+        // whole minutes. Both follow the same dawn/dusk easing and the same skips.
+        internal double MinutesOfDay => (Timeline(ActiveSeconds)+360) % 1440;
+        internal DateTime AtSeconds(double activeSeconds) =>
+            FirstDawn.AddMinutes(Math.Floor(Timeline(activeSeconds)));
+
+        static double Timeline(double activeSeconds)
         {
             double seconds = StartMinute / DayRate + activeSeconds;
             double offset = seconds % Cycle;
             double minute = offset < Day
                 ? Minutes(offset, Day, DayRate)
                 : 16 * 60 + Minutes(offset - Day, Night, NightRate);
-            return FirstDawn.AddMinutes(Math.Floor(seconds / Cycle) * 1440 + Math.Floor(minute));
+            return Math.Floor(seconds / Cycle) * 1440 + minute;
         }
 
         // Ease the rate on both sides of 06:00 and 22:00. The correction vanishes

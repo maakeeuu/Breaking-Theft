@@ -28,10 +28,7 @@ namespace ABQ
         float vertical, launchSpeed, impactCooldown;
         bool quiet, boardJump;
         float groundStep;
-        Exposure exposure;
-        IndirectLightingController indirect;
-        float daylight;
-        float indoorEV;
+        internal DayNight Sky { get; private set; }
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
@@ -55,9 +52,7 @@ namespace ABQ
             Health=new VitalSigns(this);
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
-            lighting.profile.TryGet(out exposure);
-            lighting.profile.TryGet(out indirect);
-            indoorEV=exposure.fixedExposure.value;
+            Sky=new DayNight(this);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
@@ -65,6 +60,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Sky?.Dispose();
             Health?.Dispose();
             Cash?.Dispose();
             Keys?.Dispose();
@@ -133,6 +129,7 @@ namespace ABQ
                 return;
             }
             float dt=Mathf.Min(.05f,Time.deltaTime);
+            if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,dt);
             if(menu.SleepBusy)
             {
                 velocity=Vector3.zero;
@@ -160,17 +157,6 @@ namespace ABQ
             if(Health.Dead)return;
             motion.Injury=Health.Injury;
             var position=transform.position;
-            // The global sky probe also reaches rooms behind the exterior walls.
-            // Fade its contribution while the camera adapts to crossing a threshold.
-            bool outside=HousePlan.Outside(position.x,position.z);
-            daylight=Mathf.MoveTowards(daylight,outside?1:0,dt*1.45f);
-            float level=Mathf.SmoothStep(0,1,daylight);
-            float sky=Mathf.Lerp(.066f,1,level);
-            indirect.indirectDiffuseLightingMultiplier.value=sky;
-            indirect.reflectionLightingMultiplier.value=sky;
-            exposure.fixedExposure.value=indoorEV+1.16f*level-
-                (outside?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,position.y));
-
             bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake);
@@ -260,7 +246,7 @@ namespace ABQ
 
             // Only a supported outdoor stance can initiate a jump. Preserve
             // momentum in flight, with limited steering and no second takeoff.
-            if(jump && outside && !access.Below && !Jumping && body.isGrounded)
+            if(jump && HousePlan.Outside(position.x,position.z) && !access.Below && !Jumping && body.isGrounded)
             {
                 Keys.Pocket();
                 Cash.Pocket();

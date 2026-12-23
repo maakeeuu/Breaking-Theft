@@ -55,7 +55,21 @@ public static class Production
         Run("Assets/Warm.unity","../../work/warm/ABQ.exe");
     }
     [MenuItem("ABQ/Build for Windows")]
-    public static void Build() => Run(MainScene,"../Windows/Breaking Theft.exe");
+    public static void Build()
+    {
+        // Unlike the editor, a player discovers volume types from the global
+        // default profile. Keep the sky registered even after HDRP regenerates it.
+        var defaults=GraphicsSettings.GetRenderPipelineSettings<HDRPDefaultVolumeProfileSettings>().volumeProfile;
+        if(!defaults.Has<ABQ.SandiaSky>())
+        {
+            var sky=defaults.Add<ABQ.SandiaSky>(true);
+            sky.name=nameof(ABQ.SandiaSky);
+            AssetDatabase.AddObjectToAsset(sky,defaults);
+            EditorUtility.SetDirty(defaults);
+            AssetDatabase.SaveAssetIfDirty(defaults);
+        }
+        Run(MainScene,"../Windows/Breaking Theft.exe");
+    }
     static void Run(string path,string target)
     {
         var result=BuildPipeline.BuildPlayer(new[]{path},Path.GetFullPath(target),BuildTarget.StandaloneWindows64,BuildOptions.None);

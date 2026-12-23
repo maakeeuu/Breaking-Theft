@@ -16,6 +16,18 @@ namespace ABQ
         internal bool SleepBusy => SleepPicking || asleep;
         internal bool LyingDown => asleep && elapsedSleep>=LieAt && elapsedSleep<RiseAt;
         internal float SleepProgress => Mathf.SmoothStep(0,1,Mathf.InverseLerp(LieAt+.25f,RiseAt-.3f,elapsedSleep));
+        // Preview the same time that the sleep clock is crossing. The actual
+        // event ledger still advances only once, behind the second fade.
+        internal double SkyMinutes
+        {
+            get
+            {
+                double now=Clock.MinutesOfDay;
+                if(!LyingDown)return now;
+                double fraction=now-Math.Floor(now);
+                return (now+((wakeAt-bedtime).TotalMinutes-fraction)*SleepProgress)%1440;
+            }
+        }
         internal DateTime WakeAt => wakeAt;
         internal (int sms,int missed) Overnight { get; private set; }
 
