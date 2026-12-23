@@ -26,7 +26,7 @@ namespace ABQ
         Vector3 cameraBack,lastSafe,oldHead,standFeet;
         readonly List<BoneSnapshot> fallenPose=new(),initialPose=new();
         readonly List<Part> parts=new();
-        readonly Dictionary<(int,int),float> lastLoadedContact=new();
+        readonly Dictionary<(Rigidbody,Collider),float> lastLoadedContact=new();
         const float UsefulContactEnergy=6.25f;
         internal bool Active=>root!=null;
         internal int PartCount=>parts.Count;
@@ -365,7 +365,7 @@ namespace ABQ
             // ContinuousSpeculative can call Enter before anything is touched.
             // The first genuinely loaded Stay is the real impact in that case.
             // Separate distant bounces, but not additional callbacks in one load.
-            var key=(limb.GetInstanceID(),hit.collider?hit.collider.GetInstanceID():0);
+            var key=(limb,hit.collider);
             bool loaded=hit.impulse.magnitude>=limb.mass*.015f && (!world || !onGround || realRoad);
             bool fresh=loaded && (entered || !lastLoadedContact.TryGetValue(key,out float last) ||
                 Time.fixedTime-last>Time.fixedDeltaTime*1.6f);

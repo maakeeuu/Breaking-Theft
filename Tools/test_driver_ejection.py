@@ -51,6 +51,7 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('FlushContactStep()',rig)
         self.assertIn('float observed=Mathf.Max(Mathf.Max(0,energy-UsefulContactEnergy)*.59f,pendingGlassDose)',rig)
         self.assertIn('fresh=loaded && (entered || !lastLoadedContact.TryGetValue',rig)
+        self.assertNotIn('GetInstanceID()',rig)
         self.assertIn('available=observed+traumaReserve',rig)
         self.assertIn('contactPeak>UsefulContactEnergy || slideWork>UsefulContactEnergy || pendingGlassDose>0',rig)
         self.assertIn('VehicleTraumaDose(',rig)
