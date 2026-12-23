@@ -9,6 +9,7 @@ namespace ABQ
         const double Day = 96 * 60, Night = 24 * 60, Cycle = Day + Night;
         const double DayRate = 1.0 / 6, NightRate = 1.0 / 3; // Game minutes per real second.
         const int StartMinute = 11 * 60 + 4; // 17:04, measured from dawn.
+        double timelineMinutes = StartMinute;
         internal double ActiveSeconds { get; private set; }
         public DateTime Now { get; private set; } = FirstDawn.AddMinutes(StartMinute);
 
@@ -16,7 +17,11 @@ namespace ABQ
         {
             if (activeSeconds <= 0) return;
             ActiveSeconds += activeSeconds;
-            Now = AtSeconds(ActiveSeconds);
+            double next = Timeline(ActiveSeconds);
+            double whole = Math.Floor(next);
+            if (whole != Math.Floor(timelineMinutes))
+                Now = FirstDawn.AddMinutes(whole);
+            timelineMinutes = next;
         }
 
         // Invert the same smoothed day/night curve, including both rate transitions.
@@ -37,7 +42,7 @@ namespace ABQ
 
         // Keep sub-minute precision for the sky, but dispatch phone events at
         // whole minutes. Both follow the same dawn/dusk easing and the same skips.
-        internal double MinutesOfDay => (Timeline(ActiveSeconds)+360) % 1440;
+        internal double MinutesOfDay => (timelineMinutes+360) % 1440;
         internal DateTime AtSeconds(double activeSeconds) =>
             FirstDawn.AddMinutes(Math.Floor(Timeline(activeSeconds)));
 

@@ -11,6 +11,7 @@ namespace ABQ
         readonly AudioClip opening, shutting, locking, unlocking, start, relayOn, relayOff;
         float revs = 780, throttle, cabin;
         bool relay, disposed;
+        bool loopsSilent = true; // The four private drive loops start stopped at zero gain.
 
         internal CarAudio(GameObject host)
         {
@@ -80,16 +81,18 @@ namespace ABQ
             horn.Play();
         }
 
-        static void Mix(AudioSource s, float volume, float pitch, float dt)
+        static bool Mix(AudioSource s, float volume, float pitch, float dt)
         {
             s.volume = Mathf.MoveTowards(s.volume, volume, dt*2.35f);
-            if (s.volume <= .0001f)
+            float level = s.volume;
+            if (level <= .0001f)
             {
                 if (s.isPlaying) s.Stop();
-                return;
+                return level == 0f;
             }
             s.pitch = pitch;
             if (!s.isPlaying) s.Play();
+            return false;
         }
 
         // Two recordings of the same crank order keep the pitch ranges short.
@@ -100,13 +103,17 @@ namespace ABQ
             revs = Mathf.Lerp(revs, Mathf.Clamp(rpm, 640, 5800), 1 - Mathf.Exp(-17*dt));
             throttle = Mathf.Lerp(throttle, Mathf.Clamp01(load), 1 - Mathf.Exp(-11*dt));
             cabin = Mathf.MoveTowards(cabin, inside ? 1 : 0, dt*5);
+            // Keep the filters warm while parked, but don't touch four stopped AudioSources.
+            // A shutdown/coast still runs the original mixer until every fade reaches zero.
+            if (loopsSilent && !running && speed == 0f) return;
             float high = Mathf.InverseLerp(1550, 2830, revs);
             float gain = running ? .155f + .175f*throttle + .065f*high : 0;
             float ride = Mathf.Clamp01(speed/24);
-            Mix(motor, gain*Mathf.Sqrt(1-high)*(1-.14f*cabin), revs/1200, dt);
-            Mix(intake, gain*Mathf.Sqrt(high)*(1-.38f*cabin), revs/3300, dt);
-            Mix(road, (.16f-.06f*cabin)*Mathf.Sqrt(ride), .71f+.62f*ride, dt);
-            Mix(tyres, (.32f-.12f*cabin)*Mathf.Clamp01(skid)*Mathf.Clamp01(speed/2), .82f+.36f*ride, dt);
+            // Non-short-circuit &: each layer advances even when another is playing.
+            loopsSilent = Mix(motor, gain*Mathf.Sqrt(1-high)*(1-.14f*cabin), revs/1200, dt)
+                        & Mix(intake, gain*Mathf.Sqrt(high)*(1-.38f*cabin), revs/3300, dt)
+                        & Mix(road, (.16f-.06f*cabin)*Mathf.Sqrt(ride), .71f+.62f*ride, dt)
+                        & Mix(tyres, (.32f-.12f*cabin)*Mathf.Clamp01(skid)*Mathf.Clamp01(speed/2), .82f+.36f*ride, dt);
         }
 
         // The pulse train wraps at a complete four-stroke cycle. Each cylinder

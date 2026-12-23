@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -14,9 +15,14 @@ namespace ABQ
 
         internal CashArt(Transform template)
         {
-            var atlas = Print();
-            print = Bake("Sandia notes", atlas, 256, 192);
-            WalletIcon = Bake("Stitched billfold", Wallet(atlas), 384, 256);
+            print = NewTexture("Sandia notes", 256, 192);
+            WalletIcon = NewTexture("Stitched billfold", 384, 256);
+            // Fill the textures' own mip-zero storage before uploading either one.
+            var atlas = print.GetPixelData<Color32>(0);
+            Print(atlas);
+            Wallet(atlas, WalletIcon.GetPixelData<Color32>(0));
+            print.Apply(true, true);
+            WalletIcon.Apply(true, true);
             paper = new Material(template.GetComponentInChildren<Renderer>(true).sharedMaterial)
                 { name = "Linen paper" };
             paper.SetColor("_BaseColor", Color.white);
@@ -81,21 +87,15 @@ namespace ABQ
             return mesh;
         }
 
-        static Texture2D Bake(string name, Color32[] pixels, int width, int height)
-        {
-            var texture = new Texture2D(width,height,TextureFormat.RGBA32,true)
+        static Texture2D NewTexture(string name, int width, int height) =>
+            new Texture2D(width,height,TextureFormat.RGBA32,true)
                 { name=name, wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Trilinear };
-            texture.SetPixels32(pixels);
-            texture.Apply(true,true);
-            return texture;
-        }
 
         static Color Tone(Color c, float light) => new(c.r*light,c.g*light,c.b*light,c.a);
 
         // A fictional mountain seal, sun rays, and stepped ornamental borders.
-        static Color32[] Print()
+        static void Print(NativeArray<Color32> pixels)
         {
-            var pixels = new Color32[256*192];
             var rng = new System.Random(1704);
             Color ivory = new Color32(224,226,194,255), ink = new Color32(29,77,64,255);
             for (int j=0;j<192;j++)
@@ -126,12 +126,10 @@ namespace ABQ
                 else if (x>88 && x<112) c=new Color32(190,123,40,255);
                 pixels[j*256+i]=Tone(c,.96f+.08f*(float)rng.NextDouble());
             }
-            return pixels;
         }
 
-        static Color32[] Wallet(Color32[] atlas)
+        static void Wallet(NativeArray<Color32> atlas, NativeArray<Color32> pixels)
         {
-            var pixels=new Color32[384*256];
             var rng=new System.Random(1705);
             for (int j=0;j<256;j++)
             for (int i=0;i<384;i++)
@@ -182,7 +180,6 @@ namespace ABQ
                 }
                 pixels[j*384+i]=c;
             }
-            return pixels;
         }
 
         public void Dispose()

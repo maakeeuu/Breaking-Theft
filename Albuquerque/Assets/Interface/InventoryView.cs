@@ -212,7 +212,9 @@ namespace ABQ
         {
             if (Phone.Open || Phone.Visible || HandsBusy || UsingHatch || Keys.Busy || Cash.Busy) return;
             bool cash=Cash.ShowMarker && (Cash.CanTake || Cash.InHand || !Keys.CanTake);
-            if (cash || Keys.ShowMarker)
+            // The pickup diamond is deliberately above the key ring. While
+            // aiming, leave the visible metal and the actual reticle unobscured.
+            if (cash || (Keys.ShowMarker && (Keys.InHand || gun==null || !gun.Aiming)))
             {
                 var point = cash ? Cash.Marker : Keys.Marker;
                 if (point.z > 0 && point.x > .02f && point.x < .98f && point.y > .05f && point.y < .95f)
@@ -272,7 +274,25 @@ namespace ABQ
 
         void DrawWeapon()
         {
-            if (gun==null || !gun.Drawn) return;
+            if (gun==null) return;
+            if (gun.CanTake && !Phone.Visible && !HandsBusy && !UsingHatch && !Keys.Busy && !Cash.Busy)
+            {
+                var mark=gun.Marker;
+                if(mark.z>0 && mark.x>.02f && mark.x<.98f && mark.y>.05f && mark.y<.95f)
+                {
+                    float mx=mark.x*sw, my=(1-mark.y)*sh;
+                    var old=GUI.matrix;
+                    GUIUtility.RotateAroundPivot(45,new Vector2(mx,my)*scale);
+                    Box(mx-6,my-6,12,12,Black);
+                    Box(mx-4,my-4,8,8,Mint);
+                    GUI.matrix=old;
+                }
+                float y=sh-312;
+                Box(sw-375,y,309,42,Black);
+                Text(sw-364,y,288,42,"F   Поднять револьвер",20,Mint,true,Right);
+            }
+            if (!gun.Drawn) return;
+            Text(sw-378,174,309,34,gun.DropBlocked?"Нет места для предмета":"G   Выбросить револьвер",17,Muted,true,Right);
             float x=sw-65;
             Strong(x-190,48,121,54,gun.Loaded.ToString(),43,Ivory,Right);
             Strong(x-64,57,64,43,gun.Reserve.ToString(),31,new Color32(214,221,210,255),Right);

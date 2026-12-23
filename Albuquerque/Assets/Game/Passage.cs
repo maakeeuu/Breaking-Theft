@@ -197,9 +197,10 @@ namespace ABQ
             for(int i=0;i<count;i++)
             {
                 var c=contacts[i];
-                if(c.transform==slider || c.transform==front.Panel || c.transform==garage.Panel ||
-                   c.transform==utility.Panel)continue;
+                var t=c.transform;
+                if(t==slider || t==front.Panel || t==garage.Panel || t==utility.Panel)continue;
                 nearest=Mathf.Min(nearest,(point-c.ClosestPoint(point)).sqrMagnitude);
+                if(nearest==0f)return 1f; // Already at maximum pressure; later contacts cannot reduce it.
             }
             return Mathf.Clamp01((width-Mathf.Sqrt(nearest))/.071f);
         }

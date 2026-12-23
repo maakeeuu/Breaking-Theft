@@ -21,6 +21,20 @@ namespace ABQ
         readonly Light[] beams=new Light[2];
         readonly Dictionary<string,Material> paint=new();
         readonly float[] turn=new float[4];
+        readonly MesaDents dents=new();
+        internal readonly MesaWindows Windows;
+        readonly MesaDetach detach;
+        internal int DetachedParts=>detach.Count;
+        internal string LastDetachedPart=>detach.Last;
+        internal Rigidbody LatestDebris=>detach.Latest;
+        internal bool TryDetachPart(Vector3 worldPoint,Vector3 worldNormal,Vector3 contactVelocity)
+            =>detach.TryDrop(worldPoint,worldNormal,contactVelocity);
+        internal int DentedParts=>dents.AlteredParts;
+        internal void Dent(Vector3 point,Vector3 inward,float severity)
+        {
+            dents.Stamp(point,inward,severity);
+            Windows.GeometryChanged();
+        }
         int lampState=-1;
         static readonly int Emission=Shader.PropertyToID("_EmissiveColor");
         static readonly Vector3 Column=new(0,-.343f,.939f);
@@ -65,6 +79,7 @@ namespace ABQ
                     parts.Add(id[0],part=Part(id[0],id[0] is "Wheel" or "Spare"?Root:Body));
                 renderer.transform.SetParent(part,false);
                 renderer.sharedMaterial=paint[id[1]];
+                dents.Register(renderer,id[0],id[1]);
                 if(id[1] is "Windshield" or "DarkGlass" or "RoadPaint")renderer.shadowCastingMode=ShadowCastingMode.Off;
             }
             Object.Destroy(archive);
@@ -107,6 +122,9 @@ namespace ABQ
             }
             Hull(new Vector3(0,.55f,0),new Vector3(1.86f,.91f,4.52f));
             Hull(new Vector3(0,1.31f,-.41f),new Vector3(1.61f,.72f,2.95f));
+            // Register only after the door, axles and duplicated wheels have their final parents.
+            Windows=new MesaWindows(Root);
+            detach=MesaDetach.Bind(Root,dents,Windows);
         }
 
         internal void Door(float amount)=>door.localRotation=Quaternion.Euler(0,63*amount,0);
@@ -132,26 +150,33 @@ namespace ABQ
             Glow("CabRed",power?15:0);
         }
 
+        static readonly Quaternion RightWheelFlip=Quaternion.Euler(0,180,0);
+
         internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
         {
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
             speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
+            float tanAngle=Mathf.Tan(angle);
+            float rootY=Root.position.y;
             for(int i=0;i<4;i++)
             {
                 bool right=i%2==1;
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
-                hub.y=.355f+Street.Height(Root.TransformPoint(hub).z)-Root.position.y;
-                float toe=i<2?Mathf.Atan2(2.75f*Mathf.Tan(angle),2.75f-x*Mathf.Tan(angle)):0;
+                hub.y=.355f+Street.Height(Root.TransformPoint(hub))-rootY;
+                float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
                 turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(.355f*Mathf.Cos(toe)))%360;
                 wheels[i].SetLocalPositionAndRotation(hub,Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*
-                    (right?Quaternion.Euler(0,180,0):Quaternion.identity));
+                    (right?RightWheelFlip:Quaternion.identity));
             }
         }
 
         public void Dispose()
         {
+            detach.Dispose();
+            Windows.Dispose();
+            dents.Dispose();
             foreach(var m in paint.Values)Object.Destroy(m);
             if(course)Object.Destroy(course.gameObject);
             if(Root)Object.Destroy(Root.gameObject);

@@ -20,14 +20,14 @@ namespace ABQ
                 Items[2] = Gear.Wallet;
                 Items[3] = Gear.Kit;
                 Items[5] = Gear.Pills;
-                if (jesse) return;
-                Weapons[1] = Gear.Lcr;
+                // Unique world equipment is projected into the slots by SyncWeapon.
             }
         }
 
         readonly Loadout walter = new(false), jesse = new(true);
         readonly PauseMenu menu;
         readonly HouseKeys keys;
+        readonly Revolver weapon;
         readonly MenuAudio cues;
         readonly Cast cast;
         internal readonly FocusBackdrop Focus;
@@ -46,12 +46,14 @@ namespace ABQ
         internal Gear Selected => Slots[Index];
         internal Texture2D Icon(Gear id) => icons[(int)id];
 
-        internal InventoryWheel(PauseMenu menu, Cast cast, MenuAudio cues)
+        internal InventoryWheel(PauseMenu menu, Cast cast, MenuAudio cues, Revolver weapon)
         {
             this.menu = menu;
             keys = menu.Keys;
             this.cast = cast;
             this.cues = cues;
+            this.weapon = weapon;
+            SyncWeapon(false);
             Focus = new FocusBackdrop(menu);
             void Load(Gear id, string name) => icons[(int)id] = Resources.Load<Texture2D>("NM/" + name);
             Load(Gear.Lcr,"LCR");
@@ -62,6 +64,15 @@ namespace ABQ
             icons[(int)Gear.Wallet]=menu.Cash.Icon;
             icons[(int)Gear.Kit]=HealthIcons.Create(false);
             icons[(int)Gear.Pills]=HealthIcons.Create(true);
+        }
+
+        internal void SyncWeapon(bool equip)
+        {
+            walter.Weapons[1] = weapon.OwnedBy(false) ? Gear.Lcr : Gear.None;
+            jesse.Weapons[1] = weapon.OwnedBy(true) ? Gear.Lcr : Gear.None;
+            if (walter.Weapons[1]==Gear.None && walter.Weapon==1) walter.Weapon=2;
+            if (jesse.Weapons[1]==Gear.None && jesse.Weapon==1) jesse.Weapon=2;
+            if (equip && Owner.Weapons[1]==Gear.Lcr) Owner.Weapon=1;
         }
 
         internal void FreeHand() => Owner.Weapon = 2;
@@ -185,7 +196,7 @@ namespace ABQ
 
             if (!Input.GetKey(KeyCode.Tab))
             {
-                if (!moved && Time.unscaledTime - started < .2f && !cast.IsJesse && !keys.InHand && !menu.Cash.InHand)
+                if (!moved && Time.unscaledTime - started < .2f && weapon.OwnedBy(cast.IsJesse) && !keys.InHand && !menu.Cash.InHand)
                     Index = Equipped ? 2 : 1;
                 End(true);
             }

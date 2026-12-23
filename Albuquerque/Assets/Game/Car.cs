@@ -10,7 +10,7 @@ namespace ABQ
         readonly WalterMotion pose;
         readonly CharacterController controller;
         readonly Mesa model=new();
-        readonly Street street=new();
+        readonly Street street;
         readonly CarAudio audio;
         readonly float walkFov,walkNear;
         readonly Vector3 threshold=new(-1.47f,0,.15f);
@@ -36,6 +36,7 @@ namespace ABQ
 
         internal Car(Walk owner,WalterMotion actor,CharacterController body)
         {
+            street=new Street(model.Root);
             walk=owner;
             pose=actor;
             controller=body;
@@ -104,7 +105,7 @@ namespace ABQ
         {
             if(Mathf.Abs(speed)>.18f){Tell("Сначала остановитесь");return;}
             var landing=model.Root.TransformPoint(threshold);
-            landing.y=Street.Height(landing.z);
+            landing.y=Street.Height(landing);
             if(!Street.CanStand(landing)){Tell("У двери мало места");return;}
             state=State.Leaving;
             start=new Pose(landing,model.Root.rotation*Quaternion.Euler(0,-90,0));
@@ -162,7 +163,9 @@ namespace ABQ
         internal void Advance(float dt)
         {
             walk.menu.MovementHint=null;
-            if(Seated && Use)Leave();
+            // P/Escape and the navigation keys belong to the handset. Keep the driver in
+            // the seat until the handset is fully stowed, even on a simultaneous E press.
+            if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
             if(!Seated)Board(dt);
             else
             {

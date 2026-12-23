@@ -12,6 +12,7 @@ namespace ABQ
         internal readonly Texture2D Image;
         PhoneCanvas canvas;
         int revision=-1, second=-1;
+        bool alarmToday;
         internal int Page { get; private set; } = -1;
         internal DateTime Stamp { get; private set; }
 
@@ -37,11 +38,18 @@ namespace ABQ
         internal void ShowAlarm(PhoneAlarm alarm,DateTime now)
         {
             if(Page==-3 && revision==alarm.Version && Stamp==now)return;
-            int w=Image.width,h=Image.height,status=star?44:16;
-            canvas ??= new PhoneCanvas(w,h,star);
-            Image.SetPixels32(canvas.DrawAlarm(alarm,now));
-            Image.Apply(false,false);
-            Graphics.CopyTexture(pages,0,0,w,pages.height-status,w,status,Image,0,0,0,h-status);
+            bool today=alarm.Next(now).Date==now.Date;
+            // Keep the LCD body on the GPU between edits. Only the today/tomorrow
+            // label depends on the clock; the status digits are refreshed below.
+            if(Page!=-3 || revision!=alarm.Version || alarmToday!=today)
+            {
+                int w=Image.width,h=Image.height,status=star?44:16;
+                canvas ??= new PhoneCanvas(w,h,star);
+                Image.SetPixels32(canvas.DrawAlarm(alarm,now));
+                Image.Apply(false,false);
+                Graphics.CopyTexture(pages,0,0,w,pages.height-status,w,status,Image,0,0,0,h-status);
+                alarmToday=today;
+            }
             Page=-3;
             if(star)Star(now,false);else Vela(now,false);
             revision=alarm.Version;

@@ -78,6 +78,10 @@ Shader "Hidden/ABQ/SandiaSky"
     float3 Radiance(float3 v,bool screen)
     {
         float day=_AbqClimate.x, dusk=_AbqClimate.y, dark=_AbqClimate.z;
+        float3 ground=lerp(float3(.06,.069,.095),float3(16,10.2,6.1),day);
+        // Here the horizon blend is identically zero. Cubemap fragments use
+        // no screen-space derivatives, so this early return is safe at the edge.
+        if(!screen && v.y<=-.24) return ground*_AbqIntensity;
         float height=saturate(v.y);
         float sd=length(v-_AbqSun.xyz);
         float md=length(v-_AbqMoon.xyz);
@@ -85,7 +89,6 @@ Shader "Hidden/ABQ/SandiaSky"
         float3 low=lerp(float3(.39,.54,.88),float3(43,58,77),day);
         float3 high=lerp(float3(.028,.067,.175),float3(3.0,14.4,47),day);
         float3 sky=lerp(low,high,1-pow(1-height,3));
-        float3 ground=lerp(float3(.06,.069,.095),float3(16,10.2,6.1),day);
         float sunset=dusk*exp2(-height*6);
         float3 afterglow=lerp(float3(4.8,2.1,3.4),float3(44,11.3,2.8),facing*facing);
         sky+=sunset*afterglow+dusk*float3(1.45,1.5,4.2)*(1-height);
@@ -114,7 +117,8 @@ Shader "Hidden/ABQ/SandiaSky"
             }
         }
 
-        if(height>0)
+        // Below this elevation the existing fade makes cloud alpha exactly zero.
+        if(height>.015)
         {
             // A thin layer above the valley. Tilt and advect the sampled plane
             // in world space so turning the camera never moves the cloud cover.

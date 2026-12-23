@@ -19,7 +19,8 @@ namespace ABQ
         internal CashCarry Cash { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
-        internal bool TestAim, TestFire, TestReload;
+        internal bool TestAim, TestFire, TestReload, TestDropWeapon, TestTakeWeapon;
+        internal Vector2 TestLook; // QA mouse axes, consumed once through normal orbit controls.
         YardAccess access;
         internal PoolTravel Pool { get; private set; }
         internal Passage Doors { get; private set; }
@@ -41,11 +42,13 @@ namespace ABQ
         {
             if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
-            Weapon = new Revolver(motion);
+            Weapon = new Revolver(this,motion);
             Keys = new HouseKeys(this,motion);
             Cash = new CashCarry(this,motion,menu.Ledger);
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
+            menu.Upscaler.Attach(view);
+            menu.ApplyUpscalerPreference();
             motion.OnStep+=sound.Step;
             access=new YardAccess(this,body,motion);
             Pool=new PoolTravel(this,body,motion);
@@ -96,6 +99,7 @@ namespace ABQ
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
             sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
             QualitySettings.anisotropicFiltering=g==0?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
+            menu.Upscaler.Apply();
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
 
@@ -120,6 +124,7 @@ namespace ABQ
         void Update()
         {
             Quality();
+            Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -170,6 +175,12 @@ namespace ABQ
             bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake);
+            // F/G already belong to cash or keys when one of those controls is active.
+            Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && body.isGrounded &&
+                !Keys.Busy && !Keys.InHand && !Cash.Busy && !Cash.InHand,
+                Probe.Active ? TestDropWeapon : Input.GetKeyDown(KeyCode.G),
+                Probe.Active ? TestTakeWeapon : Input.GetKeyDown(KeyCode.F));
+            TestDropWeapon = TestTakeWeapon = false;
             if (Keys.Busy || Cash.Busy)
             {
                 velocity = Vector3.zero;
@@ -223,16 +234,22 @@ namespace ABQ
 
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-            if(!Probe.Active)
+            bool aimHeld=Probe.Active ? TestAim : Input.GetMouseButton(1);
+            if(!Probe.Active || TestLook!=Vector2.zero)
             {
+                Vector2 look=Probe.Active ? TestLook : new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"));
+                TestLook=Vector2.zero;
                 float sensitivity=menu.Sensitivity*Mathf.Lerp(1,.58f,Weapon.Raised);
-                yaw+=Input.GetAxisRaw("Mouse X")*2.35f*sensitivity;
-                pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.93f*sensitivity,-25,54);
-                distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
+                yaw+=look.x*2.35f*sensitivity;
+                // At normal pickup reach the shoulder camera needs ~66 degrees
+                // to centre the low coffee table. Retain the walking limit.
+                float maxDown=Weapon.Drawn && aimHeld ? 77f : Mathf.MoveTowards(Mathf.Max(54f,pitch),54f,dt*96f);
+                pitch=Mathf.Clamp(pitch-look.y*1.93f*sensitivity,-25,maxDown);
+                if(!Probe.Active)distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
             }
-            else input=Probe.InputVector;
+            if(Probe.Active)input=Probe.InputVector;
             // The movement cap protects collision steps. Weapon timers follow scaled game time.
-            Weapon.Advance(Time.deltaTime,pitch,Probe.Active ? TestAim : Input.GetMouseButton(1),
+            Weapon.Advance(Time.deltaTime,pitch,aimHeld,
                 Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
                 Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
             TestFire = TestReload = false;

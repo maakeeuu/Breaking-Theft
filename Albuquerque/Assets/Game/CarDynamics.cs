@@ -4,11 +4,24 @@ namespace ABQ
 {
     internal sealed partial class Car
     {
+        internal const float ForwardLimit=50f; // m/s; the HUD converts to km/h.
+        const float UrbanRange=12f, HighwayDrag=.00023f, HighGearTaper=.35f;
+        // Normal contact speed, not road speed. Hard reverse impacts can qualify too.
+        internal const float BreakawayClosing=6.5f;
         const float Wheelbase=2.75f;
         const float HalfTrack=.794f;
         float speed,steer,wheelAngle,turnRate,slip,gas,brake,skid;
         float tilt,lean,bounce,tiltRate,leanRate,bounceRate;
-        float spinUp,shiftWait,directionWait,contactTime;
+        float spinUp,shiftWait,directionWait,contactTime,impactCooldown;
+        // A fresh car is identical to the original. Condition is kept for the
+        // lifetime of this scene, across changes of driver/seat, not saved to disk.
+        internal float Condition {get; private set;}=1;
+        internal int DentedParts=>model.DentedParts;
+        internal int DetachedParts=>model.DetachedParts;
+        internal string LastDetachedPart=>model.LastDetachedPart;
+        internal Rigidbody LatestDebris=>model.LatestDebris;
+        internal float EnginePull=>Mathf.Lerp(.48f,1f,Condition);
+        internal float SteeringTravel=>Mathf.Lerp(.80f,1f,Condition);
         int direction=1,gear=1;
         static readonly float[] Ratios={0,2.92f,1.57f,1,.71f};
         static readonly string[] DriveLabels={"P","D1","D2","D3","D4"};
@@ -20,6 +33,36 @@ namespace ABQ
         internal float Rpm {get; private set;}
         internal bool Handbrake {get; private set;}
         internal string Gear=>!Running?"P":direction<0?"R":DriveLabels[gear];
+
+        void Impact(Vector3 from,Quaternion rotation,Vector3 to,Quaternion next,
+                    Vector3 point,Vector3 normal,float h)
+        {
+            // Zero normal is a play-area limit, not a physical object. Ordinary
+            // wheel suspension, braking and supported curb transitions never enter here.
+            if(impactCooldown>0 || normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0)return;
+            normal.Normalize();
+            // The contacted hull point, not the car's total speed: a glancing pass
+            // or slow parking bump must not take the same toll as a head-on crash.
+            var toLocal=Quaternion.Inverse(next);
+            Vector3 local=toLocal*(point-to);
+            Vector3 previousPoint=from+rotation*local;
+            Vector3 motion=point-previousPoint;
+            float closing=-Vector3.Dot(motion,normal)/h;
+            if(closing<=2.4f)return;
+            float strength=Mathf.InverseLerp(2.4f,17f,closing);
+            impactCooldown=.42f;
+            Condition=Mathf.Max(0,Condition-.32f*strength);
+            // Show the mark on the old pose (the blocked trial pose was not accepted).
+            local.x=Mathf.Clamp(local.x,-.94f,.94f);
+            local.y=Mathf.Clamp(local.y,.44f,1.26f);
+            local.z=Mathf.Clamp(local.z,-2.27f,2.27f);
+            Vector3 surfaceNormal=rotation*(toLocal*normal);
+            model.Dent(from+rotation*local,surfaceNormal,strength);
+            // Use the physical contact, not the cosmetic dent's clamped stamp.
+            // A qualifying strike still sheds nothing when no attached piece is nearby.
+            if(closing>=BreakawayClosing)
+                model.TryDetachPart(previousPoint,surfaceNormal,motion/h);
+        }
 
         void Power(bool on)
         {
@@ -37,15 +80,24 @@ namespace ABQ
         {
             Handbrake=hand;
             int steps=Mathf.CeilToInt(dt*120);
-            for(int i=0;i<steps;i++)Integrate(input,dt/steps);
+            if(steps>0)
+            {
+                // All substeps in this frame use the same h and handbrake state.
+                float h=dt/steps;
+                float yawBlend=1-Mathf.Exp(-h*(hand?6:14));
+                float slipBlend=1-Mathf.Exp(-h*(hand?4.8f:9.6f));
+                float rpmBlend=1-Mathf.Exp(-11*h);
+                for(int i=0;i<steps;i++)Integrate(input,h,i==steps-1,yawBlend,slipBlend,rpmBlend);
+            }
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
         }
 
-        void Integrate(Vector2 input,float h)
+        void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
         {
             spinUp=Mathf.Max(0,spinUp-h);
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
+            if(impactCooldown>0)impactCooldown=Mathf.Max(0,impactCooldown-h);
             bool reversing=input.y*direction<0;
             // Deliberate dwell at zero between braking and opposite drive.
             if(reversing && speed==0 && !Handbrake && spinUp<=0)
@@ -64,35 +116,44 @@ namespace ABQ
             brake=Mathf.MoveTowards(brake,reversing?1:0,h*7.5f);
             float before=speed;
             float v=Mathf.Abs(speed);
-            float resist=.34f+.043f*v+.00143f*v*v;
-            float drive=direction>0?Mathf.Min(4.32f,64/(v+6)):2.88f;
+            // Retain the city calibration (including all of reverse). Above it,
+            // road load still rises and tractive effort still falls, but the
+            // old town coefficients would balance at ~85 km/h on level ground.
+            float city=Mathf.Min(v,UrbanRange), highway=v-city;
+            float resist=.34f+.043f*city+.00143f*city*city+HighwayDrag*highway*(v+city);
+            float drive=direction>0?Mathf.Min(4.32f,64/(city+6+HighGearTaper*highway)):2.88f;
+            if(Condition<1)drive*=EnginePull;
             if(shiftWait>0)drive*=.43f;
             if(!reversing && !Handbrake && contactTime<=0)
-                speed=Mathf.Clamp(speed+gas*direction*drive*h,-7.8f,46);
-            speed=Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0)));
+                speed=Mathf.Max(-7.8f,speed+gas*direction*drive*h);
+            // Limit the integrated speed, not the pre-drag speed; the latter
+            // made a full-throttle limiter read differently at different tick rates.
+            speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
             if(!Running)speed=0;
 
             float steerRate=input.x==0?4.7f:steer*input.x<0?6.3f:3.0f;
             steer=Mathf.MoveTowards(steer,input.x,h*steerRate);
             float lockAngle=34/(1+.0056f*v*v);
+            if(Condition<1)lockAngle*=SteeringTravel;
             wheelAngle=steer*(.72f+.28f*Mathf.Abs(steer))*lockAngle*Mathf.Deg2Rad;
             float demand=speed*Mathf.Tan(wheelAngle)/Wheelbase;
             float grip=(Handbrake?11.2f:8.45f)/Mathf.Max(1,v);
             float yaw=Mathf.Clamp(demand*(Handbrake?1.39f:1),-grip,grip);
-            turnRate=Mathf.Lerp(turnRate,yaw,1-Mathf.Exp(-h*(Handbrake?6:14)));
+            turnRate=Mathf.Lerp(turnRate,yaw,yawBlend);
             float lateral=turnRate*speed;
             // Rear axle follows a bicycle path. Braking the rear tyres
             // allows a short outward slide, then lateral grip recovers.
             float drift=-lateral*(Handbrake?.41f:.023f);
-            slip=Mathf.Lerp(slip,drift,1-Mathf.Exp(-h*(Handbrake?4.8f:9.6f)));
+            slip=Mathf.Lerp(slip,drift,slipBlend);
             if(speed==0)turnRate=slip=0;
             skid=Mathf.Clamp01(Mathf.Abs(slip)*.34f+Mathf.Max(0,Mathf.Abs(demand)*v-7.5f)*.085f+(Handbrake?.5f:0));
             var rotation=model.Root.rotation;
             var next=rotation*Quaternion.AngleAxis(turnRate*h*Mathf.Rad2Deg,Vector3.up);
             var axle=Vector3.forward*(Wheelbase/2);
             var point=Position+(next*axle-rotation*axle)+rotation*new Vector3(slip,0,speed)*h;
-            if(speed!=0 && !Street.Fits(point,next))
+            if(speed!=0 && street.BlocksCar(Position,rotation,point,next,out var hitPoint,out var hitNormal))
             {
+                Impact(Position,rotation,point,next,hitPoint,hitNormal,h);
                 contactTime=.18f;
                 speed=slip=turnRate=gas=0;
                 tiltRate+=Mathf.Clamp(before*3,-36,36);
@@ -100,7 +161,7 @@ namespace ABQ
                 next=rotation;
             }
             float accel=Mathf.Clamp((speed-before)/h,-10,10);
-            Suspend(point,next,accel,lateral,h);
+            Suspend(point,next,accel,lateral,h,finalStep);
             float rpm=Mathf.Abs(speed)*83.5f*(direction<0?2.38f:Ratios[gear]);
             if(shiftWait<=0 && direction>0)
             {
@@ -110,7 +171,7 @@ namespace ABQ
                 if(old!=gear)shiftWait=.24f;
             }
             float idle=spinUp>0?1200:760+gas*840;
-            Rpm=Mathf.Lerp(Rpm,Running?Mathf.Clamp(rpm,idle,5800):0,1-Mathf.Exp(-11*h));
+            Rpm=Mathf.Lerp(Rpm,Running?Mathf.Clamp(rpm,idle,5800):0,rpmBlend);
         }
 
         static void Spring(ref float x,ref float velocity,float target,float stiffness,float damping,float h)
@@ -119,12 +180,12 @@ namespace ABQ
             x+=velocity*h;
         }
 
-        void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h)
+        void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h,bool finalStep)
         {
             var forward=rot*Vector3.forward*(Wheelbase/2);
             var right=rot*Vector3.right*HalfTrack;
-            float fl=Street.Height(centre.z+forward.z-right.z),fr=Street.Height(centre.z+forward.z+right.z);
-            float bl=Street.Height(centre.z-forward.z-right.z),br=Street.Height(centre.z-forward.z+right.z);
+            float fl=Street.Height(centre+forward-right),fr=Street.Height(centre+forward+right);
+            float bl=Street.Height(centre-forward-right),br=Street.Height(centre-forward+right);
             float floor=(fl+fr+bl+br)*.25f;
             float pitch=(bl+br-fl-fr)*Mathf.Rad2Deg/(2*Wheelbase)-acceleration*.285f;
             float roll=(fr+br-fl-bl)*Mathf.Rad2Deg/(4*HalfTrack)+side*.47f;
@@ -133,7 +194,8 @@ namespace ABQ
             Spring(ref bounce,ref bounceRate,floor,216,19,h);
             centre.y=floor;
             model.Root.SetPositionAndRotation(centre,rot);
-            model.Body.SetLocalPositionAndRotation(Vector3.up*(bounce-floor),Quaternion.Euler(tilt,0,lean));
+            // Later substeps read the root, but only the final sprung body pose is rendered.
+            if(finalStep)model.Body.SetLocalPositionAndRotation(Vector3.up*(bounce-floor),Quaternion.Euler(tilt,0,lean));
         }
     }
 }
