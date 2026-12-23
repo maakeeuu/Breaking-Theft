@@ -265,6 +265,19 @@ namespace ABQ
                 hand.Mix(Quaternion.FromToRotation(forearm, direction), weight);
             }
 
+            // Support the body while it rolls into a seated/kneeling position and
+            // transfers weight to its feet. These are the same IK lengths as walking.
+            public void RiseBrace(bool faceUp,float weight)
+            {
+                float z=faceUp?.31f:.08f;
+                var heel=new Vector3(Side*.14f,.106f,z);
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,heel,
+                    new Vector3(Side*.2f,.15f,1),weight);
+                foot.Mix(Quaternion.identity,weight);
+                var palm=new Vector3(Side*.245f,.09f,faceUp?-.285f:.50f);
+                ReachPalm(palm,Vector3.down,weight);
+            }
+
             // Both grips curl the index around the same edge in wrist space.
             // The ring hangs from the underside of that finger.
             static readonly Vector3 Ring = new(-.027f, -.119f, .029f);
@@ -603,6 +616,27 @@ namespace ABQ
             Quaternion rim=Quaternion.AngleAxis(-94*steer,new Vector3(0,-.343f,.939f));
             first.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
             second.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
+        }
+
+        // Called only after the physics bodies have stopped and their final pose
+        // is captured. Face-up starts in a seated push; face-down starts on hands
+        // and knees. Both transfer to the existing crouch/standing procedural rig.
+        internal void RiseFromFall(float progress,bool faceUp,float dt)
+        {
+            float brace=1-Ease((progress-.23f)/.38f);
+            float extend=Ease((progress-.53f)/.47f);
+            Crouch=1-extend;
+            Drive(0,dt);
+            if(hips==null || brace<=0)return;
+            poseRotation=transform.rotation;
+            var low=new Vector3(0,faceUp?.275f:.38f,faceUp?-.12f:-.06f);
+            hips.Position=Vector3.Lerp(hips.Position,low,brace);
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(48f*Crouch,faceUp?-18f:72f,brace),0,0));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(59f*Crouch,faceUp?8f:77f,brace),0,0));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(66f*Crouch,faceUp?18f:72f,brace),0,0));
+            neck.Rotate(Quaternion.Euler(Mathf.Lerp(24f*Crouch,faceUp?32f:34f,brace),0,0));
+            head.Rotate(Quaternion.Euler(Mathf.Lerp(7f*Crouch,faceUp?20f:16f,brace),0,0));
+            first.RiseBrace(faceUp,brace);second.RiseBrace(faceUp,brace);
         }
 
         public void Drive(float actualSpeed, float deltaTime)

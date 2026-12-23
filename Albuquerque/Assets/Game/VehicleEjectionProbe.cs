@@ -20,6 +20,30 @@ namespace ABQ
                 yield return null;
                 UseHatch=false;
             }
+            IEnumerator AnimatedExit(string label)
+            {
+                var carStart=car.Position;
+                var door=GameObject.Find("Cernado Mesa").transform.Find("Suspension/Door");
+                if(!door)foreach(var part in GameObject.Find("Cernado Mesa").GetComponentsInChildren<Transform>())
+                    if(part.name=="Door"){door=part;break;}
+                Quaternion closed=door?door.localRotation:Quaternion.identity;
+                yield return TapDoor();
+                Check(car.ExitingAtSpeed && car.Occupied && !tumble.Active && !body.enabled,
+                    label+" begins animated door exit before releasing physics");
+                bool open=false;
+                for(float t=0;t<2.5f && !tumble.Active;t+=Step)
+                {
+                    if(door && Quaternion.Angle(closed,door.localRotation)>24 && car.ExitProgress>.20f && !open)
+                    {
+                        open=true;yield return Shot(label+"DoorExit");
+                    }
+                    yield return null;
+                }
+                Check(open && tumble.Active && !car.Occupied && !body.enabled &&
+                    Vector3.Distance(carStart,car.Position)>.5f && !tumble.StartedInSeat,
+                    label+" door opened and animation completed on the moving car");
+            }
+
             IEnumerator Accelerate(float target)
             {
                 car.TestBrake=false;
@@ -79,15 +103,19 @@ namespace ABQ
                 if(!tumble.Active || limbs.Length==0)yield break;
                 Vector3 origin=tumble.Focus;
                 Quaternion initial=limbs[0].rotation;
-                float travel=0,roll=0;
-                for(float t=0;t<.55f && tumble.Active;t+=Step)
+                float travel=0,roll=0,tilt=tumble.TorsoTilt;
+                // Observe enough *simulation* time even if the death effect runs
+                // at 0.16x; still sample the physical torso axis, not only a proxy.
+                for(float t=0,real=0;t<.55f && real<2.6f && tumble.Active && !tumble.GettingUp;
+                    t+=Time.deltaTime,real+=Step)
                 {
                     yield return null;
                     if(!tumble.Active)break;
                     travel=Mathf.Max(travel,Vector3.Dot(tumble.Focus-origin,forward));
                     roll=Mathf.Max(roll,Quaternion.Angle(initial,limbs[0].rotation));
+                    tilt=Mathf.Max(tilt,tumble.TorsoTilt);
                 }
-                Check(travel>.18f && roll>8,label+" physical forward travel and tumble");
+                Check(travel>.18f && roll>8 && tilt>42,label+" physical forward travel, rotation and visible torso tips away from vertical");
                 if(tumble.Active)
                 {
                     Vector3 sight=tumble.Focus-walker.view.transform.position;
@@ -95,7 +123,7 @@ namespace ABQ
                         label+" camera follows the fallen character");
                     yield return Shot(label+"Tumble");
                 }
-                Debug.Log($"ABQ EJECTION {label} approach={approach:F2} launch={tumble.LastLaunch} travel={travel:F2} roll={roll:F1} hp={health.Hp}");
+                Debug.Log($"ABQ EJECTION {label} approach={approach:F2} launch={tumble.LastLaunch} travel={travel:F2} roll={roll:F1} torsoTilt={tilt:F1} hp={health.Hp}");
             }
             IEnumerator FatalOutcome(string label,int cashBefore)
             {
@@ -150,10 +178,21 @@ namespace ABQ
                     float approach=car.Speed;
                     int hp=health.Hp;
                     Vector3 forward=Forward(), exitPoint=car.Position;
-                    yield return TapDoor();
+                    yield return AnimatedExit("MesaMovingExit");
                     yield return ObserveFall(forward,approach,"MesaMovingExit",true);
                     if(failed)yield break;
-                    for(float t=0;t<25 && (tumble.Active || Mathf.Abs(car.Speed)>.03f);t+=Step)yield return null;
+                    float recovering=0;bool recoveryLocked=true;
+                    for(float t=0;t<25 && (tumble.Active || Mathf.Abs(car.Speed)>.03f);t+=Step)
+                    {
+                        if(tumble.GettingUp)
+                        {
+                            if(recovering==0)yield return Shot("MesaMovingExitGetUp");
+                            recovering+=Step;
+                            recoveryLocked&=!body.enabled && menu.HandsBusy && !health.Dead;
+                        }
+                        yield return null;
+                    }
+                    Check(recovering>1.2f && recoveryLocked,"survivor plays grounded get-up with controls locked before standing");
                     yield return Hold(Vector2.zero,.4f);
                     Check(!health.Dead && health.Hp<hp && health.Hp>0 &&
                           !tumble.Active && tumble.PartCount==0 && body.enabled && body.isGrounded &&
@@ -180,8 +219,10 @@ namespace ABQ
                 float severeSpeed=car.Speed;
                 int cash=menu.Ledger.For(GetComponent<Cast>().IsJesse).Cash;
                 string name=crash?"MesaCrashEjection":"MesaFastExit";
+                int glassBefore=car.BrokenWindows;
                 if(crash)
                 {
+                    Check(!car.WindshieldBroken,"front windshield intact before real impact");
                     // A visible, opt-in narrow pole makes the actual collision deterministic.
                     // The normal layer-0 collider is detected by Street.BlocksCar.
                     pole=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -203,9 +244,15 @@ namespace ABQ
                     Check(severeSpeed>=Car.EjectClosing && car.Condition<1 && car.Speed==0 &&
                           car.DentedParts>0 && realHit && !car.Occupied && tumble.Active,
                         "strong physical pole impact stops/damages car and ejects driver without E");
+                    Vector3 seat=Quaternion.Euler(0,-car.Heading,0)*(tumble.StartFocus-car.Position);
+                    Check(tumble.StartedInSeat && Mathf.Abs(seat.x+.39f)<.23f &&
+                        Mathf.Abs(seat.y-.695f)<.30f && Mathf.Abs(seat.z-.155f)<.25f,
+                        "launch begins at actual seated pelvis, not a doorstep or walking pose");
                 }
-                else yield return TapDoor();
+                else yield return AnimatedExit("MesaFastExit");
                 yield return ObserveFall(facing,severeSpeed,name,false);
+                if(crash)Check(tumble.CrossedWindshield && car.WindshieldBroken &&
+                    car.BrokenWindows==glassBefore+1,"physical head/crown crosses and shatters only the real front windshield");
                 if(failed)yield break;
                 yield return FatalOutcome(name,cash);
             }

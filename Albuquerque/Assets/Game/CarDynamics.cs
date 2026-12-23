@@ -51,7 +51,7 @@ namespace ABQ
             Vector3 motion=point-previousPoint;
             float closing=-Vector3.Dot(motion,normal)/h;
             if(closing<=2.4f)return;
-            if(Seated && closing>=EjectClosing)
+            if((Seated || ExitingAtSpeed) && closing>=EjectClosing)
             {
                 crashClosing=closing;
                 crashVelocity=rotation*new Vector3(slip,0,speed);

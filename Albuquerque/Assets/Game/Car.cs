@@ -5,7 +5,7 @@ namespace ABQ
 {
     internal sealed partial class Car : System.IDisposable
     {
-        enum State { Parked, Entering, Driving, Leaving }
+        enum State { Parked, Entering, Driving, Leaving, MovingLeaving }
         readonly Walk walk;
         readonly WalterMotion pose;
         readonly CharacterController controller;
@@ -16,7 +16,7 @@ namespace ABQ
         readonly Vector3 threshold=new(-1.47f,0,.15f);
         State state;
         Pose start,viewStart;
-        float phase,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach;
+        float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach;
         string message;
         int signal;
         bool cancelArmed,hazards,shut,locked=true;
@@ -24,6 +24,8 @@ namespace ABQ
 
         internal bool Occupied=>state!=State.Parked;
         internal bool Seated=>state==State.Driving;
+        internal bool ExitingAtSpeed=>state==State.MovingLeaving;
+        internal float ExitProgress=>ExitingAtSpeed?phase:0;
         internal bool Locked=>locked;
         internal bool Inside {get; private set;}
         internal bool Lights=>Running && (manualLight??(walk.Sky.Sun.y<.13f));
@@ -105,7 +107,11 @@ namespace ABQ
         {
             if(Mathf.Abs(speed)>WalkOffLimit)
             {
-                Eject(model.Root.rotation*new Vector3(slip,0,speed),0);
+                state=State.MovingLeaving;
+                phase=notice=orbit=lookDelay=lookPitch=0;
+                if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
+                Inside=false;shut=false;
+                audio.Door(true);audio.Horn(false);
                 return;
             }
             var landing=model.Root.TransformPoint(threshold);
@@ -124,46 +130,72 @@ namespace ABQ
             audio.Door(true);
         }
 
+        // Run the authored seated-to-door transfer on the current sprung car pose,
+        // while the moving car still has inertia. Only then release the posed rig.
+        void MovingExit(float dt)
+        {
+            Dynamics(Vector2.zero,false,dt);
+            if(crashClosing>0)
+            {
+                Eject(crashVelocity,crashClosing);
+                crashClosing=0;
+                return;
+            }
+            phase=Mathf.Min(1,phase+dt/.78f);
+            var root=model.Root;
+            float seat=1-.90f*Ease(.18f,1f,phase);
+            Vector3 doorstep=root.TransformPoint(threshold);
+            doorstep.y=Street.Height(doorstep)+.12f;
+            model.Door(Ease(0,.42f,phase));
+            walk.transform.SetPositionAndRotation(Vector3.Lerp(doorstep,model.Body.position,seat),
+                Quaternion.Slerp(root.rotation*Quaternion.Euler(0,90,0),model.Body.rotation,seat));
+            pose.Motorist(seat,0,0,dt);
+            if(phase<1)return;
+            Vector3 velocity=root.rotation*new Vector3(slip,0,speed);
+            // At the end of the real doorway pose the hands are off the wheel,
+            // knees are still flexed and the actor carries the vehicle velocity.
+            releasedDoor=1;
+            ReleaseDriver(velocity-root.right*1.35f+Vector3.up*1.05f,0,doorstep);
+        }
+
         void Eject(Vector3 velocity,float closing)
         {
+            // Match the last actual driver seat before exchanging animation for physics.
+            // No walking pose, side teleport, or new artificial windshield geometry.
+            walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
+            pose.Motorist(1,steer,gas-brake,.016f);
             var root=model.Root;
-            // Stay on the reachable side of a barrier. If the driver's side is obstructed,
-            // use the opposite door, then the roof instead of spawning inside the wall.
-            Vector3 point=root.TransformPoint(threshold);
-            Vector3 side=-root.right;
-            bool usable(Vector3 candidate)
-            {
-                Vector3 ray=candidate-root.position;
-                return Street.CanStand(candidate) && !Physics.SphereCast(root.position+Vector3.up*.95f,.22f,
-                    ray.normalized,out _,ray.magnitude,1,QueryTriggerInteraction.Ignore);
-            }
-            point.y=Street.Height(point);
-            if(!usable(point))
-            {
-                point=root.TransformPoint(new Vector3(-threshold.x,0,threshold.z));
-                point.y=Street.Height(point);side=root.right;
-                if(!usable(point)){point=root.position+Vector3.up*1.7f;side=Vector3.zero;}
-            }
-            var fallback=point;
-            walk.transform.SetPositionAndRotation(point+Vector3.up*(closing>0?.9f:.42f),root.rotation);
-            pose.Drive(0,.016f);
+            var fallback=root.TransformPoint(threshold);
+            fallback.y=Street.Height(fallback);
+            ReleaseDriver(velocity+Vector3.up*1.05f,closing,fallback);
+        }
+
+        void ReleaseDriver(Vector3 velocity,float closing,Vector3 fallback)
+        {
             if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
             state=State.Parked;Inside=hazards=cancelArmed=false;
-            signal=0;manualLight=null;model.Door(0);
+            signal=0;manualLight=null;
+            if(closing>0){releasedDoor=0;model.Door(0);}
             walk.view.nearClipPlane=walkNear;walk.view.fieldOfView=walkFov;walk.view.cullingMask=~0;
             walk.menu.HandsBusy=true;walk.menu.MovementHint=walk.menu.HatchHint=null;
             if(walk.menu.Phone.Open)walk.menu.Phone.Toggle();
             audio.Horn(false);
             unattended=closing==0 && Mathf.Abs(speed)>.1f;
             if(!unattended)Power(false);
-            walk.Fall.Start(velocity+side*(closing>0?.9f:1.9f)+Vector3.up*(closing>0?2.8f:1.55f),closing,fallback);
+            walk.Fall.Start(velocity,closing,fallback);
         }
 
-        // The abandoned car carries on independently; no throttle and a progressive
-        // stop. Do not teleport the car back to the place where its driver landed.
+        // The abandoned car carries on independently; no throttle and a progressive stop.
         internal void Coast(float dt)
         {
-            if(!unattended || dt<=0)return;
+            if(dt<=0)return;
+            if(releasedDoor>0)
+            {
+                releasedDoor=Mathf.MoveTowards(releasedDoor,0,dt*1.45f);
+                model.Door(Ease(0,1,releasedDoor));
+                if(releasedDoor==0)audio.Door(false);
+            }
+            if(!unattended)return;
             Dynamics(Vector2.zero,true,dt);
             if(Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
             Feedback(dt);
@@ -216,7 +248,8 @@ namespace ABQ
             // the seat until the handset is fully stowed, even on a simultaneous E press.
             if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
             if(!Occupied)return; // A moving exit detached the driver this frame.
-            if(!Seated)Board(dt);
+            if(ExitingAtSpeed)MovingExit(dt);
+            else if(!Seated)Board(dt);
             else
             {
                 var input=Probe.Active?Probe.InputVector:new Vector2(
@@ -315,7 +348,7 @@ namespace ABQ
             float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
             followYaw=Mathf.LerpAngle(followYaw,Heading,1-Mathf.Exp(-6.8f*dt));
             // Look over the open door during the transfer, then settle behind the axle.
-            float side=Seated?0:state==State.Leaving?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
+            float side=Seated?0:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
             var pivot=Position+Vector3.up*.92f;
             float yaw=followYaw+orbit+side;
             var rotation=Quaternion.Euler(17+lookPitch,yaw,0);

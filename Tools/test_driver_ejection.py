@@ -8,7 +8,7 @@ class DriverEjection(unittest.TestCase):
     def test_normal_impact_only(self):
         dynamics=(GAME/'CarDynamics.cs').read_text()
         impact=dynamics.split('void Impact(',1)[1].split('void Power(',1)[0]
-        self.assertIn('if(Seated && closing>=EjectClosing)', impact)
+        self.assertIn('if((Seated || ExitingAtSpeed) && closing>=EjectClosing)', impact)
         self.assertIn('rotation*new Vector3(slip,0,speed)', impact)
         self.assertLess(impact.index('normal.sqrMagnitude'),impact.index('closing>=EjectClosing'))
     def test_voluntary_and_forced_paths_share_exit(self):
@@ -23,6 +23,23 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('excludeLayers=~1',rig)
         self.assertIn('OnCollisionEnter(Collision', (GAME/'DriverFallContact.cs').read_text())
         self.assertIn('transform.Find("Walter")',rig)
+    def test_crash_starts_in_seat_and_crosses_actual_front_glass(self):
+        car=(GAME/'Car.cs').read_text()
+        launch=car.split('void Eject(',1)[1].split('void ReleaseDriver(',1)[0]
+        self.assertIn('pose.Motorist(1,steer,gas-brake,',launch)
+        self.assertNotIn('pose.Drive(',launch)
+        self.assertIn('CrossFront(', (GAME/'MesaWindows.cs').read_text())
+        rig=(GAME/'DriverFall.cs').read_text()
+        self.assertIn('Vector3.Cross(spin,part.Body.worldCenterOfMass-centre)',rig)
+        self.assertIn('walk.Car.CrossWindshield(',rig)
+    def test_moving_exit_and_standup_delay_controls(self):
+        car=(GAME/'Car.cs').read_text()
+        self.assertIn('state=State.MovingLeaving',car)
+        self.assertIn('pose.Motorist(seat,0,0,dt)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
+        rig=(GAME/'DriverFall.cs').read_text()
+        self.assertIn('BeginRecovery(',rig)
+        self.assertIn('GettingUp',rig)
+        self.assertIn('RiseFromFall(',rig)
     def test_recovery_and_revive_release_body(self):
         walk=(GAME/'Walk.cs').read_text()
         self.assertIn('Fall?.Clear();',walk.split('void Revive()',1)[1].split('void Update',1)[0])

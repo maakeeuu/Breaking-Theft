@@ -145,6 +145,7 @@ namespace ABQ
             if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,dt);
             if(Fall.Active)
             {
+                if(!menu.Paused && !menu.Choosing && dt>0)Health.Advance(Time.deltaTime,false);
                 if(!menu.Paused && !menu.Choosing && dt>0 && Fall.Step(dt,out var feet))
                 {
                     Fall.Clear();

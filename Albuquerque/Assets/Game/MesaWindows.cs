@@ -16,6 +16,9 @@ namespace ABQ
     internal sealed partial class Car
     {
         internal int BrokenWindows => model.Windows.Broken;
+        internal bool WindshieldBroken=>model.Windows.FrontBroken;
+        internal bool CrossWindshield(Vector3 from,Vector3 to,Vector3 incoming)
+            => model.Windows.CrossFront(from,to,incoming);
         internal bool TryRaySurface(Ray ray, float maxDistance, out MesaSurface hit)
             => model.Windows.Query(ray,maxDistance,out hit);
         internal void StrikeSurface(MesaSurface hit, Vector3 incoming)
@@ -221,6 +224,35 @@ namespace ABQ
                 }
             }
             return found;
+        }
+
+        internal bool FrontBroken=>(removed&1)!=0;
+        // Driver ejection is a physical crossing of the audited front pane alone.
+        // The generic gun ray would also return the wheel/dashboard in the cabin.
+        internal bool CrossFront(Vector3 from,Vector3 to,Vector3 incoming)
+        {
+            var p=byPane[0];
+            if(p==null)return false;
+            var inverse=p.Pose.worldToLocalMatrix;
+            var a=inverse.MultiplyPoint3x4(from);var b=inverse.MultiplyPoint3x4(to);
+            float length=Vector3.Distance(a,b);
+            if(length<.0001f)return false;
+            var ray=new Ray(a,(b-a)/length);
+            var data=p.Geometry;
+            float best=length;Vector3 normal=default;bool found=false;
+            for(int f=0;f<p.PerFace.Length;f++)
+            {
+                if(p.PerFace[f]!=0)continue;
+                int i=f*3;
+                if(!Triangle(ray,data.Vertex[data.Index[i]],data.Vertex[data.Index[i+1]],
+                    data.Vertex[data.Index[i+2]],best,out float at,out var n))continue;
+                best=at;normal=n;found=true;
+            }
+            if(!found)return false;
+            var point=p.Pose.TransformPoint(ray.GetPoint(best));
+            Shatter(new MesaSurface{Pane=0,Point=point,Normal=inverse.transpose.MultiplyVector(normal).normalized,
+                Name=Names[0]},incoming,incoming*.32f);
+            return true; // includes a previously shattered windshield
         }
 
         internal void Shatter(MesaSurface hit,Vector3 incoming,Vector3 carry)
