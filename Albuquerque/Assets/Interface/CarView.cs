@@ -6,9 +6,20 @@ namespace ABQ
     {
         Car car;
         int lastHudSpeed=-1, lastHudRpm=-1;
-        string hudSpeedText, hudRpmText;
-        bool StreetMap => car.Occupied || player.position.z < -7.5f && player.position.y > -.5f;
-        string Location => player.position.z < -17.5f ? "Негра Арройо" : HousePlan.Room(player.position);
+        string hudSpeedText, hudRpmText, hudConditionText;
+        int lastHudCondition=-1;
+        static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
+        static bool BeyondNeighborhood(Vector3 p)=>p.x< -65 || p.x>66.2f || p.z< -80 || p.z>27;
+        bool StreetMap=>car.Occupied || player.position.y>-.5f && (player.position.z< -7.5f || BeyondPlot(player.position));
+        string Location
+        {
+            get
+            {
+                var p=player.position;
+                if(BeyondNeighborhood(p))return "Пустыня";
+                return p.z< -17.5f || BeyondPlot(p)?"Негра Арройо":HousePlan.Room(p);
+            }
+        }
 
         static readonly (string action,string key)[] CarControls =
         {
@@ -48,24 +59,27 @@ namespace ABQ
         {
             Vector3 p=car.Occupied ? car.Position : player.position;
             size=large?Mathf.Min(r.width/101,r.height/52)*zoom:r.height/19;
-            float CentreAxis(float value,float lo,float hi,float half)=>
-                hi-lo<=2*half?(lo+hi)*.5f:Mathf.Clamp(value,lo+half,hi-half);
-            float cx=CentreAxis(p.x,-48,53,r.width/(2*size));
-            float cz=CentreAxis(p.z,-31,21,r.height/(2*size));
-            Vector2 origin=r.size*.5f+new Vector2(-cx,cz)*size;
-            Vector2 point=origin+new Vector2(p.x,-p.z)*size;
+            // The local atlas stays in world space. Keep the tracking arrow centered
+            // outside the old test strip as well, even at the 12.5 km map edges.
+            Vector2 point=r.size*.5f;
+            Vector2 origin=point+new Vector2(-p.x,p.z)*size;
+            var viewport=new Rect(Vector2.zero,r.size);
             GUI.BeginGroup(Pixels(r));
             var plot=new Rect(origin.x-6.25f*size,origin.y-20.75f*size,28.05f*size,38.75f*size);
-            HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
+            if(viewport.Overlaps(plot))HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
             float street=origin.y+17.5f*size;
-            Box(origin.x-45*size,street,95*size,10.4f*size,new Color32(68,79,75,240));
-            Box(origin.x-45*size,street,95*size,.19f*size,Muted);
-            Box(origin.x-45*size,street+10.21f*size,95*size,.19f*size,Muted);
-            for(int i=-42;i<50;i+=6)
-                Box(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
-            if(!car.Occupied)
+            var road=new Rect(origin.x-55*size,street,115*size,10.5f*size);
+            if(viewport.Overlaps(road))
             {
-                Vector2 park=origin+new Vector2(car.Position.x,-car.Position.z)*size;
+                Box(road,new Color32(68,79,75,240));
+                Box(road.x,street,road.width,.19f*size,Muted);
+                Box(road.x,road.yMax-.19f*size,road.width,.19f*size,Muted);
+                for(int i=-42;i<50;i+=6)
+                    Box(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
+            }
+            Vector2 park=origin+new Vector2(car.Position.x,-car.Position.z)*size;
+            if(!car.Occupied && viewport.Overlaps(new Rect(park.x-23,park.y-23,46,46)))
+            {
                 var saved=GUI.matrix;
                 GUIUtility.RotateAroundPivot(car.Heading,park*scale);
                 float u=large?1.45f:1;
@@ -110,6 +124,18 @@ namespace ABQ
             if(car.Lights)Text(x+207,y+97,68,35,"ФАРЫ",17,Lime,true,Right);
             TurnArrow(x+216,y+25,-1,car.LeftBlink);
             TurnArrow(x+273,y+25,1,car.RightBlink);
+            if(car.Condition<1)
+            {
+                int condition=Mathf.RoundToInt(car.Condition*100);
+                if(lastHudCondition!=condition)
+                {
+                    lastHudCondition=condition;
+                    hudConditionText="Кузов и агрегаты: "+condition+"%";
+                }
+                float bandY=y-(speed>1?42:90);
+                Box(x,bandY,291,34,Black);
+                Text(x+8,bandY,275,34,hudConditionText,17,condition<35?Pink:Gold,true,Centre);
+            }
             if(speed>1)return;
             Box(x,y-48,291,38,Black);
             Text(x,y-48,291,38,car.Running?"C   Камера       E   Выйти":"I   Зажигание       W   Газ",19,Ivory,true,Centre);

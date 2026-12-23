@@ -732,6 +732,60 @@ namespace ABQ
             wheel.End(true);
             yield return null;
             Check(!gun.Drawn, "holster");
+            // Run via the same interaction path as F/G. Keep the original loadout
+            // checks above intact; the extended sequence now transfers the same item.
+            yield return Place(1.09f,-2.36f,-28);
+            wheel.Begin();
+            wheel.Point(Vector2.one * 4);
+            wheel.End(true);
+            yield return new WaitForSeconds(.32f);
+            var unique=actor.Revolver;
+            walker.TestFire=true;
+            yield return new WaitForSeconds(.72f);
+            int beforeDrop=gun.Loaded, beforeReserve=gun.Reserve;
+            Check(unique && beforeDrop==4 && beforeReserve==15,"partial ammo before transfer");
+            walker.TestReload=true;
+            yield return null;
+            Check(gun.Reloading,"reload in progress at drop");
+            walker.TestDropWeapon=walker.TestFire=true;
+            yield return null;
+            yield return new WaitForSeconds(.76f);
+            Check(unique && unique.parent==null && unique.gameObject.activeSelf && !gun.Drawn &&
+                  !gun.OwnedBy(false) && !gun.OwnedBy(true) && !gun.Reloading &&
+                  gun.Loaded==beforeDrop && gun.Reserve==beforeReserve,"single world item; drop cancels fire/reload without refund");
+            yield return Snap("LcrDropped");
+            cast.SwitchTo(true);
+            yield return Place(4.56f,.23f,0);
+            walker.TestTakeWeapon=true;
+            yield return null;
+            Check(!gun.OwnedBy(true) && !gun.Drawn && unique.parent==null,"cannot pick up from another room");
+            yield return Place(1.09f,-2.36f,-28);
+            Check(gun.CanTake,"nearby Jesse sees pickup prompt");
+            walker.TestTakeWeapon=walker.TestFire=walker.TestReload=true;
+            yield return null;
+            yield return new WaitForSeconds(.4f);
+            bool jesseGrasp=false;
+            foreach(var skin in GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if(!skin.enabled || !skin.sharedMesh)continue;
+                int morph=skin.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName);
+                if(morph>=0 && skin.GetBlendShapeWeight(morph)>90f)jesseGrasp=true;
+            }
+            Check(gun.OwnedBy(true) && !gun.OwnedBy(false) && gun.Drawn && jesseGrasp &&
+                  actor.Revolver==unique && unique.parent==actor.transform && gun.Loaded==beforeDrop &&
+                  gun.Reserve==beforeReserve && !gun.Reloading,"Jesse picks up same instance without firing; visible grasp");
+            yield return Snap("JesseLcrPickup");
+            cast.SwitchTo(false);
+            yield return null;
+            wheel.Begin();
+            Check(!gun.Drawn && Array.IndexOf(wheel.Slots,Gear.Lcr)<0,"old owner has no duplicate");
+            wheel.End(false);
+            cast.SwitchTo(true);
+            yield return new WaitForSeconds(.32f);
+            Check(gun.Drawn && actor.Revolver==unique && gun.Loaded==beforeDrop,"ownership persists through character switches");
+            walker.TestReload=true;
+            yield return new WaitForSeconds(2.45f);
+            Check(!gun.Reloading && gun.Loaded==5 && gun.Reserve==beforeReserve-(5-beforeDrop),"new owner's reload uses the original reserve");
             Debug.Log($"ABQ INVENTORY complete. Passed = {!failed}");
             Application.Quit(failed ? 1 : 0);
         }
@@ -757,6 +811,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqProps")>=0)
+            {
+                yield return Alpha4Props();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqCar")>=0)
             {
                 yield return CarOnly();

@@ -21,6 +21,8 @@ namespace ABQ
         readonly Transform actor, model;
         readonly KeyAudio audio;
         readonly Renderer[] renderers;
+        readonly HitPart[] hitParts;
+        bool struck;
         State state;
         Gesture gesture;
         bool ownerIsJesse, released, returningHome;
@@ -47,6 +49,9 @@ namespace ABQ
             actor = walk.transform;
             model = Object.Instantiate(Resources.Load<GameObject>("NM/HouseKeys")).transform;
             renderers = model.GetComponentsInChildren<Renderer>();
+            var filters = model.GetComponentsInChildren<MeshFilter>();
+            hitParts = new HitPart[filters.Length];
+            for (int i=0;i<filters.Length;i++) hitParts[i] = new HitPart(filters[i]);
             // The camera sometimes hides the avatar layer near walls. Loose keys
             // belong to the scenery and must still be visible there.
             foreach (var r in renderers) r.gameObject.layer = 0;
@@ -54,10 +59,106 @@ namespace ABQ
             Rest(Home,HomeAngle);
         }
 
+        // A ray test only when the player acts. These four tiny meshes already
+        // exist on the single ring. No extra physics objects, scene layers,
+        // per-shot allocations, or writes to the renderer or asset.
+        readonly struct HitPart
+        {
+            readonly Transform frame;
+            readonly Bounds bounds;
+            readonly Vector3[] vertices;
+            readonly int[] triangles;
+            internal HitPart(MeshFilter filter)
+            {
+                frame = filter.transform;
+                var mesh = filter.sharedMesh;
+                bounds = mesh.bounds;
+                // Current .abq imports are readable. A future stripped mesh
+                // still has a tight per-material box and must not break Awake.
+                vertices = mesh.isReadable ? mesh.vertices : null;
+                triangles = mesh.isReadable ? mesh.triangles : null;
+            }
+            internal bool RayHit(Ray ray, ref float nearest)
+            {
+                var matrix = frame.worldToLocalMatrix;
+                var direction = matrix.MultiplyVector(ray.direction);
+                float scale = direction.magnitude;
+                if (scale < 1e-6f) return false;
+                var local = new Ray(matrix.MultiplyPoint3x4(ray.origin),direction/scale);
+                if (!bounds.IntersectRay(local,out float enter) || enter > nearest*scale) return false;
+                if (vertices == null) { nearest = Mathf.Max(0,enter)/scale; return true; }
+                bool found = false;
+                for (int i=0;i<triangles.Length;i+=3)
+                {
+                    var a = vertices[triangles[i]];
+                    var e = vertices[triangles[i+1]]-a;
+                    var f = vertices[triangles[i+2]]-a;
+                    var p = Vector3.Cross(local.direction,f);
+                    float det = Vector3.Dot(e,p);
+                    if (Mathf.Abs(det) < 1e-10f) continue;
+                    var t = local.origin-a;
+                    float u = Vector3.Dot(t,p)/det;
+                    if (u<0 || u>1) continue;
+                    var q = Vector3.Cross(t,e);
+                    float v = Vector3.Dot(local.direction,q)/det;
+                    if (v<0 || u+v>1) continue;
+                    float distance = Vector3.Dot(f,q)/(det*scale);
+                    if (distance<0 || distance>nearest) continue;
+                    nearest = distance;
+                    found = true;
+                }
+                return found;
+            }
+        }
+
+        bool CanBeStruck => !Busy && (state == State.Resting || state == State.Flying);
+
+        // Query and apply are separate: only the nearest unoccluded receiver on
+        // the final segment gets an impulse, never the first cursor candidate.
+        internal bool TryRayHit(Ray ray, float maxDistance, out float distance)
+        {
+            distance = maxDistance;
+            if (!CanBeStruck || !(maxDistance>0)) return false;
+            bool found = false;
+            foreach (var part in hitParts)
+                if (part.RayHit(ray, ref distance)) found = true;
+            return found;
+        }
+
+        internal bool TryImpulse(Vector3 point, Vector3 direction)
+        {
+            if (!CanBeStruck || !(direction.sqrMagnitude>1e-8f)) return false;
+            bool resting = state == State.Resting;
+            var up = resting ? model.up : Vector3.up;
+            var centre = model.TransformPoint(Centre);
+            var offset = Vector3.ProjectOnPlane(point-centre,up);
+            var along = Vector3.ProjectOnPlane(direction.normalized,up);
+            if (along.sqrMagnitude < .01f)
+                along = offset.sqrMagnitude > .000001f ? offset : Vector3.ProjectOnPlane(model.forward,up);
+            if (along.sqrMagnitude < .000001f) along = Vector3.Cross(up,Vector3.right);
+            along.Normalize();
+            // The ring lies flat on its support, below its flight sweep radius.
+            // Raise only the virtual sphere centre to the support tangent plane;
+            // otherwise the first sweep would begin inside the table/floor.
+            if (resting) flightCentre = centre+up*(Radius-Centre.y+.001f);
+            velocity = Vector3.ClampMagnitude((resting?Vector3.zero:velocity*.35f)
+                + along*2.7f + up*1.35f,4f);
+            float twist = Mathf.Clamp(Vector3.Dot(Vector3.Cross(offset,along),up)*4200f,-180f,180f);
+            spin = Vector3.ClampMagnitude((resting?Vector3.zero:spin*.25f)
+                + Vector3.Cross(up,along)*460f + up*twist,650f);
+            age = 0;
+            state = State.Flying;
+            struck = true;
+            ShowMarker = CanTake = CanPlace = returningHome = false;
+            audio.Impact(2.7f,"Keys");
+            return true;
+        }
+
         void Rest(Vector3 point, Quaternion rotation)
         {
             model.SetPositionAndRotation(point,rotation);
             state = State.Resting;
+            struck = false;
             pose.HasKeys = false;
             ShowMarker = CanTake = CanPlace = false;
         }
@@ -117,16 +218,25 @@ namespace ABQ
         internal bool Support(Vector3 point, Quaternion rotation, Vector3 offset, Vector3[] footprint,
                               bool floor, out RaycastHit hit)
         {
+            // The baked shot surfaces remain authoritative indoors and on props.
+            // New desert/sidewalk ground is static layer 0, not a shot proxy.
+            bool Sample(Vector3 from,float range,bool centreSample,out RaycastHit sample)
+            {
+                if(Physics.Raycast(from,Vector3.down,out sample,range,Mask))
+                    return !centreSample || walk.Weapon.FixedSurface(sample.collider);
+                return floor && Street.TryOpenGround(from,out float y) &&
+                    Physics.Raycast(from,Vector3.down,out sample,range,1,QueryTriggerInteraction.Ignore) &&
+                    !sample.collider.attachedRigidbody && Mathf.Abs(sample.point.y-y)<.008f;
+            }
             float height=floor?.24f:1.25f;
-            if (!Physics.Raycast(point + Vector3.up*height,Vector3.down,out hit,floor?.49f:1.12f,Mask)
-                || hit.normal.y < .97f || !walk.Weapon.FixedSurface(hit.collider) || !Reachable(hit.point)
-                || hit.collider.name.EndsWith("YWater",System.StringComparison.Ordinal))
-                return false;
+            if (!Sample(point+Vector3.up*height,floor?.49f:1.12f,true,out hit) ||
+                hit.normal.y<.97f || !Reachable(hit.point) ||
+                hit.collider.name.EndsWith("YWater",System.StringComparison.Ordinal))return false;
             Vector3 centre = hit.point + rotation*offset;
             foreach (var corner in footprint)
             {
                 var from = centre + rotation*corner + Vector3.up*.1f;
-                if (!Physics.Raycast(from,Vector3.down,out var foot,.12f,Mask) ||
+                if (!Sample(from,.12f,false,out var foot) ||
                     Mathf.Abs(foot.point.y-hit.point.y)>.006f || foot.normal.y < .95f) return false;
             }
             return true;
@@ -277,6 +387,7 @@ namespace ABQ
 
         void Release(bool throwing)
         {
+            struck = false;
             state = State.Flying;
             pose.HasKeys = false;
             ShowMarker = CanPlace = false;
@@ -291,6 +402,18 @@ namespace ABQ
                 flightCentre = Chest + travel.normalized*Mathf.Max(0,wall.distance-.005f);
         }
 
+        static Vector3 GroundNormal(Vector3 p, float y)
+        {
+            // Read only near a contact; use a one-sided slope at the map edge.
+            const float d = .12f;
+            float Slope(Vector3 step)
+            {
+                if (Street.TryOpenGround(p+step,out var next)) return (next-y)/d;
+                return Street.TryOpenGround(p-step,out var prev) ? (y-prev)/d : 0;
+            }
+            return new Vector3(-Slope(Vector3.right*d),1,-Slope(Vector3.forward*d)).normalized;
+        }
+
         // Sweep instead of relying on the broad movement boxes. At rest there
         // is no physics work. Small time steps keep deflections stable on hitches.
         void Fly(float dt)
@@ -303,21 +426,55 @@ namespace ABQ
                 velocity += Physics.gravity*h;
                 var travel = velocity*h;
                 model.rotation = Quaternion.Euler(spin*h)*model.rotation;
-                if (Physics.SphereCast(flightCentre,Radius,travel.normalized,out var hit,travel.magnitude,Mask))
+                bool native = Physics.SphereCast(flightCentre,Radius,travel.normalized,out var hit,travel.magnitude,Mask);
+                var end = flightCentre+travel;
+                bool open = Street.TryOpenGround(end,out float floorY);
+                bool ground = false;
+                float fraction = 1, groundHeight = floorY;
+                // Additional walkable terrain need not have shot-target proxies.
+                // Compare TOIs instead of landing on virtual ground through a
+                // nearer wall or other real collider. Normal thrown keys on the
+                // original plot still run the original sphere sweep.
+                if (open && end.y-Radius <= floorY && flightCentre.y+Radius >= floorY)
                 {
-                    var n = hit.normal;
+                    float fromY = Street.TryOpenGround(flightCentre,out var previousY) ? previousY : floorY;
+                    float before = flightCentre.y-Radius-fromY, after = end.y-Radius-floorY;
+                    if (after < before)
+                    {
+                        fraction = Mathf.Clamp01(before/(before-after));
+                        ground = !native || fraction*travel.magnitude < hit.distance;
+                        groundHeight = Mathf.Lerp(fromY,floorY,fraction);
+                    }
+                }
+                if (ground || native)
+                {
+                    var contactPoint = ground ? Vector3.Lerp(flightCentre,end,fraction) : hit.point;
+                    if (ground) contactPoint.y = groundHeight;
+                    var n = ground ? GroundNormal(contactPoint,groundHeight) : hit.normal;
                     float speed = Mathf.Max(0,-Vector3.Dot(velocity,n));
-                    var surface = hit.collider.name;
+                    var surface = ground ? "YSand" : hit.collider.name;
                     audio.Impact(speed,surface);
                     if (surface.EndsWith("YWater",System.StringComparison.Ordinal)) { Lost(); break; }
-                    flightCentre = hit.point+n*(Radius+.001f);
-                    velocity = Vector3.ProjectOnPlane(velocity,n)*.51f + n*(speed*.24f);
-                    spin *= .53f;
-                    if (n.y > .72f && velocity.sqrMagnitude < .32f)
+                    flightCentre = contactPoint+n*(Radius+.001f);
+                    var slide = Vector3.ProjectOnPlane(velocity,n);
+                    bool rolling = struck && n.y > .72f && speed < .7f;
+                    if (rolling)
+                    {
+                        // Only a struck loose ring rolls out after its bounces.
+                        // Preserve collision sweeps and damp both slide and spin.
+                        velocity = Vector3.MoveTowards(slide,Vector3.zero,.075f);
+                        spin = Vector3.ClampMagnitude(Vector3.Cross(n,velocity)*(Mathf.Rad2Deg/Radius),500f);
+                    }
+                    else
+                    {
+                        velocity = slide*.51f + n*(speed*.24f);
+                        spin *= .53f;
+                    }
+                    if (n.y > .72f && velocity.sqrMagnitude < (struck?.035f:.32f))
                     {
                         var flat = Quaternion.FromToRotation(Vector3.up,n)*Quaternion.Euler(0,model.eulerAngles.y,0);
-                        var contact = hit.point - flat*new Vector3(Centre.x,0,Centre.z) + n*.001f;
-                        if (contact.y-actor.position.y > 1.28f || !walk.Weapon.FixedSurface(hit.collider))
+                        var contact = contactPoint - flat*new Vector3(Centre.x,0,Centre.z) + n*.001f;
+                        if (contact.y-actor.position.y > 1.28f || (!ground && !walk.Weapon.FixedSurface(hit.collider)))
                             Lost();
                         else Rest(contact,flat);
                         break;
@@ -325,9 +482,11 @@ namespace ABQ
                 }
                 else flightCentre += travel;
                 model.position = flightCentre - model.rotation*Centre;
-                // Match the playable side of the barriers in exterior.py and yard.py.
-                if (age > 4f || flightCentre.y < -2.35f || flightCentre.x < -5.84f ||
-                    flightCentre.x > 21.39f || flightCentre.z < -17.49f || flightCentre.z > 20.32f) Lost();
+                // Retain original plot recovery, but valid open-world ground
+                // may sit below the old basement cutoff or far beyond the yard.
+                bool lot = flightCentre.x >= -5.84f && flightCentre.x <= 21.39f
+                    && flightCentre.z >= -17.49f && flightCentre.z <= 20.32f;
+                if (age > 4f || (open ? flightCentre.y < floorY-2.35f : !lot || flightCentre.y < -2.35f)) Lost();
             }
         }
 

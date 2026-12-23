@@ -19,7 +19,7 @@ namespace ABQ
         internal CashCarry Cash { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
-        internal bool TestAim, TestFire, TestReload;
+        internal bool TestAim, TestFire, TestReload, TestDropWeapon, TestTakeWeapon;
         YardAccess access;
         internal PoolTravel Pool { get; private set; }
         internal Passage Doors { get; private set; }
@@ -41,7 +41,7 @@ namespace ABQ
         {
             if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
-            Weapon = new Revolver(motion);
+            Weapon = new Revolver(this,motion);
             Keys = new HouseKeys(this,motion);
             Cash = new CashCarry(this,motion,menu.Ledger);
             body=GetComponent<CharacterController>();
@@ -120,6 +120,7 @@ namespace ABQ
         void Update()
         {
             Quality();
+            Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -170,6 +171,12 @@ namespace ABQ
             bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake);
+            // F/G already belong to cash or keys when one of those controls is active.
+            Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && body.isGrounded &&
+                !Keys.Busy && !Keys.InHand && !Cash.Busy && !Cash.InHand,
+                Probe.Active ? TestDropWeapon : Input.GetKeyDown(KeyCode.G),
+                Probe.Active ? TestTakeWeapon : Input.GetKeyDown(KeyCode.F));
+            TestDropWeapon = TestTakeWeapon = false;
             if (Keys.Busy || Cash.Busy)
             {
                 velocity = Vector3.zero;

@@ -359,27 +359,11 @@ wheel(False)
 wheel(True)
 exec(compile((here/'aztek_cabin.py').read_text(encoding='utf-8-sig'),'aztek_cabin.py','exec'))
 
-# Temporary end markers and roadside poles. Export them in world space,
-# separate from the moving car, so the driving area has a visible limit.
+# Permanent road markings, poles and wires remain separate from the moving car.
 group('Course')
-mat('WorkWhite','dedbc5',.31,0,1.3)
-mat('WorkOrange','f86b20',.31,0,2.4)
-mat('Beacon','ff9329',.42,0,47)
 mat('Post','674835',.16)
 mat('Wire','292627',.24)
 mat('RoadPaint','bda872',.18)
-for x in (-45.18,50.18):
-    for z in (-26.18,-22.7,-19.22):
-        for side in (-1,1):
-            q=z+side*1.23
-            box('Wire',(x,-.045,q),(.56,.1,.33))
-            box('WorkWhite',(x,.58,q),(.08,1.16,.093))
-            box('Wire',(x,1.153,q),(.14,.11,.14))
-            rod('Beacon',(x-.066,1.257,q),(x+.066,1.257,q),.092,12)
-        for h in (.43,.91):
-            box('WorkWhite',(x,h,z),(.078,.223,3.32))
-            for j in range(8):
-                box('WorkOrange',(x,h,z+(j-3.5)*.406),(.083,.253,.189),0,(-.49,0,0))
 for i in range(-7,9):
     box('RoadPaint',(i*6+1.35,-.091,-22.7),(2.7,.002,.083))
 for x in range(-60,67,21):

@@ -265,3 +265,15 @@ python Tools/compare_probe.py --base main1.log main2.log main3.log --candidate a
 Офлайн: `python -B -m unittest discover -s Tools -v`. Тест `test_foliage_partition.py` использует оригинальный архив WhiteHouse и проверяет все вершины, треугольники и несколько направлений обзора, включая резкий поворот. Только Windows Build Player применяет пилотное разбиение. В логе сборки проверьте `ABQ foliage: Street__FtLeaf2 -> 4 native culling groups; triangles 3936/42464/7622/8570`. Если вместо этого напечатана причина сохранения исходной сетки, не относите к такой сборке эффект разбиения.
 
 Для A/B используйте чистую контрольную сборку с символом `ABQ_ORIGINAL_LEAF_BATCH` и чистую сборку без него. На одном GPU, в одном разрешении и пресете, сравните первый кадр сразу после разворота на 180°, движения границы экрана, тени объектов вне кадра, отражения и DXR AO (на поддерживаемом устройстве). Сравните также сцены, где виден весь участок. Проверяйте среднее и p95 времени кадра и число отрисованных треугольников/команд, не смешивая затраты на основную камеру и тени. Если из-за дополнительных команд время кадра ухудшилось или найдены визуальные расхождения, оставьте исходную сетку. Не запускайте бенчмарк одновременно с пользовательским экземпляром игры.
+
+### Alpha 4: новые механики
+
+Сначала `python -B -m unittest discover -s Tools -v` (24 автономные проверки). Используйте отдельную сборку Windows, видимое окно и изолированные журналы:
+
+```powershell
+& '.\Windows\Breaking Theft.exe' -abqTest -abqProps -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha4Props.log"
+& '.\Windows\Breaking Theft.exe' -abqTest -abqInventory -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha4Inventory.log"
+& '.\Windows\Breaking Theft.exe' -abqTest -abqCar -abqDesert -abqDamage -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha4Car.log"
+```
+
+Первый сценарий проверяет физику связки и обе стеклянные панели патио, второй — передачу револьвера через мир, третий — поездку за прежнюю границу, выход и возвращение, повреждение при столкновении и сохранение состояния машины. Дополнительно выполните обычный `-abqTest` и `-abqTest -abqCar`. Подробный ручной сценарий в [Alpha4 runtime checklist](Tools/Alpha4-runtime-checklist.md). Тесты должны запускаться не одновременно с экземпляром игры владельца. RX 580 тестируется только на доступном устройстве в D3D11.

@@ -110,6 +110,44 @@ namespace ABQ
             finally { car.TestBrake=false; InputVector=Vector2.zero; }
         }
 
+        // Opt-in physical contact check: a temporary solid on the normal world
+        // layer, not a call to a damage/debug setter. The ordinary route is unchanged.
+        IEnumerator DamageWall(Car car)
+        {
+            var forward=Quaternion.Euler(0,car.Heading,0)*Vector3.forward;
+            var fixture=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fixture.name="QA temporary impact wall";
+            fixture.transform.SetPositionAndRotation(car.Position+forward*11f+Vector3.up*.83f,
+                Quaternion.LookRotation(forward));
+            fixture.transform.localScale=new Vector3(5.2f,1.8f,.45f);
+            Physics.SyncTransforms();
+            try
+            {
+                Check(car.Condition==1 && car.DentedParts==0,"curb, braking and ordinary driving leave factory body intact");
+                car.TestBrake=false;
+                for(float t=0;t<6f && car.Condition==1;t+=Step)
+                {
+                    InputVector=Vector2.up;
+                    yield return null;
+                }
+                InputVector=Vector2.zero;
+                Check(car.Condition<1 && car.Condition>=0 && car.DentedParts>0 && car.Speed==0,
+                    "real solid stops car, dents painted mesh and reduces condition");
+                Check(car.EnginePull<1 && car.SteeringTravel<1,"damage affects engine pull and steering travel");
+                float damaged=car.Condition;
+                int parts=car.DentedParts;
+                yield return Hold(Vector2.up,.8f);
+                Check(car.Condition==damaged && car.DentedParts==parts,"pressing against the wall does not stack damage");
+                yield return Shot("MesaImpact");
+            }
+            finally
+            {
+                InputVector=Vector2.zero;
+                car.TestBrake=false;
+                Object.Destroy(fixture);
+            }
+        }
+
         IEnumerator CarOnly()
         {
             bool sweep=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqRoadSweep")>=0;
@@ -206,6 +244,18 @@ namespace ABQ
             car.TestBrake=true;
             yield return Hold(Vector2.zero,1.6f);
             Check(car.Speed==0 && car.Handbrake,"parking brake");
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqDesert")>=0)
+            {
+                yield return Alpha4Desert(car);
+                if(failed || System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqDamage")<0)
+                { Finish(); yield break; }
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqDamage")>=0)
+            {
+                yield return DamageWall(car);
+                Finish();
+                yield break;
+            }
             if(sweep){yield return RoadSweep(car); Finish(); yield break;}
             car.TestBrake=false;
             yield return Hold(Vector2.down,.19f);

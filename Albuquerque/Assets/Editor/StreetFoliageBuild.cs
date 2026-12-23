@@ -12,12 +12,13 @@ using Object = UnityEngine.Object;
 
 // Build-copy only. Splitting at empty gaps lets Unity frustum-cull each group for
 // each camera and shadow pass. There is deliberately no runtime visibility state.
-[BuildCallbackVersion(2)]
+[BuildCallbackVersion(3)]
 public sealed class StreetFoliageBuild : IProcessSceneWithReport
 {
     const string ScenePath = "Assets/WhiteResidence.unity";
     const string Archive = "Assets/Art/WhiteHouse.abq";
     const string Batch = "Street__FtLeaf2";
+    const string Seats = "LnChestnut";
     // Unity's static batching postprocessor runs at order 0. Keep native batching
     // and its per-renderer culling; the replacement meshes are readable at build time.
     public int callbackOrder => -200;
@@ -30,17 +31,28 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 #if ABQ_ORIGINAL_LEAF_BATCH
         Debug.Log("ABQ foliage: original batch (A/B control).");
 #else
-        string skipped = TryPartition(scene);
-        if (skipped != null) Debug.Log("ABQ foliage: original batch retained: " + skipped);
+        Partition(scene, false);
+#endif
+#if ABQ_ORIGINAL_INTERIOR_BATCH
+        Debug.Log("ABQ upholstery: original batch (A/B control).");
+#else
+        Partition(scene, true);
 #endif
     }
 
-    static string TryPartition(Scene scene)
+    static void Partition(Scene scene, bool seats)
+    {
+        string batch = seats ? Seats : Batch;
+        string skipped = TryPartition(scene, seats, batch);
+        if (skipped != null) Debug.Log((seats ? "ABQ upholstery" : "ABQ foliage") + ": original batch retained: " + skipped);
+    }
+
+    static string TryPartition(Scene scene, bool seats, string batch)
     {
         var roots = scene.GetRootGameObjects();
         var candidates = roots.SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true))
-            .Where(r => r.name == Batch).ToArray();
-        if (candidates.Length != 1) return "expected one street leaf renderer";
+            .Where(r => r.name == batch).ToArray();
+        if (candidates.Length != 1) return "expected one audited renderer";
         var r = candidates[0];
         var go = r.gameObject;
         var mf = go.GetComponent<MeshFilter>();
@@ -50,18 +62,16 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             r.additionalVertexStreams || r.enlightenVertexStream || r.HasPropertyBlock() || r.lightProbeProxyVolumeOverride)
             return "renderer has additional behaviour, geometry, overrides or is already batched";
         var m = mf.sharedMesh;
-        if (!m || m.name != Batch || AssetDatabase.GetAssetPath(m) != Archive || !m.isReadable ||
-            m.vertexCount != 125184 || m.subMeshCount != 1 || m.GetIndexCount(0) != 62592 * 3 ||
+        if (!m || m.name != batch || AssetDatabase.GetAssetPath(m) != Archive || !m.isReadable ||
+            m.vertexCount != (seats ? 76280 : 125184) || m.subMeshCount != 1 ||
+            m.GetIndexCount(0) != (seats ? 140184 : 62592) * 3 ||
             m.GetTopology(0) != MeshTopology.Triangles || m.lodCount > 1 || m.blendShapeCount != 0 ||
             r.localBounds != m.bounds || !ExpectedLayout(m)) return "mesh differs from audited layout";
         var mats = r.sharedMaterials;
-        if (mats.Length != 1 || !mats[0] || AssetDatabase.GetAssetPath(mats[0]) != "Assets/Materials/FtLeaf2.mat" ||
+        if (mats.Length != 1 || !mats[0] || AssetDatabase.GetAssetPath(mats[0]) != (seats ? "Assets/Materials/LnChestnut.mat" : "Assets/Materials/FtLeaf2.mat") ||
             mats[0].shader.name != "HDRP/Lit" || mats[0].renderQueue > 2500 ||
             mats[0].GetFloat("_SurfaceType") != 0 || mats[0].GetFloat("_DisplacementMode") != 0 ||
-            mats[0].GetTexturePropertyNames().Any(name => {
-                var tex = mats[0].GetTexture(name);
-                return tex && AssetDatabase.GetAssetPath(tex).StartsWith("Assets/", StringComparison.Ordinal);
-            }))
+            !ExpectedTextures(mats[0], seats))
             return "non-opaque, displaced or different material";
 
         // Bounds-driven reflection/lightmap/occlusion selection is not equivalent after a split.
@@ -77,16 +87,17 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             !SupportedPipeline())
             return "baked visibility, light/probe or GPU culling configuration is not the audited one";
 
-        var chunks = Split(m);
-        if (chunks == null) return "geometry or copied attributes do not match the four audited groups";
+        var chunks = Split(m,seats,batch);
+        if (chunks == null) return "geometry or copied attributes do not match the audited groups";
         var oldCentre = r.bounds.center;
         // Clone before changing the first part (and before adding its probe-anchor child).
         // Each clone inherits layer, shared material, shadow, ray-tracing, GI and static flags.
-        var parts = new MeshRenderer[4] { r, null, null, null };
+        var parts = new MeshRenderer[chunks.Length];
+        parts[0] = r;
         for (int i = 1; i < parts.Length; ++i)
         {
             var next = Object.Instantiate(go, go.transform.parent, false);
-            next.name = Batch + "_cell" + i;
+            next.name = batch + "_cell" + i;
             next.transform.SetLocalPositionAndRotation(go.transform.localPosition, go.transform.localRotation);
             next.transform.localScale = go.transform.localScale;
             parts[i] = next.GetComponent<MeshRenderer>();
@@ -94,7 +105,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var anchor = r.probeAnchor;
         if (!anchor)
         {
-            anchor = new GameObject("Street foliage probe anchor").transform;
+            anchor = new GameObject(batch + " probe anchor").transform;
             anchor.SetParent(r.transform, false);
             anchor.position = oldCentre;
         }
@@ -105,10 +116,34 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             parts[i].ResetBounds();
             parts[i].ResetLocalBounds();
         }
-        Debug.Log("ABQ foliage: " + Batch + " -> 4 native culling groups; triangles " +
+        Debug.Log((seats ? "ABQ upholstery: " : "ABQ foliage: ") + batch + " -> " + parts.Length + " native culling groups; triangles " +
                   string.Join("/", chunks.Select(c => (c.GetIndexCount(0) / 3).ToString())) +
                   "; original materials/colliders retained.");
         return null;
+    }
+
+    static bool ExpectedTextures(Material material, bool seats)
+    {
+        // Mip streaming can depend on renderer bounds. The shipped upholstery
+        // maps are non-streaming; do not partition a future streaming material.
+        Texture2D baseMap = null, normalMap = null;
+        if (seats)
+        {
+            baseMap = material.GetTexture("_BaseColorMap") as Texture2D;
+            normalMap = material.GetTexture("_NormalMap") as Texture2D;
+            if (!baseMap || !normalMap || baseMap.streamingMipmaps || normalMap.streamingMipmaps ||
+                AssetDatabase.GetAssetPath(baseMap) != "Assets/Art/LnChestnut.png" ||
+                AssetDatabase.GetAssetPath(normalMap) != "Assets/Art/LnChestnut_Normal.png" ||
+                !material.IsKeywordEnabled("_NORMALMAP") || material.GetFloat("_AlphaCutoffEnable") != 0)
+                return false;
+        }
+        foreach (var name in material.GetTexturePropertyNames())
+        {
+            var tex = material.GetTexture(name);
+            if (tex && AssetDatabase.GetAssetPath(tex).StartsWith("Assets/", StringComparison.Ordinal) &&
+                (!seats || (tex != baseMap && tex != normalMap))) return false;
+        }
+        return true;
     }
 
     static bool Unset(int index) => index == -1 || index == 0xffff;
@@ -140,7 +175,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 
     static int Cell(float x) => x < -16f ? 0 : x < 6.8f ? 1 : x < 20f ? 2 : 3;
 
-    static Mesh[] Split(Mesh src)
+    static Mesh[] Split(Mesh src, bool seats, string batch)
     {
         var p = src.vertices;
         var n = src.normals;
@@ -149,12 +184,14 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var indices = src.GetTriangles(0);
         var cells = new int[p.Length];
         var local = new int[p.Length];
-        var counts = new int[4];
-        var faces = new List<int>[4];
-        for (int j = 0; j < 4; ++j) faces[j] = new List<int>();
+        int[] expected = seats ? new[] { 48524, 91660 } : new[] { 3936, 42464, 7622, 8570 };
+        var counts = new int[expected.Length];
+        var faces = new List<int>[expected.Length];
+        for (int j = 0; j < expected.Length; ++j) faces[j] = new List<int>();
         for (int i = 0; i < p.Length; ++i)
         {
-            int c = Cell(p[i].x);
+            // The lounge upholstery consists of two disjoint pieces separated by 0.409 m.
+            int c = seats ? (p[i].x < .07f ? 0 : 1) : Cell(p[i].x);
             cells[i] = c;
             local[i] = counts[c]++;
         }
@@ -165,12 +202,11 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             var dst = faces[cells[a]];
             dst.Add(local[a]); dst.Add(local[b]); dst.Add(local[c]);
         }
-        int[] expected = { 3936, 42464, 7622, 8570 };
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < expected.Length; ++i)
             if (faces[i].Count != 3 * expected[i]) return null;
 
-        var result = new Mesh[4];
-        for (int c = 0; c < 4; ++c)
+        var result = new Mesh[expected.Length];
+        for (int c = 0; c < expected.Length; ++c)
         {
             int count = counts[c];
             var pc = new Vector3[count]; var nc = new Vector3[count];
@@ -181,7 +217,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
                 int j = local[i];
                 pc[j] = p[i]; nc[j] = n[i]; tc[j] = t[i]; uc[j] = uv[i];
             }
-            var part = new Mesh { name = Batch + "_cell" + c,
+            var part = new Mesh { name = batch + "_cell" + c,
                 indexFormat = count > 65534 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             part.vertices = pc; part.normals = nc; part.tangents = tc; part.uv = uc;
             part.SetTriangles(faces[c],0,true);

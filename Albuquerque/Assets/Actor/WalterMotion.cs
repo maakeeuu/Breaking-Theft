@@ -668,12 +668,15 @@ namespace ABQ
             float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
             float look = Ease((pose - .17f) / .75f);
             if (cast && cast.IsJesse) cast.DriveFace(dt, breath, turn, look, walk);
-            bool armed = Revolver && Revolver.gameObject.activeSelf && pose == 0f && !(cast && cast.IsJesse);
-            float revolverGrip = armed ? 100f : 0f;
+            bool armed = Revolver && Revolver.gameObject.activeSelf && pose == 0f;
+            // Both skins use the live wrist rig. Jesse has the shared grasp morph,
+            // not Walter's dedicated prop shape; never stack the two shapes.
+            bool jesseProp = armed && cast && cast.IsJesse;
+            float revolverGrip = armed && !jesseProp ? 100f : 0f;
             if (revolverHand && revolverHand.GetBlendShapeWeight(revolverIndex) != revolverGrip)
                 revolverHand.SetBlendShapeWeight(revolverIndex, revolverGrip);
             float keyBlend = keys ? (HasKeys || HasCash || toss > 0 ? finish : Ease(reach / .85f)) : 0f;
-            float grip = 100f * Mathf.Max(Ease(pose / .22f), keyBlend);
+            float grip = jesseProp ? 100f : 100f * Mathf.Max(Ease(pose / .22f), keyBlend);
             foreach (var (skin, index) in wheelGrips)
                 if (skin.GetBlendShapeWeight(index) != holdWheel)
                     skin.SetBlendShapeWeight(index, holdWheel);

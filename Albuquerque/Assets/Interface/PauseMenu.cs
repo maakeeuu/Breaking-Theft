@@ -120,7 +120,7 @@ namespace ABQ
             Keys = walker.Keys;
             Cash = walker.Cash;
             Ledger.Changed += Transaction;
-            Wheel = new InventoryWheel(this, cast, cues);
+            Wheel = new InventoryWheel(this, cast, cues, walker.Weapon);
             gun = walker.Weapon;
             wheelSkin = Resources.Load<Texture2D>("NM/WheelSkin");
         }
@@ -606,8 +606,9 @@ namespace ABQ
                 for(int i=1;i<10;i++)Box(x,y+i*65,region.width,1.3f,Opacity(Muted,.125f));
                 DrawPlan(region,true);
                 Box(x,y+651,span-5,66,Black);
-                Text(x+23,y+651,430,66,"ДОМ УАЙТОВ",31,Ivory,true);
-                Text(x+261,y+653,550,64,"308 Negra Arroyo Lane",23,Muted);
+                bool desert=player && BeyondNeighborhood(player.position);
+                Text(x+23,y+651,430,66,desert?"ПУСТЫНЯ":"ДОМ УАЙТОВ",31,Ivory,true);
+                Text(x+261,y+653,550,64,desert?"Окрестности Альбукерке":"308 Negra Arroyo Lane",23,Muted);
                 Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",26,Lime,true,TextAnchor.MiddleRight);
             }
             else
@@ -754,7 +755,7 @@ namespace ABQ
             DrawPlan(mini,false);
             DrawVitals(mini);
             Box(mini.x,mini.yMax+2,mini.width,5,Black);
-            float marker=(mini.width-2)*(StreetMap?Mathf.InverseLerp(-45,50,player.position.x):HousePlan.Across(player.position));
+            float marker=(mini.width-2)*(StreetMap?Mathf.InverseLerp(-Street.Limit,Street.Limit,player.position.x):HousePlan.Across(player.position));
             Box(mini.x+1,mini.yMax+3,marker,3,Lime);
             Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
             Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
