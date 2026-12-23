@@ -49,10 +49,10 @@ namespace ABQ
 
         static GraphicsUpscalerRegistry()
         {
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
+#if ENABLE_NVIDIA
             Register(new NvidiaDlssProvider());
 #endif
-#if ENABLE_AMD && ENABLE_AMD_MODULE
+#if ENABLE_AMD
             Register(new AmdFsr2Provider());
 #endif
         }
@@ -63,17 +63,16 @@ namespace ABQ
             providers.Add(provider);
         }
 
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
+#if ENABLE_NVIDIA
         sealed class NvidiaDlssProvider : IGraphicsUpscalerProvider
         {
-            const uint ExpectedVersion = 0x06;
             public UpscalerBackend Backend => UpscalerBackend.DLSS;
 
             public bool IsSupported(Camera camera)
             {
                 if (camera == null || !UpscalerAssetContract.Has("DLSS") ||
                     !SystemInfo.graphicsDeviceVendor.ToLowerInvariant().Contains("nvidia")) return false;
-                if (!UnityEngine.NVIDIA.NVUnityPlugin.IsLoaded() || UnityEngine.NVIDIA.GraphicsDevice.version != ExpectedVersion) return false;
+                if (!UnityEngine.NVIDIA.NVUnityPlugin.IsLoaded()) return false;
                 var device = UnityEngine.NVIDIA.GraphicsDevice.CreateGraphicsDevice();
                 return device != null && device.IsFeatureAvailable(UnityEngine.NVIDIA.GraphicsDeviceFeature.DLSS);
             }
@@ -101,7 +100,7 @@ namespace ABQ
         }
 #endif
 
-#if ENABLE_AMD && ENABLE_AMD_MODULE
+#if ENABLE_AMD
         sealed class AmdFsr2Provider : IGraphicsUpscalerProvider
         {
             public UpscalerBackend Backend => UpscalerBackend.FSR2;
@@ -237,3 +236,5 @@ namespace ABQ
         }
     }
 }
+
+
