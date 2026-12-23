@@ -113,6 +113,7 @@ namespace ABQ
             cast = player.GetComponent<Cast>();
             Selector = new CastSelector(this, cast, cues);
             var walker = player.GetComponent<Walk>();
+            car = walker.Car;
             Health = walker.Health;
             Keys = walker.Keys;
             Cash = walker.Cash;
@@ -307,7 +308,7 @@ namespace ABQ
         {
             if(!Paused&&player)
             {
-                string next=HousePlan.Room(player.position);
+                string next=Location;
                 if(next!=room){enteredAt=timeInRoom;room=next;}
             }
             if(Health.Dead && !Paused)
@@ -605,7 +606,7 @@ namespace ABQ
                 Box(x,y+651,span-5,66,Black);
                 Text(x+23,y+651,430,66,"ДОМ УАЙТОВ",31,Ivory,true);
                 Text(x+261,y+653,550,64,"308 Negra Arroyo Lane",23,Muted);
-                Text(right-410,y+652,377,64,player?HousePlan.Room(player.position):"Дом Уайтов",26,Lime,true,TextAnchor.MiddleRight);
+                Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",26,Lime,true,TextAnchor.MiddleRight);
             }
             else
             {
@@ -627,12 +628,17 @@ namespace ABQ
                 if(tab==3)
                     foreach(Row row in new[]{Row.Play,Row.Quit})ActionButton(Slot(row),Labels[(int)row],focus==row);
                 float rx=x+W+16,rw=span-W-21;
-                Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
-                Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":"Дом Уайтов",28,Ivory,true);
-                string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта, подсказки, прицел и патроны"};
-                Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
-                Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":"Альбукерке",19,Gold);
-                if (tab == 2)
+                bool drivingHelp=tab==2 && (car.Occupied || (player.position-car.Position).sqrMagnitude<25);
+                if(drivingHelp)DrawCarControls(rx,y,rw);
+                else
+                {
+                    Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
+                    Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":"Дом Уайтов",28,Ivory,true);
+                    string[] info={"Все звуки комнаты и шаги","Скорость поворота камеры","Тени, отражения и освещение","Затенение контактов через DXR","Синхронизация с монитором","Размер изображения в пикселях","Режим без рамки или окно","Карта, подсказки, прицел и патроны"};
+                    Text(rx+20,y+65,rw-30,42,tab==1?info[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
+                    Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":"Альбукерке",19,Gold);
+                }
+                if (tab == 2 && !drivingHelp)
                 {
                     Box(rx,y+163,rw,151,Black);
                     Text(rx+20,y+171,rw-36,53,"Смена персонажа",28,Ivory,true);
@@ -719,12 +725,13 @@ namespace ABQ
         void DrawPlan(Rect r,bool large)
         {
             if(!map||!player)return;
+            bool street=StreetMap;
             float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
-            Vector2 point=HousePlan.Draw(r,player.position,size,scale,map,wing);
+            Vector2 point=street?DrawStreet(r,large,out size):HousePlan.Draw(r,player.position,size,scale,map,wing);
             float px=point.x,py=point.y,s=large?57:37;
             var old=GUI.matrix;
-            GUIUtility.RotateAroundPivot(player.eulerAngles.y,point*scale);
+            GUIUtility.RotateAroundPivot(car.Occupied?car.Heading:player.eulerAngles.y,point*scale);
             Box(new Rect(px-s/2,py-s/2,s,s),Color.white,pointer);
             GUI.matrix=old;
             if(large)
@@ -745,7 +752,7 @@ namespace ABQ
             DrawPlan(mini,false);
             DrawVitals(mini);
             Box(mini.x,mini.yMax+2,mini.width,5,Black);
-            float marker=(mini.width-2)*(player?HousePlan.Across(player.position):.5f);
+            float marker=(mini.width-2)*(StreetMap?Mathf.InverseLerp(-45,50,player.position.x):HousePlan.Across(player.position));
             Box(mini.x+1,mini.yMax+3,marker,3,Lime);
             Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
             Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
@@ -761,6 +768,11 @@ namespace ABQ
                 Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
                 Box(middle-175,y-61,4,55,Lime);
                 Text(middle-175,y-61,350,55,prompt,22,Ivory,true,TextAnchor.MiddleCenter);
+            }
+            if(car.Occupied)
+            {
+                if(car.Seated)DrawDashboard();
+                return;
             }
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);

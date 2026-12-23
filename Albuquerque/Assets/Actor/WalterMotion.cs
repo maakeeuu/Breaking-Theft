@@ -13,6 +13,7 @@ namespace ABQ
     {
         public event Action OnStep;
 
+        public const string SteeringGrip = "MesaWheel";
         public const string GripName = "W175Grip";
         public float Crouch { get; set; }
         public float Sneak { get; set; }
@@ -192,6 +193,42 @@ namespace ABQ
                     ReachPalm(palm,new Vector3(-Side,-.25f,0),1);
                 }
                 else ReachPalm(new Vector3(-.325f,.91f,-.062f),new Vector3(.24f,-1,0),1);
+            }
+
+            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal)
+            {
+                // Bring the right shoe across the sill first. The left stays on
+                // the pavement until the driver's weight moves to the cushion.
+                bool right=Side>0;
+                float step=Ease((seat-(right?.025f:.34f))/.63f);
+                float lift=Mathf.Sin(Mathf.PI*step);
+                float brake=right?Ease(-pedal*2.7f):0;
+                Vector3 shoe=right
+                    ? new Vector3(-.287f-.147f*brake,.547f,.639f-.022f*brake)
+                    : new Vector3(-.548f,.531f,.637f);
+                Vector3 ground=new(-1.47f,.10f,.15f-foot.Rest.x);
+                Vector3 heel=Vector3.Lerp(ground,shoe,step);
+                heel.y+=lift*(right?.221f:.298f);
+                heel.z+=lift*(right?.044f:.091f);
+                Vector3 pole=new(Side*.37f+brake*.27f,.84f*step,1);
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,
+                    cabin.position+cabin.rotation*heel,pole,1);
+                float pitch=right?-20+5*Mathf.Abs(pedal):-4;
+                foot.Rotate(cabin.rotation*Quaternion.Euler(pitch*step-9*lift,90*(1-step),0));
+
+                // Brace against the inside door pull before taking the rim.
+                // Follow the wheel's tilted axis, so the upper hand also
+                // travels forward as it goes over the top of the wheel.
+                var wheel=rim*Quaternion.Euler(20.05f,0,Side*28);
+                // Wrist offset and curled fingers are baked together in aztek_grip.py.
+                var wrist=new Vector3(-.39f,1.043f,.61f)+wheel*new Vector3(Side*.196016f,-.04f,-.067509f);
+                float grasp=right?1:Ease((seat-.43f)/.46f);
+                float strength=right?Ease((seat-.19f)/.52f):Ease(seat/.22f);
+                var target=cabin.position+cabin.rotation*Vector3.Lerp(new Vector3(-1.32f,.824f,.54f),wrist,grasp);
+                Solve(arm,elbow,bicep,forearm,armLength,forearmLength,target,
+                    new Vector3(Side*.55f,-.81f,-.44f),strength);
+                var brace=Quaternion.FromToRotation(forearm,target-arm.Position);
+                hand.Mix(Quaternion.Slerp(brace,cabin.rotation*wheel*CarryGrip,grasp),strength);
             }
 
             void ReachPalm(Vector3 contact, Vector3 direction, float weight)
@@ -419,6 +456,8 @@ namespace ABQ
         Cast cast;
         SkinnedMeshRenderer revolverHand;
         int revolverIndex;
+        float holdWheel;
+        readonly List<(SkinnedMeshRenderer skin, int index)> wheelGrips = new();
         readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted, jumping;
@@ -466,6 +505,8 @@ namespace ABQ
                 if (!renderer.sharedMesh) continue;
                 int index = renderer.sharedMesh.GetBlendShapeIndex(GripName);
                 if (index >= 0) grips.Add((renderer, index));
+                int wheel = renderer.sharedMesh.GetBlendShapeIndex(SteeringGrip);
+                if (wheel >= 0) wheelGrips.Add((renderer, wheel));
                 int lcr = renderer.sharedMesh.GetBlendShapeIndex(RevolverGripName);
                 if (lcr >= 0)
                 {
@@ -473,6 +514,8 @@ namespace ABQ
                     revolverIndex = lcr;
                 }
             }
+            if (Probe.Active && wheelGrips.Count < 2)
+                Debug.LogError("ABQ TEST missing MesaWheel grip on a driver mesh.", this);
             if (Probe.Active && grips.Count < 2)
                 Debug.LogError($"ABQ TEST missing W175Grip. Found {grips.Count} hand meshes for two actors.", this);
             return true;
@@ -498,6 +541,31 @@ namespace ABQ
             hips.Position=transform.InverseTransformPoint(position);
             hips.Rotate(Quaternion.Inverse(transform.rotation)*
                 Quaternion.LookRotation(Vector3.up,sofa?Vector3.right:Vector3.forward));
+        }
+
+        internal void Motorist(float seat,float steer,float pedal,float dt)
+        {
+            holdWheel=100*Ease((seat-.38f)/.48f);
+            Drive(0,dt);
+            holdWheel=0;
+            if(hips==null || seat<=0)return;
+            // Car moves the controller from the doorstep to the vehicle origin.
+            // Express the fixed contact points in this moving skeletal frame.
+            var rotation=Quaternion.Euler(0,90*(seat-1),0);
+            var cabin=new Pose(rotation*(new Vector3(1.47f,0,-.15f)*(1-seat)),rotation);
+            float duck=Ease(seat/.32f)*(1-Ease((seat-.37f)/.54f));
+            float breath=Mathf.Sin(seconds*1.35f);
+            // Lower the hips before the crown passes under the door frame.
+            float height=Mathf.SmoothStep(hips.Rest.y,.695f,seat/.34f);
+            hips.Position=rotation*new Vector3(-.39f*seat,height,.155f*seat);
+            hips.Rotate(Quaternion.Euler(12*duck-6*seat,0,-6*duck));
+            spine.Rotate(Quaternion.Euler(34*duck+5*seat,0,-17*duck));
+            chest.Rotate(Quaternion.Euler(35*duck+seat*(4+.65f*breath),-8*duck+steer*3,-16*duck));
+            neck.Rotate(Quaternion.Euler(28*duck+11*seat,steer*7,-12*duck));
+            head.Rotate(Quaternion.Euler(17*duck+seat*(2+.4f*breath),steer*14-14*duck,-6*duck));
+            Quaternion rim=Quaternion.AngleAxis(-94*steer,new Vector3(0,-.343f,.939f));
+            first.TakeSeat(cabin,rim,seat,pedal);
+            second.TakeSeat(cabin,rim,seat,pedal);
         }
 
         public void Drive(float actualSpeed, float deltaTime)
@@ -598,6 +666,9 @@ namespace ABQ
                 revolverHand.SetBlendShapeWeight(revolverIndex, revolverGrip);
             float keyBlend = keys ? (HasKeys || HasCash || toss > 0 ? finish : Ease(reach / .85f)) : 0f;
             float grip = 100f * Mathf.Max(Ease(pose / .22f), keyBlend);
+            foreach (var (skin, index) in wheelGrips)
+                if (skin.GetBlendShapeWeight(index) != holdWheel)
+                    skin.SetBlendShapeWeight(index, holdWheel);
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)
                     skin.SetBlendShapeWeight(index, grip);

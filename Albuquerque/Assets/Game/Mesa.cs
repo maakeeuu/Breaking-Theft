@@ -1,0 +1,160 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object=UnityEngine.Object;
+
+namespace ABQ
+{
+    // The Blender archive stores each batch in its moving part's local frame.
+    internal sealed class Mesa : System.IDisposable
+    {
+        [System.Serializable] sealed class Palette { public Finish[] finishes=null; }
+        [System.Serializable] sealed class Finish
+        {
+            public string name=null,hex=null;
+            public float smooth=0,metal=0,glow=0;
+        }
+        internal readonly Transform Root, Body;
+        readonly Transform course,door,steering,speedNeedle,tachNeedle;
+        readonly Transform[] wheels=new Transform[4];
+        readonly Light[] beams=new Light[2];
+        readonly Dictionary<string,Material> paint=new();
+        readonly float[] turn=new float[4];
+        int lampState=-1;
+        static readonly int Emission=Shader.PropertyToID("_EmissiveColor");
+        static readonly Vector3 Column=new(0,-.343f,.939f);
+
+        static Transform Part(string name,Transform parent,Vector3 position=default)
+        {
+            var t=new GameObject(name).transform;
+            t.SetParent(parent,false);
+            t.localPosition=position;
+            return t;
+        }
+
+        internal Mesa()
+        {
+            Root=Part("Cernado Mesa",null);
+            Body=Part("Suspension",Root);
+            var solid=GameObject.Find("Woven").GetComponent<Renderer>().sharedMaterial;
+            var glass=GameObject.Find("Outside__WindowFilm").GetComponent<Renderer>().sharedMaterial;
+            var palette=JsonUtility.FromJson<Palette>(Resources.Load<TextAsset>("NM/MesaFinish").text);
+            foreach(var f in palette.finishes)
+            {
+                bool window=f.name is "Windshield" or "DarkGlass";
+                var m=new Material(window?glass:solid){name="Mesa "+f.name};
+                foreach(string map in new[]{"_BaseColorMap","_NormalMap","_MaskMap","_EmissiveColorMap","_DetailMap"})
+                    m.SetTexture(map,null);
+                foreach(string keyword in new[]{"_NORMALMAP","_MASKMAP","_EMISSIVE_COLOR_MAP","_DETAIL_MAP"})
+                    m.DisableKeyword(keyword);
+                ColorUtility.TryParseHtmlString("#"+f.hex,out var c);
+                if(window)c.a=f.name=="DarkGlass"?.77f:.23f;
+                m.SetColor("_BaseColor",c);
+                m.SetFloat("_Metallic",f.metal);
+                m.SetFloat("_Smoothness",f.smooth);
+                m.SetColor(Emission,c.linear*f.glow);
+                paint.Add(f.name,m);
+            }
+            var parts=new Dictionary<string,Transform>();
+            var archive=Object.Instantiate(Resources.Load<GameObject>("NM/Mesa"));
+            foreach(var renderer in archive.GetComponentsInChildren<MeshRenderer>())
+            {
+                var id=renderer.name.Split("__");
+                if(!parts.TryGetValue(id[0],out var part))
+                    parts.Add(id[0],part=Part(id[0],id[0] is "Wheel" or "Spare"?Root:Body));
+                renderer.transform.SetParent(part,false);
+                renderer.sharedMaterial=paint[id[1]];
+                if(id[1] is "Windshield" or "DarkGlass" or "RoadPaint")renderer.shadowCastingMode=ShadowCastingMode.Off;
+            }
+            Object.Destroy(archive);
+            course=parts["Course"];
+            course.SetParent(null,false);
+            door=parts["Door"];
+            door.localPosition=new Vector3(-.865f,0,.926f);
+            steering=parts["Steering"];
+            steering.localPosition=new Vector3(-.39f,1.043f,.61f);
+            speedNeedle=parts["SpeedNeedle"];
+            speedNeedle.localPosition=new Vector3(-.39f,1.089f,.78f);
+            tachNeedle=parts["TachNeedle"];
+            tachNeedle.localPosition=new Vector3(-.505f,1.089f,.78f);
+            wheels[0]=parts["Wheel"];
+            wheels[2]=parts["Spare"];
+            for(int i=1;i<4;i+=2)wheels[i]=Object.Instantiate(wheels[0],Root);
+            for(int i=0;i<2;i++)
+            {
+                var spot=Part("Low beam",Body,new Vector3(i==0?-.65f:.65f,.63f,2.31f));
+                spot.localRotation=Quaternion.Euler(5,i==0?-5:5,0);
+                var light=spot.gameObject.AddComponent<Light>();
+                light.type=LightType.Spot;
+                spot.gameObject.AddComponent<HDAdditionalLightData>().EnableShadows(false);
+                light.lightUnit=LightUnit.Candela;
+                light.color=new Color(1,.92f,.77f);
+                light.intensity=17500;
+                light.spotAngle=51;
+                light.innerSpotAngle=27;
+                light.range=36;
+                light.shapeRadius=.12f;
+                light.enabled=false;
+                beams[i]=light;
+            }
+            Root.gameObject.layer=9;
+            void Hull(Vector3 centre,Vector3 size)
+            {
+                var box=Root.gameObject.AddComponent<BoxCollider>();
+                box.center=centre;
+                box.size=size;
+            }
+            Hull(new Vector3(0,.55f,0),new Vector3(1.86f,.91f,4.52f));
+            Hull(new Vector3(0,1.31f,-.41f),new Vector3(1.61f,.72f,2.95f));
+        }
+
+        internal void Door(float amount)=>door.localRotation=Quaternion.Euler(0,63*amount,0);
+
+        internal void Lamps(bool heads,bool brake,bool left,bool right,bool reverse,bool power)
+        {
+            int state=(heads?1:0)|(brake?2:0)|(left?4:0)|(right?8:0)|(reverse?16:0)|(power?32:0);
+            if(lampState==state)return;
+            lampState=state;
+            void Glow(string name,float value)
+            {
+                var m=paint[name];
+                m.SetColor(Emission,m.GetColor("_BaseColor").linear*value);
+            }
+            foreach(var beam in beams)beam.enabled=heads;
+            Glow("Beam",heads?390:0);
+            Glow("Red",heads?80:9);
+            Glow("Stop",brake?630:heads?28:6);
+            Glow("SignalL",left?305:0);
+            Glow("SignalR",right?305:0);
+            Glow("Reverse",reverse?148:0);
+            Glow("CabAmber",power?11:0);
+            Glow("CabRed",power?15:0);
+        }
+
+        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
+        {
+            steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
+            speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
+            tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
+            for(int i=0;i<4;i++)
+            {
+                bool right=i%2==1;
+                float x=right?.794f:-.794f;
+                var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
+                hub.y=.355f+Street.Height(Root.TransformPoint(hub).z)-Root.position.y;
+                float toe=i<2?Mathf.Atan2(2.75f*Mathf.Tan(angle),2.75f-x*Mathf.Tan(angle)):0;
+                turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(.355f*Mathf.Cos(toe)))%360;
+                wheels[i].SetLocalPositionAndRotation(hub,Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*
+                    (right?Quaternion.Euler(0,180,0):Quaternion.identity));
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach(var m in paint.Values)Object.Destroy(m);
+            if(course)Object.Destroy(course.gameObject);
+            if(Root)Object.Destroy(Root.gameObject);
+        }
+    }
+}

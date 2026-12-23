@@ -10,7 +10,7 @@ public sealed class HandsetGrip : AssetPostprocessor
 {
     const string Shape = "Assets/Editor/HandsetGrip.bytes";
     const string RevolverShape = "Assets/Editor/LcrGrip.bytes";
-    public override uint GetVersion() => 1;
+    public override uint GetVersion() => 2;
 
     struct Sample
     {
@@ -23,12 +23,15 @@ public sealed class HandsetGrip : AssetPostprocessor
         if (!jesse && assetPath != "Assets/Actor/Walter.fbx") return;
         string shape = jesse ? "Assets/Editor/JesseGrip.bytes" : Shape;
         context.DependsOnSourceAsset(shape);
+        string steering = jesse ? "Assets/Editor/JesseWheel.bytes" : "Assets/Editor/WalterWheel.bytes";
+        context.DependsOnSourceAsset(steering);
         if (!jesse) context.DependsOnSourceAsset(RevolverShape);
         foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             if (renderer.name != (jesse ? "JP_Hands" : "Tailoring")) continue;
             AddGrip(renderer.sharedMesh, shape, WalterMotion.GripName);
             if (!jesse) AddGrip(renderer.sharedMesh, RevolverShape, WalterMotion.RevolverGripName);
+            AddGrip(renderer.sharedMesh, steering, WalterMotion.SteeringGrip);
             return;
         }
         throw new InvalidDataException($"No hand mesh found in {assetPath}.");
@@ -78,7 +81,7 @@ public sealed class HandsetGrip : AssetPostprocessor
         if (matched != samples.Length)
             throw new InvalidDataException($"{name} matched {matched}/{samples.Length} vertices. Regenerate it against the current {mesh.name} mesh.");
         mesh.AddBlendShapeFrame(name, 100f, delta, deltaNormal, null);
-        string label = name == WalterMotion.GripName ? "handset" : "LCR";
+        string label = name == WalterMotion.GripName ? "handset" : name == WalterMotion.SteeringGrip ? "wheel" : "LCR";
         Debug.Log($"ABQ {label} grip: {matched} source vertices on {mesh.name}.");
     }
 }

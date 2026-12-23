@@ -192,7 +192,7 @@ namespace ABQ
             if (state == State.Pocket) return;
             var camera = walk.view.transform;
             Vector3 direction = Vector3.ProjectOnPlane(camera.forward,Vector3.up).normalized;
-            bool interact = !Probe.Active && Input.GetKeyDown(KeyCode.F);
+            bool interact = Probe.Active ? Probe.TakeKeys : Input.GetKeyDown(KeyCode.F);
             if (state == State.Resting)
             {
                 var delta = model.position - actor.position;

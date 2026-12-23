@@ -1,0 +1,139 @@
+using UnityEngine;
+
+namespace ABQ
+{
+    internal sealed partial class Car
+    {
+        const float Wheelbase=2.75f;
+        const float HalfTrack=.794f;
+        float speed,steer,wheelAngle,turnRate,slip,gas,brake,skid;
+        float tilt,lean,bounce,tiltRate,leanRate,bounceRate;
+        float spinUp,shiftWait,directionWait,contactTime;
+        int direction=1,gear=1;
+        static readonly float[] Ratios={0,2.92f,1.57f,1,.71f};
+        static readonly string[] DriveLabels={"P","D1","D2","D3","D4"};
+
+        internal Vector3 Position=>model.Root.position;
+        internal float Heading=>model.Root.eulerAngles.y;
+        internal float Speed=>speed;
+        internal bool Running {get; private set;}
+        internal float Rpm {get; private set;}
+        internal bool Handbrake {get; private set;}
+        internal string Gear=>!Running?"P":direction<0?"R":DriveLabels[gear];
+
+        void Power(bool on)
+        {
+            if(Running==on)return;
+            Running=on;
+            spinUp=on?.43f:0;
+            gas=brake=shiftWait=directionWait=0;
+            direction=gear=1;
+            if(on)audio.StartEngine();
+        }
+
+        // Integrate in short steps so counter-steering, wheel grip and damping
+        // stay consistent even if HDRP drops a frame.
+        void Dynamics(Vector2 input,bool hand,float dt)
+        {
+            Handbrake=hand;
+            int steps=Mathf.CeilToInt(dt*120);
+            for(int i=0;i<steps;i++)Integrate(input,dt/steps);
+            model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
+        }
+
+        void Integrate(Vector2 input,float h)
+        {
+            spinUp=Mathf.Max(0,spinUp-h);
+            shiftWait=Mathf.Max(0,shiftWait-h);
+            contactTime=Mathf.Max(0,contactTime-h);
+            bool reversing=input.y*direction<0;
+            // Deliberate dwell at zero between braking and opposite drive.
+            if(reversing && speed==0 && !Handbrake && spinUp<=0)
+            {
+                if((directionWait+=h)>.30f)
+                {
+                    direction=-direction;
+                    directionWait=0;
+                    gear=1;
+                    reversing=false;
+                }
+            }
+            else directionWait=0;
+            float pedal=Running && spinUp<=0 && !Handbrake && !reversing?Mathf.Abs(input.y):0;
+            gas=Mathf.MoveTowards(gas,pedal,h*(pedal>gas?3.2f:8));
+            brake=Mathf.MoveTowards(brake,reversing?1:0,h*7.5f);
+            float before=speed;
+            float v=Mathf.Abs(speed);
+            float resist=.34f+.043f*v+.00143f*v*v;
+            float drive=direction>0?Mathf.Min(4.32f,64/(v+6)):2.88f;
+            if(shiftWait>0)drive*=.43f;
+            if(!reversing && !Handbrake && contactTime<=0)
+                speed=Mathf.Clamp(speed+gas*direction*drive*h,-7.8f,46);
+            speed=Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0)));
+            if(!Running)speed=0;
+
+            float steerRate=input.x==0?4.7f:steer*input.x<0?6.3f:3.0f;
+            steer=Mathf.MoveTowards(steer,input.x,h*steerRate);
+            float lockAngle=34/(1+.0056f*v*v);
+            wheelAngle=steer*(.72f+.28f*Mathf.Abs(steer))*lockAngle*Mathf.Deg2Rad;
+            float demand=speed*Mathf.Tan(wheelAngle)/Wheelbase;
+            float grip=(Handbrake?11.2f:8.45f)/Mathf.Max(1,v);
+            float yaw=Mathf.Clamp(demand*(Handbrake?1.39f:1),-grip,grip);
+            turnRate=Mathf.Lerp(turnRate,yaw,1-Mathf.Exp(-h*(Handbrake?6:14)));
+            float lateral=turnRate*speed;
+            // Rear axle follows a bicycle path. Braking the rear tyres
+            // allows a short outward slide, then lateral grip recovers.
+            float drift=-lateral*(Handbrake?.41f:.023f);
+            slip=Mathf.Lerp(slip,drift,1-Mathf.Exp(-h*(Handbrake?4.8f:9.6f)));
+            if(speed==0)turnRate=slip=0;
+            skid=Mathf.Clamp01(Mathf.Abs(slip)*.34f+Mathf.Max(0,Mathf.Abs(demand)*v-7.5f)*.085f+(Handbrake?.5f:0));
+            var rotation=model.Root.rotation;
+            var next=rotation*Quaternion.AngleAxis(turnRate*h*Mathf.Rad2Deg,Vector3.up);
+            var axle=Vector3.forward*(Wheelbase/2);
+            var point=Position+(next*axle-rotation*axle)+rotation*new Vector3(slip,0,speed)*h;
+            if(speed!=0 && !Street.Fits(point,next))
+            {
+                contactTime=.18f;
+                speed=slip=turnRate=gas=0;
+                tiltRate+=Mathf.Clamp(before*3,-36,36);
+                point=Position;
+                next=rotation;
+            }
+            float accel=Mathf.Clamp((speed-before)/h,-10,10);
+            Suspend(point,next,accel,lateral,h);
+            float rpm=Mathf.Abs(speed)*83.5f*(direction<0?2.38f:Ratios[gear]);
+            if(shiftWait<=0 && direction>0)
+            {
+                int old=gear;
+                if(rpm>Mathf.Lerp(2650,4900,gas) && gear<4)gear++;
+                else if(gear>1 && rpm<Mathf.Lerp(1150,2010,gas))gear--;
+                if(old!=gear)shiftWait=.24f;
+            }
+            float idle=spinUp>0?1200:760+gas*840;
+            Rpm=Mathf.Lerp(Rpm,Running?Mathf.Clamp(rpm,idle,5800):0,1-Mathf.Exp(-11*h));
+        }
+
+        static void Spring(ref float x,ref float velocity,float target,float stiffness,float damping,float h)
+        {
+            velocity+=((target-x)*stiffness-velocity*damping)*h;
+            x+=velocity*h;
+        }
+
+        void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h)
+        {
+            var forward=rot*Vector3.forward*(Wheelbase/2);
+            var right=rot*Vector3.right*HalfTrack;
+            float fl=Street.Height(centre.z+forward.z-right.z),fr=Street.Height(centre.z+forward.z+right.z);
+            float bl=Street.Height(centre.z-forward.z-right.z),br=Street.Height(centre.z-forward.z+right.z);
+            float floor=(fl+fr+bl+br)*.25f;
+            float pitch=(bl+br-fl-fr)*Mathf.Rad2Deg/(2*Wheelbase)-acceleration*.285f;
+            float roll=(fr+br-fl-bl)*Mathf.Rad2Deg/(4*HalfTrack)+side*.47f;
+            Spring(ref tilt,ref tiltRate,pitch,132,14,h);
+            Spring(ref lean,ref leanRate,roll,112,13,h);
+            Spring(ref bounce,ref bounceRate,floor,216,19,h);
+            centre.y=floor;
+            model.Root.SetPositionAndRotation(centre,rot);
+            model.Body.SetLocalPositionAndRotation(Vector3.up*(bounce-floor),Quaternion.Euler(tilt,0,lean));
+        }
+    }
+}

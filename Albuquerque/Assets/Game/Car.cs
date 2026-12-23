@@ -1,0 +1,291 @@
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace ABQ
+{
+    internal sealed partial class Car : System.IDisposable
+    {
+        enum State { Parked, Entering, Driving, Leaving }
+        readonly Walk walk;
+        readonly WalterMotion pose;
+        readonly CharacterController controller;
+        readonly Mesa model=new();
+        readonly Street street=new();
+        readonly CarAudio audio;
+        readonly float walkFov,walkNear;
+        readonly Vector3 threshold=new(-1.47f,0,.15f);
+        State state;
+        Pose start,viewStart;
+        float phase,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach;
+        string message;
+        int signal;
+        bool cancelArmed,hazards,shut,locked=true;
+        bool? manualLight;
+
+        internal bool Occupied=>state!=State.Parked;
+        internal bool Seated=>state==State.Driving;
+        internal bool Locked=>locked;
+        internal bool Inside {get; private set;}
+        internal bool Lights=>Running && (manualLight??(walk.Sky.Sun.y<.13f));
+        internal bool LeftBlink=>flash>0 || (hazards || signal<0) && blink<.38f;
+        internal bool RightBlink=>flash>0 || (hazards || signal>0) && blink<.38f;
+        internal KeyCode TestKey;
+        internal bool TestBrake;
+        bool Down(KeyCode k)=>Probe.Active?TestKey==k:Input.GetKeyDown(k);
+        bool Use=>Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
+
+        internal Car(Walk owner,WalterMotion actor,CharacterController body)
+        {
+            walk=owner;
+            pose=actor;
+            controller=body;
+            walkFov=walk.view.fieldOfView;
+            walkNear=walk.view.nearClipPlane;
+            model.Root.SetPositionAndRotation(new Vector3(7.33f,0,-12.52f),Quaternion.Euler(0,180,0));
+            model.Axles(0,0,0,0,0,0);
+            audio=new CarAudio(model.Root.gameObject);
+            Feedback(.01f);
+        }
+
+        void Lock(bool value)
+        {
+            locked=value;
+            flash=value?.22f:.41f;
+            audio.Lock(value);
+        }
+
+        void Tell(string text)
+        {
+            notice=1.6f;
+            message=text;
+        }
+
+        internal bool Approach(bool available,float dt)
+        {
+            if(flash>0 || Rpm>0 || notice>0)
+            {
+                Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
+                Feedback(dt);
+            }
+            if(!available)return false;
+            Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
+            if(local.sqrMagnitude>100)return false;
+            bool keys=walk.Keys.Owned;
+            if(Down(KeyCode.U))
+            {
+                if(keys)Lock(!locked);
+                Tell(!keys?"Нужна связка ключей":locked?"Машина заперта":"Машина открыта");
+            }
+            bool byDoor=local.x<-.8f && local.x> -2.35f && Mathf.Abs(local.z-.24f)<1.17f && Mathf.Abs(local.y)<.45f;
+            if(notice>0)walk.menu.MovementHint=message;
+            else if(byDoor)walk.menu.MovementHint=!keys?"Нужны ключи со столика":
+                locked?"E   Отпереть и сесть":"E   Сесть за руль";
+            if(!byDoor || !keys || !Use)return false;
+            if(locked)Lock(false);
+            walk.Keys.Pocket();
+            walk.Cash.Pocket();
+            walk.menu.Wheel.FreeHand();
+            walk.Weapon.Show(false);
+            walk.menu.MovementHint=walk.menu.HatchHint=null;
+            walk.menu.HandsBusy=true;
+            controller.enabled=false;
+            walk.transform.GetPositionAndRotation(out start.position,out start.rotation);
+            walk.view.transform.GetPositionAndRotation(out viewStart.position,out viewStart.rotation);
+            state=State.Entering;
+            phase=notice=lookDelay=orbit=lookPitch=0;
+            reach=5.8f;
+            followYaw=Heading;
+            shut=false;
+            audio.Door(true);
+            return true;
+        }
+
+        void Leave()
+        {
+            if(Mathf.Abs(speed)>.18f){Tell("Сначала остановитесь");return;}
+            var landing=model.Root.TransformPoint(threshold);
+            landing.y=Street.Height(landing.z);
+            if(!Street.CanStand(landing)){Tell("У двери мало места");return;}
+            state=State.Leaving;
+            start=new Pose(landing,model.Root.rotation*Quaternion.Euler(0,-90,0));
+            if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
+            shut=Inside=hazards=cancelArmed=Handbrake=false;
+            phase=notice=orbit=lookDelay=lookPitch=0;
+            speed=slip=turnRate=steer=wheelAngle=0;
+            manualLight=null;
+            signal=0;
+            Power(false);
+            audio.Horn(false);
+            audio.Door(true);
+        }
+
+        static float Ease(float a,float b,float value)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
+
+        void Board(float dt)
+        {
+            bool enter=state==State.Entering;
+            phase=Mathf.Min(1,phase+dt/1.53f);
+            float progress=enter?phase:1-phase;
+            float seat=Ease(.25f,.76f,progress);
+            float align=Ease(0,.24f,progress);
+            model.Door(Ease(.04f,.31f,progress)*(1-Ease(.7f,.97f,progress)));
+            if(!shut && phase>.91f){shut=true;audio.Door(false);}
+            var root=model.Root;
+            var point=Vector3.Lerp(start.position,root.TransformPoint(threshold),align);
+            var rotation=Quaternion.Slerp(start.rotation,root.rotation*Quaternion.Euler(0,90,0),align);
+            walk.transform.SetPositionAndRotation(Vector3.Lerp(point,root.position,seat),Quaternion.Slerp(rotation,root.rotation,seat));
+            pose.Motorist(seat,0,0,dt);
+            Dynamics(Vector2.zero,false,dt);
+            if(phase<1)return;
+            state=enter?State.Driving:State.Parked;
+            if(!enter)
+            {
+                walk.view.fieldOfView=walkFov;
+                walk.view.nearClipPlane=walkNear;
+                walk.view.cullingMask=~0;
+                walk.SetOrbit(Heading+90,10,2.1f);
+                walk.menu.HandsBusy=false;
+                controller.enabled=true;
+                pose.Drive(0,dt);
+            }
+        }
+
+        void Indicate(int side)
+        {
+            hazards=false;
+            signal=signal==side?0:side;
+            blink=0;
+            cancelArmed=false;
+            audio.Click();
+        }
+
+        internal void Advance(float dt)
+        {
+            walk.menu.MovementHint=null;
+            if(Seated && Use)Leave();
+            if(!Seated)Board(dt);
+            else
+            {
+                var input=Probe.Active?Probe.InputVector:new Vector2(
+                    (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
+                    (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+                if(Down(KeyCode.I))
+                {
+                    if(Mathf.Abs(speed)<.18f)Power(!Running);
+                    else Tell("Сначала остановитесь");
+                }
+                else if(input.y!=0 && !Running)Power(true);
+                if(Down(KeyCode.L))manualLight=!Lights;
+                if(Down(KeyCode.X))
+                {
+                    hazards=!hazards;
+                    signal=0;
+                    blink=0;
+                    audio.Click();
+                }
+                if(Down(KeyCode.Q))Indicate(-1);
+                if(Down(KeyCode.R))Indicate(1);
+                if(Down(KeyCode.C))
+                {
+                    // A hard cut must not reproject pixels from the previous viewpoint.
+                    HDCamera.GetOrCreate(walk.view).Reset();
+                    Inside=!Inside;
+                    orbit=lookPitch=lookDelay=0;
+                    followYaw=Heading;
+                }
+                Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);
+                if(signal!=0)
+                {
+                    if(signal*steer>.51f)cancelArmed=true;
+                    if(cancelArmed && signal*steer<.17f)signal=0;
+                }
+                audio.Horn(!Probe.Active && Input.GetKey(KeyCode.B));
+                walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
+                pose.Motorist(1,steer,gas-brake,dt);
+                if(notice>0)walk.menu.MovementHint=message;
+            }
+            Feedback(dt);
+        }
+
+        void Feedback(float dt)
+        {
+            notice=Mathf.Max(0,notice-dt);
+            flash=Mathf.Max(0,flash-dt);
+            if(hazards || signal!=0)
+            {
+                bool wasOn=blink<.38f;
+                blink=(blink+dt)%.76f;
+                if(wasOn!=(blink<.38f))audio.Click();
+            }
+            model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running);
+            audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt);
+        }
+
+        internal void View(float dt)
+        {
+            var camera=walk.view;
+            float mx=0,my=0;
+            if(!Probe.Active && Seated)
+            {
+                mx=Input.GetAxisRaw("Mouse X")*2.35f*walk.menu.Sensitivity;
+                my=Input.GetAxisRaw("Mouse Y")*1.93f*walk.menu.Sensitivity;
+            }
+            if(Mathf.Abs(mx)+Mathf.Abs(my)>.01f)lookDelay=1.25f;
+            else lookDelay-=dt;
+            orbit=Mathf.DeltaAngle(0,orbit+mx);
+            lookPitch=Mathf.Clamp(lookPitch-my,Inside?-38:-16,Inside?42:36);
+            if(lookDelay<0 && Mathf.Abs(speed)>.6f)
+            {
+                float k=1-Mathf.Exp(-3.2f*dt);
+                orbit=Mathf.LerpAngle(orbit,0,k);
+                lookPitch=Mathf.Lerp(lookPitch,0,k);
+            }
+            // Clip just past the driver's head. The animated hands stay on the wheel.
+            camera.cullingMask=~0;
+            camera.nearClipPlane=Inside?.225f:walkNear;
+            if(Inside)
+            {
+                orbit=Mathf.Clamp(orbit,-117,117);
+                camera.fieldOfView=70;
+                camera.transform.SetPositionAndRotation(model.Body.TransformPoint(new Vector3(-.39f,1.425f,.155f)),
+                    model.Body.rotation*Quaternion.Euler(9+lookPitch,orbit,0));
+                return;
+            }
+            float blend=state==State.Entering?Ease(.04f,.92f,phase):1;
+            float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
+            followYaw=Mathf.LerpAngle(followYaw,Heading,1-Mathf.Exp(-6.8f*dt));
+            // Look over the open door during the transfer, then settle behind the axle.
+            float side=Seated?0:state==State.Leaving?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
+            var pivot=Position+Vector3.up*.92f;
+            float yaw=followYaw+orbit+side;
+            var rotation=Quaternion.Euler(17+lookPitch,yaw,0);
+            Vector3 back=rotation*Vector3.back;
+            float range=6.55f+.76f*pace;
+            if(Physics.SphereCast(pivot,.18f,back,out var wall,range,1<<Revolver.TargetLayer,QueryTriggerInteraction.Ignore))
+                range=Mathf.Max(2.62f,wall.distance-.06f);
+            reach=Mathf.Min(range,Mathf.MoveTowards(reach,range,dt*4.8f));
+            float close=Ease(6.3f,3.8f,reach);
+            rotation=Quaternion.Euler(17+lookPitch+close*9,yaw,0);
+            back=rotation*Vector3.back;
+            camera.fieldOfView=Mathf.Lerp(walkFov,57+6*pace+close*13,blend);
+            var point=Vector3.Lerp(viewStart.position,pivot+back*reach,blend);
+            rotation=Quaternion.Slerp(viewStart.rotation,rotation,blend);
+            if(state==State.Leaving)
+            {
+                float release=Ease(.46f,1,phase);
+                var onFoot=Quaternion.Euler(10,Heading+90,0);
+                point=Vector3.Lerp(point,start.position+Vector3.up*1.48f+onFoot*new Vector3(.38f,0,-2.1f),release);
+                rotation=Quaternion.Slerp(rotation,onFoot,release);
+                camera.fieldOfView=Mathf.Lerp(camera.fieldOfView,walkFov,release);
+            }
+            camera.transform.SetPositionAndRotation(point,rotation);
+        }
+
+        public void Dispose()
+        {
+            audio.Dispose();
+            model.Dispose();
+            street.Dispose();
+        }
+    }
+}

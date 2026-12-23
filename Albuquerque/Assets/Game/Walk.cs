@@ -28,13 +28,14 @@ namespace ABQ
         float vertical, launchSpeed, impactCooldown;
         bool quiet, boardJump;
         float groundStep;
+        internal Car Car { get; private set; }
         internal DayNight Sky { get; private set; }
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
         float yaw=-28, pitch=9, distance=1.86f, boom=1.86f;
         int previous=-1;
-        const int World=1<<0;
+        const int World=(1<<0)|(1<<9);
 
         void Awake()
         {
@@ -53,6 +54,7 @@ namespace ABQ
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
             Sky=new DayNight(this);
+            Car=new Car(this,motion,body);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
@@ -60,6 +62,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Car?.Dispose();
             Sky?.Dispose();
             Health?.Dispose();
             Cash?.Dispose();
@@ -141,6 +144,13 @@ namespace ABQ
                 else motion.Drive(0,dt);
                 return;
             }
+            if(Car.Occupied)
+            {
+                if(menu.Paused || menu.Choosing || dt<=0)return;
+                Health.Advance(Time.deltaTime,false);
+                Car.Advance(dt);
+                return;
+            }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
             if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
             Weapon.Show(!Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
@@ -190,7 +200,15 @@ namespace ABQ
                 Doors.Tick(velocity,dt);
                 return;
             }
-            if(free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading &&
+            bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
+            if(Car.Approach(canEnter,dt))
+            {
+                velocity=Vector3.zero;
+                motion.Sneak=motion.Land=motion.Bump=vertical=turnRate=0;
+                menu.Quiet=quiet=false;
+                return;
+            }
+            if(canEnter &&
                 menu.RestNearby(position,use))
             {
                 velocity=Vector3.zero;
@@ -326,6 +344,11 @@ namespace ABQ
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing || Health.Dead)return;
+            if(Car.Occupied)
+            {
+                Car.View(Mathf.Min(.05f,Time.deltaTime));
+                return;
+            }
             if(menu.LyingDown)
             {
                 bool sofa=menu.OnSofa;
