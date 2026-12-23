@@ -6,7 +6,7 @@ using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[ScriptedImporter(3,"abq")]
+[ScriptedImporter(4,"abq")]
 public class HouseImporter:ScriptedImporter
 {
     // A single buffer for the entire import avoids an extra full-size byte[] for every mesh.
@@ -60,6 +60,7 @@ public class HouseImporter:ScriptedImporter
         using var f=File.OpenRead(ctx.assetPath);
         using var stream=new GZipStream(f,CompressionMode.Decompress);
         using var src=new BinaryReader(stream);
+        var openings=HouseOpenings.Read(ctx);
         int count=src.ReadInt32();
         var indexBuffer=new byte[64*1024];
         var root=new GameObject("White Residence");
@@ -78,7 +79,9 @@ public class HouseImporter:ScriptedImporter
                 uv[j]=new Vector2(src.ReadSingle(),src.ReadSingle());
             }
             ReadIndices(src,indices,indexBuffer);
-            var mesh=new Mesh{name=key,indexFormat=n>65534?IndexFormat.UInt32:IndexFormat.UInt16,
+            if (openings!=null && openings.TryGetValue(key,out var opening))
+                HouseOpenings.Apply(opening,ref pos,ref normals,ref uv,ref indices);
+            var mesh=new Mesh{name=key,indexFormat=pos.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16,
                 vertices=pos,normals=normals,uv=uv,triangles=indices};
             mesh.RecalculateTangents(); mesh.RecalculateBounds();
             // The archive sorts vertices by position. Restore locality for the GPU vertex cache.

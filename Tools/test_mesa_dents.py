@@ -68,6 +68,35 @@ class DentAssets(unittest.TestCase):
             self.assertTrue(all(d == 0 for d, v in zip(depths, points) if math.dist(v,point) >= radius))
             self.assertLessEqual(max(depths), peak)
 
+    def test_authored_garage_wall_hits_rear_render_vertices(self):
+        # The default parked vehicle faces -Z. Reversing towards +Z along x=7.33
+        # reaches this permanent collider before the inset Detail Garage door.
+        scene=(ROOT / "Albuquerque/Assets/WhiteResidence.unity").read_text(encoding="utf-8-sig")
+        doc=scene.split("  m_Name: Wall Garage\n",1)[1]
+        def vector(label):
+            line=re.search(r"^  "+label+r": \{x: ([^,]+), y: ([^,]+), z: ([^,}]+)\}",doc,re.M)
+            self.assertIsNotNone(line,label)
+            return tuple(map(float,line.groups()))
+        centre=vector("m_LocalPosition"); size=vector("m_Size")
+        face_z=centre[2]-size[2]/2
+        self.assertAlmostEqual(face_z,-7.50,places=3)
+        self.assertTrue(abs(7.33-centre[0])+.93 < size[0]/2)
+        self.assertTrue(centre[1]-size[1]/2 < .55 < centre[1]+size[1]/2)
+        # Position of the vehicle root when its rear hull touches the front wall.
+        self.assertLess(-23,face_z-2.26)
+        self.assertLess(face_z-2.26,-7.5)
+        # Sufficient contact at a reverse approach within the normal in-game limit.
+        # Test the first blocked substep both at contact and a full step later.
+        speed=6.9
+        strength=(speed-2.4)/(17-2.4)
+        radius=.48+.46*strength; peak=.048+.19*strength
+        for advance in (0,speed/120):
+            z=-2.26+advance
+            changes=[(v,peak*max(0,1-math.dist((0,.55,z),v)**2/radius**2)**2)
+                     for v in self.shells["Body__Trim"]]
+            self.assertGreater(max(d for v,d in changes),.02)
+            self.assertFalse(any(d>.0002 and v[2]>0 for v,d in changes))
+
     def test_shading_transform_has_no_singularities(self):
         # Maximum radial derivative of peak*(1-r*r/R*R)^2 is
         # 8*peak/(3*sqrt(3)*R); every local lighting frame stays invertible.

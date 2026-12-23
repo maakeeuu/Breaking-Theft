@@ -102,13 +102,22 @@ public static class Residence
                 m.SetFloat("_UseEmissiveIntensity",0);
                 m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
-            if(s.name is "WindowFilm" or "YWater")
+            if(s.name is "WindowFilm" or "Sheer" or "YWater")
             {
                 m.SetFloat("_SurfaceType",1);
                 m.SetFloat("_BlendMode",0);
                 m.SetFloat("_ZWrite",0);
                 m.SetFloat("_DoubleSidedEnable",1);
-                c.a=s.name=="YWater"?.87f:.16f;
+                c.a=s.name=="YWater"?.87f:s.name=="Sheer"?.33f:.16f;
+                if(s.name=="Sheer")
+                {
+                    // A woven veil, not a luminous window card. Retain its authored weave,
+                    // colour and roughness; the existing room/window lights light it.
+                    m.SetTexture("_EmissiveColorMap",null);
+                    m.SetColor("_EmissiveColor",Color.black);
+                    m.SetFloat("_EnableBlendModePreserveSpecularLighting",0);
+                    m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                }
                 m.SetColor("_BaseColor",c);
                 if(s.name=="YWater")
                 {
@@ -117,7 +126,7 @@ public static class Residence
                 }
             }
             HDMaterial.ValidateMaterial(m);
-            if(s.name is "WindowFilm" or "YWater")m.renderQueue=3000;
+            if(s.name is "WindowFilm" or "Sheer" or "YWater")m.renderQueue=3000;
             if(create)AssetDatabase.CreateAsset(m,file);
             else EditorUtility.SetDirty(m);
             dict.Add(s.name,m);
@@ -309,7 +318,12 @@ public static class Residence
         {
             int suffix=mr.name.IndexOf("__",StringComparison.Ordinal);
             var surface=suffix<0?mr.name:mr.name.Substring(suffix+2);
-            mr.sharedMaterial=surfaces[surface];
+            // Ten real wall openings used an indoor emission card + exterior fake glass.
+            // Keep the frame/collision and put the existing clear film on the actual pane.
+            // The bath "sheer" is a flat transom pane, unlike the shaped room curtains.
+            bool pane=surface=="BronzeGlass" || mr.name=="Ensuite__Sheer";
+            mr.sharedMaterial=surfaces[pane?"WindowFilm":surface];
+            if(surface=="Day")mr.enabled=false;
             if(surface=="YWater")mr.gameObject.AddComponent<PoolSurface>();
             if(NoShade.Contains(surface))
             {

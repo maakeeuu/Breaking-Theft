@@ -20,6 +20,7 @@ namespace ABQ
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
         internal bool TestAim, TestFire, TestReload, TestDropWeapon, TestTakeWeapon;
+        internal Vector2 TestLook; // QA mouse axes, consumed once through normal orbit controls.
         YardAccess access;
         internal PoolTravel Pool { get; private set; }
         internal Passage Doors { get; private set; }
@@ -230,16 +231,22 @@ namespace ABQ
 
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-            if(!Probe.Active)
+            bool aimHeld=Probe.Active ? TestAim : Input.GetMouseButton(1);
+            if(!Probe.Active || TestLook!=Vector2.zero)
             {
+                Vector2 look=Probe.Active ? TestLook : new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"));
+                TestLook=Vector2.zero;
                 float sensitivity=menu.Sensitivity*Mathf.Lerp(1,.58f,Weapon.Raised);
-                yaw+=Input.GetAxisRaw("Mouse X")*2.35f*sensitivity;
-                pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.93f*sensitivity,-25,54);
-                distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
+                yaw+=look.x*2.35f*sensitivity;
+                // At normal pickup reach the shoulder camera needs ~66 degrees
+                // to centre the low coffee table. Retain the walking limit.
+                float maxDown=Weapon.Drawn && aimHeld ? 77f : Mathf.MoveTowards(Mathf.Max(54f,pitch),54f,dt*96f);
+                pitch=Mathf.Clamp(pitch-look.y*1.93f*sensitivity,-25,maxDown);
+                if(!Probe.Active)distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
             }
-            else input=Probe.InputVector;
+            if(Probe.Active)input=Probe.InputVector;
             // The movement cap protects collision steps. Weapon timers follow scaled game time.
-            Weapon.Advance(Time.deltaTime,pitch,Probe.Active ? TestAim : Input.GetMouseButton(1),
+            Weapon.Advance(Time.deltaTime,pitch,aimHeld,
                 Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
                 Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
             TestFire = TestReload = false;

@@ -4,6 +4,8 @@ namespace ABQ
 {
     internal sealed partial class Car
     {
+        internal const float ForwardLimit=50f; // m/s; the HUD converts to km/h.
+        const float UrbanRange=12f, HighwayDrag=.00023f, HighGearTaper=.35f;
         const float Wheelbase=2.75f;
         const float HalfTrack=.794f;
         float speed,steer,wheelAngle,turnRate,slip,gas,brake,skid;
@@ -103,13 +105,19 @@ namespace ABQ
             brake=Mathf.MoveTowards(brake,reversing?1:0,h*7.5f);
             float before=speed;
             float v=Mathf.Abs(speed);
-            float resist=.34f+.043f*v+.00143f*v*v;
-            float drive=direction>0?Mathf.Min(4.32f,64/(v+6)):2.88f;
+            // Retain the city calibration (including all of reverse). Above it,
+            // road load still rises and tractive effort still falls, but the
+            // old town coefficients would balance at ~85 km/h on level ground.
+            float city=Mathf.Min(v,UrbanRange), highway=v-city;
+            float resist=.34f+.043f*city+.00143f*city*city+HighwayDrag*highway*(v+city);
+            float drive=direction>0?Mathf.Min(4.32f,64/(city+6+HighGearTaper*highway)):2.88f;
             if(Condition<1)drive*=EnginePull;
             if(shiftWait>0)drive*=.43f;
             if(!reversing && !Handbrake && contactTime<=0)
-                speed=Mathf.Clamp(speed+gas*direction*drive*h,-7.8f,46);
-            speed=Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0)));
+                speed=Mathf.Max(-7.8f,speed+gas*direction*drive*h);
+            // Limit the integrated speed, not the pre-drag speed; the latter
+            // made a full-throttle limiter read differently at different tick rates.
+            speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
             if(!Running)speed=0;
 
             float steerRate=input.x==0?4.7f:steer*input.x<0?6.3f:3.0f;

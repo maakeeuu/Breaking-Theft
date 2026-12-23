@@ -277,3 +277,13 @@ python Tools/compare_probe.py --base main1.log main2.log main3.log --candidate a
 ```
 
 Первый сценарий проверяет физику связки и обе стеклянные панели патио, второй — передачу револьвера через мир, третий — поездку за прежнюю границу, выход и возвращение, повреждение при столкновении и сохранение состояния машины. Дополнительно выполните обычный `-abqTest` и `-abqTest -abqCar`. Подробный ручной сценарий в [Alpha4 runtime checklist](Tools/Alpha4-runtime-checklist.md). Тесты должны запускаться не одновременно с экземпляром игры владельца. RX 580 тестируется только на доступном устройстве в D3D11.
+
+### Alpha 4.1: скорость, попадания и окна
+
+```powershell
+& '.\Windows\Breaking Theft.exe' -abqTest -abqCar -abqTopSpeed -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha41Speed.log"
+& '.\Windows\Breaking Theft.exe' -abqTest -abqPlayerHits -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha41Hits.log"
+& '.\Windows\Breaking Theft.exe' -abqTest -abqCar -abqGarageImpact -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha41Garage.log"
+```
+
+Сценарии проверяют достижение и удержание игровой скорости 180 км/ч на пустыне, обычное управление прицелом и выстрел в свободно лежащие ключи/стекло автомобиля, а также реальную вмятину от столкновения с существующей стеной гаража. Повторно запустить стандартный маршрут и Alpha 4: `-abqTest -abqProps`, `-abqTest -abqInventory`, `-abqTest -abqCar -abqDesert -abqDamage`. Визуальную светопроницаемость и обзор из окон проверить по [списку остекления](Tools/House-glazing.md). Не запускать одновременно с экземпляром владельца.

@@ -22,8 +22,13 @@ namespace ABQ
         readonly Dictionary<string,Material> paint=new();
         readonly float[] turn=new float[4];
         readonly MesaDents dents=new();
+        internal readonly MesaWindows Windows;
         internal int DentedParts=>dents.AlteredParts;
-        internal void Dent(Vector3 point,Vector3 inward,float severity)=>dents.Stamp(point,inward,severity);
+        internal void Dent(Vector3 point,Vector3 inward,float severity)
+        {
+            dents.Stamp(point,inward,severity);
+            Windows.GeometryChanged();
+        }
         int lampState=-1;
         static readonly int Emission=Shader.PropertyToID("_EmissiveColor");
         static readonly Vector3 Column=new(0,-.343f,.939f);
@@ -111,6 +116,8 @@ namespace ABQ
             }
             Hull(new Vector3(0,.55f,0),new Vector3(1.86f,.91f,4.52f));
             Hull(new Vector3(0,1.31f,-.41f),new Vector3(1.61f,.72f,2.95f));
+            // Register only after the door, axles and duplicated wheels have their final parents.
+            Windows=new MesaWindows(Root);
         }
 
         internal void Door(float amount)=>door.localRotation=Quaternion.Euler(0,63*amount,0);
@@ -160,6 +167,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            Windows.Dispose();
             dents.Dispose();
             foreach(var m in paint.Values)Object.Destroy(m);
             if(course)Object.Destroy(course.gameObject);

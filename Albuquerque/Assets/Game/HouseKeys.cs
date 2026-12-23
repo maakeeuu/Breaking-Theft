@@ -68,6 +68,8 @@ namespace ABQ
             readonly Bounds bounds;
             readonly Vector3[] vertices;
             readonly int[] triangles;
+            // Reused projection scratch: x/y in pixels relative to the reticle, z = clip W.
+            readonly Vector3[] projected;
             internal HitPart(MeshFilter filter)
             {
                 frame = filter.transform;
@@ -77,7 +79,60 @@ namespace ABQ
                 // still has a tight per-material box and must not break Awake.
                 vertices = mesh.isReadable ? mesh.vertices : null;
                 triangles = mesh.isReadable ? mesh.triangles : null;
+                projected = vertices==null ? null : new Vector3[vertices.Length];
             }
+            // Return a point on real item geometry inside the visible reticle, not an
+            // enlarged world collider. Only consider mesh edges when the centre ray misses.
+            internal bool NearReticle(Camera view, Ray centre, float limitSq, out Vector3 point, out float score)
+            {
+                point=default; score=limitSq;
+                if(projected==null)return false;
+                var inv=frame.worldToLocalMatrix;
+                var d=inv.MultiplyVector(centre.direction);
+                if(d.sqrMagnitude<1e-12f)return false;
+                var expanded=bounds;
+                const float diameter=.038f; // max 19 mm to actual metal, even at long range
+                Vector3 scale=frame.lossyScale;
+                expanded.Expand(new Vector3(diameter/Mathf.Max(.0001f,Mathf.Abs(scale.x)),
+                    diameter/Mathf.Max(.0001f,Mathf.Abs(scale.y)),diameter/Mathf.Max(.0001f,Mathf.Abs(scale.z))));
+                if(!expanded.IntersectRay(new Ray(inv.MultiplyPoint3x4(centre.origin),d.normalized)))return false;
+                var world=frame.localToWorldMatrix;
+                var clip=view.nonJitteredProjectionMatrix*view.worldToCameraMatrix*world;
+                float hw=view.pixelWidth*.5f, hh=view.pixelHeight*.5f;
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    Vector3 v=vertices[i];
+                    Vector4 h=clip*new Vector4(v.x,v.y,v.z,1);
+                    projected[i]=h.w>.0001f?new Vector3(hw*h.x/h.w,hh*h.y/h.w,h.w):new Vector3(0,0,-1);
+                }
+                bool found=false;
+                for(int i=0;i<triangles.Length;i+=3)
+                {
+                    int a=triangles[i], b=triangles[i+1], c=triangles[i+2];
+                    if(projected[a].z<=0 || projected[b].z<=0 || projected[c].z<=0)continue;
+                    found |= NearEdge(projected[a],projected[b],vertices[a],vertices[b],vertices[c],world,centre,ref score,ref point);
+                    found |= NearEdge(projected[b],projected[c],vertices[b],vertices[c],vertices[a],world,centre,ref score,ref point);
+                    found |= NearEdge(projected[c],projected[a],vertices[c],vertices[a],vertices[b],world,centre,ref score,ref point);
+                }
+                return found;
+            }
+
+            static bool NearEdge(Vector3 sa,Vector3 sb,Vector3 a,Vector3 b,Vector3 c,Matrix4x4 world,
+                                 Ray centre,ref float score,ref Vector3 point)
+            {
+                float dx=sb.x-sa.x,dy=sb.y-sa.y,den=dx*dx+dy*dy;
+                float t=den>1e-10f?Mathf.Clamp01(-(sa.x*dx+sa.y*dy)/den):0f;
+                float x=sa.x+t*dx,y=sa.y+t*dy,s=x*x+y*y;
+                if(s>=score)return false;
+                // Perspective-correct interpolation; nudge into the triangle to avoid
+                // classifying a shared edge differently during the subsequent LOS test.
+                float u=t*sa.z/((1-t)*sb.z+t*sa.z);
+                Vector3 q=world.MultiplyPoint3x4(Vector3.Lerp(Vector3.Lerp(a,b,u),(a+b+c)/3f,.001f));
+                float along=Vector3.Dot(q-centre.origin,centre.direction);
+                if(along<=0 || along>80f || (centre.GetPoint(along)-q).sqrMagnitude>.019f*.019f)return false;
+                score=s; point=q; return true;
+            }
+
             internal bool RayHit(Ray ray, ref float nearest)
             {
                 var matrix = frame.worldToLocalMatrix;
@@ -122,6 +177,24 @@ namespace ABQ
             bool found = false;
             foreach (var part in hitParts)
                 if (part.RayHit(ray, ref distance)) found = true;
+            return found;
+        }
+
+        internal bool TryReticlePoint(Camera view, System.Func<Camera,Vector3,bool> visible, out Vector3 point)
+        {
+            point=default;
+            if(!CanBeStruck)return false;
+            Ray centre=view.ViewportPointToRay(new Vector3(.5f,.5f));
+            // Match the HUD's central gap in its reference resolution; don't pick
+            // a distant item simply because it has become smaller than the reticle.
+            float radius=7f*Mathf.Max(.1f,Mathf.Min(view.pixelWidth/1420f,view.pixelHeight/1080f));
+            float best=radius*radius;
+            bool found=false;
+            foreach(var part in hitParts)
+            {
+                if(!part.NearReticle(view,centre,best,out var sample,out float score) || !visible(view,sample))continue;
+                found=true; best=score; point=sample;
+            }
             return found;
         }
 

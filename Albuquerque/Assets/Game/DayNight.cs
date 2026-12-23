@@ -54,17 +54,12 @@ namespace ABQ
                 Color day=Color.black,night;
                 switch(surface.name)
                 {
-                    case "Day": case "Shell__Day":
-                    case "Sheer": case "Bedroom__Sheer": case "Nursery__Sheer": case "Ensuite__Sheer":
                     case "Crawl__CwVent":
                         day=surface.sharedMaterial.GetColor(Emission);
                         night=new Color(.14f,.22f,.43f);
                         break;
                     case "Street__Milk": case "Outside__Milk": case "Backyard__Milk":
                         night=new Color(26,12,4);
-                        break;
-                    case "BronzeGlass": case "Shell__BronzeGlass": case "Outside__BronzeGlass":
-                        night=new Color(1.7f,.76f,.25f);
                         break;
                     default:continue;
                 }
@@ -134,7 +129,7 @@ namespace ABQ
             key.intensity=day?Ramp(.0f,.12f,s)*(255+1180*Mathf.Max(0,s)):
                 moonLight*(4+6*Mathf.Max(0,-s));
 
-            // Window cards and the emission on the fabric must fade with the
+            // Window fill lights and the remaining luminous fixtures fade with the
             // sky. Tungsten fixtures in occupied rooms stay independently lit.
             float direct=blue+.14f*golden;
             Color tint=Color.Lerp(Cool,Color.Lerp(Color.white,Warm,golden),Ramp(-.14f,.025f,s));

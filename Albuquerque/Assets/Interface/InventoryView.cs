@@ -212,7 +212,9 @@ namespace ABQ
         {
             if (Phone.Open || Phone.Visible || HandsBusy || UsingHatch || Keys.Busy || Cash.Busy) return;
             bool cash=Cash.ShowMarker && (Cash.CanTake || Cash.InHand || !Keys.CanTake);
-            if (cash || Keys.ShowMarker)
+            // The pickup diamond is deliberately above the key ring. While
+            // aiming, leave the visible metal and the actual reticle unobscured.
+            if (cash || (Keys.ShowMarker && (Keys.InHand || gun==null || !gun.Aiming)))
             {
                 var point = cash ? Cash.Marker : Keys.Marker;
                 if (point.z > 0 && point.x > .02f && point.x < .98f && point.y > .05f && point.y < .95f)

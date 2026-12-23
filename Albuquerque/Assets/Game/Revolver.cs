@@ -13,7 +13,11 @@ namespace ABQ
         readonly Walk walk;
         readonly WalterMotion pose;
         readonly PatioGlass glass;
-        int keyHits;
+        int keyHits, vehicleHits;
+        readonly System.Func<Camera,Vector3,bool> keyVisible;
+        bool clickedKey;
+        Vector3 clickedPoint, clickedPosition, clickedForward;
+        Quaternion clickedRotation;
         readonly GameObject model, targets;
         readonly System.Collections.Generic.List<Transform> movingTargets = new();
         readonly ShotEffects fx;
@@ -28,12 +32,13 @@ namespace ABQ
         internal float Recoil => pose.Kick;
         internal float Raised => pose.AimWeight;
         internal bool Aiming => Drawn && !Reloading && (settle > 0 || queued);
-        internal int Hits => fx.ImpactCount + keyHits + glass.Broken;
+        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + vehicleHits;
         internal string LastSurface { get; private set; }
 
         internal Revolver(Walk walk, WalterMotion actor)
         {
             this.walk = walk;
+            keyVisible = KeyVisible;
             pose = actor;
             model = Object.Instantiate(Resources.Load<GameObject>("NM/Revolver"), actor.transform, false);
             model.SetActive(false);
@@ -69,7 +74,7 @@ namespace ABQ
             {
                 audio.CancelReload();
                 pose.AimWeight = pose.Kick = pose.ReloadWeight = 0;
-                queued = false;
+                queued = clickedKey = false;
                 reloadTime = settle = 0;
             }
         }
@@ -106,62 +111,136 @@ namespace ABQ
                 if (trigger && cooldown <= 0 && !queued)
                 {
                     if (Loaded == 0) { audio.Click(); cooldown = .2f; }
-                    else queued = true;
+                    else
+                    {
+                        queued = true;
+                        // Input belongs to the camera frame the player saw, not the
+                        // later shoulder pose. Keep only a real, visible loose item.
+                        clickedKey = PickKey(walk.view,out clickedPoint);
+                        if(clickedKey)
+                        {
+                            clickedPosition=walk.Keys.Model.position;
+                            clickedRotation=walk.Keys.Model.rotation;
+                            clickedForward=walk.view.transform.forward;
+                        }
+                    }
                 }
             }
             pose.AimWeight = Mathf.MoveTowards(pose.AimWeight, Aiming ? 1f : 0f, dt * 5);
         }
 
-        // Resolve after the arm animation and the shoulder camera have both updated.
+        struct SceneHit
+        {
+            internal RaycastHit house;
+            internal MesaSurface car;
+            internal bool vehicle;
+            internal Vector3 Point => vehicle ? car.Point : house.point;
+            internal Vector3 Normal => vehicle ? car.Normal : house.normal;
+            internal float Distance => vehicle ? car.Distance : house.distance;
+        }
+
+        // All three segments share the same ordering. An opaque car surface
+        // blocks a farther window or world item just like the archived house does.
+        bool SceneFirst(Ray ray,float reach,out SceneHit hit)
+        {
+            hit=default;
+            if(reach<=0f)return false;
+            bool house=Physics.Raycast(ray,out hit.house,reach,Mask);
+            float limit=house?hit.house.distance:reach;
+            if(walk.Car!=null && walk.Car.TryRaySurface(ray,limit,out var vehicle) &&
+                (!house || vehicle.Distance<limit))
+            {
+                hit.car=vehicle; hit.vehicle=true; return true;
+            }
+            return house;
+        }
+
+        bool KeyVisible(Camera view,Vector3 point) => VisiblePoint(view,point,out _);
+
+        bool VisiblePoint(Camera view,Vector3 point,out Vector3 contact)
+        {
+            contact=default;
+            Vector3 screen=view.WorldToViewportPoint(point);
+            if(screen.z<=view.nearClipPlane || screen.x<0 || screen.x>1 || screen.y<0 || screen.y>1)return false;
+            Ray ray=view.ViewportPointToRay(screen);
+            float dist=Vector3.Dot(point-ray.origin,ray.direction);
+            // The tolerance is only for solving triangle boundaries. It never
+            // extends the visibility check through the nearest scene blocker.
+            if(dist<=0 || dist>80 || !walk.Keys.TryRayHit(ray,dist+.0003f,out float d) ||
+                (SceneFirst(ray,d,out var wall) && wall.Distance<d))return false;
+            contact=ray.GetPoint(d); return true;
+        }
+
+        bool PickKey(Camera view,out Vector3 point)
+        {
+            Ray centre=view.ViewportPointToRay(new Vector3(.5f,.5f));
+            if(walk.Keys.TryRayHit(centre,80,out float d) &&
+                (!SceneFirst(centre,d,out var wall) || wall.Distance>=d))
+            {
+                point=centre.GetPoint(d); return true;
+            }
+            if(walk.Keys.TryReticlePoint(view,keyVisible,out var sample) &&
+                VisiblePoint(view,sample,out point))return true;
+            point=default; return false;
+        }
+
+        // Resolve after the animation and current shoulder camera have updated;
+        // the previously clicked key must still be there and clear from both views.
         internal void ResolveShot(Camera view)
         {
             fx.SyncMarks();
             if (!queued || Raised < .99f || !Drawn) return;
-            queued = false;
-            cooldown = .28f;
-            settle = .6f;
+            queued=false;
+            cooldown=.28f;
+            settle=.6f;
             Loaded--;
-            LastSurface = null;
-            var barrel = model.transform;
-            Vector3 muzzle = barrel.TransformPoint(0, .06765f, .1411f);
-            var centre = view.ViewportPointToRay(new Vector3(.5f,.5f));
-            bool onSurface = Physics.Raycast(centre, out var crosshair, 80, Mask);
-            bool centreKey = walk.Keys.TryRayHit(centre, onSurface ? crosshair.distance : 80f, out float keyDistance);
-            var target = centreKey ? centre.GetPoint(keyDistance) : onSurface ? crosshair.point : centre.GetPoint(80);
-            // A nearby edge can stand between the hand and the crosshair. Also
-            // check the reach of the extended arm so it cannot fire through a wall.
-            Vector3 shoulder = pose.transform.TransformPoint(.14f,1.44f-.156f*pose.Sneak,0);
-            bool blocked = Physics.Linecast(shoulder, muzzle, out var hit, Mask);
-            // Preserve a confirmed surface even if the second ray ends on a triangle seam.
-            bool intercepted = blocked || Physics.Linecast(muzzle, target, out hit, Mask);
-            bool hitKey = false;
-            if (!blocked)
+            LastSurface=null;
+            var barrel=model.transform;
+            Vector3 muzzle=barrel.TransformPoint(0,.06765f,.1411f);
+            Ray centre=view.ViewportPointToRay(new Vector3(.5f,.5f));
+            bool onSurface=SceneFirst(centre,80,out var crosshair);
+            bool sameItem=clickedKey && (walk.Keys.Model.position-clickedPosition).sqrMagnitude<.000001f &&
+                Quaternion.Angle(walk.Keys.Model.rotation,clickedRotation)<.25f &&
+                Vector3.Dot(view.transform.forward,clickedForward)>.996f;
+            clickedKey=false;
+            Vector3 target=default;
+            bool centreKey=sameItem && VisiblePoint(view,clickedPoint,out target);
+            if(!centreKey)centreKey=PickKey(view,out target);
+            if(!centreKey)target=onSurface?crosshair.Point:centre.GetPoint(80);
+
+            Vector3 shoulder=pose.transform.TransformPoint(.14f,1.44f-.156f*pose.Sneak,0);
+            Vector3 arm=muzzle-shoulder, travel=target-muzzle;
+            Ray path=new Ray(muzzle,travel.normalized);
+            bool blocked=SceneFirst(new Ray(shoulder,arm.normalized),arm.magnitude,out var hit);
+            bool intercepted=blocked || SceneFirst(path,travel.magnitude,out hit);
+            bool key=false;
+            if(!blocked && travel.sqrMagnitude>1e-8f)
             {
-                var travel = target - muzzle;
-                float length = travel.magnitude;
-                if (length > .0001f)
+                float stop=intercepted?hit.Distance:travel.magnitude;
+                if(walk.Keys.TryRayHit(path,stop,out float nearest) && (!intercepted || nearest<hit.Distance))
+                    key=walk.Keys.TryImpulse(path.GetPoint(nearest),path.direction);
+                else if(!intercepted && centreKey)
+                    key=walk.Keys.TryImpulse(target,path.direction); // same triangle, edge-roundoff fallback
+            }
+            if(key) { LastSurface="HouseKeys"; keyHits++; }
+            else if(intercepted || (!centreKey && onSurface))
+            {
+                if(!intercepted)hit=crosshair;
+                if(hit.vehicle)
                 {
-                    var path = new Ray(muzzle, travel / length);
-                    if (walk.Keys.TryRayHit(path, intercepted ? hit.distance : length, out float nearest))
-                        hitKey = walk.Keys.TryImpulse(path.GetPoint(nearest), path.direction);
-                    else if (!intercepted && centreKey)
-                        hitKey = walk.Keys.TryImpulse(target, path.direction);
+                    LastSurface=hit.car.Name;
+                    walk.Car.StrikeSurface(hit.car,blocked?arm.normalized:path.direction);
+                    vehicleHits++;
+                }
+                else
+                {
+                    LastSurface=hit.house.collider.name;
+                    if(!glass.TryBreak(hit.house))fx.Impact(hit.house);
                 }
             }
-            if (hitKey)
-            {
-                LastSurface = "HouseKeys";
-                keyHits++;
-            }
-            else if (intercepted || (!centreKey && onSurface))
-            {
-                if (!intercepted) hit = crosshair;
-                LastSurface = hit.collider.name;
-                if (!glass.TryBreak(hit)) fx.Impact(hit);
-            }
-            fx.Flash(blocked ? hit.point + hit.normal * .045f : muzzle, barrel.forward);
+            fx.Flash(blocked?hit.Point+hit.Normal*.045f:muzzle,barrel.forward);
             audio.Shot();
-            pose.Kick = 1;
+            pose.Kick=1;
         }
 
         public void Dispose()
