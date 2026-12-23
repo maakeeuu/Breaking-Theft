@@ -6,8 +6,113 @@ namespace ABQ
     public sealed partial class Probe
     {
         internal static bool TakeKeys;
+
+        // Explicit QA only. The normal player never adds Probe; the ordinary car
+        // smoke run does not enter this route. Use -abqTest -abqCar -abqRoadSweep.
+        IEnumerator CompareParkedCar()
+        {
+            var menu=walker.menu;
+            bool previousTrace=menu.RayTracing;
+            try
+            {
+                for(int pass=0; pass<(menu.rayTracingAvailable?2:1); ++pass)
+                {
+                    bool trace=pass!=0;
+                    menu.PreviewTrace(trace);
+                    yield return null; // let Walk.Quality apply the change
+                    UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(walker.view).Reset();
+                    yield return new WaitForSecondsRealtime(1.0f);
+                    yield return Measure(trace?"RoadCarDXRon":"RoadCarDXRoff");
+                }
+            }
+            finally { menu.PreviewTrace(previousTrace); }
+        }
+
+        IEnumerator DriveRoadEnd(Car car, bool east)
+        {
+            float direction=east?1f:-1f;
+            float target=east?44f:-39f;
+            car.TestBrake=false;
+            for(float t=0;t<45f && direction*(target-car.Position.x)>0;t+=Step)
+            {
+                float targetHeading=90f+Mathf.Clamp((car.Position.z+22.9f)*direction*6f,-14f,14f);
+                float turn=Mathf.Clamp(direction*Mathf.DeltaAngle(car.Heading,targetHeading)*.075f,-1,1);
+                InputVector=new Vector2(turn,Mathf.Abs(car.Speed)<5.3f?direction:0f);
+                yield return null;
+            }
+            InputVector=Vector2.zero;
+            car.TestBrake=true;
+            yield return Hold(Vector2.zero,1.3f);
+            string end=east?"East":"West";
+            Check(direction*(car.Position.x-target)>=0 && car.Speed==0,end+" road endpoint reached and stopped");
+            Debug.Log($"ABQ ROAD {end} car={car.Position} heading={car.Heading}");
+        }
+
+        IEnumerator RoadView(bool east)
+        {
+            var cam=walker.view;
+            var saved=new Pose(cam.transform.position,cam.transform.rotation);
+            float originalFar=cam.farClipPlane;
+            float originalFov=cam.fieldOfView;
+            bool wasEnabled=walker.enabled;
+            string label=east?"RoadEast":"RoadWest";
+            try
+            {
+                walker.enabled=false;
+                // Repeatable driver-side roadside viewpoint, facing the house.
+                Vector3 eye=new Vector3(east?49:-44, 2.8f, -23);
+                cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(3,1.8f,0)-eye));
+                cam.fieldOfView=61f;
+                UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Measure(label);
+
+                // Transform bounds along camera forward. Only a conservative
+                // enclosure check: visibility itself is assessed from the PNG pair.
+                float maxDepth=float.NegativeInfinity;
+                int renderers=0;
+                foreach(var renderer in FindObjectsByType<MeshRenderer>())
+                {
+                    if(!renderer.name.StartsWith("Outside__",System.StringComparison.Ordinal))continue;
+                    var bounds=renderer.bounds; var f=cam.transform.forward;
+                    float radius=Vector3.Dot(bounds.extents,new Vector3(Mathf.Abs(f.x),Mathf.Abs(f.y),Mathf.Abs(f.z)));
+                    maxDepth=Mathf.Max(maxDepth,Vector3.Dot(bounds.center-eye,f)+radius);
+                    ++renderers;
+                }
+                Check(renderers>0,label+" exterior landmarks present");
+                Debug.Log($"ABQ ROAD {label} far={originalFar:F2} conservativeExteriorDepth={maxDepth:F2} exteriorMeshes={renderers}");
+                Check(maxDepth<=originalFar,label+" exterior bounds inside far plane");
+
+                // Reference image for visual inspection only; never used for timings.
+                cam.farClipPlane=Mathf.Max(originalFar,160f);
+                UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Snap(label+"FarReference");
+            }
+            finally
+            {
+                cam.farClipPlane=originalFar; cam.fieldOfView=originalFov;
+                cam.transform.SetPositionAndRotation(saved.position,saved.rotation);
+                UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                walker.enabled=wasEnabled;
+            }
+        }
+
+        IEnumerator RoadSweep(Car car)
+        {
+            try
+            {
+                yield return DriveRoadEnd(car,true);
+                yield return RoadView(true);
+                yield return DriveRoadEnd(car,false);
+                yield return RoadView(false);
+            }
+            finally { car.TestBrake=false; InputVector=Vector2.zero; }
+        }
+
         IEnumerator CarOnly()
         {
+            bool sweep=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqRoadSweep")>=0;
             var car=walker.Car;
             var menu=walker.menu;
             var body=GetComponent<CharacterController>();
@@ -33,6 +138,7 @@ namespace ABQ
             walker.SetOrbit(-56,6,2.38f);
             yield return Hold(Vector2.zero,.21f);
             yield return Shot("MesaFrontGame");
+            if(sweep)yield return CompareParkedCar();
             yield return Place(8.92f,-12.67f,-90);
             yield return Tap(KeyCode.E);
             Check(!car.Occupied && car.Locked,"Mesa requires keys");
@@ -100,6 +206,7 @@ namespace ABQ
             car.TestBrake=true;
             yield return Hold(Vector2.zero,1.6f);
             Check(car.Speed==0 && car.Handbrake,"parking brake");
+            if(sweep){yield return RoadSweep(car); Finish(); yield break;}
             car.TestBrake=false;
             yield return Hold(Vector2.down,.19f);
             Check(car.Speed==0,"brake to reverse interlock");

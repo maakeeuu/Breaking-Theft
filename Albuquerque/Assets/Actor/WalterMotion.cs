@@ -49,13 +49,15 @@ namespace ABQ
         // motion independent of the FBX pre-rotation and the local bone axes.
         sealed class Joint
         {
+            readonly WalterMotion actor;
             readonly Transform root;
             readonly Transform bone;
             readonly Quaternion bindRotation;
             public readonly Vector3 Rest;
 
-            public Joint(Transform root, Transform bone)
+            public Joint(WalterMotion actor, Transform root, Transform bone)
             {
+                this.actor = actor;
                 this.root = root;
                 this.bone = bone;
                 Rest = root.InverseTransformPoint(bone.position);
@@ -78,7 +80,7 @@ namespace ABQ
             public void Rotate(Quaternion delta)
             {
                 applied = delta;
-                bone.rotation = root.rotation * delta * bindRotation;
+                bone.rotation = actor.poseRotation * delta * bindRotation;
             }
 
             public Vector3 Offset(Vector3 local) => Position + applied * local;
@@ -451,6 +453,8 @@ namespace ABQ
             }
         }
 
+        // The controller owns the root. Bone posing only changes its descendants.
+        Quaternion poseRotation;
         Joint hips, spine, chest, neck, head;
         Limb first, second;
         Cast cast;
@@ -480,7 +484,7 @@ namespace ABQ
                 if (item.name.StartsWith("WW_", StringComparison.Ordinal))
                     joints[item.name.Substring(3)] = item;
             }
-            Joint Create(string id) => new Joint(transform, joints[id]);
+            Joint Create(string id) => new Joint(this, transform, joints[id]);
             try
             {
                 var a = new Limb(Create, "L");
@@ -527,6 +531,7 @@ namespace ABQ
         {
             Drive(0,dt);
             if(hips==null)return;
+            poseRotation=transform.rotation;
             float breath=Mathf.Sin(seconds*1.35f);
             hips.Position=hips.Rest;
             hips.Rotate(Quaternion.identity);
@@ -539,7 +544,7 @@ namespace ABQ
             if(sofa)cast.PoseEyes(1,0);
             Vector3 position=sofa?new Vector3(.026f,.625f,-4.122f):new Vector3(13.23f,.889f,5.697f);
             hips.Position=transform.InverseTransformPoint(position);
-            hips.Rotate(Quaternion.Inverse(transform.rotation)*
+            hips.Rotate(Quaternion.Inverse(poseRotation)*
                 Quaternion.LookRotation(Vector3.up,sofa?Vector3.right:Vector3.forward));
         }
 
@@ -549,6 +554,7 @@ namespace ABQ
             Drive(0,dt);
             holdWheel=0;
             if(hips==null || seat<=0)return;
+            poseRotation=transform.rotation;
             // Car moves the controller from the doorstep to the vehicle origin.
             // Express the fixed contact points in this moving skeletal frame.
             var rotation=Quaternion.Euler(0,90*(seat-1),0);
@@ -613,6 +619,8 @@ namespace ABQ
             phase = Mathf.Repeat(next, 1f);
             if (strike && walk > .25f && !jumping && water == 0 && Climb < 0) OnStep?.Invoke();
 
+            // Sample after OnStep: callbacks may move the controller, but posing the skeleton does not.
+            poseRotation = transform.rotation;
             float p = phase * Tau;
             float wave = Mathf.Cos(p);
             float balance = Mathf.Sin(p);

@@ -132,21 +132,25 @@ namespace ABQ
             Glow("CabRed",power?15:0);
         }
 
+        static readonly Quaternion RightWheelFlip=Quaternion.Euler(0,180,0);
+
         internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
         {
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
             speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
+            float tanAngle=Mathf.Tan(angle);
+            float rootY=Root.position.y;
             for(int i=0;i<4;i++)
             {
                 bool right=i%2==1;
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
-                hub.y=.355f+Street.Height(Root.TransformPoint(hub).z)-Root.position.y;
-                float toe=i<2?Mathf.Atan2(2.75f*Mathf.Tan(angle),2.75f-x*Mathf.Tan(angle)):0;
+                hub.y=.355f+Street.Height(Root.TransformPoint(hub).z)-rootY;
+                float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
                 turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(.355f*Mathf.Cos(toe)))%360;
                 wheels[i].SetLocalPositionAndRotation(hub,Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*
-                    (right?Quaternion.Euler(0,180,0):Quaternion.identity));
+                    (right?RightWheelFlip:Quaternion.identity));
             }
         }
 

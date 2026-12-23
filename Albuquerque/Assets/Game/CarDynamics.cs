@@ -37,11 +37,19 @@ namespace ABQ
         {
             Handbrake=hand;
             int steps=Mathf.CeilToInt(dt*120);
-            for(int i=0;i<steps;i++)Integrate(input,dt/steps,i==steps-1);
+            if(steps>0)
+            {
+                // All substeps in this frame use the same h and handbrake state.
+                float h=dt/steps;
+                float yawBlend=1-Mathf.Exp(-h*(hand?6:14));
+                float slipBlend=1-Mathf.Exp(-h*(hand?4.8f:9.6f));
+                float rpmBlend=1-Mathf.Exp(-11*h);
+                for(int i=0;i<steps;i++)Integrate(input,h,i==steps-1,yawBlend,slipBlend,rpmBlend);
+            }
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
         }
 
-        void Integrate(Vector2 input,float h,bool finalStep)
+        void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
         {
             spinUp=Mathf.Max(0,spinUp-h);
             shiftWait=Mathf.Max(0,shiftWait-h);
@@ -79,12 +87,12 @@ namespace ABQ
             float demand=speed*Mathf.Tan(wheelAngle)/Wheelbase;
             float grip=(Handbrake?11.2f:8.45f)/Mathf.Max(1,v);
             float yaw=Mathf.Clamp(demand*(Handbrake?1.39f:1),-grip,grip);
-            turnRate=Mathf.Lerp(turnRate,yaw,1-Mathf.Exp(-h*(Handbrake?6:14)));
+            turnRate=Mathf.Lerp(turnRate,yaw,yawBlend);
             float lateral=turnRate*speed;
             // Rear axle follows a bicycle path. Braking the rear tyres
             // allows a short outward slide, then lateral grip recovers.
             float drift=-lateral*(Handbrake?.41f:.023f);
-            slip=Mathf.Lerp(slip,drift,1-Mathf.Exp(-h*(Handbrake?4.8f:9.6f)));
+            slip=Mathf.Lerp(slip,drift,slipBlend);
             if(speed==0)turnRate=slip=0;
             skid=Mathf.Clamp01(Mathf.Abs(slip)*.34f+Mathf.Max(0,Mathf.Abs(demand)*v-7.5f)*.085f+(Handbrake?.5f:0));
             var rotation=model.Root.rotation;
@@ -110,7 +118,7 @@ namespace ABQ
                 if(old!=gear)shiftWait=.24f;
             }
             float idle=spinUp>0?1200:760+gas*840;
-            Rpm=Mathf.Lerp(Rpm,Running?Mathf.Clamp(rpm,idle,5800):0,1-Mathf.Exp(-11*h));
+            Rpm=Mathf.Lerp(Rpm,Running?Mathf.Clamp(rpm,idle,5800):0,rpmBlend);
         }
 
         static void Spring(ref float x,ref float velocity,float target,float stiffness,float damping,float h)

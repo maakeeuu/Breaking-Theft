@@ -434,7 +434,8 @@ for (tag,surface),(vs,fs,smooth) in sorted(parts.items()):
     me.calc_loop_triangles()
     data=[]
     for tri in me.loop_triangles:
-        for i in tri.loops:
+        # Y/Z exchange is a reflection: reverse winding to match exported corner normals.
+        for i in reversed(tri.loops):
             x,z,y=me.vertices[me.loops[i].vertex_index].co
             nx,nz,ny=me.corner_normals[i].vector
             data.append((x,y,z,nx,ny,nz,x+z,y))

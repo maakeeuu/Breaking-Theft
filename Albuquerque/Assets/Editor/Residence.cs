@@ -532,7 +532,8 @@ public static class Residence
         var hero=Walter();
         var rig=new GameObject("Shoulder camera",typeof(Camera),typeof(AudioListener));
         rig.tag="MainCamera";
-        var cam=rig.GetComponent<Camera>();cam.fieldOfView=61;cam.nearClipPlane=.042f;cam.farClipPlane=52;
+        // Cover both ends of the street and its scenery from the full chase-camera range.
+        var cam=rig.GetComponent<Camera>();cam.fieldOfView=61;cam.nearClipPlane=.042f;cam.farClipPlane=150;
         rig.transform.SetPositionAndRotation(new Vector3(2.29f,1.725f,-3.76f),Quaternion.Euler(9,-28,0));
         var additional=rig.AddComponent<HDAdditionalCameraData>();
         additional.antialiasing=HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
