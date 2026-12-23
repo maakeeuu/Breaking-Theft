@@ -29,6 +29,7 @@ namespace ABQ
         float vertical, launchSpeed, impactCooldown;
         bool quiet, boardJump;
         float groundStep;
+        internal DriverFall Fall {get;private set;}
         internal Car Car { get; private set; }
         internal DayNight Sky { get; private set; }
         HDAdditionalCameraData hd;
@@ -57,6 +58,7 @@ namespace ABQ
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
             Sky=new DayNight(this);
+            Fall=new DriverFall(this);
             Car=new Car(this,motion,body);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
@@ -65,6 +67,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Fall?.Clear();
             Car?.Dispose();
             Sky?.Dispose();
             Health?.Dispose();
@@ -105,6 +108,7 @@ namespace ABQ
 
         void Revive()
         {
+            Fall?.Clear();
             Pool.Reset();
             body.enabled=false;
             transform.SetPositionAndRotation(spawn.position,spawn.rotation);
@@ -125,11 +129,12 @@ namespace ABQ
         {
             Quality();
             Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
+            if(!menu.Paused && !menu.Choosing)Car.Coast(Mathf.Min(.05f,Time.deltaTime));
             if(Health.Dead)
             {
                 if(menu.Paused)return;
                 if(Health.DeathFrame(Time.unscaledDeltaTime))Revive();
-                else
+                else if(!Fall.Active)
                 {
                     if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
                     motion.Drive(0,Time.deltaTime);
@@ -138,6 +143,21 @@ namespace ABQ
             }
             float dt=Mathf.Min(.05f,Time.deltaTime);
             if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,dt);
+            if(Fall.Active)
+            {
+                if(!menu.Paused && !menu.Choosing && dt>0 && Fall.Step(dt,out var feet))
+                {
+                    Fall.Clear();
+                    transform.position=feet;
+                    velocity=Vector3.zero;vertical=-1.5f;turnRate=0;
+                    quiet=Jumping=boardJump=menu.HandsBusy=menu.Quiet=false;
+                    motion.Injury=Health.Injury;motion.Crouch=motion.Sneak=motion.Land=0;
+                    body.enabled=true;
+                    SetOrbit(transform.eulerAngles.y,10,2.1f);
+                    motion.Drive(0,dt);
+                }
+                return;
+            }
             if(menu.SleepBusy)
             {
                 velocity=Vector3.zero;
@@ -360,7 +380,9 @@ namespace ABQ
 
         void LateUpdate()
         {
-            if(menu.Paused || menu.Choosing || Health.Dead)return;
+            if(menu.Paused || menu.Choosing)return;
+            if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
+            if(Health.Dead)return;
             if(Car.Occupied)
             {
                 Car.View(Mathf.Min(.05f,Time.deltaTime));

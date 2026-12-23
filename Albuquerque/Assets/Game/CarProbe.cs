@@ -353,6 +353,14 @@ namespace ABQ
             yield return Tap(KeyCode.I);
             yield return Hold(Vector2.zero,.7f);
             Check(car.Running && car.Rpm>650 && car.Speed==0,"ignition at rest");
+            var args=System.Environment.GetCommandLineArgs();
+            bool crash=System.Array.IndexOf(args,"-abqCrashEjection")>=0;
+            if(crash || System.Array.IndexOf(args,"-abqEjection")>=0)
+            {
+                yield return VehicleEjection(car,crash);
+                Finish();
+                yield break;
+            }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqBreakaway")>=0)
             {
                 yield return VehicleBreakaway(car);
@@ -375,8 +383,7 @@ namespace ABQ
             Check(car.LeftBlink && !car.RightBlink,"left indicator");
             yield return Hold(Vector2.up,1.25f);
             Check(car.Speed>2 && car.Position.z< -13.7f,"progressive acceleration");
-            yield return Tap(KeyCode.E);
-            Check(car.Seated,"cannot leave a moving car");
+            // Moving exits are exercised on the dedicated ejection route.
             Vector3 stop=car.Position;
             menu.SetPaused(true);
             yield return new WaitForSecondsRealtime(.19f);

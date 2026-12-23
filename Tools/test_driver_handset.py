@@ -89,7 +89,7 @@ class DriverPhone(unittest.TestCase):
         keys=lambda s:set(re.findall(r'KeyCode\.(\w+)',s))
         self.assertFalse((keys(controls)|{'E'}) & keys(nav))
         self.assertIn('if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();',controls)
-        self.assertIn('if(Mathf.Abs(speed)>.18f)',src.split('void Leave()',1)[1])
+        self.assertIn('if(Mathf.Abs(speed)>WalkOffLimit)',src.split('void Leave()',1)[1])
         self.assertIn('Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);',controls)
         self.assertIn('pose.Motorist(1,steer,gas-brake,dt);',controls)
         self.assertNotIn('Phone.',controls.split('if(!Seated)Board(dt);',1)[1])

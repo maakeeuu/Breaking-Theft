@@ -68,7 +68,7 @@ namespace ABQ
                 Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
                 Feedback(dt);
             }
-            if(!available)return false;
+            if(!available || unattended)return false;
             Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
             if(local.sqrMagnitude>100)return false;
             bool keys=walk.Keys.Owned;
@@ -103,7 +103,11 @@ namespace ABQ
 
         void Leave()
         {
-            if(Mathf.Abs(speed)>.18f){Tell("Сначала остановитесь");return;}
+            if(Mathf.Abs(speed)>WalkOffLimit)
+            {
+                Eject(model.Root.rotation*new Vector3(slip,0,speed),0);
+                return;
+            }
             var landing=model.Root.TransformPoint(threshold);
             landing.y=Street.Height(landing);
             if(!Street.CanStand(landing)){Tell("У двери мало места");return;}
@@ -118,6 +122,51 @@ namespace ABQ
             Power(false);
             audio.Horn(false);
             audio.Door(true);
+        }
+
+        void Eject(Vector3 velocity,float closing)
+        {
+            var root=model.Root;
+            // Stay on the reachable side of a barrier. If the driver's side is obstructed,
+            // use the opposite door, then the roof instead of spawning inside the wall.
+            Vector3 point=root.TransformPoint(threshold);
+            Vector3 side=-root.right;
+            bool usable(Vector3 candidate)
+            {
+                Vector3 ray=candidate-root.position;
+                return Street.CanStand(candidate) && !Physics.SphereCast(root.position+Vector3.up*.95f,.22f,
+                    ray.normalized,out _,ray.magnitude,1,QueryTriggerInteraction.Ignore);
+            }
+            point.y=Street.Height(point);
+            if(!usable(point))
+            {
+                point=root.TransformPoint(new Vector3(-threshold.x,0,threshold.z));
+                point.y=Street.Height(point);side=root.right;
+                if(!usable(point)){point=root.position+Vector3.up*1.7f;side=Vector3.zero;}
+            }
+            var fallback=point;
+            walk.transform.SetPositionAndRotation(point+Vector3.up*(closing>0?.9f:.42f),root.rotation);
+            pose.Drive(0,.016f);
+            if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
+            state=State.Parked;Inside=hazards=cancelArmed=false;
+            signal=0;manualLight=null;model.Door(0);
+            walk.view.nearClipPlane=walkNear;walk.view.fieldOfView=walkFov;walk.view.cullingMask=~0;
+            walk.menu.HandsBusy=true;walk.menu.MovementHint=walk.menu.HatchHint=null;
+            if(walk.menu.Phone.Open)walk.menu.Phone.Toggle();
+            audio.Horn(false);
+            unattended=closing==0 && Mathf.Abs(speed)>.1f;
+            if(!unattended)Power(false);
+            walk.Fall.Start(velocity+side*(closing>0?.9f:1.9f)+Vector3.up*(closing>0?2.8f:1.55f),closing,fallback);
+        }
+
+        // The abandoned car carries on independently; no throttle and a progressive
+        // stop. Do not teleport the car back to the place where its driver landed.
+        internal void Coast(float dt)
+        {
+            if(!unattended || dt<=0)return;
+            Dynamics(Vector2.zero,true,dt);
+            if(Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
+            Feedback(dt);
         }
 
         static float Ease(float a,float b,float value)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
@@ -166,6 +215,7 @@ namespace ABQ
             // P/Escape and the navigation keys belong to the handset. Keep the driver in
             // the seat until the handset is fully stowed, even on a simultaneous E press.
             if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
+            if(!Occupied)return; // A moving exit detached the driver this frame.
             if(!Seated)Board(dt);
             else
             {
@@ -197,6 +247,13 @@ namespace ABQ
                     followYaw=Heading;
                 }
                 Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);
+                if(crashClosing>0)
+                {
+                    Eject(crashVelocity,crashClosing);
+                    crashClosing=0;
+                    Feedback(dt);
+                    return;
+                }
                 if(signal!=0)
                 {
                     if(signal*steer>.51f)cancelArmed=true;

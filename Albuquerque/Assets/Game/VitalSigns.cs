@@ -99,6 +99,12 @@ namespace ABQ
             if(speed>7)Damage(Mathf.Ceil(speed*speed-49),false);
         }
 
+        internal void VehicleTrauma(float impact,float scale)
+        {
+            // Tuned in game units. Harmless low-speed contact, rising energy for hard impacts.
+            Damage(Mathf.Max(0,impact*impact-16f)*scale,false);
+        }
+
         void Damage(float amount,bool underwater)
         {
             if(Dead || amount<=0)return;
