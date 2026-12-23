@@ -54,6 +54,15 @@ Add a dated entry under the appropriate section:
 - Limitation: source review and offline assertions do not establish a compiled Unity player or visible in-game pass.
 - Next: integrate the requested peer optimization tip into the collaborator branch only, build a Windows player, and record real input probe results for `-abqTest -abqHouseWindows`, `-abqTest -abqProps` and `-abqTest -abqPlayerHits`.
 
+#### 2026-12-23 — Vex — integrated driver ejection and peer optimizations
+- Branch: `dot-dev-optimization-vex`.
+- Integrated exact peer optimization tip `ced22bbeef1adfa2c9ace8cc96a4d94443c07dd9` and house-window candidate `2717ab83dd27c90dee71b3bd893d60ce4f269448`; local merge `dfa0023e2b3629a3882d43e8ae2dc6d27e0c81ef`.
+- Driver ejection source `ff7526df066c1c8043d67e255ead298f369ab3f9`, cherry-picked as `da255b800d48775556bd487196f22e0e60bafb03`: articulated driver body and contacts, moving exits, crash trauma, recovery and respawn, player probes and tests.
+- Tests: all 77 offline tests passed on the integrated Windows checkout; pane generator `--check` passed.
+- Limitation: offline checks don't prove Unity compilation, in-player physics, visual quality or FPS. Neither peer branch nor protected branches have been changed.
+- Next: Windows build and runtime validation per Tools/VehicleEjectionQA.md and Tools/House-glazing.md before publication.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
