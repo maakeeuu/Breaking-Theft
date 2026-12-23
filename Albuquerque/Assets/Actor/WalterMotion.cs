@@ -284,7 +284,7 @@ namespace ABQ
             {
                 bool left=Side<0;
                 var footTarget=Vector3.Lerp(left?new Vector3(-.90f,.29f,.08f):new Vector3(-.53f,.22f,.46f),
-                    left?new Vector3(-1.32f,.46f,.06f):new Vector3(-.94f,.37f,.40f),push);
+                    left?new Vector3(-1.32f,.52f,.06f):new Vector3(-.94f,.46f,.40f),push);
                 float blend=Mathf.Clamp01(gather*1.4f);
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,footTarget,
                     new Vector3(-.75f,.23f,left?.65f:.95f),blend);

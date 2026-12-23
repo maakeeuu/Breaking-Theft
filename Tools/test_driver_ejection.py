@@ -73,6 +73,16 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('speed*.94f',car)
         self.assertIn('Car.Coast(Time.deltaTime)',(GAME/'Walk.cs').read_text())
         self.assertIn('PhysicsMaterialCombine.Maximum',(GAME/'DriverFall.cs').read_text())
+    def test_airborne_impulse_and_heavy_contact_are_separate(self):
+        car=(GAME/'Car.cs').read_text()
+        rig=(GAME/'DriverFall.cs').read_text()
+        self.assertIn('Mathf.Lerp(.60f,1.35f',car)
+        self.assertIn('FirstGroundAge=Mathf.Max(0,Time.fixedTime-launchFixed)',rig)
+        self.assertIn('body.mass=mass*massScale',rig)
+        self.assertIn('bounciness=0f',rig)
+        self.assertIn('p.Body.angularDamping=StartedInSeat?1.4f:2.3f',rig)
+        self.assertIn('p.Body.angularVelocity=p.Body.angularVelocity.normalized*7.2f',rig)
+        self.assertIn('returnView=GettingUp?',rig)
     def test_recovery_and_revive_release_body(self):
         walk=(GAME/'Walk.cs').read_text()
         self.assertIn('Fall?.Clear();',walk.split('void Revive()',1)[1].split('void Update',1)[0])

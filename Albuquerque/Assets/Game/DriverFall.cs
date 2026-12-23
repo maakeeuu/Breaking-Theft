@@ -13,7 +13,7 @@ namespace ABQ
         GameObject root;
         float age,settled,nextImpact,contactPeak,pendingCrash,riseTime,crashRead;
         float stepPeak,stepSlide,slideWork,lastFixed=-1,preTravel,stepTravel,pendingGlassDose,glassSpeed,lastContactAge,lastHoodFixed,traumaReserve;
-        float savedFixed,cameraAge,startFov,startNear,savedBlur;
+        float savedFixed,cameraAge,startFov,startNear,savedBlur,launchFixed,lastRoadFixed;
         bool blurOverride;
         MotionBlur blur;
         PhysicsMaterial roadContact;
@@ -35,6 +35,11 @@ namespace ABQ
         internal float InitialForwardVelocity{get;private set;}
         internal float GroundedCarLead{get;private set;}
         internal float GroundedSpeedGap{get;private set;}
+        internal float FirstGroundAge{get;private set;}
+        internal float FirstGroundTravel{get;private set;}
+        internal float MaxRoadRebound{get;private set;}
+        internal float MaxGroundedSpin{get;private set;}
+        internal float BodyMass{get;private set;}
         internal float StartCarLead{get;private set;}
         internal float FallAge=>age;
         internal int StartHealth{get;private set;}
@@ -82,11 +87,13 @@ namespace ABQ
             StartHealth=walk.Health.Hp;damageEvents=0;peakContactSpeed=0;HoodPenetration=0;
             stepPeak=stepSlide=slideWork=pendingGlassDose=glassSpeed=traumaReserve=0;lastFixed=lastHoodFixed=lastContactAge=-1;HoodContacts=0;
             preTravel=stepTravel=launch.magnitude;GroundedCarLead=GroundedSpeedGap=0;
+            FirstGroundAge=-1;FirstGroundTravel=MaxRoadRebound=MaxGroundedSpin=0;
+            launchFixed=Time.fixedTime;lastRoadFixed=-10;
             cameraAge=0;startEye=walk.view.transform.position;startRotation=walk.view.transform.rotation;
             startFov=walk.view.fieldOfView;startNear=walk.view.nearClipPlane;
             FirstDamageHealth=StartHealth;FirstDamageAge=FatalAge=-1;
             crashSlow=StartedInSeat && !walk.Health.Dead;
-            crashRead=crashSlow?.78f:0;
+            crashRead=crashSlow?.85f:0;
             // Short accent with finer collision steps, restored on exit/death.
             // Lower initial scale makes the actual seat-to-glass travel legible.
             if(crashSlow)
@@ -108,8 +115,9 @@ namespace ABQ
             if(cameraInitial.sqrMagnitude<.1f)cameraInitial=cameraBack;
             if(!StartedInSeat)
                 roadContact=new PhysicsMaterial("Driver clothing on road"){
-                    dynamicFriction=.92f,staticFriction=.98f,bounciness=.035f,
+                    dynamicFriction=.92f,staticFriction=.98f,bounciness=0f,
                     frictionCombine=PhysicsMaterialCombine.Maximum,bounceCombine=PhysicsMaterialCombine.Minimum};
+            float massScale=walk.GetComponent<Cast>().IsJesse?.90f:.98f;
             int Link(string name,string tip,int parent,float radius,float mass,float swing,float extension=0)
             {
                 var bone=bones[name];
@@ -117,10 +125,10 @@ namespace ABQ
                 var obj=new GameObject("Fall "+name);obj.layer=2;
                 obj.transform.SetParent(root.transform,false);
                 obj.transform.SetPositionAndRotation(bone.position,Quaternion.FromToRotation(Vector3.up,segment.normalized));
-                var body=obj.AddComponent<Rigidbody>();body.mass=mass;
+                var body=obj.AddComponent<Rigidbody>();body.mass=mass*massScale;
                 body.interpolation=RigidbodyInterpolation.Interpolate;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-                body.linearDamping=.13f;body.angularDamping=.32f;body.maxAngularVelocity=18f;
+                body.linearDamping=.13f;body.angularDamping=StartedInSeat?.32f:.58f;body.maxAngularVelocity=StartedInSeat?18f:8f;
                 body.solverIterations=12;body.solverVelocityIterations=4;
                 var capsule=obj.AddComponent<CapsuleCollider>();
                 capsule.direction=1;capsule.radius=radius;
@@ -160,13 +168,19 @@ namespace ABQ
             Physics.SyncTransforms();
             Vector3 centre=Vector3.zero;float total=0;
             foreach(var part in parts){centre+=part.Body.worldCenterOfMass*part.Body.mass;total+=part.Body.mass;}
-            centre/=total;
+            centre/=total;BodyMass=total;
             Vector3 travel=Vector3.ProjectOnPlane(launch,Vector3.up).normalized;
             if(travel.sqrMagnitude<.1f)travel=walk.transform.forward;
-            Vector3 spin=Vector3.Cross(Vector3.up,travel)*(StartedInSeat?4.8f:4.6f+Mathf.Min(3f,launch.magnitude*.13f))
-                +travel*1.45f;
+            // Crash still pitches through the glass. Voluntary bailout has a
+            // smaller human-like roll from the side shove, not a stunt kick.
+            Vector3 spin=StartedInSeat?Vector3.Cross(Vector3.up,travel)*4.8f+travel*1.45f:
+                walk.Car.ReleaseForward*1.80f+Vector3.Cross(Vector3.up,walk.Car.ReleaseForward)*
+                (1.0f+Mathf.Min(.65f,launch.magnitude*.025f));
             foreach(var part in parts)
             {
+                var inertia=part.Body.inertiaTensor;
+                if(!StartedInSeat && inertia.x>0 && inertia.y>0 && inertia.z>0)
+                    part.Body.inertiaTensor=inertia*1.22f;
                 part.Body.linearVelocity=launch+Vector3.Cross(spin,part.Body.worldCenterOfMass-centre);
                 part.Body.angularVelocity=spin;
             }
@@ -277,6 +291,17 @@ namespace ABQ
                 if(c.normal.y>.4f)onGround=true;
             }
             grounded|=onGround;
+            bool road=onGround && hit.collider && hit.collider.gameObject.layer==0;
+            if(road)
+            {
+                lastRoadFixed=Time.fixedTime;
+                if(FirstGroundAge<0)
+                {
+                    FirstGroundAge=Mathf.Max(0,Time.fixedTime-launchFixed);
+                    FirstGroundTravel=Vector3.Dot(parts[0].Body.position-StartFocus,walk.Car.ReleaseForward);
+                    if(Probe.Active)Debug.Log($"ABQ EJECTION LAND t={FirstGroundAge:F3} travel={FirstGroundTravel:F2} mass={BodyMass:F1} car={walk.Car.Position} pelvis={parts[0].Body.position}");
+                }
+            }
             // A rapidly spinning wrist is not equivalent to the entire driver
             // hitting at that speed. COM travel limits the local lever's severity;
             // lighter limbs contribute less than pelvis/chest or head contact.
@@ -334,10 +359,28 @@ namespace ABQ
             bool support=grounded && Physics.Raycast(pelvis.position+Vector3.up*.18f,Vector3.down,
                 out var under,.85f,1,QueryTriggerInteraction.Ignore) && under.normal.y>.5f;
             bool down=support;
+            bool recentRoad=FirstGroundAge>=0 && Time.fixedTime-lastRoadFixed<.18f;
+            float sum=0;Vector3 com=Vector3.zero;
             foreach(var p in parts)
             {
-                if(support && age>1) { p.Body.linearDamping=.8f; p.Body.angularDamping=1.7f; }
+                // More rotational resistance starts only on real road contact.
+                // A strong translation still carries the human mass down-road.
+                if(recentRoad)
+                {
+                    p.Body.angularDamping=StartedInSeat?1.4f:2.3f;
+                    p.Body.maxAngularVelocity=StartedInSeat?9f:6.8f;
+                    if(!StartedInSeat && p.Body.angularVelocity.sqrMagnitude>7.2f*7.2f)
+                        p.Body.angularVelocity=p.Body.angularVelocity.normalized*7.2f;
+                }
+                else p.Body.angularDamping=StartedInSeat?.42f:.75f;
+                if(support && age>1) p.Body.linearDamping=.58f;
                 if(p.Body.linearVelocity.sqrMagnitude>1.35f || p.Body.angularVelocity.sqrMagnitude>3.2f)down=false;
+                com+=p.Body.worldCenterOfMass*p.Body.mass;sum+=p.Body.mass;
+            }
+            if(FirstGroundAge>=0 && sum>0)
+            {
+                com/=sum;MaxRoadRebound=Mathf.Max(MaxRoadRebound,com.y-Street.Height(com));
+                MaxGroundedSpin=Mathf.Max(MaxGroundedSpin,parts[0].Body.angularVelocity.magnitude);
             }
             settled=down?settled+dt:0;
             if(age<.9f || settled<.45f)return false;
@@ -438,20 +481,35 @@ namespace ABQ
             float frame=Mathf.Min(dt,.05f);
             float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/(StartedInSeat?.38f:.56f)));
             var back=Vector3.Slerp(cameraInitial,cameraBack,blend);
-            float accent=StartedInSeat?Mathf.SmoothStep(0,1,Mathf.Clamp01(crashRead/.78f)):0;
-            var offset=back*Mathf.Lerp(3.8f,4.45f,accent)+Vector3.up*Mathf.Lerp(1.65f,1.85f,accent);
+            float accent=StartedInSeat?Mathf.SmoothStep(0,1,Mathf.Clamp01(crashRead/.85f)):0;
+            // Voluntary exit eases from the chase camera to a modestly closer
+            // PLAYER-centred follow, independent of the coasting Mesa. Crash uses
+            // its separate, short glass-view accent.
+            var offset=back*(StartedInSeat?Mathf.Lerp(3.8f,4.45f,accent):4.45f)+Vector3.up*Mathf.Lerp(1.65f,1.85f,accent);
             var pivot=Vector3.Lerp(focus+Vector3.up*.28f,walk.Car.WindshieldFocus,accent*.50f);
             var direction=offset.normalized;float reach=offset.magnitude;
             int viewMask=StartedInSeat && blend<.98f?1:mask; // do not snap the camera inside the owner cabin box
             if(Physics.SphereCast(pivot,.13f,direction,out var hit,reach,viewMask,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.22f,hit.distance-.07f);
             var target=Vector3.Lerp(startEye,pivot+direction*reach,Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/.13f)));
+            float returnView=GettingUp?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.85f,1.73f,riseTime)):0;
+            var standRotation=Quaternion.Euler(10,walk.transform.eulerAngles.y,0);
+            if(returnView>0)
+            {
+                var standPivot=standFeet+Vector3.up*1.48f;
+                var ray=standRotation*new Vector3(.38f,0,-2.1f);
+                float range=ray.magnitude;
+                if(Physics.SphereCast(standPivot,.133f,ray.normalized,out var wall,range,mask,QueryTriggerInteraction.Ignore))
+                    range=Mathf.Max(.048f,wall.distance-.034f);
+                target=Vector3.Lerp(target,standPivot+ray.normalized*range,returnView);
+            }
             var cam=walk.view.transform;
             var smooth=Vector3.Lerp(cam.position,target,1-Mathf.Exp(-17f*frame));
             cam.position=Vector3.MoveTowards(cam.position,smooth,(crashSlow?22f:32f)*frame);
             if((pivot-cam.position).sqrMagnitude>.001f)
             {
                 var rot=Quaternion.Slerp(startRotation,Quaternion.LookRotation(pivot-cam.position),blend);
+                rot=Quaternion.Slerp(rot,standRotation,returnView);
                 cam.rotation=Quaternion.Slerp(cam.rotation,rot,1-Mathf.Exp(-24f*frame));
             }
             walk.view.fieldOfView=Mathf.Lerp(startFov,walk.Car.OnFootFov,blend);
@@ -467,7 +525,7 @@ namespace ABQ
             walk.view.fieldOfView=walk.Car.OnFootFov;walk.view.nearClipPlane=walk.Car.OnFootNear;
             if(!GettingUp)foreach(var b in initialPose)b.Bone.SetLocalPositionAndRotation(b.Position,b.Rotation);
             if(Probe.Active && !StartedInSeat)
-                Debug.Log($"ABQ EJECTION COAST car={walk.Car.Position} pelvis={Focus} carSpeed={walk.Car.Speed:F2} initialLead={StartCarLead:F2} groundedMaxLead={GroundedCarLead:F2} speedGap={GroundedSpeedGap:F2}");
+                Debug.Log($"ABQ EJECTION COAST car={walk.Car.Position} pelvis={Focus} carSpeed={walk.Car.Speed:F2} initialLead={StartCarLead:F2} groundedMaxLead={GroundedCarLead:F2} speedGap={GroundedSpeedGap:F2} firstGround={FirstGroundAge:F3}s groundTravel={FirstGroundTravel:F2} maxCOMHeight={MaxRoadRebound:F2} peakPelvisSpin={MaxGroundedSpin:F2} mass={BodyMass:F1}");
             Object.Destroy(root);root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();GettingUp=false;pendingCrash=traumaReserve=0;
             if(roadContact)Object.Destroy(roadContact);roadContact=null;
         }

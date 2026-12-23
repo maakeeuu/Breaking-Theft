@@ -41,12 +41,21 @@ namespace ABQ
             var direction=point-camera.transform.position;float distance=direction.magnitude;
             if(distance<.10f)return false;
             direction/=distance;
-            if(Physics.Raycast(camera.transform.position,direction,Mathf.Max(0,distance-.13f),1,QueryTriggerInteraction.Ignore))return false;
-            if(!model.Windows.Query(new Ray(camera.transform.position,direction),distance+.12f,out var hit))return true;
-            return hit.Distance>=distance-.13f || hit.Pane==0 || hit.Pane==2 || !glass && hit.Pane==1;
+            if(Physics.Raycast(camera.transform.position,direction,Mathf.Max(0,distance-.08f),1,QueryTriggerInteraction.Ignore))return false;
+            // Transparent front side glass may be in front of the view; continue
+            // tracing rather than treating it as proof the windshield is visible.
+            float passed=0;
+            for(int ray=0;ray<6 && passed<distance+.08f;ray++)
+            {
+                if(!model.Windows.Query(new Ray(camera.transform.position+direction*passed,direction),
+                    distance+.08f-passed,out var hit))return true;
+                float at=passed+hit.Distance;
+                if(at>=distance-.08f || glass && hit.Pane==0)return true;
+                if(hit.Pane is not (0 or 1 or 2))return false; // actual opaque pillar/roof/panel
+                passed=at+.025f;
+            }
+            return passed>=distance-.08f;
         }
-        internal Vector3 ReleaseForward {get;private set;}
-        internal float ReleaseSpeed {get;private set;}
         MesaHood hood;
         internal void EnableHoodContact()
         {
@@ -185,7 +194,11 @@ namespace ABQ
             // Follow the accelerating lateral push at the end of the animation.
             // Keep the lift small: he throws his body out, not a vertical jump.
             releasedDoor=1;
-            ReleaseDriver(velocity-root.right*2.65f+Vector3.up*.32f,0,doorstep);
+            // A small upward push at the sill keeps the bent/trailing limbs
+            // airborne while inertia carries him forward (1.35m/s is <10cm
+            // ballistic rise, not a vertical jump or added forward thrust).
+            float lift=Mathf.Lerp(.60f,1.35f,Mathf.InverseLerp(4,23,Mathf.Abs(speed)));
+            ReleaseDriver(velocity-root.right*2.65f+Vector3.up*lift,0,doorstep);
         }
 
         void Eject(Vector3 velocity,float closing)
@@ -353,17 +366,17 @@ namespace ABQ
         void ApproachImpactView()
         {
             float wanted=0;
-            if(Seated && !Inside && speed>=EjectClosing)
+            if(Seated && !Inside && lookDelay<=0 && speed>=EjectClosing)
             {
                 var root=model.Root;
-                float range=Mathf.Clamp(speed*.42f,4f,18f);
+                float range=Mathf.Clamp(speed*.98f,8f,36f);
                 var nose=root.TransformPoint(new Vector3(0,.82f,2.24f));
                 if(Physics.BoxCast(nose,new Vector3(.77f,.33f,.12f),root.forward,out var hit,
                     root.rotation,range,1,QueryTriggerInteraction.Ignore) &&
                     Mathf.Abs(hit.normal.y)<.55f && -Vector3.Dot(root.forward*speed,hit.normal)>=EjectClosing)
-                    wanted=74f*Mathf.SmoothStep(0,1,1-hit.distance/range);
+                    wanted=100f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(range,range*.36f,hit.distance));
             }
-            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,Mathf.Min(Time.unscaledDeltaTime,.08f)*100f);
+            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,Mathf.Min(Time.unscaledDeltaTime,.08f)*140f);
         }
 
         internal void View(float dt)

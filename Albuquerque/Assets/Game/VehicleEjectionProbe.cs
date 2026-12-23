@@ -45,7 +45,8 @@ namespace ABQ
                     Vector3.Distance(carStart,car.Position)>.5f && !tumble.StartedInSeat,
                     label+" door opened and animation completed on the moving car");
                 Check(release.x< -1.0f && release.y>.42f && release.y<1.05f &&
-                    Vector3.Dot(tumble.LastLaunch,outward)>1.7f && tumble.LastLaunch.y<.8f &&
+                    Vector3.Dot(tumble.LastLaunch,outward)>1.7f && tumble.LastLaunch.y>0 &&
+                    tumble.LastLaunch.y*tumble.LastLaunch.y/(2*Physics.gravity.magnitude)<.12f &&
                     Vector3.Dot(tumble.LastLaunch,car.ReleaseForward)<=car.ReleaseSpeed+.12f &&
                     tumble.InitialForwardVelocity<=car.ReleaseSpeed+.12f && tumble.TorsoTilt>38 && tumble.DamageEvents==0 && health.Hp==tumble.StartHealth,
                     label+" low sideways push from bent body, no standing or upfront injury");
@@ -157,7 +158,9 @@ namespace ABQ
                         yield return Shot("MesaCrashVisibleBeforeGlass");
                     }
                 }
-                bool visibleAt=car.WindshieldReadable(walker.view) && car.DriverReadable(walker.view,tumble.VisualHead);
+                bool glassAt=car.WindshieldReadable(walker.view);
+                bool driverAt=car.DriverReadable(walker.view,tumble.VisualHead);
+                bool visibleAt=glassAt && driverAt;
                 Check(before && frames>=2 && tumble.CrossedWindshield && car.WindshieldBroken &&
                        maxStep<1.8f && maxCameraStep<2.8f && !health.Dead,
                        "actual visible pre/crossing glass sequence, bounded character/camera travel, driver alive");
@@ -165,7 +168,7 @@ namespace ABQ
                 yield return Shot("MesaCrashAtGlass");
                 yield return null;
                 yield return Shot("MesaCrashAfterGlass");
-                Debug.Log($"ABQ EJECTION CROSS frames={frames} headStep={maxStep:F2} cameraStep={maxCameraStep:F2} visibleBefore={visibleBefore} visibleAt={visibleAt} hp={health.Hp}");
+                Debug.Log($"ABQ EJECTION CROSS frames={frames} headStep={maxStep:F2} cameraStep={maxCameraStep:F2} visibleBefore={visibleBefore} glassAt={glassAt} driverAt={driverAt} visibleAt={visibleAt} hp={health.Hp}");
             }
 
             IEnumerator FatalOutcome(string label,int cashBefore)
@@ -175,8 +178,18 @@ namespace ABQ
                     label+" fatal trauma uses the normal death path with the ragdoll still present");
                 if(!health.Dead)yield break;
                 if(!tumble.StartedInSeat)
+                {
                     Check(tumble.GroundedCarLead>.25f && tumble.GroundedSpeedGap>.6f,
                         label+" real road friction slows driver; unrestricted coast pulls ahead");
+                    Check(tumble.FirstGroundAge>=.28f && tumble.FirstGroundAge<=.56f &&
+                        tumble.FirstGroundTravel>=6f &&
+                        tumble.FirstGroundTravel<=tumble.InitialForwardVelocity*(tumble.FirstGroundAge+.09f),
+                        label+" clear airborne forward inertia before first physical road contact");
+                    Check(tumble.BodyMass>=65f && tumble.BodyMass<=82f &&
+                        tumble.MaxRoadRebound<1.40f && tumble.MaxGroundedSpin<9.5f,
+                        label+" human-sized mass, low rebound and damped grounded spin");
+                    Debug.Log($"ABQ EJECTION FLIGHT t={tumble.FirstGroundAge:F3}s distance={tumble.FirstGroundTravel:F2} COMpeak={tumble.MaxRoadRebound:F2} spin={tumble.MaxGroundedSpin:F2} mass={tumble.BodyMass:F1}");
+                }
                 Check(tumble.StartHealth==health.Max && tumble.DamageEvents>=5 &&
                     tumble.FirstDamageHealth>0 && tumble.FirstDamageHealth<tumble.StartHealth &&
                     tumble.FatalAge-tumble.FirstDamageAge>=.85f,
@@ -246,6 +259,9 @@ namespace ABQ
                     Check(recovering>1.2f && recoveryLocked,"survivor plays grounded get-up with controls locked before standing");
                     Check(tumble.GroundedCarLead>.25f && tumble.GroundedSpeedGap>.6f,
                         "ground friction slows moderate bail while independent coasting car pulls ahead");
+                    Check(tumble.FirstGroundAge>0 && tumble.BodyMass>=65f && tumble.BodyMass<=82f &&
+                        tumble.MaxRoadRebound<1.40f && tumble.MaxGroundedSpin<9.5f,
+                        "moderate exit uses actual ground contact and a heavy low-bounce body");
                     yield return Hold(Vector2.zero,.4f);
                     Check(!health.Dead && health.Hp<hp && health.Hp>0 && tumble.DamageEvents>=1 &&
                           !tumble.Active && tumble.PartCount==0 && body.enabled && body.isGrounded &&
@@ -294,7 +310,7 @@ namespace ABQ
                     pole=GameObject.CreatePrimitive(PrimitiveType.Cube);
                     pole.name="QA ejection pole";
                     pole.layer=0;
-                    pole.transform.SetPositionAndRotation(car.Position+facing*12f+Vector3.up*2.6f,
+                    pole.transform.SetPositionAndRotation(car.Position+facing*24f+Vector3.up*2.6f,
                         Quaternion.Euler(0,car.Heading,0));
                     pole.transform.localScale=new Vector3(.34f,5.2f,.34f);
                     pole.GetComponent<Renderer>().sharedMaterial=
