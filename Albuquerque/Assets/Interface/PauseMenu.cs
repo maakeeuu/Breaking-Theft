@@ -11,6 +11,9 @@ namespace ABQ
         internal string HatchHint;
         internal string MovementHint;
         internal bool HandsBusy;
+        internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
+        bool CanUsePhone => !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
+                            (car.Seated || (!car.Occupied && !HandsBusy));
         internal bool Quiet;
         internal bool UsingHatch;
         public bool Paused { get; private set; }
@@ -308,6 +311,8 @@ namespace ABQ
 
         void Update()
         {
+            var probeKey=TestPhoneKey;
+            TestPhoneKey=KeyCode.None;
             if(!Paused&&player)
             {
                 string next=Location;
@@ -334,21 +339,26 @@ namespace ABQ
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
             }
-            // In a capture run the probe alone selects pages and advances the camera.
-            if (Probe.Active)
+            // Capture runs ignore hardware input. An explicitly queued edge uses
+            // the same handset permission and action as regular keyboard input.
+            bool probe=Probe.Active;
+            if (probe)
             {
                 if (!Paused) timeInRoom += Time.deltaTime;
-                return;
+                if (probeKey==KeyCode.None) return;
             }
-            if (!Paused && !UsingHatch && !HandsBusy && !Keys.Busy && !Cash.Busy)
+            if (!probe && !Paused && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if (Wheel.HandleKeys() || Selector.HandleKeys() || Phone.HandleKeys()) return;
+                if (Wheel.HandleKeys() || Selector.HandleKeys()) return;
             }
-            if (Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
+            if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
+            if (probe ? probeKey==KeyCode.Escape :
+                Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
                 Back();
                 return;
             }
+            if (probe) return;
             if (!Paused)
             {
                 timeInRoom += Time.deltaTime;
@@ -505,7 +515,7 @@ namespace ABQ
                 contactIcon.Apply(false,true);
             }
             const float x=63,y=62;
-            bool ready=!HandsBusy && !UsingHatch && !Keys.Busy && !Cash.Busy && !Phone.Open;
+            bool ready=CanUsePhone && !Phone.Open;
             string action=call?"Enter   Ответить      Backspace   Отклонить":
                 mobile.CanRead?"Enter   Прочитать":"Enter   Вызовы";
             Box(x,y,446,ready?141:96,Black);

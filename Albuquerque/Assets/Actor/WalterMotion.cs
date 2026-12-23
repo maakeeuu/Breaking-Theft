@@ -14,6 +14,7 @@ namespace ABQ
         public event Action OnStep;
 
         public const string SteeringGrip = "MesaWheel";
+        public const string LeftSteeringGrip = "MesaWheelLeft";
         public const string GripName = "W175Grip";
         public float Crouch { get; set; }
         public float Sneak { get; set; }
@@ -197,7 +198,7 @@ namespace ABQ
                 else ReachPalm(new Vector3(-.325f,.91f,-.062f),new Vector3(.24f,-1,0),1);
             }
 
-            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal)
+            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal,Transform handset,float phone)
             {
                 // Bring the right shoe across the sill first. The left stays on
                 // the pavement until the driver's weight moves to the cushion.
@@ -227,10 +228,33 @@ namespace ABQ
                 float grasp=right?1:Ease((seat-.43f)/.46f);
                 float strength=right?Ease((seat-.19f)/.52f):Ease(seat/.22f);
                 var target=cabin.position+cabin.rotation*Vector3.Lerp(new Vector3(-1.32f,.824f,.54f),wrist,grasp);
+                bool reading=right && phone>0;
+                Quaternion deviceAngle=Quaternion.identity;
+                if(reading)
+                {
+                    // In car coordinates: above and right of the rim, in front of the
+                    // cockpit near plane, screen toward the driver's eyes, not the dash.
+                    deviceAngle=cabin.rotation*Quaternion.Euler(22,27,-4);
+                    var centre=cabin.position+cabin.rotation*new Vector3(-.175f,1.235f,.555f);
+                    target=Vector3.Lerp(target,centre+deviceAngle*Wrist,phone);
+                    // Retract toward the driver before the handset becomes visible;
+                    // a straight wheel-to-screen blend cuts through the tilted rim.
+                    float away=.10f*Ease(phone/.14f)*(1-Ease((phone-.22f)/.78f));
+                    target-=cabin.rotation*Vector3.forward*away;
+                }
                 Solve(arm,elbow,bicep,forearm,armLength,forearmLength,target,
                     new Vector3(Side*.55f,-.81f,-.44f),strength);
                 var brace=Quaternion.FromToRotation(forearm,target-arm.Position);
-                hand.Mix(Quaternion.Slerp(brace,cabin.rotation*wheel*CarryGrip,grasp),strength);
+                var wristAngle=Quaternion.Slerp(brace,cabin.rotation*wheel*CarryGrip,grasp);
+                if(reading)wristAngle=Quaternion.Slerp(wristAngle,deviceAngle*Grip,phone);
+                hand.Mix(wristAngle,strength);
+                if(reading)
+                {
+                    // Bind the existing prop to the FINAL seated wrist, not the earlier
+                    // standing pose; this also follows IK reach limits on either skin.
+                    var rotation=wristAngle*Quaternion.Inverse(Grip);
+                    handset.SetLocalPositionAndRotation(hand.Position-rotation*Wrist,rotation);
+                }
             }
 
             void ReachPalm(Vector3 contact, Vector3 direction, float weight)
@@ -461,7 +485,8 @@ namespace ABQ
         SkinnedMeshRenderer revolverHand;
         int revolverIndex;
         float holdWheel;
-        readonly List<(SkinnedMeshRenderer skin, int index)> wheelGrips = new();
+        float lastLeftWheel;
+        readonly List<(SkinnedMeshRenderer skin, int both, int left)> wheelGrips = new();
         readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted, jumping;
@@ -510,7 +535,12 @@ namespace ABQ
                 int index = renderer.sharedMesh.GetBlendShapeIndex(GripName);
                 if (index >= 0) grips.Add((renderer, index));
                 int wheel = renderer.sharedMesh.GetBlendShapeIndex(SteeringGrip);
-                if (wheel >= 0) wheelGrips.Add((renderer, wheel));
+                if (wheel >= 0)
+                {
+                    int left = renderer.sharedMesh.GetBlendShapeIndex(LeftSteeringGrip);
+                    wheelGrips.Add((renderer, wheel, left));
+                    if (Probe.Active && left < 0) Debug.LogError("ABQ TEST missing left steering grip on " + renderer.name, this);
+                }
                 int lcr = renderer.sharedMesh.GetBlendShapeIndex(RevolverGripName);
                 if (lcr >= 0)
                 {
@@ -567,11 +597,12 @@ namespace ABQ
             hips.Rotate(Quaternion.Euler(12*duck-6*seat,0,-6*duck));
             spine.Rotate(Quaternion.Euler(34*duck+5*seat,0,-17*duck));
             chest.Rotate(Quaternion.Euler(35*duck+seat*(4+.65f*breath),-8*duck+steer*3,-16*duck));
-            neck.Rotate(Quaternion.Euler(28*duck+11*seat,steer*7,-12*duck));
-            head.Rotate(Quaternion.Euler(17*duck+seat*(2+.4f*breath),steer*14-14*duck,-6*duck));
+            float phone=seat==1f && Handset ? Ease(PhonePose) : 0f;
+            neck.Rotate(Quaternion.Euler(28*duck+11*seat+3*phone,steer*7+3*phone,-12*duck));
+            head.Rotate(Quaternion.Euler(17*duck+seat*(2+.4f*breath)+6*phone,steer*14-14*duck+5*phone,-6*duck));
             Quaternion rim=Quaternion.AngleAxis(-94*steer,new Vector3(0,-.343f,.939f));
-            first.TakeSeat(cabin,rim,seat,pedal);
-            second.TakeSeat(cabin,rim,seat,pedal);
+            first.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
+            second.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
         }
 
         public void Drive(float actualSpeed, float deltaTime)
@@ -677,9 +708,16 @@ namespace ABQ
                 revolverHand.SetBlendShapeWeight(revolverIndex, revolverGrip);
             float keyBlend = keys ? (HasKeys || HasCash || toss > 0 ? finish : Ease(reach / .85f)) : 0f;
             float grip = jesseProp ? 100f : 100f * Mathf.Max(Ease(pose / .22f), keyBlend);
-            foreach (var (skin, index) in wheelGrips)
-                if (skin.GetBlendShapeWeight(index) != holdWheel)
-                    skin.SetBlendShapeWeight(index, holdWheel);
+            // Left-wheel + both-wheel weights sum to the original grasp at every
+            // point in the lift. The handset replaces, rather than adds to, right fingers.
+            float leftWheel=holdWheel*Ease(pose/.22f), bothWheel=holdWheel-leftWheel;
+            foreach (var (skin, both, left) in wheelGrips)
+            {
+                if (skin.GetBlendShapeWeight(both) != bothWheel)
+                    skin.SetBlendShapeWeight(both,bothWheel);
+                if (left>=0 && leftWheel!=lastLeftWheel)skin.SetBlendShapeWeight(left,leftWheel);
+            }
+            lastLeftWheel=leftWheel;
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)
                     skin.SetBlendShapeWeight(index, grip);

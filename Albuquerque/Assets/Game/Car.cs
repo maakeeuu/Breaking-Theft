@@ -163,7 +163,9 @@ namespace ABQ
         internal void Advance(float dt)
         {
             walk.menu.MovementHint=null;
-            if(Seated && Use)Leave();
+            // P/Escape and the navigation keys belong to the handset. Keep the driver in
+            // the seat until the handset is fully stowed, even on a simultaneous E press.
+            if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
             if(!Seated)Board(dt);
             else
             {

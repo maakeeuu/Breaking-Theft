@@ -353,6 +353,12 @@ namespace ABQ
             yield return Tap(KeyCode.I);
             yield return Hold(Vector2.zero,.7f);
             Check(car.Running && car.Rpm>650 && car.Speed==0,"ignition at rest");
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqBreakaway")>=0)
+            {
+                yield return VehicleBreakaway(car);
+                Finish();
+                yield break;
+            }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqGarageImpact")>=0)
             {
                 yield return GarageImpact(car);
@@ -400,6 +406,12 @@ namespace ABQ
             car.TestBrake=true;
             yield return Hold(Vector2.zero,1.6f);
             Check(car.Speed==0 && car.Handbrake,"parking brake");
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqVehiclePhone")>=0)
+            {
+                yield return VehiclePhone(car);
+                Finish();
+                yield break;
+            }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqTopSpeed")>=0)
             {
                 yield return DesertTopSpeed(car);

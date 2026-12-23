@@ -6,6 +6,8 @@ namespace ABQ
     {
         internal const float ForwardLimit=50f; // m/s; the HUD converts to km/h.
         const float UrbanRange=12f, HighwayDrag=.00023f, HighGearTaper=.35f;
+        // Normal contact speed, not road speed. Hard reverse impacts can qualify too.
+        internal const float BreakawayClosing=6.5f;
         const float Wheelbase=2.75f;
         const float HalfTrack=.794f;
         float speed,steer,wheelAngle,turnRate,slip,gas,brake,skid;
@@ -15,6 +17,9 @@ namespace ABQ
         // lifetime of this scene, across changes of driver/seat, not saved to disk.
         internal float Condition {get; private set;}=1;
         internal int DentedParts=>model.DentedParts;
+        internal int DetachedParts=>model.DetachedParts;
+        internal string LastDetachedPart=>model.LastDetachedPart;
+        internal Rigidbody LatestDebris=>model.LatestDebris;
         internal float EnginePull=>Mathf.Lerp(.48f,1f,Condition);
         internal float SteeringTravel=>Mathf.Lerp(.80f,1f,Condition);
         int direction=1,gear=1;
@@ -38,9 +43,11 @@ namespace ABQ
             normal.Normalize();
             // The contacted hull point, not the car's total speed: a glancing pass
             // or slow parking bump must not take the same toll as a head-on crash.
-            Vector3 local=Quaternion.Inverse(next)*(point-to);
+            var toLocal=Quaternion.Inverse(next);
+            Vector3 local=toLocal*(point-to);
             Vector3 previousPoint=from+rotation*local;
-            float closing=-Vector3.Dot(point-previousPoint,normal)/h;
+            Vector3 motion=point-previousPoint;
+            float closing=-Vector3.Dot(motion,normal)/h;
             if(closing<=2.4f)return;
             float strength=Mathf.InverseLerp(2.4f,17f,closing);
             impactCooldown=.42f;
@@ -49,8 +56,12 @@ namespace ABQ
             local.x=Mathf.Clamp(local.x,-.94f,.94f);
             local.y=Mathf.Clamp(local.y,.44f,1.26f);
             local.z=Mathf.Clamp(local.z,-2.27f,2.27f);
-            model.Dent(from+rotation*local,rotation*(Quaternion.Inverse(next)*normal),strength);
-            Tell($"Удар • состояние машины {Mathf.RoundToInt(Condition*100)}%");
+            Vector3 surfaceNormal=rotation*(toLocal*normal);
+            model.Dent(from+rotation*local,surfaceNormal,strength);
+            // Use the physical contact, not the cosmetic dent's clamped stamp.
+            // A qualifying strike still sheds nothing when no attached piece is nearby.
+            if(closing>=BreakawayClosing)
+                model.TryDetachPart(previousPoint,surfaceNormal,motion/h);
         }
 
         void Power(bool on)

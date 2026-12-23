@@ -201,11 +201,14 @@ namespace ABQ
             cues.Back();
         }
 
-        public bool HandleKeys()
+        public bool HandleKeys(KeyCode probeKey=KeyCode.None)
         {
-            bool up = Input.GetKeyDown(KeyCode.UpArrow);
-            bool enter = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            bool back = Input.GetKeyDown(KeyCode.Backspace);
+            // The opt-in player probe enters a single key edge here; it cannot
+            // call a separate, more permissive handset route in the car.
+            bool Down(KeyCode key) => probeKey==KeyCode.None ? Input.GetKeyDown(key) : probeKey==key;
+            bool up = Down(KeyCode.UpArrow);
+            bool enter = Down(KeyCode.Return) || Down(KeyCode.KeypadEnter);
+            bool back = Down(KeyCode.Backspace);
             if (!Open && Comms.State==Mobile.Line.Ringing && back)
             {
                 Comms.HangUp();
@@ -219,20 +222,20 @@ namespace ABQ
                 else { Select(3); Navigate(0,0); }
                 return true;
             }
-            if (Input.GetKeyDown(KeyCode.P) || (!Open && up) ||
-                (Open && Input.GetKeyDown(KeyCode.Escape)))
+            if (Down(KeyCode.P) || (!Open && up) ||
+                (Open && Down(KeyCode.Escape)))
             {
                 Toggle();
                 return true;
             }
             if (!Open) return false;
-            if(Alarm.Editing && !Comms.InApp && Input.GetKeyDown(KeyCode.Delete))DisableAlarm();
+            if(Alarm.Editing && !Comms.InApp && Down(KeyCode.Delete))DisableAlarm();
             else if (back) Back();
             else if (enter) Navigate(0,0);
             else if (up) Navigate(0,-1);
-            else if (Input.GetKeyDown(KeyCode.DownArrow)) Navigate(0,1);
-            else if (Input.GetKeyDown(KeyCode.LeftArrow)) Navigate(-1,0);
-            else if (Input.GetKeyDown(KeyCode.RightArrow)) Navigate(1,0);
+            else if (Down(KeyCode.DownArrow)) Navigate(0,1);
+            else if (Down(KeyCode.LeftArrow)) Navigate(-1,0);
+            else if (Down(KeyCode.RightArrow)) Navigate(1,0);
             else return false;
             return true;
         }

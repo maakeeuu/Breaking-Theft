@@ -6,8 +6,7 @@ namespace ABQ
     {
         Car car;
         int lastHudSpeed=-1, lastHudRpm=-1;
-        string hudSpeedText, hudRpmText, hudConditionText;
-        int lastHudCondition=-1;
+        string hudSpeedText, hudRpmText;
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
         static bool BeyondNeighborhood(Vector3 p)=>p.x< -65 || p.x>66.2f || p.z< -80 || p.z>27;
         bool StreetMap=>car.Occupied || player.position.y>-.5f && (player.position.z< -7.5f || BeyondPlot(player.position));
@@ -34,7 +33,8 @@ namespace ABQ
             ("Фары", "L"),
             ("Поворотники", "Q  /  R"),
             ("Аварийка", "X"),
-            ("Гудок", "B")
+            ("Гудок", "B"),
+            ("Телефон", "P / ↑")
         };
 
         void DrawCarControls(float x,float y,float width)
@@ -46,10 +46,11 @@ namespace ABQ
             for(int i=0;i<CarControls.Length;i++)
             {
                 var (action,key)=CarControls[i];
-                float line=y+110+i*45;
+                const float step=42;
+                float line=y+110+i*step;
                 Box(x+20,line,width-40,1,Rule);
-                Text(x+20,line,width-119,44,action,20,Ivory);
-                Text(x+width-115,line,95,44,key,20,Gold,true,Right);
+                Text(x+20,line,width-119,step-1,action,20,Ivory);
+                Text(x+width-115,line,95,step-1,key,20,Gold,true,Right);
             }
         }
 
@@ -95,7 +96,9 @@ namespace ABQ
 
         void DrawDashboard()
         {
-            float x=sw-354,y=sh-194;
+            // The handset stays at its usual lower-right position. While it is
+            // in use, park the instruments beside the minimap instead of behind it.
+            float x=Phone.Open || Phone.Visible ? 370 : sw-354, y=sh-194;
             int speed=Mathf.RoundToInt(Mathf.Abs(car.Speed)*3.6f);
             Box(x,y,291,139,Black);
             Box(x+16,y+17,53,53,car.Handbrake?Gold:car.Running?Lime:Muted);
@@ -124,21 +127,11 @@ namespace ABQ
             if(car.Lights)Text(x+207,y+97,68,35,"ФАРЫ",17,Lime,true,Right);
             TurnArrow(x+216,y+25,-1,car.LeftBlink);
             TurnArrow(x+273,y+25,1,car.RightBlink);
-            if(car.Condition<1)
-            {
-                int condition=Mathf.RoundToInt(car.Condition*100);
-                if(lastHudCondition!=condition)
-                {
-                    lastHudCondition=condition;
-                    hudConditionText="Кузов и агрегаты: "+condition+"%";
-                }
-                float bandY=y-(speed>1?42:90);
-                Box(x,bandY,291,34,Black);
-                Text(x+8,bandY,275,34,hudConditionText,17,condition<35?Pink:Gold,true,Centre);
-            }
             if(speed>1)return;
             Box(x,y-48,291,38,Black);
-            Text(x,y-48,291,38,car.Running?"C   Камера       E   Выйти":"I   Зажигание       W   Газ",19,Ivory,true,Centre);
+            string hint=Phone.Open ? "P / Esc   Убрать телефон" : Phone.Visible ? "Телефон убирается" :
+                car.Running ? "C   Камера       E   Выйти" : "I   Зажигание       W   Газ";
+            Text(x,y-48,291,38,hint,19,Ivory,true,Centre);
         }
 
         void TurnArrow(float x,float y,int direction,bool lit)

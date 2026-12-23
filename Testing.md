@@ -287,3 +287,12 @@ python Tools/compare_probe.py --base main1.log main2.log main3.log --candidate a
 ```
 
 Сценарии проверяют достижение и удержание игровой скорости 180 км/ч на пустыне, обычное управление прицелом и выстрел в свободно лежащие ключи/стекло автомобиля, а также реальную вмятину от столкновения с существующей стеной гаража. Повторно запустить стандартный маршрут и Alpha 4: `-abqTest -abqProps`, `-abqTest -abqInventory`, `-abqTest -abqCar -abqDesert -abqDamage`. Визуальную светопроницаемость и обзор из окон проверить по [списку остекления](Tools/House-glazing.md). Не запускать одновременно с экземпляром владельца.
+
+### Alpha 4.2: отрыв детали и телефон за рулём
+
+```powershell
+& '.\Windows\Breaking Theft.exe' -abqTest -abqCar -abqBreakaway -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha42Breakaway.log"
+& '.\Windows\Breaking Theft.exe' -abqTest -abqCar -abqVehiclePhone -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$pwd\..\work\Alpha42Phone.log"
+```
+
+Первый сценарий использует настоящую стену гаража: лёгкий удар, затем сильный, перенос конкретной геометрии заднего бампера в физический объект, отсутствие повторного отрыва. Второй проверяет телефон в припаркованной и движущейся машине, навигацию, соответствие правой кисти, завершение разговора/закрытие и выход. Подробности: [VehicleFeatureQA](Tools/VehicleFeatureQA.md). Повторить обычный маршрут и управление оружием. Не запускать одновременно с экземпляром владельца.

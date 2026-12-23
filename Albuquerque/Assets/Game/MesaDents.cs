@@ -35,6 +35,24 @@ namespace ABQ
             panels.Add(new Panel{Filter=filter,Original=mesh});
         }
 
+        // A struck assembly may take faces out of an already dented panel. Keep one owner of
+        // the live mesh so the next cosmetic dent cannot silently put the missing faces back.
+        internal bool Owns(MeshFilter filter,Mesh live)
+        {
+            foreach(var p in panels)if(p.Filter==filter)return live && live==p.Copy;
+            return false;
+        }
+        internal bool Adopt(MeshFilter filter,Mesh before,Mesh after)
+        {
+            foreach(var p in panels)if(p.Filter==filter && before==(p.Copy?p.Copy:p.Original))
+            {
+                var old=p.Copy;p.Copy=after;p.Filter.sharedMesh=after;
+                if(old)Object.Destroy(old);
+                return true;
+            }
+            return false;
+        }
+
         internal void Stamp(Vector3 worldPoint,Vector3 worldInward,float strength)
         {
             float radius=Mathf.Lerp(.48f,.94f,strength);
@@ -55,11 +73,14 @@ namespace ABQ
                     float dist2=rad.sqrMagnitude;
                     if(dist2>=r2)continue;
                     float w=1-dist2/r2, depth=peak*w*w;
-                    if(depth<.0002f || (p.Copy && (p.Positions[i]-p.Rest[i]).sqrMagnitude>=depth*depth))continue;
-                    if(!p.Copy)
+                    if(depth<.0002f || (p.Positions!=null && (p.Positions[i]-p.Rest[i]).sqrMagnitude>=depth*depth))continue;
+                    if(p.Positions==null)
                     {
-                        p.Copy=Object.Instantiate(p.Original);
-                        p.Copy.name=p.Original.name+" (dented)";
+                        if(!p.Copy)
+                        {
+                            p.Copy=Object.Instantiate(p.Original);
+                            p.Copy.name=p.Original.name+" (dented)";
+                        }
                         p.Positions=(Vector3[])p.Rest.Clone();
                         p.BaseNormals=p.Original.normals;
                         p.Normals=(Vector3[])p.BaseNormals.Clone();
