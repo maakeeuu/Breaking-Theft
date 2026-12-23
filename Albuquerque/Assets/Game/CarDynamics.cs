@@ -37,11 +37,11 @@ namespace ABQ
         {
             Handbrake=hand;
             int steps=Mathf.CeilToInt(dt*120);
-            for(int i=0;i<steps;i++)Integrate(input,dt/steps);
+            for(int i=0;i<steps;i++)Integrate(input,dt/steps,i==steps-1);
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
         }
 
-        void Integrate(Vector2 input,float h)
+        void Integrate(Vector2 input,float h,bool finalStep)
         {
             spinUp=Mathf.Max(0,spinUp-h);
             shiftWait=Mathf.Max(0,shiftWait-h);
@@ -100,7 +100,7 @@ namespace ABQ
                 next=rotation;
             }
             float accel=Mathf.Clamp((speed-before)/h,-10,10);
-            Suspend(point,next,accel,lateral,h);
+            Suspend(point,next,accel,lateral,h,finalStep);
             float rpm=Mathf.Abs(speed)*83.5f*(direction<0?2.38f:Ratios[gear]);
             if(shiftWait<=0 && direction>0)
             {
@@ -119,7 +119,7 @@ namespace ABQ
             x+=velocity*h;
         }
 
-        void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h)
+        void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h,bool finalStep)
         {
             var forward=rot*Vector3.forward*(Wheelbase/2);
             var right=rot*Vector3.right*HalfTrack;
@@ -133,7 +133,8 @@ namespace ABQ
             Spring(ref bounce,ref bounceRate,floor,216,19,h);
             centre.y=floor;
             model.Root.SetPositionAndRotation(centre,rot);
-            model.Body.SetLocalPositionAndRotation(Vector3.up*(bounce-floor),Quaternion.Euler(tilt,0,lean));
+            // Later substeps read the root, but only the final sprung body pose is rendered.
+            if(finalStep)model.Body.SetLocalPositionAndRotation(Vector3.up*(bounce-floor),Quaternion.Euler(tilt,0,lean));
         }
     }
 }

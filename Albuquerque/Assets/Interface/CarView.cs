@@ -5,6 +5,8 @@ namespace ABQ
     public sealed partial class PauseMenu
     {
         Car car;
+        int lastHudSpeed=-1, lastHudRpm=-1;
+        string hudSpeedText, hudRpmText;
         bool StreetMap => car.Occupied || player.position.z < -7.5f && player.position.y > -.5f;
         string Location => player.position.z < -17.5f ? "Негра Арройо" : HousePlan.Room(player.position);
 
@@ -84,7 +86,12 @@ namespace ABQ
             Box(x,y,291,139,Black);
             Box(x+16,y+17,53,53,car.Handbrake?Gold:car.Running?Lime:Muted);
             Text(x+16,y+16,53,53,car.Gear,32,Ink,true,Centre);
-            Text(x+73,y-5,135,86,speed.ToString(),71,Ivory,true,Right);
+            if(speed!=lastHudSpeed)
+            {
+                hudSpeedText=speed.ToString();
+                lastHudSpeed=speed;
+            }
+            Text(x+73,y-5,135,86,hudSpeedText,71,Ivory,true,Right);
             Text(x+215,y+38,70,34,"км/ч",22,Muted);
             int bars=Mathf.RoundToInt(Mathf.Clamp01(car.Rpm/6000)*30);
             for(int i=0;i<30;i++)
@@ -93,7 +100,12 @@ namespace ABQ
                 Box(x+16+i*8.7f,y+84,7,9,i<bars?zone:Opacity(zone,.23f));
             }
             int rpm=Mathf.RoundToInt(car.Rpm/50)*50;
-            Text(x+15,y+97,130,35,car.Running?rpm+" об/мин":"Мотор выкл.",17,Muted);
+            if(car.Running && rpm!=lastHudRpm)
+            {
+                hudRpmText=rpm+" об/мин";
+                lastHudRpm=rpm;
+            }
+            Text(x+15,y+97,130,35,car.Running?hudRpmText:"Мотор выкл.",17,Muted);
             if(car.Handbrake)Text(x+132,y+97,104,35,"РУЧНИК",17,Gold,true);
             if(car.Lights)Text(x+207,y+97,68,35,"ФАРЫ",17,Lime,true,Right);
             TurnArrow(x+216,y+25,-1,car.LeftBlink);

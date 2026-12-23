@@ -77,6 +77,8 @@ namespace ABQ
 
         void Awake()
         {
+            // All controls use fixed Rects and only draw on Repaint.
+            useGUILayout = false;
             sans = Resources.Load<Font>("NM/Sans");
             display = Resources.Load<Font>("NM/Display");
             shade = new Texture2D(128, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };

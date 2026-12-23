@@ -21,6 +21,8 @@ namespace ABQ
         static readonly Color Warm=new(1,.714f,.424f);
         static readonly Color Cool=new(.58f,.72f,1);
         float outside;
+        float appliedDirect=float.NaN,appliedLamps;
+        Color appliedTint;
         double last=-1, lastProbe=-1;
 
         internal Vector3 Moon=>sky.lunar.value;
@@ -136,20 +138,29 @@ namespace ABQ
             // sky. Tungsten fixtures in occupied rooms stay independently lit.
             float direct=blue+.14f*golden;
             Color tint=Color.Lerp(Cool,Color.Lerp(Color.white,Warm,golden),Ramp(-.14f,.025f,s));
-            foreach(var (light,intensity,color) in windows)
+            // The ramps plateau during full daylight and night. Only the fixture,
+            // window and glass outputs depend exclusively on these three values.
+            if(direct!=appliedDirect || lamps!=appliedLamps || !tint.Equals(appliedTint))
             {
-                light.intensity=intensity*(.058f+.942f*direct);
-                light.color=color*tint;
-            }
-            foreach(var (light,intensity) in fixtures)
-            {
-                if(light.enabled!=(lamps>0))light.enabled=lamps>0;
-                light.intensity=intensity*lamps;
-            }
-            foreach(var (surface,props,lit,night) in glass)
-            {
-                props.SetVector(Emission,lit*(tint.linear*direct)+night*lamps);
-                surface.SetPropertyBlock(props);
+                appliedDirect=direct;
+                appliedLamps=lamps;
+                appliedTint=tint;
+                Color daylight=tint.linear*direct;
+                foreach(var (light,intensity,color) in windows)
+                {
+                    light.intensity=intensity*(.058f+.942f*direct);
+                    light.color=color*tint;
+                }
+                foreach(var (light,intensity) in fixtures)
+                {
+                    if(light.enabled!=(lamps>0))light.enabled=lamps>0;
+                    light.intensity=intensity*lamps;
+                }
+                foreach(var (surface,props,lit,night) in glass)
+                {
+                    props.SetVector(Emission,lit*daylight+night*lamps);
+                    surface.SetPropertyBlock(props);
+                }
             }
             float yardWeight=Mathf.SmoothStep(0,1,outside);
             float gain=Mathf.Lerp(.066f,1,yardWeight);

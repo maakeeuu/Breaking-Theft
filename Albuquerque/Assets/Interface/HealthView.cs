@@ -5,6 +5,8 @@ namespace ABQ
     public sealed partial class PauseMenu
     {
         internal VitalSigns Health { get; private set; }
+        int lastHudHp=-1, lastHudMax=-1, lastReliefSecond=-1;
+        string hudHpText, reliefText;
 
         void DrawVitals(Rect mini)
         {
@@ -17,7 +19,14 @@ namespace ABQ
             Box(x+33,y+10,173,10,Rule);
             if(hp>0)Box(x+33,y+10,173*hp,10,tint);
             Box(x+119,y+10,2,10,Black);
-            Text(x+212,y-1,70,31,Health.Hp+" / "+Health.Max,16,Ivory,true,Right);
+            int shownHp=Health.Hp, shownMax=Health.Max;
+            if(shownHp!=lastHudHp || shownMax!=lastHudMax)
+            {
+                hudHpText=shownHp+" / "+shownMax;
+                lastHudHp=shownHp;
+                lastHudMax=shownMax;
+            }
+            Text(x+212,y-1,70,31,hudHpText,16,Ivory,true,Right);
             if(Health.Air<1 || HandsBusy && player.GetComponent<Walk>().Pool.Wet)
             {
                 Color air=Health.Air<.2f?Pink:new Color32(104,203,247,255);
@@ -30,7 +39,13 @@ namespace ABQ
             {
                 Box(x,y+33,mini.width,25,Black);
                 Text(x+10,y+32,268,26,"Обезболивание",16,Gold);
-                Text(x+10,y+32,268,26,Mathf.CeilToInt(Health.Relief)+" с",17,Gold,true,Right);
+                int seconds=Mathf.CeilToInt(Health.Relief);
+                if(seconds!=lastReliefSecond)
+                {
+                    reliefText=seconds+" с";
+                    lastReliefSecond=seconds;
+                }
+                Text(x+10,y+32,268,26,reliefText,17,Gold,true,Right);
             }
             if(Health.Flash>0)
                 Box(0,0,sw,sh,new Color(.51f,.02f,.01f,.13f*Health.Flash));

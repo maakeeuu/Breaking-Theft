@@ -118,11 +118,13 @@ namespace ABQ
             if(loose.Count==0)return;
             float best=walk.Keys.PickupDistance, closest=2.65f*2.65f;
             var eye=walk.view.transform;
+            var actorPosition=actor.position;
             foreach(var b in loose)
             {
                 var p=b.Model.position;
-                float distance=(p-actor.position).sqrMagnitude;
-                if(distance>=closest)continue;
+                float distance=(p-actorPosition).sqrMagnitude;
+                // Once pickup wins, a farther marker cannot affect the displayed selection.
+                if(distance>=closest || (nearby!=null && distance>=best))continue;
                 if(distance>=best || distance>2.5f || !walk.Keys.Reachable(p))
                 {
                     if(!Physics.Linecast(eye.position,p+Vector3.up*.03f,1<<Revolver.TargetLayer,

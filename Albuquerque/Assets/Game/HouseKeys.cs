@@ -103,13 +103,14 @@ namespace ABQ
         internal float PickupDistance => state==State.Resting && Reachable(model.position)
             ? (model.position-actor.position).sqrMagnitude : float.PositiveInfinity;
 
-        internal bool Reachable(Vector3 point)
+        static bool WithinReach(Vector3 delta)
         {
-            Vector3 delta = point - actor.position;
             if (delta.y < -.26f || delta.y > 1.28f) return false;
             delta.y = 0;
-            return delta.sqrMagnitude <= .90f*.90f && ClearPath(point);
+            return delta.sqrMagnitude <= .90f*.90f;
         }
+
+        internal bool Reachable(Vector3 point) => WithinReach(point - actor.position) && ClearPath(point);
 
         // Test a small footprint so a ring cannot be placed on an edge, inside a
         // vase, on water or on a moving door. Raycasts use the visible geometry.
@@ -190,26 +191,29 @@ namespace ABQ
             if (!available) { Pocket(); return; }
             if (Busy) { Animate(dt); return; }
             if (state == State.Pocket) return;
-            var camera = walk.view.transform;
-            Vector3 direction = Vector3.ProjectOnPlane(camera.forward,Vector3.up).normalized;
-            bool interact = Probe.Active ? Probe.TakeKeys : Input.GetKeyDown(KeyCode.F);
             if (state == State.Resting)
             {
-                var delta = model.position - actor.position;
-                if (delta.sqrMagnitude > 3.4f*3.4f) return;
-                CanTake = Reachable(model.position);
-                ShowMarker = CanTake || (delta.sqrMagnitude < 8f && ClearPath(model.position) &&
-                    !Physics.Linecast(camera.position,model.position+Vector3.up*.05f,Mask));
-                if (!interact || !CanTake) return;
-                destination = model.position;
+                var point = model.position;
+                var delta = point - actor.position;
+                float distanceSq = delta.sqrMagnitude;
+                if (distanceSq > 3.4f*3.4f) return;
+                bool inReach = WithinReach(delta);
+                bool clear = (inReach || distanceSq < 8f) && ClearPath(point);
+                CanTake = inReach && clear;
+                ShowMarker = CanTake || (distanceSq < 8f && clear &&
+                    !Physics.Linecast(walk.view.transform.position,point+Vector3.up*.05f,Mask));
+                if (!CanTake || !(Probe.Active ? Probe.TakeKeys : Input.GetKeyDown(KeyCode.F))) return;
+                destination = point;
                 orientation = model.rotation;
                 Begin(Gesture.Take);
             }
             else if (InHand)
             {
+                var camera = walk.view.transform;
+                Vector3 direction = Vector3.ProjectOnPlane(camera.forward,Vector3.up).normalized;
                 CanPlace = ShowMarker = FindSurface(direction);
                 if (Probe.Active) return;
-                if (interact && CanPlace) Begin(Gesture.Place);
+                if (Input.GetKeyDown(KeyCode.F) && CanPlace) Begin(Gesture.Place);
                 else if (Input.GetKeyDown(KeyCode.R)) Pocket();
                 else if (Input.GetKeyDown(KeyCode.G)) Release(false);
                 else if (Input.GetMouseButtonDown(0))
