@@ -36,17 +36,53 @@ namespace ABQ
             }
             Check(found,"unobstructed point on "+id);if(!found)yield break;
             yield return AimAtVisiblePoint(target,id);if(!centered)yield break;
-            yield return Shot("HouseWindowBefore"+id);
-            yield return PlayerFire(pane.name);
-            foreach(var p in parts)
-                Check(p.enabled!=(p.name==pane.name),"only the struck aperture opens: "+p.name);
-            yield return Hold(Vector2.zero,.55f);
-            yield return AimAtVisiblePoint(target,"broken "+id);if(!centered)yield break;
-            var rayAfter=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
-            Check(walker.Weapon.ProbeSurface(rayAfter,80)!=pane.name,"no invisible repeat target at "+id);
-            yield return PlayerFire(null);
-            Check(walker.Weapon.LastSurface!=pane.name,"second click passes the broken skin of "+id);
-            yield return Shot("HouseWindowAfter"+id);
+            string before=pane.name;
+            var fixture=new GameObject("QA backstop "+id);
+            fixture.layer=Revolver.TargetLayer;
+            var box=fixture.AddComponent<BoxCollider>();box.size=new Vector3(.46f,.46f,.022f);
+            try
+            {
+                var centre=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
+                var normal=centre.direction.normalized;
+                fixture.transform.SetPositionAndRotation(target-normal*.19f,Quaternion.LookRotation(normal));
+                Physics.SyncTransforms();
+                Check(walker.Weapon.ProbeSurface(centre,80)!=before && pane.enabled,
+                    "opaque blocker before the window prevents a window hit: "+id);
+                // Place the same fixture beyond both faces, not between the two bedroom skins.
+                fixture.transform.position=target+normal*.20f;
+                Physics.SyncTransforms();
+                Check(walker.Weapon.ProbeSurface(centre,80)==before,"intact pane occludes backstop: "+id);
+                yield return Shot("HouseWindowBefore"+id);
+                yield return PlayerFire(before);
+                foreach(var p in parts)
+                    Check(p.enabled!=(p.name==before),"only the struck aperture opens: "+p.name);
+
+                var renderers=FindObjectsByType<MeshRenderer>();
+                var changed=new HashSet<string>();
+                foreach(var r in renderers)
+                {
+                    var pair=r.name.Split('@');
+                    if(pair.Length==2 && pair[1]==id)changed.Add(pair[0]);
+                }
+                Check(changed.Count==(id=="BedroomWest"?2:1),"expected visual sources: "+id);
+                int originals=0;
+                foreach(var r in renderers)
+                {
+                    if(changed.Contains(r.name)){++originals;Check(!r.enabled,"archived glass renderer hidden: "+r.name);}
+                    var pair=r.name.Split('@');
+                    if(pair.Length!=2 || !changed.Contains(pair[0]))continue;
+                    bool expected=parts.Exists(q=>q.enabled && q.name=="HouseWindow_"+pair[1]);
+                    Check(r.enabled==expected,"only surviving skins visible: "+r.name);
+                }
+                Check(originals==changed.Count,"all original glass groups located: "+id);
+                yield return Hold(Vector2.zero,.55f);
+                yield return AimAtVisiblePoint(target,"broken "+id);if(!centered)yield break;
+                centre=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
+                Check(walker.Weapon.ProbeSurface(centre,80)==fixture.name,"second ray reaches far-side backstop: "+id);
+                yield return PlayerFire(fixture.name);
+                yield return Shot("HouseWindowAfter"+id);
+            }
+            finally { fixture.SetActive(false);Object.Destroy(fixture); }
         }
         IEnumerator HouseWindowsOnly()
         {
