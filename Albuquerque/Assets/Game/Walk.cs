@@ -35,6 +35,10 @@ namespace ABQ
         Vector3 velocity;
         float turnRate;
         float yaw=-28, pitch=9, distance=1.86f, boom=1.86f;
+        Vector4 orbitInputs;
+        Quaternion orbitRotation;
+        Vector3 orbitDirection;
+        float orbitReach;
         int previous=-1;
         const int World=(1<<0)|(1<<9);
 
@@ -121,7 +125,8 @@ namespace ABQ
         void Update()
         {
             Quality();
-            Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
+            float elapsed=Time.deltaTime;
+            Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : elapsed);
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -129,11 +134,11 @@ namespace ABQ
                 else
                 {
                     if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
-                    motion.Drive(0,Time.deltaTime);
+                    motion.Drive(0,elapsed);
                 }
                 return;
             }
-            float dt=Mathf.Min(.05f,Time.deltaTime);
+            float dt=Mathf.Min(.05f,elapsed);
             if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,dt);
             if(menu.SleepBusy)
             {
@@ -149,7 +154,7 @@ namespace ABQ
             if(Car.Occupied)
             {
                 if(menu.Paused || menu.Choosing || dt<=0)return;
-                Health.Advance(Time.deltaTime,false);
+                Health.Advance(elapsed,false);
                 Car.Advance(dt);
                 return;
             }
@@ -164,7 +169,10 @@ namespace ABQ
                 return;
             }
             if(menu.Paused||dt<=0)return;
-            Health.Advance(Time.deltaTime,body.enabled && body.isGrounded && !Jumping && !access.Moving &&
+            // isGrounded describes the last CharacterController.Move. No walking
+            // branch that continues below moves the capsule before the Move at the end.
+            bool grounded=body.isGrounded;
+            Health.Advance(elapsed,body.enabled && grounded && !Jumping && !access.Moving &&
                 !Keys.Busy && !Cash.Busy && velocity.sqrMagnitude<.001f && !Weapon.Aiming && !Weapon.Reloading);
             if(Health.Dead)return;
             motion.Injury=Health.Injury;
@@ -173,7 +181,7 @@ namespace ABQ
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake);
             // F/G already belong to cash or keys when one of those controls is active.
-            Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && body.isGrounded &&
+            Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && grounded &&
                 !Keys.Busy && !Keys.InHand && !Cash.Busy && !Cash.InHand,
                 Probe.Active ? TestDropWeapon : Input.GetKeyDown(KeyCode.G),
                 Probe.Active ? TestTakeWeapon : Input.GetKeyDown(KeyCode.F));
@@ -182,7 +190,7 @@ namespace ABQ
             {
                 velocity = Vector3.zero;
                 turnRate = 0;
-                Weapon.Advance(Time.deltaTime,pitch,false,false,false);
+                Weapon.Advance(elapsed,pitch,false,false,false);
                 Doors.Tick(velocity,dt);
                 motion.Drive(0,dt);
                 Keys.AfterPose();
@@ -194,13 +202,13 @@ namespace ABQ
             bool jump=Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space);
             bool toggle=Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl);
             menu.MovementHint=null;
-            Pool.Flex(dt,body.enabled && body.isGrounded);
+            Pool.Flex(dt,body.enabled && grounded);
             if(!Pool.Wet && access.Tick(dt,use))
             {
                 Keys.Pocket();
                 Cash.Pocket();
                 Weapon.Show(false);
-                Weapon.Advance(Time.deltaTime,pitch,false,false,false);
+                Weapon.Advance(elapsed,pitch,false,false,false);
                 menu.UsingHatch=access.Moving;
                 menu.Quiet=quiet=false;
                 motion.Sneak=vertical=turnRate=0;
@@ -208,7 +216,7 @@ namespace ABQ
                 Doors.Tick(velocity,dt);
                 return;
             }
-            bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
+            bool canEnter=free && grounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
             if(Car.Approach(canEnter,dt))
             {
                 velocity=Vector3.zero;
@@ -246,11 +254,12 @@ namespace ABQ
             }
             if(Probe.Active)input=Probe.InputVector;
             // The movement cap protects collision steps. Weapon timers follow scaled game time.
-            Weapon.Advance(Time.deltaTime,pitch,aimHeld,
+            Weapon.Advance(elapsed,pitch,aimHeld,
                 Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
                 Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
             TestFire = TestReload = false;
-            Vector3 desired=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
+            Vector3 desired=input.x==0 && input.y==0 ? Vector3.zero :
+                Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
             if (Weapon.Aiming || Weapon.Raised > 0)
             {
                 float facing = Mathf.MoveTowardsAngle(transform.eulerAngles.y, yaw, 1000f*dt);
@@ -278,7 +287,7 @@ namespace ABQ
 
             // Only a supported outdoor stance can initiate a jump. Preserve
             // momentum in flight, with limited steering and no second takeoff.
-            if(jump && HousePlan.Outside(position.x,position.z) && !access.Below && !Jumping && body.isGrounded)
+            if(jump && HousePlan.Outside(position.x,position.z) && !access.Below && !Jumping && grounded)
             {
                 Keys.Pocket();
                 Cash.Pocket();
@@ -317,7 +326,7 @@ namespace ABQ
                 sound.Bump(Mathf.Abs(motion.Bump));
                 impactCooldown=.68f;
             }
-            if(!Jumping && body.isGrounded)vertical=-1.5f;
+            if(!Jumping && grounded)vertical=-1.5f;
             float mid=vertical-.5f*Gravity*dt;
             vertical=Mathf.Max(-13,vertical-Gravity*dt);
             var flags=body.Move((velocity+Doors.Deflection+Vector3.up*mid)*dt);
@@ -355,6 +364,20 @@ namespace ABQ
             Cash.AfterPose();
         }
 
+        // Cache only the pure orbit geometry. A moving door can shorten the
+        // live boom even when the mouse hasn't moved, so never cache hit results.
+        void PrepareOrbit(float elevation,float horizontal,float shoulder,float range)
+        {
+            var key=new Vector4(elevation,horizontal,shoulder,range);
+            // Equals(Vector4) is exact; Unity's == is approximate.
+            if(orbitReach>0 && key.Equals(orbitInputs))return;
+            orbitInputs=key;
+            orbitRotation=Quaternion.Euler(elevation,horizontal,0);
+            Vector3 ray=orbitRotation*new Vector3(shoulder,0,-range);
+            orbitReach=ray.magnitude;
+            orbitDirection=ray.normalized;
+        }
+
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing || Health.Dead)return;
@@ -383,18 +406,18 @@ namespace ABQ
             }
             // Merge the shoulder camera with the lower stance and waterline.
             float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
-            var rot=Quaternion.Euler(elevation,yaw,0);
             Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
             pivot.y-=motion.Sneak*.14f+motion.Land*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
-            Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
-            float reach=ray.magnitude;
-            if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
+            PrepareOrbit(elevation,yaw,access.Below?.25f:.38f+.075f*raised,range);
+            float reach=orbitReach;
+            if(Physics.SphereCast(pivot,.133f,orbitDirection,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
             boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,Time.deltaTime*3.3f));
-            view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);
-            view.cullingMask=boom<.45f?~(1<<8):~0;
+            view.transform.SetPositionAndRotation(pivot+orbitDirection*boom,orbitRotation);
+            int mask=boom<.45f?~(1<<8):~0;
+            if(view.cullingMask!=mask)view.cullingMask=mask;
             Weapon.ResolveShot(view);
         }
         public void SetOrbit(float horizontal,float vertical,float range)

@@ -23,7 +23,7 @@ namespace ABQ
 
             public void Dispose()
             {
-                Object.Destroy(Display.Image);
+                Display.Dispose();
                 Object.Destroy(Model);
             }
         }

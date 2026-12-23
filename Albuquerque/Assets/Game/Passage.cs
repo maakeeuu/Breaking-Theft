@@ -13,7 +13,8 @@ namespace ABQ
         readonly Collider[] contacts=new Collider[8];
         readonly float radius;
 
-        const float Travel=1.59f;
+        const float Travel=1.59f, ShoulderWidth=.143f, ShoulderOffset=.206f;
+        int detailFrames;
         float progress, holdSlide, slideTime, handOffset, handSign, approach;
         float bumpRate;
 
@@ -73,6 +74,8 @@ namespace ABQ
             // away from the character only on swept contact with the panel.
             public bool Swing(Vector3 p,Vector3 travel,float radius,float dt)
             {
+                // Only horizontal travel can start an idle hinge; active leaves still advance every tick.
+                if(pushSign==0 && travel.x==0f && travel.z==0f)return false;
                 Vector3 worldOffset=p-leaf.position;
                 if(pushSign==0 && worldOffset.sqrMagnitude>4f)return false;
                 Vector3 d=inverse*worldOffset;
@@ -191,7 +194,7 @@ namespace ABQ
         // wider upper arms independently, including contact on the trailing edge.
         float Pressure(Vector3 point)
         {
-            const float width=.143f;
+            const float width=ShoulderWidth;
             int count=Physics.OverlapSphereNonAlloc(point,width,contacts,1,QueryTriggerInteraction.Ignore);
             float nearest=width*width;
             for(int i=0;i<count;i++)
@@ -213,8 +216,23 @@ namespace ABQ
             {
                 var center=p+velocity*dt+Vector3.up*(1.37f-.16f*motion.Sneak);
                 // Equal pressure at both shoulders means a frontal stop.
-                impact=Pressure(center+right*.206f)-Pressure(center-right*.206f);
-                impact*=Mathf.Clamp01(velocity.magnitude/1.05f);
+                // One empty sphere certifies BOTH shoulder spheres empty for this tick.
+                // If anything is nearby, preserve both exact queries, including their 8-hit
+                // buffers, panel exclusions and contact ordering. Near walls we bypass
+                // the extra check for subsequent frames; we never cache an empty result.
+                bool detailed=detailFrames>0;
+                if(detailed)detailFrames--;
+                else if(Physics.CheckSphere(center,ShoulderOffset+ShoulderWidth+.01f,1,QueryTriggerInteraction.Ignore))
+                {
+                    detailed=true;
+                    detailFrames=7;
+                }
+                if(detailed)
+                {
+                    float r=Pressure(center+right*ShoulderOffset), l=Pressure(center-right*ShoulderOffset);
+                    if(r>0 || l>0)detailFrames=7;
+                    impact=(r-l)*Mathf.Clamp01(velocity.magnitude/1.05f);
+                }
             }
             Deflection=-right*(impact*.29f);
             motion.Bump=Mathf.SmoothDamp(motion.Bump,impact,ref bumpRate,

@@ -21,8 +21,9 @@ namespace ABQ
         static readonly Color Warm=new(1,.714f,.424f);
         static readonly Color Cool=new(.58f,.72f,1);
         float outside;
-        float appliedDirect=float.NaN,appliedLamps;
-        Color appliedTint;
+        float appliedDirect=float.NaN,appliedLamps=float.NaN,appliedKeyIntensity=float.NaN;
+        Color appliedTint,appliedKeyColor;
+        bool hasKeyColor;
         double last=-1, lastProbe=-1;
 
         internal Vector3 Moon=>sky.lunar.value;
@@ -125,9 +126,21 @@ namespace ABQ
             sky.climate.value=new Vector4(blue,golden,dark,s);
 
             key.transform.rotation=Quaternion.LookRotation(day?-sun:-moon);
-            key.color=day?Color.Lerp(new Color(1,.46f,.19f),new Color(1,.935f,.843f),Ramp(0,.82f,s)):Cool;
-            key.intensity=day?Ramp(.0f,.12f,s)*(255+1180*Mathf.Max(0,s)):
+            Color keyColor=day?Color.Lerp(new Color(1,.46f,.19f),new Color(1,.935f,.843f),Ramp(0,.82f,s)):Cool;
+            float keyIntensity=day?Ramp(.0f,.12f,s)*(255+1180*Mathf.Max(0,s)):
                 moonLight*(4+6*Mathf.Max(0,-s));
+            // Keep the original precision, including a full write on the first frame.
+            // During the long deep-night and full-day plateaus there is no native colour
+            // change. The direction still moves every tick; no sky or shadow updates skipped.
+            if(!hasKeyColor || !keyColor.Equals(appliedKeyColor))
+            {
+                key.color=keyColor; appliedKeyColor=keyColor; hasKeyColor=true;
+            }
+            if(keyIntensity!=appliedKeyIntensity)
+            {
+                key.intensity=keyIntensity; appliedKeyIntensity=keyIntensity;
+            }
+
 
             // Window fill lights and the remaining luminous fixtures fade with the
             // sky. Tungsten fixtures in occupied rooms stay independently lit.
@@ -135,21 +148,30 @@ namespace ABQ
             Color tint=Color.Lerp(Cool,Color.Lerp(Color.white,Warm,golden),Ramp(-.14f,.025f,s));
             // The ramps plateau during full daylight and night. Only the fixture,
             // window and glass outputs depend exclusively on these three values.
-            if(direct!=appliedDirect || lamps!=appliedLamps || !tint.Equals(appliedTint))
+            bool first=float.IsNaN(appliedDirect);
+            bool directChanged=direct!=appliedDirect, lampsChanged=lamps!=appliedLamps;
+            bool tintChanged=first || !tint.Equals(appliedTint);
+            if(directChanged || lampsChanged || tintChanged)
             {
                 appliedDirect=direct;
                 appliedLamps=lamps;
                 appliedTint=tint;
                 Color daylight=tint.linear*direct;
-                foreach(var (light,intensity,color) in windows)
+                if(directChanged || tintChanged)
                 {
-                    light.intensity=intensity*(.058f+.942f*direct);
-                    light.color=color*tint;
+                    foreach(var (light,intensity,color) in windows)
+                    {
+                        if(directChanged) light.intensity=intensity*(.058f+.942f*direct);
+                        if(tintChanged) light.color=color*tint;
+                    }
                 }
-                foreach(var (light,intensity) in fixtures)
+                if(lampsChanged)
                 {
-                    if(light.enabled!=(lamps>0))light.enabled=lamps>0;
-                    light.intensity=intensity*lamps;
+                    foreach(var (light,intensity) in fixtures)
+                    {
+                        if(light.enabled!=(lamps>0))light.enabled=lamps>0;
+                        light.intensity=intensity*lamps;
+                    }
                 }
                 foreach(var (surface,props,lit,night) in glass)
                 {

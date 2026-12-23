@@ -289,7 +289,7 @@ namespace ABQ
         // Test a small footprint so a ring cannot be placed on an edge, inside a
         // vase, on water or on a moving door. Raycasts use the visible geometry.
         internal bool Support(Vector3 point, Quaternion rotation, Vector3 offset, Vector3[] footprint,
-                              bool floor, out RaycastHit hit)
+                              bool floor, bool avoidRing, out RaycastHit hit)
         {
             // The baked shot surfaces remain authoritative indoors and on props.
             // New desert/sidewalk ground is static layer 0, not a shot proxy.
@@ -303,8 +303,10 @@ namespace ABQ
             }
             float height=floor?.24f:1.25f;
             if (!Sample(point+Vector3.up*height,floor?.49f:1.12f,true,out hit) ||
-                hit.normal.y<.97f || !Reachable(hit.point) ||
+                hit.normal.y<.97f || !WithinReach(hit.point-actor.position) ||
                 hit.collider.name.EndsWith("YWater",System.StringComparison.Ordinal))return false;
+            // An occupied spot cannot become valid by querying its sightline or four corners.
+            if((avoidRing && NearRing(hit.point)) || !walk.Cash.Clear(hit.point) || !ClearPath(hit.point))return false;
             Vector3 centre = hit.point + rotation*offset;
             foreach (var corner in footprint)
             {
@@ -317,7 +319,7 @@ namespace ABQ
 
         bool Spot(Vector3 point, Quaternion rotation)
         {
-            if (!Support(point,rotation,Centre,corners,false,out var hit) || !walk.Cash.Clear(hit.point))
+            if (!Support(point,rotation,Centre,corners,false,false,out var hit))
                 return false;
             destination = hit.point + Vector3.up*.001f;
             orientation = rotation;

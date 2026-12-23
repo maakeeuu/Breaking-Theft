@@ -9,6 +9,7 @@ namespace ABQ
         const int Rate = 22050;
         readonly AudioSource lungs, effects;
         readonly AudioClip breath, bruise, sting, gauze, tablets;
+        bool breathSilent;
 
         internal HealthAudio(GameObject host)
         {
@@ -35,15 +36,19 @@ namespace ABQ
 
         internal void Breathing(float intensity)
         {
+            // The private loop needs no polling once its fade has reached silence.
+            if (intensity<=0 && breathSilent) return;
             if (!lungs || !lungs.isActiveAndEnabled || AudioListener.pause) return;
             float strength = Mathf.Clamp01(intensity);
-            lungs.volume = Mathf.MoveTowards(lungs.volume, .135f * strength, Time.deltaTime * .26f);
+            float volume = Mathf.MoveTowards(lungs.volume, .135f * strength, Time.deltaTime * .26f);
+            lungs.volume = volume;
             lungs.pitch = .89f + .22f * strength;
-            if (lungs.volume <= 0)
+            if (volume <= 0)
             {
                 if (lungs.isPlaying) lungs.Stop();
             }
             else if (!lungs.isPlaying) lungs.Play();
+            breathSilent = volume<=0 && strength==0;
         }
 
         internal void Impact(float intensity) =>
@@ -63,6 +68,7 @@ namespace ABQ
             if (!lungs) return;
             lungs.Stop();
             lungs.volume = 0;
+            breathSilent = false;
         }
 
         // A damped resonator with a falling pitch, from a brass snap to a low thud.

@@ -57,6 +57,12 @@ public static class Production
     [MenuItem("ABQ/Build for Windows")]
     public static void Build()
     {
+        EnsureDefaultSky();
+        Run(MainScene,"../Windows/Breaking Theft.exe");
+    }
+
+    internal static void EnsureDefaultSky()
+    {
         // Unlike the editor, a player discovers volume types from the global
         // default profile. Keep the sky registered even after HDRP regenerates it.
         var defaults=GraphicsSettings.GetRenderPipelineSettings<HDRPDefaultVolumeProfileSettings>().volumeProfile;
@@ -68,7 +74,6 @@ public static class Production
             EditorUtility.SetDirty(defaults);
             AssetDatabase.SaveAssetIfDirty(defaults);
         }
-        Run(MainScene,"../Windows/Breaking Theft.exe");
     }
     static void Run(string path,string target)
     {

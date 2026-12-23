@@ -335,10 +335,21 @@ namespace ABQ
             Keys("Отправить");
         }
 
+        internal int HeaderBottom => Top;
+
+        static string TimerTitle(int seconds) => $"Разговор   {seconds/60:00}:{seconds%60:00}";
+
+        internal Color32[] DrawTimer(int seconds)
+        {
+            // Header completely repaints its own rows, clearing the previous digits.
+            Header(TimerTitle(seconds));
+            return pixels;
+        }
+
         void Call(Mobile m)
         {
             bool ringing=m.State==Mobile.Line.Ringing, talking=m.State==Mobile.Line.Talking;
-            Header(talking?$"Разговор   {m.Seconds/60:00}:{m.Seconds%60:00}":ringing?"Входящий вызов":"Набор номера");
+            Header(talking?TimerTitle(m.Seconds):ringing?"Входящий вызов":"Набор номера");
             if(star || !talking)
             {
                 Avatar(w/2,Size(65,274),Size(43,200));
