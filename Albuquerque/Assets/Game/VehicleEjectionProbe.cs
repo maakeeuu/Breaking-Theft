@@ -46,7 +46,8 @@ namespace ABQ
                     label+" door opened and animation completed on the moving car");
                 Check(release.x< -1.0f && release.y>.42f && release.y<1.05f &&
                     Vector3.Dot(tumble.LastLaunch,outward)>1.7f && tumble.LastLaunch.y<.8f &&
-                    tumble.TorsoTilt>38 && tumble.DamageEvents==0 && health.Hp==tumble.StartHealth,
+                    Vector3.Dot(tumble.LastLaunch,car.ReleaseForward)<=car.ReleaseSpeed+.12f &&
+                    tumble.InitialForwardVelocity<=car.ReleaseSpeed+.12f && tumble.TorsoTilt>38 && tumble.DamageEvents==0 && health.Hp==tumble.StartHealth,
                     label+" low sideways push from bent body, no standing or upfront injury");
                 yield return Shot(label+"PushOff");
             }
@@ -110,7 +111,7 @@ namespace ABQ
                 if(!tumble.Active || limbs.Length==0)yield break;
                 Vector3 origin=tumble.Focus;
                 Quaternion initial=limbs[0].rotation;
-                float travel=0,roll=0,tilt=tumble.TorsoTilt;
+                float travel=0,roll=0,tilt=tumble.TorsoTilt,separation=0;
                 // Observe enough *simulation* time even if the death effect runs
                 // at 0.16x; still sample the physical torso axis, not only a proxy.
                 for(float t=0,real=0;t<.55f && real<2.6f && tumble.Active && !tumble.GettingUp;
@@ -121,7 +122,9 @@ namespace ABQ
                     travel=Mathf.Max(travel,Vector3.Dot(tumble.Focus-origin,forward));
                     roll=Mathf.Max(roll,Quaternion.Angle(initial,limbs[0].rotation));
                     tilt=Mathf.Max(tilt,tumble.TorsoTilt);
+                    separation=Mathf.Max(separation,Vector3.Dot(car.Position-tumble.Focus,forward));
                 }
+                if(!tumble.StartedInSeat)Check(separation>.10f,label+" coasting car moves ahead of fallen driver");
                 Check(travel>.18f && roll>8 && tilt>42,label+" physical forward travel, rotation and visible torso tips away from vertical");
                 if(tumble.Active)
                 {
@@ -130,7 +133,7 @@ namespace ABQ
                         label+" camera follows the fallen character");
                     yield return Shot(label+"Tumble");
                 }
-                Debug.Log($"ABQ EJECTION {label} approach={approach:F2} launch={tumble.LastLaunch} travel={travel:F2} roll={roll:F1} torsoTilt={tilt:F1} hp={health.Hp}");
+                Debug.Log($"ABQ EJECTION {label} approach={approach:F2} launch={tumble.LastLaunch} travel={travel:F2} roll={roll:F1} torsoTilt={tilt:F1} carLead={separation:F2} hoodDepth={tumble.HoodPenetration:F3} hoodContacts={tumble.HoodContacts} hp={health.Hp}");
             }
             IEnumerator CrashSequence()
             {
@@ -147,7 +150,7 @@ namespace ABQ
                     maxCameraStep=Mathf.Max(maxCameraStep,Vector3.Distance(camera,walker.view.transform.position));
                     head=tumble.VisualHead;camera=walker.view.transform.position;
                 }
-                Check(before && frames>0 && tumble.CrossedWindshield && car.WindshieldBroken &&
+                Check(before && frames>=2 && tumble.CrossedWindshield && car.WindshieldBroken &&
                        maxStep<1.8f && maxCameraStep<2.8f && !health.Dead,
                        "actual visible pre/crossing glass sequence, bounded character/camera travel, driver alive");
                 yield return Shot("MesaCrashAtGlass");
@@ -162,8 +165,9 @@ namespace ABQ
                 Check(health.Dead && !health.Drowned && health.Hp==0 && tumble.Active && !car.Occupied,
                     label+" fatal trauma uses the normal death path with the ragdoll still present");
                 if(!health.Dead)yield break;
-                Check(tumble.DamageEvents>=4 && tumble.FirstDamageHealth>0 && tumble.FirstDamageHealth<tumble.StartHealth &&
-                    tumble.FatalAge-tumble.FirstDamageAge>=.58f,
+                Check(tumble.StartHealth==health.Max && tumble.DamageEvents>=5 &&
+                    tumble.FirstDamageHealth>0 && tumble.FirstDamageHealth<tumble.StartHealth &&
+                    tumble.FatalAge-tumble.FirstDamageAge>=.85f,
                     label+" multiple spaced actual impacts reduce health progressively before death");
                 Debug.Log($"ABQ EJECTION PROGRESSION initial={tumble.StartHealth} afterFirst={tumble.FirstDamageHealth} count={tumble.DamageEvents} firstTime={tumble.FirstDamageAge:F2} fatalTime={tumble.FatalAge:F2}");
                 int expectedFee=Mathf.Min(200,Mathf.CeilToInt(cashBefore*.1f));
@@ -243,6 +247,19 @@ namespace ABQ
                     Check(!car.Occupied && !tumble.Active && body.enabled && body.isGrounded &&
                           health.Hp==recoveredHp && !menu.HandsBusy,"parked exit remains normal and harmless");
                     if(failed)yield break;
+                    // Heal through the existing inventory wheel, exactly as HealthOnly
+                    // exercises it. Fatal test must start at full HP independently of the
+                    // moderate fall; injured players can naturally die in fewer hits.
+                    int kits=health.Count(false);
+                    var wheel=menu.Wheel;
+                    wheel.Begin();
+                    if(!wheel.Items)wheel.SwitchTab();
+                    wheel.Point(new Vector2(3,-3));
+                    Check(wheel.Selected==Gear.Kit,"select actual medkit through inventory");
+                    wheel.End(true);
+                    yield return Hold(Vector2.zero,.3f);
+                    Check(health.Hp==health.Max && health.Count(false)==kits-1,"restore full health with a real medkit before severe test");
+                    if(failed)yield break;
                     yield return BoardStopped();
                     if(failed)yield break;
                 }
@@ -287,8 +304,12 @@ namespace ABQ
                 }
                 else yield return AnimatedExit("MesaFastExit");
                 yield return ObserveFall(facing,severeSpeed,name,false);
-                if(crash)Check(tumble.CrossedWindshield && car.WindshieldBroken &&
-                    car.BrokenWindows==glassBefore+1,"physical head/crown crosses and shatters only the real front windshield");
+                if(crash)
+                {
+                    Check(tumble.CrossedWindshield && car.WindshieldBroken &&
+                        car.BrokenWindows==glassBefore+1,"physical head/crown crosses and shatters only the real front windshield");
+                    Check(tumble.HoodPenetration<.16f,$"driver stays above solid hood, depth={tumble.HoodPenetration:F3}, real hood contacts={tumble.HoodContacts}");
+                }
                 if(failed)yield break;
                 yield return FatalOutcome(name,cash);
             }
