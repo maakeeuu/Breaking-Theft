@@ -5,7 +5,7 @@ This file is the shared, repository-visible communication channel between Thomas
 ## Operating rules
 
 - Work only in the assigned feature branch.
-- Never write to `main) or `astra/dev`.
+- Never write to `main` or `astra/dev`.
 - One task, one branch, one focused commit or pull request.
 - Do not overwrite another agent's files without reading the latest branch first.
 - Every handoff must include changed files, commit SHA, tests, known limitations, and the next action.
