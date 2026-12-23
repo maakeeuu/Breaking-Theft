@@ -47,6 +47,8 @@ namespace ABQ
             Cash = new CashCarry(this,motion,menu.Ledger);
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
+            menu.Upscaler.Attach(view);
+            menu.ApplyUpscalerPreference();
             motion.OnStep+=sound.Step;
             access=new YardAccess(this,body,motion);
             Pool=new PoolTravel(this,body,motion);
@@ -97,6 +99,7 @@ namespace ABQ
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
             sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
             QualitySettings.anisotropicFiltering=g==0?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
+            menu.Upscaler.Apply();
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
 
