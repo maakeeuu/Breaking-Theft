@@ -80,6 +80,16 @@ Add a dated entry under the appropriate section:
 - Deliver complete Windows folder, not ZIP; maintain newest plus at most two earlier manifest-owned VEX versions. This documentation-only entry follows the compiled source commit.
 
 
+#### 2026-12-24 - Vex - verified Mesa ignition, tire damage and laminated windshield
+- Branch: `dot-dev-optimization-vex`; compiled source `edefeca76ab7d3010a1a73a00d2014bb65227b75`; exact peer `dev-optimization-alpha-test` tip `5d043ed12c743b84fd9a15bdf2300ce17692ecc4`, confirmed current before build and publication. Source candidates: laminated glass `99fe86f`, ignition `a81c539`, tires/steering/hood steam `fc949aa`, low-FPS starter correction `edefeca`. Main, Astra and peer branches were not written.
+- Ignition uses the original single key ring with the current owner. Real Walter and Jesse controls passed pickup, insertion/removal, blocked throttle before catch, cancelled crank, idle/no creep, leaving keys inside and ownership/locking. Full game-time crank was measured at actual capped 10 FPS: 1.200 s startup, 0.100 s mean frame, 11 samples. Bounded vehicle physics is unchanged.
+- All four tires puncture independently through the actual live hit route; hub shot does not puncture. Gradual pressure loss/deformation finishes parked, with original round metal wheels and no body/glass/hood side effects. A small steering offset and hood steam activate only on severe frontal contact; parking at 1.49 m/s and substantial rear impact at 7.80 m/s do not activate them. Hood pool activation passed runtime assertion; subtle plume was not clearly isolated in the rapid crash still, so no additional visual claim. No suitable tire hiss recording was available, so no synthetic sound was added.
+- Windshield first real shot retains 99.939% of the curved sheet with perforation and crack geometry; second leaves 2.37% perimeter remnants and an open center. Independently targeted driver side pane releases on one shot. Inspected in-player frames of cracks, clear opening, and flattened sidewalls; original artwork/design remains.
+- Real crash at the pole: driver launches seated, view before/crossing true, head step 0.71 m and camera step 0.01 m, 2.37% edge glass retained, zero measured hood penetration with 45 real contacts, five staged damage doses and ordinary death/fee/respawn. Walter used for tire/glass/crash probe; both heroes independently exercised by ignition. This does not claim subjective ragdoll feel or an additional Jesse crash check.
+- Offline 97/97 Python tests and deterministic `build_house_panes.py --check` passed. Unity 6000.7.1f1 Windows x64 build exit 0, `PLAYER BUILD: Succeeded errors: 0`. Real Radeon RX 580/D3D11/1920x1080 six fresh-process runs all exit 0 and expected Passed=True markers, no runtime exception markers: `-abqTest -abqCar -abqIgnition`, `-abqTest -abqTires`, `-abqTest -abqVehicleGlass`, `-abqTest -abqCar -abqCrashEjection`, `-abqTest -abqCar -abqBreakaway`, `-abqTest -abqHouseWindows`. Existing house apertures regression passed; independent subdivisions of double/quad house windows are not new work in this update.
+- Deliver complete Windows folder (not ZIP); retain newest plus at most two prior manifest-owned VEX versions. This documentation commit follows the compiled source commit.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
