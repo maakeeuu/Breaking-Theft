@@ -9,11 +9,11 @@ namespace ABQ
         // Normal contact speed, not road speed. Hard reverse impacts can qualify too.
         internal const float BreakawayClosing=6.5f;
         const float Wheelbase=2.75f;
-        // A modest, progressive road-handling assist above parking speed. The
-        // yaw still follows the wheelbase and a bounded lateral acceleration;
-        // it cannot snap to a heading or pivot the car around its centre.
-        const float HandlingBegin=8f, HandlingFull=20f, RoadGrip=8.45f, AssistedGrip=11.85f;
-        const float TurnResponse=.90f, CounterResponse=1f, CentreResponse=.60f, HighwayLockScale=.88f;
+        // Road-game handling: substantially more corner authority beyond
+        // parking speed, but yaw still follows wheelbase, bounded lateral
+        // acceleration and the existing weighted steering/damping.
+        const float HandlingBegin=8f, HandlingFull=15.2f, RoadGrip=8.45f, AssistedGrip=17.6f;
+        const float TurnResponse=1.65f, CounterResponse=1.6f, CentreResponse=1.5f, HighwayLockScale=.96f;
         const float HalfTrack=.794f;
         internal const float EjectClosing=12f, WalkOffLimit=1.65f;
         float crashClosing; Vector3 crashVelocity; bool unattended;
@@ -180,7 +180,7 @@ namespace ABQ
 
             // Parking, reverse, the existing handbrake slide and driverless
             // coast keep their original response. On faster roads the keyboard
-            // builds steering a little sooner and returns smoothly to centre.
+            // builds steering more promptly and returns smoothly to centre.
             float assist=Handbrake || unattended?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(HandlingBegin,HandlingFull,v));
             float steerRate=input.x==0?4.7f+CentreResponse*assist:
                 steer*input.x<0?6.3f+CounterResponse*assist:3.0f+TurnResponse*assist;

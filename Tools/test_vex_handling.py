@@ -50,7 +50,7 @@ class Rig:
         return self.heading-start
 
 class Handling(unittest.TestCase):
-    def test_progressive_non_arcade_limit(self):
+    def test_progressive_arcade_limit(self):
         old=0.
         for n in range(501):
             v=n/10
@@ -61,23 +61,38 @@ class Handling(unittest.TestCase):
         self.assertEqual(assist(7.8),0.)
         self.assertEqual(assist(25),1.)
         self.assertGreater(HELP/9.81,1)
-        self.assertLess(HELP/9.81,1.25)
+        self.assertTrue(1.45<HELP/9.81<1.90)
         self.assertTrue(0.82<LOCK<1.)
-        self.assertGreater(25*25/HELP,48.)
-        self.assertGreater(50*50/HELP,190.)
+        self.assertTrue(29.<25*25/HELP<45.)
+        self.assertGreater(50*50/HELP,125.)
     def test_90_kph_better_turn_and_progressive_centre(self):
         for frame in (1/30,1/60,1/120):
             old=Rig(25,old=True);new=Rig(25)
             legacy=old.hold(1,1,frame);corner=new.hold(1,1,frame)
-            self.assertTrue(22<corner<28,corner)
-            self.assertGreater(corner/legacy,1.28)
+            self.assertTrue(33<corner<43,corner)
+            self.assertGreater(corner/legacy,1.75)
             self.assertLessEqual(new.peak,HELP+.001)
             unwind=new.hold(0,1,frame)
             neutral=new.hold(0,1,frame)
-            self.assertTrue(2<unwind<10,unwind)
+            self.assertTrue(2<unwind<13,unwind)
             self.assertLess(abs(neutral),.01)
-            self.assertLess(new.hold(-1,1,frame),-22)
+            self.assertLess(new.hold(-1,1,frame),-33)
             self.assertAlmostEqual(new.distance,100,places=7)
+    def test_full_quarter_turn_and_recovery(self):
+        for v,(lo,hi) in ((60/3.6,(1.2,2.25)),(90/3.6,(1.75,3.0))):
+            for tick in (1/30,1/60,1/120):
+                rig=Rig(v);t=0
+                while rig.heading<83 and t<4:
+                    rig.hold(1,tick,tick)
+                    t+=tick
+                self.assertTrue(lo<t<hi,(v,t))
+                arc_radius=rig.distance/math.radians(rig.heading)
+                self.assertTrue((13 if v<20 else 28)<arc_radius<(27 if v<20 else 53))
+                unwind=rig.hold(0,1,tick)
+                self.assertTrue(86<rig.heading<106,(v,rig.heading))
+                self.assertTrue(1<unwind<18)
+                self.assertLess(abs(rig.hold(0,1,tick)),.01)
+                self.assertLessEqual(rig.peak,HELP+.001)
     def test_short_taps_and_countersteer_never_snap(self):
         for v in (10,15,25,40,50):
             rig=Rig(v)
@@ -112,7 +127,7 @@ class Handling(unittest.TestCase):
             self.assertIn(required,DYN)
         for prohibited in ('SetPositionAndRotation(','.Speed=','.Heading=','Impact(','TryDetachPart('):
             self.assertNotIn(prohibited,PROBE.replace('==','Eq'))
-        self.assertIn('InputVector=Vector2.right',PROBE)
+        self.assertIn('InputVector=new Vector2(side,pedal)',PROBE)
         self.assertIn('InputVector=Vector2.up',PROBE)
         self.assertIn('InputVector=Vector2.zero',PROBE)
         self.assertIn('Hold(Vector2.down,.65f)',PROBE)
