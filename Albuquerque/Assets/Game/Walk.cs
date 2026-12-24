@@ -29,7 +29,9 @@ namespace ABQ
         float vertical, launchSpeed, impactCooldown;
         bool quiet, boardJump;
         float groundStep;
+        internal DriverFall Fall {get;private set;}
         internal Car Car { get; private set; }
+        internal DesertDust dust;
         internal DayNight Sky { get; private set; }
         HDAdditionalCameraData hd;
         Vector3 velocity;
@@ -50,6 +52,8 @@ namespace ABQ
             menu.Upscaler.Attach(view);
             menu.ApplyUpscalerPreference();
             motion.OnStep+=sound.Step;
+            dust=new DesertDust(transform,view.transform);
+            motion.OnStep+=dust.Step;
             access=new YardAccess(this,body,motion);
             Pool=new PoolTravel(this,body,motion);
             spawn=new Pose(transform.position,transform.rotation);
@@ -57,6 +61,7 @@ namespace ABQ
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
             Sky=new DayNight(this);
+            Fall=new DriverFall(this);
             Car=new Car(this,motion,body);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
@@ -65,6 +70,12 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Fall?.Clear();
+            if(dust!=null)
+            {
+                motion.OnStep-=dust.Step;
+                dust.Dispose();
+            }
             Car?.Dispose();
             Sky?.Dispose();
             Health?.Dispose();
@@ -105,6 +116,7 @@ namespace ABQ
 
         void Revive()
         {
+            Fall?.Clear();
             Pool.Reset();
             body.enabled=false;
             transform.SetPositionAndRotation(spawn.position,spawn.rotation);
@@ -125,11 +137,12 @@ namespace ABQ
         {
             Quality();
             Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
+            if(!menu.Paused && !menu.Choosing)Car.Coast(Time.deltaTime); // align vehicle coast with full PhysX simulation time
             if(Health.Dead)
             {
                 if(menu.Paused)return;
                 if(Health.DeathFrame(Time.unscaledDeltaTime))Revive();
-                else
+                else if(!Fall.Active)
                 {
                     if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
                     motion.Drive(0,Time.deltaTime);
@@ -138,6 +151,22 @@ namespace ABQ
             }
             float dt=Mathf.Min(.05f,Time.deltaTime);
             if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,dt);
+            if(Fall.Active)
+            {
+                if(!menu.Paused && !menu.Choosing && dt>0)Health.Advance(Time.deltaTime,false);
+                if(!menu.Paused && !menu.Choosing && dt>0 && Fall.Step(Time.deltaTime,out var feet))
+                {
+                    Fall.Clear();
+                    transform.position=feet;
+                    velocity=Vector3.zero;vertical=-1.5f;turnRate=0;
+                    quiet=Jumping=boardJump=menu.HandsBusy=menu.Quiet=false;
+                    motion.Injury=Health.Injury;motion.Crouch=motion.Sneak=motion.Land=0;
+                    body.enabled=true;
+                    SetOrbit(transform.eulerAngles.y,10,2.1f);
+                    motion.Drive(0,dt);
+                }
+                return;
+            }
             if(menu.SleepBusy)
             {
                 velocity=Vector3.zero;
@@ -153,7 +182,7 @@ namespace ABQ
             {
                 if(menu.Paused || menu.Choosing || dt<=0)return;
                 Health.Advance(Time.deltaTime,false);
-                Car.Advance(dt);
+                Car.Advance(dt,Time.deltaTime);
                 return;
             }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
@@ -360,7 +389,10 @@ namespace ABQ
 
         void LateUpdate()
         {
-            if(menu.Paused || menu.Choosing || Health.Dead)return;
+            if(menu.Paused || menu.Choosing)return;
+            dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
+            if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
+            if(Health.Dead)return;
             if(Car.Occupied)
             {
                 Car.View(Mathf.Min(.05f,Time.deltaTime));

@@ -5,7 +5,7 @@ This file is the shared, repository-visible communication channel between Thomas
 ## Operating rules
 
 - Work only in the assigned feature branch.
-- Never write to `main) or `astra/dev`.
+- Never write to `main` or `astra/dev`.
 - One task, one branch, one focused commit or pull request.
 - Do not overwrite another agent's files without reading the latest branch first.
 - Every handoff must include changed files, commit SHA, tests, known limitations, and the next action.
@@ -45,6 +45,59 @@ Add a dated entry under the appropriate section:
 ### From collaborator Dot
 
 <!-- Add handoff entries here. The collaborator Dot should append, not rewrite. -->
+
+#### 2026-12-23 — Vex — ordinary house windows
+- Branch: `dot-dev-optimization-vex`; code commit `b222e78f7e4ccd6987dccc10055fc70d482d0676`.
+- Scope: `Albuquerque/Assets/Game/{HouseWindows,HouseWindowProbe,Revolver,Probe}.cs`; `Interface/Resources/NM/HousePanes.abq` and Unity metadata; `Tools/{build_house_panes.py,test_breakable_house_windows.py,House-glazing.md}`.
+- Normal player shots are routed to 11 distinct apertures (12 authored skins). After a break, only that aperture's query and display disappear. The two skins of BedroomWest break together. Surviving frame geometry, movement walls, opaque blinds and non-window surfaces stay intact. Sheer handling is limited to a ray that actually crosses a nearby window recess.
+- Tests: 65/65 offline Python tests passed on the candidate; deterministic geometry regeneration `--check` passed. Separate source tests establish each pane's front/back faces and exact original corner attributes. Existing patio and Mesa dispatch paths retained.
+- Limitation: source review and offline assertions do not establish a compiled Unity player or visible in-game pass.
+- Next: integrate the requested peer optimization tip into the collaborator branch only, build a Windows player, and record real input probe results for `-abqTest -abqHouseWindows`, `-abqTest -abqProps` and `-abqTest -abqPlayerHits`.
+
+#### 2026-12-23 — Vex — integrated driver ejection and peer optimizations
+- Branch: `dot-dev-optimization-vex`.
+- Integrated exact peer optimization tip `ced22bbeef1adfa2c9ace8cc96a4d94443c07dd9` and house-window candidate `2717ab83dd27c90dee71b3bd893d60ce4f269448`; local merge `dfa0023e2b3629a3882d43e8ae2dc6d27e0c81ef`.
+- Driver ejection source `ff7526df066c1c8043d67e255ead298f369ab3f9`, cherry-picked as `da255b800d48775556bd487196f22e0e60bafb03`: articulated driver body and contacts, moving exits, crash trauma, recovery and respawn, player probes and tests.
+- Tests: all 77 offline tests passed on the integrated Windows checkout; pane generator `--check` passed.
+- Limitation: offline checks don't prove Unity compilation, in-player physics, visual quality or FPS. Neither peer branch nor protected branches have been changed.
+- Next: Windows build and runtime validation per Tools/VehicleEjectionQA.md and Tools/House-glazing.md before publication.
+
+
+#### 2026-12-23 — Vex — Unity graphics serialization correction
+- First integrated Windows build succeeded with one Unity serialization error: `SystemInfo.supportsDynamicResolution` in `GraphicsUpscaler` constructor, invoked by `PauseMenu` during deserialization.
+- Moved capability query to existing camera `Attach` during `Walk.Awake`, retaining DLSS/FSR2 provider setup and native fallback. Regression reproduced the previous initializer; 78/78 offline tests pass with correction.
+- Runtime and next build not yet verified.
+
+
+#### 2026-12-24 — Vex — verified Windows build and ejection/house-glass acceptance
+- Branch: `dot-dev-optimization-vex`; compiled source commit `42845455e3f03c90c192f4d13297d28ec8c61efa`; integrated peer `dev-optimization-alpha-test` commit `ced22bbeef1adfa2c9ace8cc96a4d94443c07dd9`. Main, Astra and peer branches were not written.
+- Scope: independent house windows (11 apertures), integrated graphics capability fix, articulated voluntary and crash ejection, continuous camera, actual windshield crossing/hood collision, staged impact trauma, get-up and normal death/respawn; scene teardown guards.
+- Offline: all 86 source tests passed on the exact final compiled source commit; deterministic pane generator --check also passed. Incremental Unity 6000.7.1f1 Win64 build exited 0 with `PLAYER BUILD: Succeeded errors: 0`.
+- Real Windows Player, Radeon RX 580, D3D11, 1920×1080, visible QA: `-abqTest -abqCar -abqEjection`, `-abqTest -abqCar -abqCrashEjection`, `-abqTest -abqHouseWindows` all exited 0 with `Passed = True`, no test failures or runtime exception markers.
+- Moderate ejection first loaded knee ground contact 0.420 s / 2.76 m; core contact 0.540 s; health 100→94→88; recovered with control restored. Fast ejection mass 74.5 kg, vehicle 24.32 m/s vs player 22.83 m/s at release; first loaded road contact 0.540 s / 11.84 m (core 0.600 s / 13.00 m), measured road rebound 0.34 m, roll 167.8°, grounded car lead 31.77 m. Five actual impact-dose events reduced HP 100→77→54→31→8→0 from 0.540 s to 1.724 s; normal death/respawn validated.
+- Crash at 26.37 m/s launches from the actual driver's seat; pre/crossing view checks all true; measured head step 0.50 m and camera step 0.01 m; only the real windshield breaks. No hood penetration (0.000 m; 54 physical hood contacts), roll 178.7°, five contacts reduce HP100→0 over 1.096 s, and the ordinary death fee/respawn path passes.
+- Legacy patio/vehicle glass, keys, normal driving, phone, bumper, and garage impact scenarios passed on earlier integrated local Windows revisions; latest final build was rechecked for the three critical scenarios above. Visual frames and exact logs retained in the dedicated VEX QA directories; results are functional QA, not measured FPS or a guarantee for all possible impacts.
+- Deliver complete Windows folder, not ZIP; maintain newest plus at most two earlier manifest-owned VEX versions. This documentation-only entry follows the compiled source commit.
+
+
+#### 2026-12-24 - Vex - verified Mesa ignition, tire damage and laminated windshield
+- Branch: `dot-dev-optimization-vex`; compiled source `edefeca76ab7d3010a1a73a00d2014bb65227b75`; exact peer `dev-optimization-alpha-test` tip `5d043ed12c743b84fd9a15bdf2300ce17692ecc4`, confirmed current before build and publication. Source candidates: laminated glass `99fe86f`, ignition `a81c539`, tires/steering/hood steam `fc949aa`, low-FPS starter correction `edefeca`. Main, Astra and peer branches were not written.
+- Ignition uses the original single key ring with the current owner. Real Walter and Jesse controls passed pickup, insertion/removal, blocked throttle before catch, cancelled crank, idle/no creep, leaving keys inside and ownership/locking. Full game-time crank was measured at actual capped 10 FPS: 1.200 s startup, 0.100 s mean frame, 11 samples. Bounded vehicle physics is unchanged.
+- All four tires puncture independently through the actual live hit route; hub shot does not puncture. Gradual pressure loss/deformation finishes parked, with original round metal wheels and no body/glass/hood side effects. A small steering offset and hood steam activate only on severe frontal contact; parking at 1.49 m/s and substantial rear impact at 7.80 m/s do not activate them. Hood pool activation passed runtime assertion; subtle plume was not clearly isolated in the rapid crash still, so no additional visual claim. No suitable tire hiss recording was available, so no synthetic sound was added.
+- Windshield first real shot retains 99.939% of the curved sheet with perforation and crack geometry; second leaves 2.37% perimeter remnants and an open center. Independently targeted driver side pane releases on one shot. Inspected in-player frames of cracks, clear opening, and flattened sidewalls; original artwork/design remains.
+- Real crash at the pole: driver launches seated, view before/crossing true, head step 0.71 m and camera step 0.01 m, 2.37% edge glass retained, zero measured hood penetration with 45 real contacts, five staged damage doses and ordinary death/fee/respawn. Walter used for tire/glass/crash probe; both heroes independently exercised by ignition. This does not claim subjective ragdoll feel or an additional Jesse crash check.
+- Offline 97/97 Python tests and deterministic `build_house_panes.py --check` passed. Unity 6000.7.1f1 Windows x64 build exit 0, `PLAYER BUILD: Succeeded errors: 0`. Real Radeon RX 580/D3D11/1920x1080 six fresh-process runs all exit 0 and expected Passed=True markers, no runtime exception markers: `-abqTest -abqCar -abqIgnition`, `-abqTest -abqTires`, `-abqTest -abqVehicleGlass`, `-abqTest -abqCar -abqCrashEjection`, `-abqTest -abqCar -abqBreakaway`, `-abqTest -abqHouseWindows`. Existing house apertures regression passed; independent subdivisions of double/quad house windows are not new work in this update.
+- Deliver complete Windows folder (not ZIP); retain newest plus at most two prior manifest-owned VEX versions. This documentation commit follows the compiled source commit.
+
+
+#### 2026-12-24 - Vex - three-stage thin visible fracture webs, all Mesa panes
+- Branch `dot-dev-optimization-vex`; compiled source `cf3cd46bf30ac3cec9d7f6ec6ce2f18ead8bb7d6`. Integrated user-requested peer 3ca40307df8cd68edbe98f92716a07782fb7ef58 and latest merge ancestry `4d985615af1514e1b73c6884796b5a49b78f30e9`, confirmed latest at build/publication; ancestry merge tree identical. Main, Astra and peer branches not written.
+- Car glass only: independent first and second shot perforations and growing fracture webs on all nine original Mesa panes, third clears target except small perimeter remnants. Retains preceding vehicle tire/ignition state. Immediate physical crash crossing still tears out intact front glass. Fixed HDRP transparent queue to 3030 after actual screenshots exposed non-rendering at 3250; narrowed and muted ribbons following user request. Actual 1920x1080 screenshots inspected: first/second visible thinner branching webs and holes on front, driver, small quarter and tinted lower rear, third fully clear opening except edge scraps; no claim exact photorealism.
+- Final Windows player Radeon RX 580/D3D11 three fresh-process tests exit 0 with expected Passed=True, no exception markers: `-abqTest -abqVehicleGlass` (front and driver), `-abqTest -abqVehicleGlass -abqGlassSides` (all eight side/rear), `-abqTest -abqCar -abqCrashEjection`. Each pane: first 99.013-99.891% retained, second 98.035-99.780%, two actual holes, increased crack geometry and unaffected neighbor states; third 1.544-2.792% retained, farther/clear ray. Crash tears intact windshield on actual crossing (2.18% remnants), continuous pre/crossing visible, head step 0.74 m/camera 0.05 m, zero hood depth, four damage contacts and HP8 survivor get-up 1.62s.
+- Unity 6000.7.1f1 Windows x64 build exit 0, `PLAYER BUILD: Succeeded errors: 0`. Offline suite 98/99; all 5 dedicated windshield tests and house generator --check passed. Earlier integrated 45d111a runtime `-abqTest -abqCar -abqEjection`, `-abqTest -abqCar -abqIgnition` (both heroes, real 10fps 1.200s), and `-abqTest -abqTires` passed clean. Later changes are car-glass rendering/geometry only.
+- Friend's independently merged house geometry deliberately names 48 sections rather than old 12 skins. House behavior is not verified: unchanged exact authored-skin geometry assertion `test_individual_closed_panes_match_all_original_faces` fails, and unchanged live `-abqTest -abqHouseWindows` fails to find old unsplit names BedroomWest and Breakfast. Generator --check passes. No house source, renderer data or old guard was altered by VEX in this task, and no claim frame-aware subdivision works. This limitation is distinct from verified car glass. Peer ragdoll/coast/exhaust retained; no additional house redesign.
+- Deliver complete Windows folder, not ZIP; retain newest plus at most two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
+
 
 ### Decisions
 

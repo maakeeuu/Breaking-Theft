@@ -99,6 +99,10 @@ namespace ABQ
             if(speed>7)Damage(Mathf.Ceil(speed*speed-49),false);
         }
 
+        // Caller supplies one capped dose for the entire articulated impact, not
+        // a separate health decrement for each limb in contact with the road.
+        internal void VehicleTraumaDose(float amount)=>Damage(amount,false);
+
         void Damage(float amount,bool underwater)
         {
             if(Dead || amount<=0)return;

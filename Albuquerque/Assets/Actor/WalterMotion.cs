@@ -265,6 +265,39 @@ namespace ABQ
                 hand.Mix(Quaternion.FromToRotation(forearm, direction), weight);
             }
 
+            // Support the body while it rolls into a seated/kneeling position and
+            // transfers weight to its feet. These are the same IK lengths as walking.
+            public void RiseBrace(bool faceUp,float weight)
+            {
+                float z=faceUp?.31f:.08f;
+                var heel=new Vector3(Side*.14f,.106f,z);
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,heel,
+                    new Vector3(Side*.2f,.15f,1),weight);
+                foot.Mix(Quaternion.identity,weight);
+                var palm=new Vector3(Side*.245f,.09f,faceUp?-.285f:.50f);
+                ReachPalm(palm,Vector3.down,weight);
+            }
+
+            // Moving exit: the left foot and palm find the sill/frame while the
+            // right leg stays bent to push; neither foot goes to a standing pose.
+            public void BailoutBrace(float gather,float push)
+            {
+                bool left=Side<0;
+                var footTarget=Vector3.Lerp(left?new Vector3(-.90f,.29f,.08f):new Vector3(-.53f,.22f,.46f),
+                    left?new Vector3(-1.32f,.58f,.06f):new Vector3(-.94f,.54f,.40f),push);
+                float blend=Mathf.Clamp01(gather*1.4f);
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,footTarget,
+                    new Vector3(-.75f,.23f,left?.65f:.95f),blend);
+                foot.Mix(Quaternion.Euler(12f*push,-40f*push,Side*9f),blend);
+                var brace=left?new Vector3(-.80f,1.12f,.36f):new Vector3(-.63f,.99f,.47f);
+                var release=left?new Vector3(-1.64f,1.04f,.19f):new Vector3(-1.08f,1.15f,.47f);
+                var palm=Vector3.Lerp(brace,release,push);
+                ReachPalm(palm,left?Vector3.left:new Vector3(-.5f,-.6f,.6f),blend);
+            }
+
+            public float BailoutLow=>Mathf.Min(thigh.Position.y-.09f,shin.Position.y-.09f,
+                foot.Position.y-.08f,arm.Position.y-.065f,elbow.Position.y-.065f,hand.Position.y-.06f);
+
             // Both grips curl the index around the same edge in wrist space.
             // The ring hangs from the underside of that finger.
             static readonly Vector3 Ring = new(-.027f, -.119f, .029f);
@@ -603,6 +636,54 @@ namespace ABQ
             Quaternion rim=Quaternion.AngleAxis(-94*steer,new Vector3(0,-.343f,.939f));
             first.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
             second.TakeSeat(cabin,rim,seat,pedal,Handset,phone);
+        }
+
+        // A separate quick dismount, not reverse playback of the parked exit.
+        // Root follows the sprung car throughout; the rig braces, gathers its
+        // feet on the threshold and pushes out laterally from a crouched seat.
+        internal void Bailout(float progress,float dt)
+        {
+            float gather=Ease((progress-.08f)/.47f);
+            float push=Mathf.Pow(Mathf.Clamp01((progress-.54f)/.46f),1.65f);
+            Motorist(Mathf.Lerp(1f,.20f,gather),0,0,dt);
+            if(hips==null)return;
+            poseRotation=transform.rotation;
+            var braced=new Vector3(-.39f-.43f*gather-.43f*push,
+                .695f+.09f*gather+.075f*push,.155f+.04f*push);
+            hips.Position=braced;
+            hips.Rotate(Quaternion.Euler(-6f+11f*gather,-38f*gather,23f*gather+32f*push));
+            spine.Rotate(Quaternion.Euler(5f+17f*gather,-34f*gather,32f*gather+39f*push));
+            chest.Rotate(Quaternion.Euler(4f+15f*gather,-28f*gather,31f*gather+42f*push));
+            neck.Rotate(Quaternion.Euler(11f-4f*gather,-22f*gather,21f*gather+36f*push));
+            head.Rotate(Quaternion.Euler(2f,-22f*gather,12f*gather+35f*push));
+            first.BailoutBrace(gather,push);second.BailoutBrace(gather,push);
+            // During the final push (not at the physics hand-off), lift any
+            // unusually low bent limb clear of the sill/road. The pelvis and
+            // dependent bones remain a continuous animated pose.
+            float low=Mathf.Min(first.BailoutLow,second.BailoutLow,hips.Position.y-.127f,
+                spine.Position.y-.12f,chest.Position.y-.14f,head.Position.y-.105f);
+            hips.Position+=Vector3.up*Mathf.Min(.17f,Mathf.Max(0,.35f-low))*Ease((push-.35f)/.65f);
+        }
+
+        // Called only after the physics bodies have stopped and their final pose
+        // is captured. Face-up starts in a seated push; face-down starts on hands
+        // and knees. Both transfer to the existing crouch/standing procedural rig.
+        internal void RiseFromFall(float progress,bool faceUp,float dt)
+        {
+            float brace=1-Ease((progress-.23f)/.38f);
+            float extend=Ease((progress-.53f)/.47f);
+            Crouch=1-extend;
+            Drive(0,dt);
+            if(hips==null || brace<=0)return;
+            poseRotation=transform.rotation;
+            var low=new Vector3(0,faceUp?.275f:.38f,faceUp?-.12f:-.06f);
+            hips.Position=Vector3.Lerp(hips.Position,low,brace);
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(48f*Crouch,faceUp?-18f:72f,brace),0,0));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(59f*Crouch,faceUp?8f:77f,brace),0,0));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(66f*Crouch,faceUp?18f:72f,brace),0,0));
+            neck.Rotate(Quaternion.Euler(Mathf.Lerp(24f*Crouch,faceUp?32f:34f,brace),0,0));
+            head.Rotate(Quaternion.Euler(Mathf.Lerp(7f*Crouch,faceUp?20f:16f,brace),0,0));
+            first.RiseBrace(faceUp,brace);second.RiseBrace(faceUp,brace);
         }
 
         public void Drive(float actualSpeed, float deltaTime)

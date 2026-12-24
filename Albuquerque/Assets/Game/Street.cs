@@ -38,6 +38,18 @@ namespace ABQ
             return -.036f;                                        // existing gravel yards
         }
 
+        // Dry dust is reserved for the open desert and gravel shoulders. The
+        // authored street, sidewalk, residence lot, pool and neighboring driveways
+        // stay clean, so the effect never reads as a road/indoor fog layer.
+        internal static bool IsDustSurface(Vector3 p)
+        {
+            if(!In(p.x,-Limit,Limit) || !In(p.z,-Limit,Limit))return false;
+            if(In(p.x,West,East) && p.z<WalkFront)return false;
+            if(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN))return false;
+            if(Neighbor(p,-15.27f,-5.83f) || Neighbor(p,30.58f,-5.17f))return false;
+            return true;
+        }
+
         // Supplemental ground for dropped props, not a substitute for authored house/pool or first-hit tests.
         internal static bool TryOpenGround(Vector3 p,out float y)
         {

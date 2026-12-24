@@ -7,7 +7,7 @@ namespace ABQ
     internal sealed class CarAudio : IDisposable
     {
         const int Rate = 24000;
-        readonly AudioSource motor, intake, road, tyres, horn, effects;
+        readonly AudioSource motor, intake, road, tyres, horn, effects, starter;
         readonly AudioClip opening, shutting, locking, unlocking, start, relayOn, relayOff;
         float revs = 780, throttle, cabin;
         bool relay, disposed;
@@ -47,6 +47,7 @@ namespace ABQ
             }
             horn = Source(pair.Clip("Twin horn", true));
             effects = Source();
+            starter = Source();
             opening = Latch(false, false);
             shutting = Latch(true, false);
             locking = Latch(true, true);
@@ -69,7 +70,13 @@ namespace ABQ
         {
             revs = 760;
             throttle = 0;
-            Play(start, .36f);
+            if (!disposed && starter && starter.isActiveAndEnabled && !AudioListener.pause)
+                starter.PlayOneShot(start, .36f);
+        }
+
+        internal void CancelStart()
+        {
+            if (!disposed && starter) starter.Stop(); // Leave door/lock sounds on effects alone.
         }
 
         internal void Horn(bool held)
@@ -259,7 +266,7 @@ namespace ABQ
         {
             if (disposed) return;
             disposed = true;
-            foreach (var s in new[] { motor, intake, road, tyres, horn, effects })
+            foreach (var s in new[] { motor, intake, road, tyres, horn, effects, starter })
             {
                 if (!s) continue;
                 s.Stop();

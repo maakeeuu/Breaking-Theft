@@ -10,19 +10,34 @@ namespace ABQ
         internal Vector3 Point, Normal;
         internal float Distance;
         internal string Name;
+        internal Transform SurfacePose;
         internal int Pane;
     }
 
     internal sealed partial class Car
     {
         internal int BrokenWindows => model.Windows.Broken;
+        internal bool WindshieldBroken=>model.Windows.FrontBroken;
+        internal float WindshieldGlassFraction=>model.Windows.GlassFraction;
+        internal int WindshieldCrackVertices=>model.Windows.CrackVertices;
+        internal string GlassName(int pane)=>model.Windows.PaneName(pane);
+        internal int GlassImpacts(int pane)=>model.Windows.Impacts(pane);
+        internal int GlassHoles(int pane)=>model.Windows.Holes(pane);
+        internal float GlassFraction(int pane)=>model.Windows.Fraction(pane);
+        internal int GlassCracks(int pane)=>model.Windows.Cracks(pane);
+        internal Vector3 GlassAim(int pane,int shot,out Vector3 outward)=>model.Windows.AimPoint(pane,shot,out outward);
+        internal bool CrossWindshield(Vector3 from,Vector3 to,Vector3 incoming)
+            => model.Windows.CrossFront(from,to,incoming);
         internal bool TryRaySurface(Ray ray, float maxDistance, out MesaSurface hit)
             => model.Windows.Query(ray,maxDistance,out hit);
         internal void StrikeSurface(MesaSurface hit, Vector3 incoming)
-            => model.Windows.Shatter(hit,incoming,model.Root.forward*speed);
+        {
+            if(model.Tires.Strike(hit.SurfacePose))return;
+            model.Windows.Shatter(hit,incoming,model.Root.forward*speed);
+        }
     }
 
-    // Only the four independently audited glass sections are breakable. Other rendered
+    // Only the nine independently audited glass sections are breakable. Other rendered
     // triangles still occlude them, including the seats, posts, closed body and moving door.
     internal sealed class MesaWindows : System.IDisposable
     {
@@ -37,6 +52,20 @@ namespace ABQ
         readonly MesaGlassBurst[] bursts = new MesaGlassBurst[2];
         readonly Transform root;
         readonly AudioClip chime;
+        readonly WindshieldFilm[] films=new WindshieldFilm[9];
+        internal float GlassFraction=>Fraction(0);
+        internal int CrackVertices=>Cracks(0);
+        internal string PaneName(int id)=>Names[id];
+        internal int Impacts(int id)=>films[id]?.Impacts??0;
+        internal int Holes(int id)=>films[id]?.Holes??0;
+        internal float Fraction(int id)=>films[id]?.Fraction??1;
+        internal int Cracks(int id)=>films[id]?.CrackVertices??0;
+        internal Vector3 AimPoint(int id,int shot,out Vector3 outward)
+        {
+            var p=byPane[id];var f=films[id];
+            outward=p.Pose.TransformDirection(f.Normal);
+            return p.Pose.TransformPoint(f.SightPoint(shot));
+        }
         int damageVersion, removed, nextBurst;
         internal int Broken { get; private set; }
 
@@ -105,7 +134,8 @@ namespace ABQ
                     {
                         if(System.Array.IndexOf(ids,id)<0)continue;
                         byPane[id]=part;
-                        artwork[id]=new MesaGlassBurst.Template(data.Vertex,data.Index,ids,id,normals,uv);
+                        artwork[id]=new MesaGlassBurst.Template(data.Vertex,data.Index,ids,id,normals,uv,tempered:id!=0);
+                        films[id]=new WindshieldFilm(view,data.Vertex,data.Index,ids,id,normals,uv);
                     }
                 }
             }
@@ -187,7 +217,11 @@ namespace ABQ
             bool found=false;float best=maxDistance;
             foreach(var p in parts)
             {
-                if(!p.View.enabled || !Crosses(p.View.bounds,ray,best))continue;
+                if(!p.View || !p.Pose)continue;
+                // Staged glass may have no intact triangles in the original renderer.
+                // Its authored surface remains a hit target until the third impact;
+                // use the immutable local mesh bounds, not an empty renderer's box.
+                if(p.PerFace==null && (!p.View.enabled || !Crosses(p.View.bounds,ray,best)))continue;
                 if(p.PerFace==null)
                 {
                     // Cosmetic dents keep the same triangle topology; ray tests must follow
@@ -204,6 +238,7 @@ namespace ABQ
                 if(scale<.00001f)continue;
                 var local=new Ray(inverse.MultiplyPoint3x4(ray.origin),dir/scale);
                 var d=p.Geometry;float last=best*scale;
+                if(!Crosses(d.Bounds,local,last))continue;
                 for(int k=0;k<d.Chunks.Length;k++)
                 {
                     if(!Crosses(d.Chunks[k],local,last))continue;
@@ -216,21 +251,76 @@ namespace ABQ
                                 last,out float t,out var norm))continue;
                         last=t;best=t/scale;found=true;
                         hit=new MesaSurface { Point=ray.GetPoint(best),Normal=inverse.transpose.MultiplyVector(norm).normalized,
-                            Distance=best,Pane=id,Name=id<0?p.Name:Names[id] };
+                            Distance=best,Pane=id,SurfacePose=p.Pose,Name=id<0?p.Name:Names[id] };
                     }
                 }
             }
             return found;
         }
 
+        internal bool FrontBroken=>(removed&1)!=0;
+        // Driver ejection is a physical crossing of the audited front pane alone.
+        // The generic gun ray would also return the wheel/dashboard in the cabin.
+        internal bool CrossFront(Vector3 from,Vector3 to,Vector3 incoming)
+        {
+            var p=byPane[0];
+            if(p==null)return false;
+            var inverse=p.Pose.worldToLocalMatrix;
+            var a=inverse.MultiplyPoint3x4(from);var b=inverse.MultiplyPoint3x4(to);
+            float length=Vector3.Distance(a,b);
+            if(length<.0001f)return false;
+            var ray=new Ray(a,(b-a)/length);
+            var data=p.Geometry;
+            float best=length;Vector3 normal=default;bool found=false;
+            for(int f=0;f<p.PerFace.Length;f++)
+            {
+                if(p.PerFace[f]!=0)continue;
+                int i=f*3;
+                if(!Triangle(ray,data.Vertex[data.Index[i]],data.Vertex[data.Index[i+1]],
+                    data.Vertex[data.Index[i+2]],best,out float at,out var n))continue;
+                best=at;normal=n;found=true;
+            }
+            if(!found)return false;
+            var point=p.Pose.TransformPoint(ray.GetPoint(best));
+            Release(new MesaSurface{Pane=0,Point=point,Normal=inverse.transpose.MultiplyVector(normal).normalized,
+                Name=Names[0]},incoming,incoming*.32f);
+            return true; // includes a previously shattered windshield
+        }
+
         internal void Shatter(MesaSurface hit,Vector3 incoming,Vector3 carry)
         {
             int id=hit.Pane;
             if(id<0 || id>=byPane.Length || byPane[id]==null || (removed&(1<<id))!=0)return;
+            var pane=films[id];
+            if(pane.Impacts<2)
+            {
+                pane.Puncture(byPane[id].Pose.InverseTransformPoint(hit.Point));
+                Refresh(byPane[id]);
+                return;
+            }
+            Release(hit,incoming,carry);
+        }
+
+        // A third impact or a real crown/head crossing tears out the pane exactly once.
+        void Release(MesaSurface hit,Vector3 incoming,Vector3 carry)
+        {
+            int id=hit.Pane;
+            if((removed&(1<<id))!=0)return;
             var p=byPane[id];removed|=1<<id;Broken++;
+            films[id].TearOut();
+            Refresh(p);
+            bursts[nextBurst].Launch(artwork[id],p.Pose,p.View,hit.Point,incoming,carry,chime);
+            nextBurst=(nextBurst+1)%bursts.Length;
+        }
+
+        void Refresh(Part p)
+        {
+            int hidden=removed;
+            for(int id=0;id<films.Length;id++)
+                if(byPane[id]==p && Impacts(id)>0)hidden|=1<<id;
             var original=p.Geometry.Index;var remaining=new List<int>(original.Length);
             for(int i=0;i<original.Length;i+=3)
-                if((removed&(1<<p.PerFace[i/3]))==0){remaining.Add(original[i]);remaining.Add(original[i+1]);remaining.Add(original[i+2]);}
+                if((hidden&(1<<p.PerFace[i/3]))==0){remaining.Add(original[i]);remaining.Add(original[i+1]);remaining.Add(original[i+2]);}
             var old=p.BrokenCopy;
             if(remaining.Count==0)p.View.enabled=false;
             else
@@ -243,12 +333,11 @@ namespace ABQ
             }
             if(remaining.Count==0){p.Filter.sharedMesh=p.Original;p.BrokenCopy=null;}
             if(old)Object.Destroy(old);
-            bursts[nextBurst].Launch(artwork[id],p.Pose,p.View,hit.Point,incoming,carry,chime);
-            nextBurst=(nextBurst+1)%bursts.Length;
         }
 
         public void Dispose()
         {
+            foreach(var film in films)film?.Dispose();
             foreach(var b in bursts)b?.Dispose();
             foreach(var p in parts)
                 if(p.BrokenCopy){if(p.Filter)p.Filter.sharedMesh=p.Original;Object.Destroy(p.BrokenCopy);}
