@@ -236,7 +236,7 @@ public static class A1ACarWashBake
                 result.Add(input,new DoorRig{id=id,input=input,root=root,pivot=pivot,swing=turn});
             }
         }
-        foreach(string id in new[]{"A1A_STAFF"})
+        foreach(string id in new[]{"A1A_PUBLIC_ENTRY","A1A_STAFF"})
             Require(result.Values.Count(r=>r.id==id)==1,"missing required movable door "+id);
         return result;
     }
@@ -250,7 +250,7 @@ public static class A1ACarWashBake
         Require(rig.corners.Count>=8,"missing moving physical leaf "+rig.id);
         Bounds envelope=new Bounds(rig.corners[0],Vector3.zero);
         foreach(var point in rig.corners)envelope.Encapsulate(point);
-        // All three doors are authored parallel to the office's local axes.
+        // Both door leaves are authored parallel to the car wash's local axes.
         // Derive the actual closed segment from the leaf's collision, rather
         // than assume a global left/right hinge or use a renderer bounding box.
         bool x=envelope.size.x>envelope.size.z;
@@ -266,6 +266,7 @@ public static class A1ACarWashBake
     {
         internal readonly Geometry geo=new();
         internal string layer,material;
+        internal DoorRig door;
     }
     sealed class LodPackets
     {
@@ -342,7 +343,7 @@ public static class A1ACarWashBake
                         if(isPane)
                         {
                             Require(mats[id].GetFloat("_SurfaceType")>.5f,"nontransparent pane "+obj);
-                            var packet=new PanePacket{layer=layer.name,material=id};
+                            var packet=new PanePacket{layer=layer.name,material=id,door=door};
                             packet.geo.Add(mesh,i,to);
                             Require(packet.geo.tris.Count>0,"empty pane "+obj);
                             panes.Add(obj.Substring(5),packet);
@@ -350,6 +351,7 @@ public static class A1ACarWashBake
                         }
                         if(door!=null)
                         {
+                            Require(mats[id].GetFloat("_SurfaceType")<.5f,"unowned transparent door section "+obj);
                             if(!door.frame.TryGetValue(id,out var packet)){packet=new();door.frame.Add(id,packet);}
                             packet.Add(mesh,i,to);continue;
                         }
@@ -386,7 +388,7 @@ public static class A1ACarWashBake
                 if(!lods.TryGetValue(layer,out var rs)){rs=new LodPackets();lods[layer]=rs;}
                 (key.StartsWith("Trim")?rs.detail:rs.core).Add(view);
             }
-            Require(doors.Count==1,"unexpected number of A1A hinged staff doors");
+            Require(doors.Count==2,"expected the public entry and staff hinged doors");
             foreach(var door in doors.Values)
             {
                 Require(door.frame.Count>0,"missing independent visual leaf "+door.id);
@@ -403,10 +405,15 @@ public static class A1ACarWashBake
             foreach(var pair in panes.OrderBy(p=>p.Key))
             {
                 string id=pair.Key;var packet=pair.Value;var geo=packet.geo;
-                var parent=dst.transform.Find(packet.layer);
+                var parent=packet.door!=null?packet.door.root.transform:dst.transform.Find(packet.layer);
                 Require(parent,"missing pane assembly "+packet.layer);
-                var view=RenderPacket(geo,"PANE_"+id,parent,mats[packet.material],ref triCount);
                 var physical=physicalPanes[id];var query=shotPanes[id];
+                bool entryLeaf=id=="A1A_PUBLIC_ENTRY_LEAF";
+                Require(entryLeaf==(packet.door!=null),"unexpected dynamic/static pane ownership "+id);
+                Require(physical.transform.parent==(packet.door!=null?packet.door.root.transform:coll.transform)
+                    && query.transform.parent==physical.transform,"pane physical/shot proxy must share its visual hinge "+id);
+                if(entryLeaf)Require(packet.door.id=="A1A_PUBLIC_ENTRY","the public glass must follow the entry leaf");
+                var view=RenderPacket(geo,"PANE_"+id,parent,mats[packet.material],ref triCount);
                 float thin=Mathf.Min(physical.size.x,Mathf.Min(physical.size.y,physical.size.z));
                 Require(thin<=.10f,"non-pane-sized physical proxy "+id);
                 // Face and movement proxy occupy the same authored opening,
@@ -415,8 +422,13 @@ public static class A1ACarWashBake
                 Require(visual.Contains(physical.transform.localPosition),"pane proxy not centred on its own glass "+id);
                 query.gameObject.AddComponent<ABQ.SaulOfficePane>()
                     .Configure(query,view,physical,Array.Empty<MeshRenderer>());
-                lods[packet.layer].core.Add(view);
-                if(first){first=false;total=geo.bounds;}else total.Encapsulate(geo.bounds);
+                // Keep a moving leaf out of the static Architecture LOD group:
+                // the pane, opaque frame and both proxies share its actual hinge.
+                // Broken glass remains disabled through every later swing.
+                var bound=geo.bounds;
+                if(packet.door!=null)bound.center+=packet.door.pivot;
+                else lods[packet.layer].core.Add(view);
+                if(first){first=false;total=bound;}else total.Encapsulate(bound);
             }
             // Real near/far LOD selection with shared core packets rather
             // than duplicated full meshes. The large roof, glass-end outline,
@@ -463,7 +475,7 @@ public static class A1ACarWashBake
                 "missing authored drawing or physical layers");
             var saved=PrefabUtility.SaveAsPrefabAsset(dst,Pre);
             Require(saved,"could not save A1A prefab");AssetDatabase.SaveAssets();
-            Debug.Log($"A1A BAKE OK: {triCount} triangles, {batches.Count} static render batches, {panes.Count} individual breakable panes, {doors.Count} closed staff door, {physicalCount} physical boxes, {queryCount} independent shot proxies, {lods.Count} LOD groups, {fixtures} local fixtures; west facade {f}, bounds {total}.");
+            Debug.Log($"A1A BAKE OK: {triCount} triangles, {batches.Count} static render batches, {panes.Count} individual breakable panes, {doors.Count} initially closed hinged doors, {physicalCount} physical boxes, {queryCount} independent shot proxies, {lods.Count} LOD groups, {fixtures} local fixtures; west facade {f}, bounds {total}.");
         }
         finally { Object.DestroyImmediate(dst);Object.DestroyImmediate(src); }
     }

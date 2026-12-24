@@ -24,6 +24,8 @@ def material(n,hexcol,rough=.6,metal=0.,grain=0.,alpha=1.):
     p.inputs['Base Color'].default_value=(*rgb(hexcol),1);p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
     if n=='CW_Glass':
         p.inputs['Transmission Weight'].default_value=.60;p.inputs['Alpha'].default_value=.46;p.inputs['IOR'].default_value=1.46
+    if n in ('CW_GlassOpaqueGrey','CW_GlassSkyBlue'):
+        p.inputs['Transmission Weight'].default_value=.04 if n=='CW_GlassSkyBlue' else 0.;p.inputs['Alpha'].default_value=alpha;p.inputs['IOR'].default_value=1.46
     if n=='CW_GlassFrost':
         p.inputs['Transmission Weight'].default_value=.18;p.inputs['Alpha'].default_value=.86;p.inputs['IOR'].default_value=1.46
     if grain:
@@ -33,7 +35,7 @@ def material(n,hexcol,rough=.6,metal=0.,grain=0.,alpha=1.):
     return m
 for args in [
 ('CW_Shingle','755c49',.91,0,85),('CW_RedBrown','683d36',.72,0,61),('CW_Concrete','ada89c',.85,0,55),
-('CW_Glass','7898a2',.16,.06,0,.46),('CW_GlassFrost','89b2c5',.44,.05,0,.86),('CW_Frame','85888b',.4,.51),
+('CW_Glass','7898a2',.16,.06,0,.46),('CW_GlassFrost','89b2c5',.44,.05,0,.86),('CW_GlassOpaqueGrey','d0d0cc',.60,.03,0,.98),('CW_GlassSkyBlue','a8c4d6',.18,.03,0,.93),('CW_Frame','85888b',.4,.51),
 ('CW_Seal','333838',.9),('CW_Stucco','dad6c8',.88,0,62),('CW_InteriorWall','a6aa9f',.78,0,64),('CW_RoofMembrane','555452',.89,0,51),
 ('CW_Flashing','a0a4a4',.47,.54),('CW_Metal','788089',.43,.64),('CW_Gutter','657075',.47,.45),('CW_Tile','858d88',.55,0,70),
 ('CW_WhiteEnamel','e7e8dc',.36,.15),('CW_Brick','87594b',.88,0,48)]:material(*args)
@@ -210,28 +212,37 @@ for side,tag in [(-1,'S'),(1,'N')]:
         panel_frame('SIDE_'+tag+'_BASE_'+str(i),((l+r)/2,side*(Y-.035),(base+.8125)/2),(r-l,.24,.8125-base))
         panel_frame('SIDE_'+tag+'_CONTINUOUS_HEAD_'+str(i),((l+r)/2,side*(Y-.035),(2.8275+3.455)/2),(r-l,.24,3.455-2.8275))
 
-# Accessibility / customer entry. Static glass door propped inward, no new
-# game interaction; frame and leaf really occupy the open pose.
+# Customer entrance with independent fixed framing, transom and moving leaf.
 for edge,x in [('L',openX-dw*.5-.036),('R',openX+dw*.5+.036)]:
     pairbox('A29_Entry_Frames',(x,-Y,1.48),(.073,.15,2.85),'CW_Frame','PublicJamb_'+edge,.005)
 pairbox('A29_Entry_Frames',(openX,-Y,2.279),(dw+.065,.15,.082),'CW_Frame','PublicLintel',.004)
 pane('PUBLIC_ENTRY_TRANSOM',(openX,-Y,2.586),(dw,.015,.526))
 pairbox('A29_Entry_Frames',(openX,-Y,2.876),(dw+.07,.15,.08),'CW_Frame','PublicHeaderRail',.004)
 pairbox('A25_Lower_Headwall',(openX,-Y+.06,3.18),(dw+.14,.23,.55),'CW_Stucco','PublicHeader',.004)
-hinge=(openX-dw*.5,-Y+.036,.074);ww=dw-.035;hh=2.152
-# 90 degree open pose. Local leaf u mapped into +Y, and thickness into X.
-xh,yh,zh=hinge
-def leafbox(n,u,v,w,h,z,mat):
-    box(n,(xh,yh+u,zh+z),(v,w,h),mat,.003)
-for u in [.036,ww-.036]:leafbox('A30_Open_Public_Door_Leaf',u,.055,.072,hh,hh*.5,'CW_Frame')
-leafbox('A30_Open_Public_Door_Leaf',ww*.5,.056,ww-.144,.21,.105,'CW_Frame')
-leafbox('A30_Open_Public_Door_Leaf',ww*.5,.056,ww-.144,.075,hh-.0375,'CW_Frame')
-pane('PUBLIC_ENTRY_LEAF',(xh,yh+ww*.5,zh+(.21+hh-.075)*.5),(.012,ww-.146,hh-.285),thickaxis=0)
+# Customer entry is now a fully authored working hinged door. The root
+# has the real hinge pivot in its closed pose. Every moving part including
+# glazing and exactly four narrow frame proxies lives under this root;
+# the header, threshold, jambs and independent transom remain in the shell.
+hinge=(openX-dw*.5,-Y,.074);ww=dw-.022;hh=2.152
+dn='DOOR_A1A_PUBLIC_ENTRY'
+parts=[('LEFT',.036,.072,hh,hh*.5),('RIGHT',ww-.036,.072,hh,hh*.5),('BOTTOM',ww*.5,ww-.144,.21,.105),('TOP',ww*.5,ww-.144,.075,hh-.0375)]
+for role,u,w,h,z in parts:
+    box(dn,(u,0,z),(w,.056,h),'CW_Frame',.003)
+    name='FRAME_PUBLIC_LEAF_'+role
+    col(name,(u,0,z),(w,.057,h))
+    setup('COL_'+name)['parent']=dn
+pane('PUBLIC_ENTRY_LEAF',(ww*.5,0,(.21+hh-.075)*.5),(ww-.146,.012,hh-.285),thickaxis=1)
+setup('PANE_A1A_PUBLIC_ENTRY_LEAF')['parent']=dn
+setup('COL_PANE_A1A_PUBLIC_ENTRY_LEAF')['parent']=dn
 for s in [-1,1]:
-    cyl('A30_Open_Public_Door_Handles',(xh+s*.092,yh+ww-.11,zh+.88),(xh+s*.092,yh+ww-.11,zh+1.12),.016,'CW_Flashing',10)
-    for z in [.88,1.12]:cyl('A30_Open_Public_Door_Handles',(xh+s*.022,yh+ww-.11,zh+z),(xh+s*.092,yh+ww-.11,zh+z),.014,'CW_Flashing',10)
-for role,u,w,h,z in [('LEFT',.036,.072,hh,hh*.5),('RIGHT',ww-.036,.072,hh,hh*.5),('BOTTOM',ww*.5,ww-.144,.21,.105),('TOP',ww*.5,ww-.144,.075,hh-.0375)]:
-    panel_frame('PUBLIC_LEAF_'+role,(xh,yh+u,zh+z),(.057,w,h))
+    cyl(dn,(ww-.11,s*.092,.88),(ww-.11,s*.092,1.12),.016,'CW_Flashing',10)
+    for z in [.88,1.12]:
+        cyl(dn,(ww-.11,s*.022,z),(ww-.11,s*.092,z),.014,'CW_Flashing',10)
+# Thin hardware avoids self intersection with the adjacent jamb in the
+# closed pose. Collisions remain on the actual structural frame and glass.
+setup(dn)['origin']=hinge
+door_markers=[('A1A_PUBLIC_ENTRY',dn,pi*.5)]
+
 # Short ends: large trapezoidal/rectilinear upper curtainwall with rounded
 # upper corners under the shorter header, side shingle fins higher than face.
 z0=3.63;zc=7.92;zt=8.58
@@ -282,7 +293,11 @@ for side,end in [(-1,'WEST'),(1,'EAST')]:
             p=rectangle_clip(a+.032,b-.032,lo+.025,hi-.025)
             if area(p)>.0005:
                 key='UPPER_'+end+'_%02d_%02d'%(j+1,k+1)
-                prismx('PANE_A1A_'+key,xf-.009,xf+.009,p,'CW_Glass' if k==0 else 'CW_GlassFrost',0)
+                # Checker seen identically from the exterior of either end.
+                # Top-left grey, second row opposite; bottom row clear.
+                outside_col=(9-j) if side<0 else j
+                glazing='CW_Glass' if k==0 else ('CW_GlassOpaqueGrey' if (outside_col+2-k)%2==0 else 'CW_GlassSkyBlue')
+                prismx('PANE_A1A_'+key,xf-.009,xf+.009,p,glazing,0)
                 ymin=min(v[0] for v in p);ymax=max(v[0] for v in p);zmin=min(v[1] for v in p);zmax=max(v[1] for v in p)
                 col('PANE_A1A_'+key,(xf,(ymin+ymax)/2,(zmin+zmax)/2),(.036,ymax-ymin,zmax-zmin))
     for y in ygrid[1:-1]:
@@ -468,7 +483,18 @@ for name,rec in batch.items():
         be=ob.modifiers.new('Controlled chamfer','BEVEL');be.width=.002 if name=='A55_Electrical_Service_Disconnect' else rec['bevel'];be.segments=1;be.limit_method='ANGLE';be.angle_limit=.62;be.harden_normals=True
         wn=ob.modifiers.new('Weighted normals','WEIGHTED_NORMAL');wn.keep_sharp=True
     objs.append(ob)
+byname={ob.name:ob for ob in objs}
+for name,rec in batch.items():
+    if rec.get('parent'):
+        byname[name].parent=byname[rec['parent']]
+for id,dn,angle in door_markers:
+    for label,rotation in [('HINGE_',0.),('SWING_',angle)]:
+        o=bpy.data.objects.new(label+id,None)
+        proxies.objects.link(o);o.parent=byname[dn];o.location=(0,0,0);o.rotation_euler=(0,0,rotation)
+        o.empty_display_type='PLAIN_AXES';o.empty_display_size=.18;objs.append(o)
+bpy.context.view_layer.update()
 def marker(n,p):
+
     o=bpy.data.objects.new(n,None);proxies.objects.link(o);o.location=p;o.empty_display_type='PLAIN_AXES';o.empty_display_size=.22;objs.append(o)
 for n,p in [('A1A_FrontMarker',(-L,0,.1)),('A1A_RightMarker',(4,0,.1)),('A1A_DepthMarker',(0,4,.1)),('A1A_UpMarker',(0,0,3)),('A1A_TunnelWest',(-L,3.3,roadTop)),('A1A_TunnelEast',(L,3.3,roadTop)),('A1A_LobbyEntry',(openX,-Y,lobbyTop))]+lightmarkers:marker(n,p)
 for o in bpy.context.selected_objects:o.select_set(False)
@@ -523,6 +549,8 @@ cams=[camera('01_Front_West',(-54,-.55,5.3),(-20,0,4.8),39),
       camera('03_Rear_East',(43,27,9),(16,1,4.9),32),
       camera('04_Reference_Oblique',(-46,-40,2.1),(0,-.8,4.8),34),
       camera('05_Tunnel_West',(-20.9,3.3,1.72),(12,3.3,3.35),22)]
+doorcams=[camera('06_PublicEntry_Closed',(-25.26,-11.2,1.65),(-21.65,-6.02,1.35),35),camera('07_PublicEntry_Open',(-25.26,-11.2,1.65),(-21.65,-6.02,1.35),35)]
+gablecams=[camera('08_Checker_Gable_West',(-50,-6.5,4.8),(-24.4,0,5.4),47),camera('09_Checker_Gable_East',(50,6.5,4.8),(24.4,0,5.4),47)]
 sc.camera=cams[3];sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_denoising=True;sc.cycles.device='CPU';sc.render.threads_mode='FIXED';sc.render.threads=3
 sc.render.resolution_x=1600;sc.render.resolution_y=900;sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.render.film_transparent=False
 floor.hide_set(True);sc.world.color=(.3,.3,.3)
@@ -539,9 +567,17 @@ for o in objs:
     ev=o.evaluated_get(dg);mesh=ev.to_mesh();mesh.calc_loop_triangles();tri+=len(mesh.loop_triangles);verts+=len(mesh.vertices);render+=1;ev.to_mesh_clear()
 report=dict(renderMeshes=render,triangles=tri,vertices=verts,boxColliders=coll,metres='1 unit = 1m',shell=[49,14,9.3],portalWidth=4.8,portalHeight=portalTop-roadTop,route='X -24.5 to +24.5; Y 3.30; top floor -0.04',publicDoor=[openX,-Y,lobbyTop],lights=lightmarkers,referencePeriod='Breaking Bad S4 E03/E06/E10')
 print('A1A_ARCH_METRICS '+json.dumps(report),flush=True)
-if '--preview' in sys.argv or '--tunnel-preview' in sys.argv:
+if '--preview' in sys.argv or '--tunnel-preview' in sys.argv or '--entry-preview' in sys.argv or '--gable-preview' in sys.argv:
     preview=SRC/'ArchitecturePreviews';preview.mkdir(exist_ok=True)
-    for cam in (cams[-1:] if '--tunnel-preview' in sys.argv else cams):
+    if '--gable-preview' in sys.argv:
+        views=gablecams;sc.render.resolution_percentage=80;sc.cycles.samples=4
+    elif '--entry-preview' in sys.argv:
+        views=doorcams
+    else:
+        views=cams[-1:] if '--tunnel-preview' in sys.argv else cams
+    for cam in views:
+        if cam==doorcams[1]:
+            byname['DOOR_A1A_PUBLIC_ENTRY'].rotation_euler.z=pi*.5;bpy.context.view_layer.update()
         sc.camera=cam;sc.render.filepath=str(preview/(cam.name+'.png'))
         if cam==cams[-1]:
             for n,p in lightmarkers:

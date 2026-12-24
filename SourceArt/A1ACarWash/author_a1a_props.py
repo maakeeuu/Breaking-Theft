@@ -18,6 +18,7 @@ random.seed(29485)
 # sRGB swatches; HDRP companion catalog provides authored PBR surface detail.
 palette={'Asphalt':('55545a',.91,0),'Patch':('49484d',.94,0),'Tar':('3a3938',.72,0),'Concrete':('aca99d',.88,0),'Curb':('b5ada0',.87,0),'CurbYellow':('b99a45',.78,0),'Stripe':('e0d9c8',.85,0),'ADA':('4b7088',.83,0),'Iron':('393b3e',.57,.35),'Steel':('a5a9ac',.36,.63),'Cabinet':('a4a59e',.64,.15),'Rubber':('252728',.86,0),'Dust':('aa9070',.94,0),'Bush':('707052',.89,0),'Sage':('8a8864',.90,0),'CanopyBlue':('28647b',.58,.22),'WetConcrete':('777d7c',.48,0),'WetPatch':('475457',.27,0),'EquipmentBlue':('284d96',.48,.13),'EquipmentGreen':('52736f',.55,.18),'BrushBlue':('345e80',.86,0),'BrushRed':('943e43',.84,0),'BrushIvory':('d9d4c3',.84,0),'HoseBlack':('2d3034',.7,0),'IvoryPlaster':('c3c0ac',.83,0),'WoodPanel':('59483c',.57,0),'CeramicCream':('c4b498',.61,0),'CeramicTan':('897c69',.55,0),'LeatherBlack':('40393a',.7,0),'Paper':('dedbd2',.88,0),'Glass':('c0d0cb',.21,.04),'Glow':('ebf1dd',.35,0),'SodaRed':('b73e37',.52,0),'BottleAmber':('c5a45c',.55,0),'BottleGreen':('5d866b',.55,0),'BottleBlue':('578ca3',.53,0),'Mud':('80705b',.88,0),'Brass':('aa8f50',.39,.53)}
 palette.update({'LobbyTile':('89776b',.64,0),'LobbySlate':('494543',.70,0),'BlueCounter':('3856ad',.48,.05),'MerchPrint':('ece4d0',.63,0)})
+palette.update({'EnergyDisplayPrint':('e6ad58',.58,0),'GreetingPrint':('e4d8c3',.64,0)})
 mats={}
 def lin(x): return x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4
 for tag,(he,rough,metal) in palette.items():
@@ -518,8 +519,8 @@ for i,(y0,y1,z0,z1) in enumerate([(-5.84,-5.49,.055,3.14),(-4.17,.30,.055,3.14),
     box('IvoryPlaster',-12.0,(y0+y1)/2,(z0+z1)/2,.12,y1-y0,z1-z0,.004)
     collider('LobbyPartition_'+str(i),-12.0,(y0+y1)/2,(z0+z1)/2,.12,y1-y0,z1-z0)
 for i,y in enumerate((-5.49,-4.17)):
-    box('Cabinet',-12.0,y,1.145,.19,.10,2.17,.005)
-    collider('StaffDoorJamb_'+str(i),-12.0,y,1.145,.19,.10,2.17)
+    box('Cabinet',-12.0,y,1.1415,.19,.10,2.155,.004)
+    collider('StaffDoorJamb_'+str(i),-12.0,y,1.1415,.19,.10,2.155)
 box('Cabinet',-12.0,-4.83,2.264,.19,1.42,.09,.005)
 # The slatwall now stays clear of door. Emblem centre Y=-2.12 and forward surface X=-12.125.
 box('Cabinet',-12.09,-1.96,1.97,.070,4.03,1.96,.005)
@@ -539,18 +540,27 @@ for side in (-1,1):
     tube('Steel',[(w-.105,side*.073,1.06),(w-.21,side*.073,1.06)],.017,10)
 for z in (.18,h-.18):lathe('Steel',.019,0,[(z-.048,.021,.021),(z+.048,.021,.021)],12)
 collider('DOOR_'+did+'_Leaf',w*.5,0,h*.5,w,.068,h)
-# Plain original star decorations and employee sign on customer-facing side.
-move(-12.038,-4.83,1.78,a=-pi/2)
-box('EquipmentBlue',0,0,0,.32,.014,.11,.006);label('STAFF ONLY',(0,-.013,0),.044,'Paper',.288)
+# Door plaque is a physically thick mounted sign. Previous face coincided with
+# the white insert outer X=-12.045 exactly. Anchor and shell thickness now explicit.
+move(-12.053,-4.83,1.78,a=-pi/2)
+box('EquipmentBlue',0,0,0,.32,.016,.11,.004)
+label('STAFF ONLY',(0,-.013,0),.044,'Paper',.288)
+# Two tiny screw heads bond sign to its plate, separate visible geometry.
+for xx in (-.143,.143):bulb('Steel',xx,-.0095,0,.006,.003,.006,8,5)
+# Closed decorative enamel pins: outer X=-12.059, inner X=-12.0455.
+# They are not zero-thickness coplanar decals. BMesh weld/recalc ensures front-facing normals.
 for i,(xx,zz) in enumerate([(-.32,-.33),(.27,-.28),(.21,-.51),(-.28,-1.04),(.24,-1.11)]):
     r=.034+(i%2)*.012
-    geo('CurbYellow' if i%2 else 'EquipmentBlue',[(xx-r, -.007,zz),(xx,-.007,zz+r),(xx+r,-.007,zz),(xx,-.007,zz-r)],[(0,1,2,3)])
+    vs=[(xx-r,-.006,zz),(xx,-.006,zz+r),(xx+r,-.006,zz),(xx,-.006,zz-r),
+        (xx-r,.0075,zz),(xx,.0075,zz+r),(xx+r,.0075,zz),(xx,.0075,zz-r)]
+    geo('CurbYellow' if i%2 else 'EquipmentBlue',vs,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)])
 move()
+
 door_specs[did]=(Matrix.Translation(pv)@Euler((0,0,yaw)).to_matrix().to_4x4(),open_yaw)
 # Frame stops on employee leaf's west face (opposite swing) hide all direct light gaps.
 grp('Lobby_StaffDoorStops');move(*pv,a=yaw)
-for xx in (.009,w-.009):box('Cabinet',xx,.047,h*.5,.026,.026,h+.004,.0015)
-box('Cabinet',w*.5,.047,h-.009,w+.006,.026,.026,.0015)
+for xx in (.009,w-.009):box('Cabinet',xx,.0495,h*.5,.026,.024,h+.004,.0015)
+box('Cabinet',w*.5,.0495,h-.009,w+.006,.024,.026,.0015)
 box('Steel',w*.5,0,-.003,w+.006,.145,.003,.001);move()
 
 # Low slate/charcoal ceramic wainscot and wood trim, per period lobby still.
@@ -616,9 +626,9 @@ grp('Lobby_Seating')
 for j,y in enumerate((-4.44,-3.69,-2.94)):
     lobbychair(-23.56,y,pi/2)
 collider('LobbySeatWest',-23.56,-3.69,.49,.59,2.07,.84)
-for j,x in enumerate((-23.35,-22.65)):
+for j,x in enumerate((-23.52,-22.82)):
     lobbychair(x,-5.36,pi)
-collider('LobbySeatSouth',-23.00,-5.36,.49,1.30,.57,.84)
+collider('LobbySeatSouth',-23.17,-5.36,.49,1.30,.57,.84)
 # Waiting end-table with complimentary cloth and papers, away from threshold.
 grp('Lobby_LowTable')
 box('WoodPanel',-22.80,-1.98,.49,.79,.48,.056,.018)
@@ -642,26 +652,48 @@ for j in range(6):box('Paper',.24,-.467,1.12-j*.05,.090,.014,.027,.004)
 box('Rubber',-.06,-.459,.24,.63,.03,.19,.018)
 box('Steel',-.06,-.48,.20,.57,.032,.036,.006)
 move();collider('LobbyVending',-23.46,-.90,1.04,.82,.85,1.96)
-# Longitudinal transaction rail and two short end returns. Customer stands on the
-# north/prep side of the long rail; cashier works in the southern pocket. The separate
-# back table is against the logo wall, not a second across-the-room barricade.
+# Single continuous shaped joinery. The counter customer-facing rail and cabinet
+# front now have ONE exterior line, rather than three shifted/sunken blocks.
 grp('Lobby_CashierCounter')
-def counter_piece(tag,x0,x1,y0,y1):
-    xc=(x0+x1)/2;yc=(y0+y1)/2;w=x1-x0;d=y1-y0
-    # Distinct carcass and inset metallic toe-kick. Top pieces are edge-to-edge, don't overlap.
-    box('BlueCounter',xc,yc,.588,w-.025,d-.065,1.044,.009)
-    box('Steel',xc,yc,.144,w-.041,d-.082,.160,.006)
-    box('BlueCounter',xc,yc,1.105,w,d,.130,.009)
-    collider(tag,xc,yc,.618,w,d,1.11)
-counter_piece('LobbyCashierCounter',-18.72,-14.62,-3.53,-2.69)
-counter_piece('LobbyCashierReturnFront',-19.42,-18.72,-4.365,-3.015)
-counter_piece('LobbyCashierReturnRear',-14.62,-13.92,-4.365,-3.015)
+poly=[(-19.42,-2.69),(-13.92,-2.69),(-13.92,-4.365),(-14.62,-4.365),
+      (-14.62,-3.53),(-18.72,-3.53),(-18.72,-4.365),(-19.42,-4.365)]
+def inset_poly(points,dist):
+    # Clockwise orthogonal plan; inward normals are the right-facing edge normals.
+    out=[]
+    for i,p in enumerate(points):
+        a,b=points[i-1],points[(i+1)%len(points)]
+        e0=Vector((p[0]-a[0],p[1]-a[1])).normalized();e1=Vector((b[0]-p[0],b[1]-p[1])).normalized()
+        n0=Vector((e0.y,-e0.x));n1=Vector((e1.y,-e1.x));v=(n0+n1)*(dist/(1+n0.dot(n1)))
+        out.append((p[0]+v.x,p[1]+v.y))
+    return out
+def cabinet_prism(mat,plan,z0,z1,b):
+    # Genuine closed bevelled concave U-profile. A one-piece outer rail means no
+    # overlapping top faces or offset seams at the two former separate return tables.
+    inner=inset_poly(plan,b);n=len(plan)
+    vs=[(x,y,z) for ring,z in [(inner,z0),(plan,z0+b),(plan,z1-b),(inner,z1)] for x,y in ring]
+    fs=[tuple(reversed(range(n))),tuple(3*n+j for j in range(n))]
+    fs += [(k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i) for k in range(3) for i in range(n)]
+    geo(mat,vs,fs)
+cabinet_prism('Steel',inset_poly(poly,.034),.063,.226,.007)
+cabinet_prism('BlueCounter',inset_poly(poly,.021),.226,1.040,.006)
+cabinet_prism('BlueCounter',poly,1.040,1.170,.009)
+# Satin alloy end trims, like the period photographed till front; same exterior face
+# on all pieces and real toe-kick reveal at the base.
+for xx in (-19.33,-14.01):
+    box('Steel',xx,-2.704,.633,.067,.013,.803,.003)
+for tag,x0,x1,y0,y1 in [('LobbyCashierCounter',-18.72,-14.62,-3.53,-2.69),
+        ('LobbyCashierReturnFront',-19.42,-18.72,-4.365,-2.69),
+        ('LobbyCashierReturnRear',-14.62,-13.92,-4.365,-2.69)]:
+    collider(tag,(x0+x1)/2,(y0+y1)/2,.6165,x1-x0,y1-y0,1.107)
+
 # Inboard lower checkout work station, local floor clearance and white sloping POS.
 grp('Lobby_CashierRegister')
 box('BlueCounter',-17.02,-3.75,.92,1.21,.43,.09,.016)
 box('Steel',-17.52,-3.75,.502,.080,.34,.78,.009)
+collider('LobbyRegisterShelf',-17.02,-3.75,.92,1.21,.43,.09)
+collider('LobbyRegisterLeg',-17.52,-3.75,.502,.080,.34,.78)
 # Original period register housing: wedge keypad and raised display, ivory plastic.
-move(-16.91,-3.77,.981,a=pi)
+move(-16.91,-3.77,.981,a=0)
 vs=[(-.29,-.19,0),(.29,-.19,0),(.29,.19,0),(-.29,.19,0),
     (-.29,-.19,.13),(.29,-.19,.13),(.29,.19,.30),(-.29,.19,.30)]
 geo('Cabinet',vs,[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
@@ -675,15 +707,43 @@ box('Iron',.038,.089,.323,.245,.010,.082,.005);move()
 box('Paper',-17.93,-3.12,1.178,.23,.17,.011,.002)
 box('Cabinet',-18.22,-3.16,1.245,.23,.23,.137,.012)
 box('Iron',-18.22,-3.17,1.319,.15,.046,.012,.002)
+# Printed package panels are closed thin volumes with the original atlas on their
+# outward face. Input corners in local geometry, normal explicitly outward; UV
+# mapping later derives viewing-right from actual face normal (no mirrored cards).
+def atlas_plate(prefix,cell,mat,corners,normal,back='Paper',th=.002):
+    grp(prefix+'_%02d'%cell)
+    norm=Vector(normal).normalized();p=[Vector(v) for v in corners]
+    if (p[1]-p[0]).cross(p[2]-p[0]).dot(norm)<0:p=list(reversed(p))
+    vs=[tuple(v) for v in p]+[tuple(v-norm*th) for v in p]
+    geo(mat,vs,[(0,1,2,3)])
+    geo(back,vs,[(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)])
 grp('Lobby_CheckoutDisplay')
-move(-18.89,-3.75,0)
-box('CurbYellow',0,0,1.357,.35,.29,.45,.010)
-box('SodaRed',0,-.02,1.554,.367,.30,.075,.005)
-for i in range(2):
-    zz=1.21+i*.23
-    box('Iron',0,-.015,zz,.34,.28,.036,.006)
-    for j in range(4):bottle(-.116+j*.076,-.055,zz+.022,.16,'SodaRed')
-label('ENERGY',(0,-.174,1.57),.048,'Iron',.31);move()
+move(-19.03,-3.69,0,a=pi) # local -Y is WORLD +Y, the visitor side.
+# Real open countertop rack, three narrow trays. The back is red/black and the
+# visitor now sees the small energy shots themselves, not an opaque yellow block.
+box('SodaRed',0,.133,1.435,.344,.024,.52,.005)
+box('Iron',0,0,1.181,.370,.32,.022,.004)
+for sign in (-1,1):
+    x=sign*.174
+    pts=[(x,-.162,1.191),(x,.145,1.191),(x,.145,1.697),(x,-.103,1.697)]
+    vs=pts+[(q-sign*.018,y,z) for q,y,z in pts]
+    geo('Iron',vs,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)])
+    px=sign*.177
+    atlas_plate('Detail_EnergyPrint',0,'EnergyDisplayPrint',[(px,-.100,1.220),(px,.13,1.220),(px,.13,1.670),(px,-.087,1.670)],(sign,0,0),'Iron')
+    grp('Lobby_CheckoutDisplay')
+for i in range(3):
+    zz=1.211+i*.164
+    box('Iron',0,-.005,zz,.33,.278,.026,.004)
+    box('SodaRed',0,-.155,zz+.013,.335,.031,.048,.004)
+    atlas_plate('Detail_EnergyPrint',2,'EnergyDisplayPrint',[(-.156,-.174,zz-.006),(.156,-.174,zz-.006),(.156,-.174,zz+.031),(-.156,-.174,zz+.031)],(0,-1,0),'SodaRed')
+    grp('Lobby_CheckoutDisplay')
+    for j in range(4):
+        for k in range(2):
+            bottle(-.117+j*.078,-.069+k*.085,zz+.016,.132,'SodaRed' if (j+k)%3 else 'BottleAmber')
+box('SodaRed',0,.008,1.688,.363,.260,.078,.006)
+atlas_plate('Detail_EnergyPrint',1,'EnergyDisplayPrint',[(-.168,-.124,1.653),(.168,-.124,1.653),(.168,-.124,1.722),(-.168,-.124,1.722)],(0,-1,0),'SodaRed')
+move()
+
 # Several separate original small displays at the register, not the rear shelf reference.
 for i in range(3):bottle(-14.35,-3.65+i*.23,1.172,.22,['BottleBlue','BottleAmber','BottleGreen'][i])
 # Credenza on back slatwall: distinct second workstation under circular logo.
@@ -743,16 +803,22 @@ for i,x in enumerate((-22.40,-21.95,-18.23,-17.75)):
         bulb('CeramicTan',x+.158*cos(a),-.021,z+.158*sin(a),.018,.016,.018,7,5)
 # Rack of pamphlets along south window near the cashier, like the period close-up.
 grp('Lobby_MagazineRack')
-for z in (.64,1.02,1.40):
-    box('Steel',-15.35,-5.52,z,1.36,.25,.036,.005)
-    box('Iron',-15.35,-5.36,z+.055,1.36,.025,.11,.005)
+# Rear card rack faces the room (+Y), not the window. Thin milky/transparent
+# lips retain the actual printed original greeting cards and expose their faces.
+for row,z in enumerate((.64,1.02,1.40)):
+    box('Steel',-15.35,-5.52,z,1.36,.25,.034,.004)
+    box('Glass',-15.35,-5.365,z+.048,1.36,.014,.078,.003)
+    box('Steel',-15.35,-5.363,z+.005,1.36,.018,.018,.003)
     for j in range(6):
         x=-15.92+j*.228;move(x,-5.48,z+.129,rx=math.radians(-12))
-        box(['BottleBlue','Paper','SodaRed','BottleAmber','BottleGreen','Cabinet'][j],0,0,0,.195,.026,.268,.004)
-        box('Paper',0,-.016,.031,.173,.005,.041,.002)
+        grp('Lobby_MagazineRack')
+        box('Paper',0,0,0,.195,.026,.268,.003)
+        atlas_plate('Detail_GreetingPrint',(j+row*3)%8,'GreetingPrint',[(-.092,.016,-.127),(.092,.016,-.127),(.092,.016,.127),(-.092,.016,.127)],(0,1,0),'Paper')
         move()
-for x in (-16.06,-14.64):box('Steel',x,-5.52,.86,.036,.28,1.59,.006)
+grp('Lobby_MagazineRack')
+for x in (-16.06,-14.64):box('Steel',x,-5.52,.86,.036,.28,1.59,.005)
 collider('LobbyMagazineRack',-15.35,-5.50,.90,1.43,.34,1.68)
+
 # Visible service prep room behind the storefront. Folding laundry, blue carts, hose
 # spools and shelves echo the actual S4E06 tunnel end, without claiming a cash-wash mechanic.
 grp('Service_FloorFinish')
@@ -810,13 +876,19 @@ def instantiate():
             dominant=max(range(3),key=lambda j:abs(face.normal[j]));a,b=((1,2),(0,2),(0,1))[dominant]
             for li in face.loop_indices:
                 p=mesh.vertices[mesh.loops[li].vertex_index].co
-                if nam.startswith('Detail_LobbyMerchPrint_') and mesh.materials[face.material_index].name=='A1P_MerchPrint':
-                    cell=int(nam.rsplit('_',1)[1]);col=cell%4;row=cell//4
+                atlas=None
+                slot=mesh.materials[face.material_index].name
+                for pref,mat,cols0,rows0 in [('Detail_LobbyMerchPrint_','A1P_MerchPrint',4,4),
+                    ('Detail_EnergyPrint_','A1P_EnergyDisplayPrint',2,2),('Detail_GreetingPrint_','A1P_GreetingPrint',4,2)]:
+                    if nam.startswith(pref) and slot==mat:atlas=(cols0,rows0,int(nam.rsplit('_',1)[1]));break
+                if atlas:
+                    nu,nv,cell=atlas;col=cell%nu;row=cell//nu
+                    right=Vector((-face.normal.y,face.normal.x,0)).normalized()
                     fc=[mesh.vertices[v].co for v in face.vertices]
-                    loX=min(q.x for q in fc);hiX=max(q.x for q in fc)
-                    loZ=min(q.z for q in fc);hiZ=max(q.z for q in fc)
-                    u=(p.x-loX)/max(.00001,hiX-loX);v=(p.z-loZ)/max(.00001,hiZ-loZ)
-                    uv.data[li].uv=((col+.016+.968*u)/4,(3-row+.016+.968*v)/4)
+                    lu=min(q.dot(right) for q in fc);hu=max(q.dot(right) for q in fc)
+                    lz=min(q.z for q in fc);hz=max(q.z for q in fc)
+                    u=(p.dot(right)-lu)/max(.00001,hu-lu);v=(p.z-lz)/max(.00001,hz-lz)
+                    uv.data[li].uv=((col+.016+.968*u)/nu,(nv-1-row+.016+.968*v)/nv)
                 else:uv.data[li].uv=(p[a]*.5,p[b]*.5)
         ob=bpy.data.objects.new(nam,mesh);cols[co].objects.link(ob)
         if nam.startswith('COL_'):ob.hide_render=True;ob.display_type='WIRE'
@@ -850,6 +922,7 @@ lamp('Day fill',(24,8,26),2800,(.72,.84,1),20,(0,0,1))
 for i,x in enumerate((-21,-15,-9,-3,3,9,15,21)):lamp('Tunnel spill '+str(i),(x,3.3,4.12),125,(.82,.91,1),1.25,(x,3.3,.3))
 for i,x in enumerate((-22,-18.6,-15.4,-13.1)):lamp('Lobby fluorescent '+str(i),(x,-3.1,2.96),125,(1,.95,.83),1.4,(x,-3.1,.4))
 sc.world=bpy.data.worlds.new('New Mexico sky review');sc.world.use_nodes=True;sc.world.node_tree.nodes.get('Background').inputs[0].default_value=(.51,.59,.70,1);sc.world.node_tree.nodes.get('Background').inputs[1].default_value=.60
+cams += [camera('Customer counter close',(-19.4,-1.64,1.72),(-16.7,-3.57,1.34),29),camera('Employee register view',(-18.30,-4.78,1.68),(-16.90,-3.65,1.30),27),camera('Staff plaque close',(-13.34,-4.83,1.65),(-12.0,-4.83,1.32),49)]
 sc.camera=cams[0];sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_denoising=True
 sc.render.resolution_x=960;sc.render.resolution_y=540;sc.render.resolution_percentage=100
 sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast'
@@ -874,6 +947,7 @@ if os.getenv('A1A_PROP_PREVIEW')=='1':
         for o in set(bpy.data.objects)-before:
             if o.name.startswith('COL_'):o.hide_render=True
     for i,cam in enumerate(cams):
-        sc.camera=cam;sc.render.filepath=str(dest/(['a1a-forecourt','a1a-tunnel','a1a-lobby','a1a-rear-canopy'][i]+'.png'));bpy.ops.render.render(write_still=True)
+        if os.getenv('A1A_FIX_CASHIER_ONLY')=='1' and i not in (2,4,5,6):continue
+        sc.camera=cam;sc.render.filepath=str(dest/(['a1a-forecourt','a1a-tunnel','a1a-lobby','a1a-rear-canopy','a1a-checkout-customer','a1a-checkout-operator','a1a-staff-door'][i]+'.png'));bpy.ops.render.render(write_still=True)
 print('A1A_PROPS_FINISHED')
 

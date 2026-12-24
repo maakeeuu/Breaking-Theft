@@ -4,6 +4,7 @@ This checks the serialized prefab only. A Unity runtime probe is still required
 to verify aiming, collision ordering, shards, sound and the surviving geometry.
 """
 from collections import Counter, defaultdict
+import json
 from pathlib import Path
 import re
 import unittest
@@ -71,7 +72,13 @@ class A1AGlassAuthoring(unittest.TestCase):
         for i,s in cls.markers.items():
             obj = ref(s,"m_GameObject")
             cls.panes[cls.names[obj]].append(i)
-        cls.glass_mats = {meta_guid(ART/"Materials"/(n+".mat.meta")) for n in ("CW_Glass","CW_GlassFrost")}
+        # All architectural glass finishes are relevant, including opaque
+        # tint glass; prop equipment material A1P_Glass is not a window.
+        catalog=json.loads((ART.parent/"A1AMaterialCatalog.json").read_text(encoding="utf-8-sig"))
+        cls.glass_guids = {m["name"]:meta_guid(ART/"Materials"/(m["name"]+".mat.meta"))
+                           for m in catalog["materials"]
+                           if m["surface"]=="glass" and m["name"].startswith("CW_")}
+        cls.glass_mats = set(cls.glass_guids.values())
 
     def body(self,i):
         return self.data[i][1]
@@ -103,6 +110,24 @@ class A1AGlassAuthoring(unittest.TestCase):
         }
         self.assertEqual(glass_renderers,{ref(s,"glass") for s in self.markers.values()},
                          "a storefront/clerestory/shutter material renderer is left unmarked or batched")
+
+    def test_gable_rows_keep_clear_bottom_and_independent_gray_blue_upper(self):
+        counts=Counter()
+        for end in ("WEST","EAST"):
+            for col in range(1,11):
+                for row in range(1,4):
+                    name=f"{PREFIX}UPPER_{end}_{col:02d}_{row:02d}"
+                    marker,=self.panes["SHOT_"+name]
+                    renderer=self.body(ref(self.body(marker),"glass"))
+                    outside_col=10-col if end=="WEST" else col-1
+                    # Both end facades alternate the upper two rows as viewed
+                    # from outdoors, with clear glass across the bottom row.
+                    expected="CW_Glass" if row==1 else (
+                        "CW_GlassOpaqueGrey" if (outside_col+3-row)%2==0 else "CW_GlassSkyBlue")
+                    actual={n for n,g in self.glass_guids.items() if g in renderer}
+                    self.assertEqual(actual,{expected},name)
+                    counts[expected]+=1
+        self.assertEqual(counts,{"CW_Glass":20,"CW_GlassOpaqueGrey":20,"CW_GlassSkyBlue":20})
 
     def test_isolated_refs_meshes_and_query_pose(self):
         self.assertTrue(self.markers,"bake A1A's glass before testing")
@@ -149,6 +174,71 @@ class A1AGlassAuthoring(unittest.TestCase):
                 self.assertNotIn(mesh,meshes,"independent panes must not share an aggregated mesh")
                 meshes.add(mesh)
                 self.assertEqual(mesh,meta_guid(ART/"Meshes"/(name+".asset.meta")))
+
+    def named(self,name):
+        matches = [i for i,n in self.names.items() if n==name]
+        self.assertEqual(len(matches),1,f"expected exactly one {name}")
+        return matches[0]
+
+    def ancestors(self,obj):
+        t = self.only(obj,4)
+        seen = set()
+        while t:
+            self.assertNotIn(t,seen,"cyclic prefab transform chain")
+            seen.add(t)
+            yield self.go(t)
+            t = ref(self.body(t),"m_Father")
+
+    def test_public_door_moves_only_its_leaf_glass_and_frame(self):
+        # The public entry is now an actual hinged door rather than a fixed
+        # propped-open panel. The transom and the structural aperture stay
+        # stationary, and breaking the glass must not damage the moving frame.
+        public = self.named("DOOR_A1A_PUBLIC_ENTRY")
+        script = meta_guid(ASSETS/"Game/SaulOfficeDoor.cs.meta")
+        rigs = {self.go(i):s for i,(t,s) in self.data.items()
+                if t==114 and "guid: "+script+"," in s}
+        self.assertEqual(set(rigs),{public,self.named("DOOR_A1A_STAFF")})
+        self.assertEqual(field(rigs[public],"doorId"),"A1A_PUBLIC_ENTRY")
+        self.assertEqual(field(rigs[public],"m_Enabled"),"1")
+        self.assertGreater(float(field(rigs[public],"width")),1.0)
+        self.assertGreater(abs(float(field(rigs[public],"openAngle"))),60.0)
+        self.assertLessEqual(abs(float(field(rigs[public],"openAngle"))),110.0)
+        leaf = PREFIX+"PUBLIC_ENTRY_LEAF"
+        all_pane_components = set()
+        for marker,s in self.markers.items():
+            q, movement, glass = (ref(s,k) for k in ("query","movement","glass"))
+            all_pane_components.update((q,movement,glass))
+            name = self.names[self.go(glass)]
+            for c in (q,movement,glass):
+                obj = self.go(c)
+                door_ancestors = set(self.ancestors(obj)) & set(rigs)
+                self.assertEqual(door_ancestors, {public} if name==leaf else set(),
+                                 f"moving door hierarchy incorrect for {self.names[obj]}")
+        for suffix in ("LEFT","RIGHT","TOP","BOTTOM"):
+            col = self.named("COL_FRAME_PUBLIC_LEAF_"+suffix)
+            shot = self.named("SHOT_FRAME_PUBLIC_LEAF_"+suffix)
+            physical, query = self.only(col,65), self.only(shot,65)
+            self.assertIn(public,self.ancestors(col))
+            self.assertIn(public,self.ancestors(shot))
+            self.assertNotIn(physical,all_pane_components)
+            self.assertNotIn(query,all_pane_components)
+            self.assertEqual(ref(self.body(self.only(shot,4)),"m_Father"),self.only(col,4))
+            self.assertNotEqual(field(self.body(col),"m_Layer"),"30")
+            self.assertEqual(field(self.body(shot),"m_Layer"),"30")
+            self.assertEqual(field(self.body(physical),"m_Enabled"),"1")
+            self.assertEqual(field(self.body(query),"m_Enabled"),"1")
+            self.assertEqual(vec(self.body(query),"m_Size"),vec(self.body(physical),"m_Size"))
+        for suffix in ("PublicJamb_L","PublicJamb_R","PublicLintel","PublicHeaderRail","PublicHeader","PublicThreshold"):
+            for prefix in ("COL_","SHOT_"):
+                obj = self.named(prefix+suffix)
+                self.assertTrue(set(self.ancestors(obj)).isdisjoint(rigs),f"{prefix+suffix} must stay fixed")
+        frame = [i for i,(t,s) in self.data.items() if t==23
+                 and public in self.ancestors(self.go(i)) and i not in all_pane_components]
+        self.assertTrue(frame,"the moving leaf must have opaque frame/handle renderers in addition to its glass")
+        for r in frame:
+            self.assertEqual(field(self.body(r),"m_Enabled"),"1")
+            self.assertFalse(any(m in self.body(r) for m in self.glass_mats))
+
 
     def test_no_whole_facade_proxy_behind_the_panes(self):
         # The old opaque box approximations spanned the complete glass walls.

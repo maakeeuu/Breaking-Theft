@@ -8,6 +8,8 @@ assert len(pal)>=36,(len(pal),pal)
 mats=architecture_records()+branding_records()+props_records(pal)
 from ReceptionSurfaces import apply as apply_reception
 apply_reception(mats)
+from CheckoutSurfaces import apply as apply_checkout
+apply_checkout(mats)
 assert len(mats)==len({r['name'] for r in mats})
 for r in mats:
     for k in ('baseMap','normalMap','maskMap'):
