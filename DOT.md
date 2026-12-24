@@ -107,6 +107,15 @@ Add a dated entry under the appropriate section:
 - Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. This documentation-only commit follows exact compiled source.
 
 
+#### 2026-12-24 - Vex - balanced high-speed Mesa road handling
+- Branch `dot-dev-optimization-vex`; compiled source `07d11cc6b59db6923c134d1f645f7a00dd6f013f`. Latest merged peer `4d985615af1514e1b73c6884796b5a49b78f30e9` unchanged before build/publication; no main, Astra or peer branch writes.
+- Scope limited to vehicle steering: progressive assist begins above 8 m/s (28.8 km/h), full at 20 m/s (72 km/h), bounded lateral grip 8.45 to 11.85 m/s^2; modest response/recentring and highway lock adjustment. Original transfer/weight, suspension, steering/damage offsets, braking, reverse, parking, handbrake, driverless coasting, player, camera, house, glass, audio and UI retained. No forward boost or heading snap.
+- Final Windows player Radeon RX580/D3D11/1920x1080 `-abqTest -abqCar -abqHandling` PASS exit 0 with no runtime exception markers. Real low-speed turn 18.30 degrees, actual 90.02 km/h right turn 26.85 degrees in 1.10s / 27.08m, peak 28.32 deg/s; coast speed decreased, steering release bounded 5.71 degrees then neutral 0.000, opposite left 24.31 degrees, service and handbrake stop without spurious damage. Actual chase-camera screenshot viewed at 86 km/h shows ordinary framing/body lean. This is measured control behavior, not a claim of exact GTA V feel.
+- Before user directed not to repeat legacy tests, normal car, TireDamage and Breakaway real probes completed PASS. Further legacy queue was stopped, no ejection/crash result claimed. User preference: test only newly changed feature going forward rather than repeat past completed checks unnecessarily.
+- Unity 6000.7.1f1 Windows x64 exit 0, `PLAYER BUILD: Succeeded errors: 0`. Offline 105/106; dedicated handling 6/6 and deterministic house generator --check passed. Existing friend's house topology guard remains the sole failure (old 12 skins vs 48 renamed sections); earlier house live tester also had old-name mismatch. No house source or assertions changed here.
+- Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
