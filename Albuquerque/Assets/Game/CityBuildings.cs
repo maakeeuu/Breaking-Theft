@@ -23,7 +23,8 @@ namespace ABQ
             accent = MakeMaterial("ABQ Landmark Accent", Find("Street__FtCement"), new Color(.88f, .70f, .17f));
 
             // The coordinates match the first verified road slice in RoadNetwork.
-            CarWash(new Vector3(101f, 0, -1800f));
+            // A1A lot meets the east edge of the X=75 access road and north edge of Z=-1800.
+            CarWash(new Vector3(118.1f, 0, -1772.9f));
             // The existing frontage runs east/west at Z=320; the apron meets its north shoulder.
             SaulOffice(new Vector3(420f, 0, 344f));
             JesseHouse(new Vector3(-10620f, 0, -3890f));
@@ -48,12 +49,15 @@ namespace ABQ
 
         void CarWash(Vector3 centre)
         {
-            var site = Site("A1A Car Wash", centre, new Vector3(48, .04f, 34), pavement);
-            Block(site, "A1A building", new Vector3(0, 3.2f, 3), new Vector3(42, 6.4f, 12), wall);
-            Block(site, "A1A canopy", new Vector3(0, 5.2f, -11), new Vector3(42, .45f, 7), roof);
-            Block(site, "A1A glass front", new Vector3(0, 3.0f, -3.2f), new Vector3(34, 3.0f, .18f), glass);
-            Sign(site, "A1A", new Vector3(0, 6.4f, -3.0f), new Color(.86f, .20f, .12f));
-            Sign(site, "CAR WASH", new Vector3(0, 5.7f, -3.0f), Color.white, .65f);
+            var asset = Resources.Load<GameObject>("Landmarks/A1ACarWash");
+            if (!asset)
+            {
+                Debug.LogError("Missing A1A car wash landmark prefab. Rebuild it with ABQ/Landmarks/Bake A1A car wash.");
+                return;
+            }
+            var site = Object.Instantiate(asset, root.transform, false);
+            site.name = "A1A Car Wash site";
+            site.transform.localPosition = centre;
         }
 
         void SaulOffice(Vector3 centre)
