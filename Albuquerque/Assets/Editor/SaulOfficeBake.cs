@@ -68,6 +68,10 @@ public static class SaulOfficeBake
             var emission=ColorOf(e.emissionColor)*e.emissionIntensity;
             mat.SetColor("_EmissiveColor", emission); mat.SetColor("_EmissiveColorLDR",ColorOf(e.emissionColor));
             mat.SetFloat("_EmissiveIntensity",e.emissionIntensity); mat.SetFloat("_UseEmissiveIntensity",0);
+            // Preserve the artist-authored colored tubes of the localized
+            // OPEN sign rather than turning the cutout into a white emissive.
+            if(e.name=="SGB_OpenPrint" && !string.IsNullOrEmpty(e.baseMap))
+                mat.SetTexture("_EmissiveColorMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Src+e.baseMap));
             HDMaterial.ValidateMaterial(mat);
             if(fresh) AssetDatabase.CreateAsset(mat,file); else EditorUtility.SetDirty(mat);
             lib.Add(e.name,mat);
@@ -230,6 +234,16 @@ public static class SaulOfficeBake
         light.lightUnit=LightUnit.Candela;light.intensity=candela;light.range=range;light.shadows=LightShadows.None;
         if(!go.TryGetComponent<HDAdditionalLightData>(out _))go.AddComponent<HDAdditionalLightData>();
     }
+    static void Spot(GameObject parent,string name,Vector3 position,Vector3 direction,Color color,float candela,float range,float angle)
+    {
+        var go=new GameObject(name);go.transform.SetParent(parent.transform,false);
+        // Only lights tied to fixtures authored inside/on this landmark.
+        go.transform.SetLocalPositionAndRotation(position,Quaternion.LookRotation(direction,Vector3.forward));
+        var light=go.AddComponent<Light>();light.type=LightType.Spot;light.color=color;
+        light.lightUnit=LightUnit.Candela;light.intensity=candela;light.range=range;
+        light.spotAngle=angle;light.innerSpotAngle=angle*.60f;light.shadows=LightShadows.None;
+        if(!go.TryGetComponent<HDAdditionalLightData>(out _))go.AddComponent<HDAdditionalLightData>();
+    }
     [MenuItem("ABQ/Landmarks/Bake Saul office")]
     public static void Bake()
     {
@@ -271,6 +285,15 @@ public static class SaulOfficeBake
                     var mesh=mf.sharedMesh;if(!mesh)continue;
                     var to=correct*mf.transform.localToWorldMatrix;string obj=mf.name;
                     var door=InDoor(mf.transform,doors);
+                    // The brand artist's entry decal resides in its own FBX,
+                    // not the architectural hierarchy. Parent it under the same
+                    // authored hinge as the glass, preserving its closed pose.
+                    if(obj=="PRINT_SAUL_ENTRY_LEAF" || obj=="DOORPRINT_SAUL_ENTRY")
+                    {
+                        var entry=doors.Values.Single(rig=>rig.id=="SAUL_ENTRY");
+                        Require(door==null || door==entry,"wrong hinge for entrance lettering");
+                        door=entry;
+                    }
                     if(door!=null)to=Matrix4x4.Translate(-door.pivot)*to;
                     if(obj.StartsWith("COL_",StringComparison.OrdinalIgnoreCase))
                     {
@@ -340,8 +363,10 @@ public static class SaulOfficeBake
                     RenderPacket(pair.Value,"DOOR_"+door.id+"_"+pair.Key,door.root.transform,mats[pair.Key],ref triCount);
                 CompleteDoor(door);
             }
-            Require(panes.Count>=44 && panes.Count==physicalPanes.Count && panes.Keys.All(physicalPanes.ContainsKey),"glass proxy/mesh correspondence");
-            Require(markings.Count==6 && markings.Keys.All(panes.ContainsKey),"window lettering does not map to individual panes");
+            Require(panes.Count==39 && panes.Count==physicalPanes.Count && panes.Keys.All(physicalPanes.ContainsKey),"glass proxy/mesh correspondence");
+            string[] expectedPrint={"SAUL_ENTRY_LEAF","SAUL_R02_LOW","SAUL_R03_LOW","SAUL_R04_LOW","SAUL_R05_LOW"};
+            Require(markings.Count==expectedPrint.Length && expectedPrint.All(id=>markings.ContainsKey(id) && panes.ContainsKey(id)),
+                "window lettering does not map to the five authored individual panes");
             foreach(var pair in panes)
             {
                 string id=pair.Key;
@@ -351,6 +376,8 @@ public static class SaulOfficeBake
                 Require(!view.transform.IsChildOf(doorRoot.transform) || view.transform.parent==physical.transform.parent,
                     "moving pane and collider different hinges "+id);
                 var labels=markings.TryGetValue(id,out var prints)?prints.ToArray():Array.Empty<MeshRenderer>();
+                Require(id!="SAUL_ENTRY_LEAF" || labels.Length==1 && labels[0].transform.parent==view.transform.parent,
+                    "entrance glass lettering must move on the same hinge");
                 query.gameObject.AddComponent<ABQ.SaulOfficePane>().Configure(query,view,physical,labels);
             }
             var lods=new Dictionary<string,List<Renderer>>();
@@ -374,12 +401,28 @@ public static class SaulOfficeBake
                 float threshold=pair.Key.EndsWith("_Detail")?.06f:pair.Key=="Interior"?.07f:.008f;
                 lod.SetLODs(new[]{new LOD(threshold,pair.Value.ToArray())});lod.RecalculateBounds();
             }
-            // Local, shadowless practical spill; neither touches the project's sky nor graphics preferences.
-            Practical(dst,"Waiting room warm practical",new Vector3(-.2f,2.9f,-1.7f),new Color(1f,.9f,.80f),6.4f,275f);
-            Practical(dst,"Private office warm practical",new Vector3(0,2.85f,5.08f),new Color(1f,.88f,.76f),7.2f,440f);
-            // Warm spill from the two modeled 1.24 m battens under the hero tenancy's canopy.
-            Practical(dst,"West canopy batten",new Vector3(-3f,3.54f,-6.18f),new Color(1f,.87f,.71f),4.8f,85f);
-            Practical(dst,"East canopy batten",new Vector3(3f,3.54f,-6.18f),new Color(1f,.87f,.71f),4.8f,85f);
+            // Shadowless local fixture pools, with short ranges. No sky,
+            // camera exposure, FSR/DLSS, or quality settings are touched.
+            int receptionLamp=0;
+            foreach(var station in new[]{new Vector3(-2.70f,3.35f,-2.14f),new Vector3(2.10f,3.35f,-2.14f),new Vector3(-2.65f,3.35f,.72f)})
+                Practical(dst,"Reception practical "+(++receptionLamp),station,new Color(1f,.93f,.83f),4.6f,118f);
+            foreach(float x in new[]{-2.25f,0f,2.25f})
+                Spot(dst,"Private office track "+x,new Vector3(x,3.18f,4.95f),(Vector3.down+Vector3.forward*.28f).normalized,
+                    new Color(1f,.89f,.76f),165f,5.3f,108f);
+            Practical(dst,"Secretary warm practical",new Vector3(4.76f,3.35f,-1.85f),new Color(1f,.9f,.80f),3.1f,115f);
+            var downlights=marker.Where(t=>t.name.StartsWith("LIGHT_SAUL_DOWN_",StringComparison.Ordinal)).OrderBy(t=>t.name).ToArray();
+            Require(downlights.Length==4,"expected four actual canopy fixtures");
+            foreach(var mark in downlights)
+                Spot(dst,mark.name,correct.MultiplyPoint3x4(mark.position),Vector3.down,new Color(1f,.91f,.80f),145f,5.1f,108f);
+            // Four housings on the authored signage model; these exact
+            // positions were supplied by the signage artist (metres).
+            int lamp=0;
+            foreach(float x in new[]{-1.6f,-.2f,1.25f,2.7f})
+            {
+                var station=new Vector3(x,4.18f,-5.85f);
+                var target=new Vector3(x,4.62f,-5.67f);
+                Spot(dst,"Saul sign spot "+(++lamp),station,(target-station).normalized,new Color(1f,.92f,.82f),22f,1.8f,76f);
+            }
             Require(physicalCount>=49,"missing authored collision boxes");
             Require(lods.Count>=4 && triCount>1000,"missing drawing layers");
             var saved=PrefabUtility.SaveAsPrefabAsset(dst,Pre);

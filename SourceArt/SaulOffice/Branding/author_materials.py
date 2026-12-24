@@ -98,6 +98,10 @@ matrec('SGB_Parchment','ffffff',.88,0,artname='SG_Constitution_Mural.png')
 for row in cat:
     if row['name']=='SGP_Glow':row['emissionIntensity']=8.
     if row['name']=='SGP_Lamp':row['emissionIntensity']=3.
+# Local facade and tile materials, independently generated; keeps all other records unchanged.
+sys.path.insert(0,str(src))
+from facade_materials import build_maps,merge_records
+build_maps(tex);merge_records(cat)
 (art/'SaulMaterialCatalog.json').write_text(json.dumps({'version':1,'materials':cat},indent=1)+'\n',encoding='utf-8')
 def linear(x):x=int(x,16)/255;return x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4
 def color(h):return (*[linear(h[i:i+2]) for i in [1,3,5]],1)
@@ -117,6 +121,7 @@ def make_material(r):
         mult=nd.new('ShaderNodeMixRGB');mult.blend_type='MULTIPLY';mult.inputs[0].default_value=1;mult.inputs[2].default_value=c;mult.location=(-170,330)
         lk.new(d.outputs['Color'],mult.inputs[1]);lk.new(mult.outputs['Color'],bs.inputs['Base Color'])
         if r['surface']=='cutout':lk.new(d.outputs['Alpha'],bs.inputs['Alpha'])
+        if r['name']=='SGB_OpenPrint':lk.new(d.outputs['Color'],bs.inputs['Emission Color'])
     if r['normalMap']:
         d=nd.new('ShaderNodeTexImage');d.location=(-680,-40);d.label='Tangent normal, linear';d.image=loadim(r['normalMap'],True)
         n=nd.new('ShaderNodeNormalMap');n.location=(-150,-35);n.inputs['Strength'].default_value=r['normalScale'];lk.new(d.outputs['Color'],n.inputs['Color']);lk.new(n.outputs['Normal'],bs.inputs['Normal'])
@@ -124,7 +129,9 @@ def make_material(r):
         d=nd.new('ShaderNodeTexImage');d.location=(-680,-390);d.label='HDRP: R metal, G AO, B detail, A smoothness';d.image=loadim(r['maskMap'],True)
         d.image.alpha_mode='CHANNEL_PACKED';inv=nd.new('ShaderNodeMath');inv.operation='SUBTRACT';inv.inputs[0].default_value=1;inv.location=(-130,-345);lk.new(d.outputs['Alpha'],inv.inputs[1]);lk.new(inv.outputs[0],bs.inputs['Roughness'])
     if r['surface'] in ('glass','cutout'):m.surface_render_method='DITHERED'
-    if r['emissionIntensity']>0:bs.inputs['Emission Color'].default_value=color(r['emissionColor']);bs.inputs['Emission Strength'].default_value=r['emissionIntensity']
+    if r['emissionIntensity']>0:
+        if r['name']!='SGB_OpenPrint':bs.inputs['Emission Color'].default_value=color(r['emissionColor'])
+        bs.inputs['Emission Strength'].default_value=r['emissionIntensity']
     return m
 material={r['name']:make_material(r) for r in cat}
 brand=bpy.data.collections.new('01 | Period storefront & game mural');sc.collection.children.link(brand)
@@ -142,35 +149,18 @@ def slab(n,sh,yf,yb,ms):
 def box(n,x0,x1,y0,y1,z0,z1,ms):return slab(n,[(x0,z0),(x1,z0),(x1,z1),(x0,z1)],y0,y1,ms)
 def face(n,x0,x1,y,z0,z1,ms):
     return mesh(n,[(x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1)],[(0,1,2,3)],ms,[(0,0),(1,0),(1,1),(0,1)])
-# Cabinet extends above the sage band. The acute left corner follows the actual cut silhouette.
-x0,x1=-2.79,5.83;z0,z1=4.145,5.79;l=x1-x0;h=z1-z0;cut=.76
-outline=[(x0,z0),(x1,z0),(x1,z1),(x0+cut,z1)]
-case=slab('Marquee | folded aluminum box',outline,-5.796,-5.568,'SGB_Cabinet')
-def panel(n,poly,y,ms,coords):return mesh(n,[(x,y,z) for x,z in poly],[tuple(range(len(poly)))],ms,coords)
-panel('Marquee | hand-lettered enamel',outline,-5.798,'SGB_Enamel',[((x-x0)/l,(z-z0)/h) for x,z in outline])
-# Inset aluminum reveal around cabinet, width=17mm; compound corners and brown-riveted fold.
-def bar(n,p0,p1,y,w,d,ms):
-    dx=p1[0]-p0[0];dz=p1[1]-p0[1];s=math.hypot(dx,dz);ax=-dz*w/(s*2);az=dx*w/(s*2)
-    return slab(n,[(p0[0]-ax,p0[1]-az),(p1[0]-ax,p1[1]-az),(p1[0]+ax,p1[1]+az),(p0[0]+ax,p0[1]+az)],y,y+d,ms)
-for i in range(4):bar('Marquee | folded rim '+str(i+1),outline[i],outline[(i+1)%4],-5.809,.022,.035,'SGB_Rim')
-for i,x in enumerate((-1.57,.79,3.33,5.33)):
-    box('Marquee | galvanized bracket %02d'%i,x-.043,x+.043,-5.62,-5.49,4.14,5.48,'SGB_Back')
-    # Hexagonal fastening heads only on the narrow lower face.
-    for j,z in enumerate((4.184,5.747)):
-        r=.014;hexp=[(x+r*math.cos(jj*math.tau/6),z+r*math.sin(jj*math.tau/6)) for jj in range(6)]
-        slab('Marquee | dime hex %d %d'%(i,j),hexp,-5.815,-5.800,'SGB_Fastener')
-# Per-pane paint decals share the same source artwork. Runtime binds by PRINT_/PANE_ id.
+# Reference-matched signage, pane-owned prints and solid neighbor board.
 sys.path.insert(0,str(src))
-from storefront_prints import create_storefront_prints
+from facade_branding import create_marquee,create_storefront_prints,create_bail_panel
+case=create_marquee(mesh,slab,box)
 create_storefront_prints(mesh)
-box('Blue display panel backing',4.32,5.66,-5.543,-5.535,.439,2.321,'SGB_Back')
-face('Window | blue BAIL BONDS',4.32,5.66,-5.546,.44,2.32,'SGB_BluePanels')
+create_bail_panel(mesh,box)
 # Original five parchment panels fit the faceted back wall and individually match the high portholes.
 sys.path.insert(0,str(src))
 from constitutional_panels import create_constitution_panels
 create_constitution_panels(mesh)
 # Combine the small construction geometry by material to reduce draw calls without merging lettering across rooms.
-for tag in ('SGB_Rim','SGB_Back','SGB_Fastener'):
+for tag in ('SGB_Rim','SGB_Back','SGB_Fastener','ABQ_Downlight'):
     objs=[o for o in brand.objects if o.type=='MESH' and o.data.materials[0].name==tag]
     if len(objs)>1:
         bpy.ops.object.select_all(action='DESELECT')

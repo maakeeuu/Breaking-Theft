@@ -10,7 +10,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace ABQ
 {
     // Activated only by -abqTest -abqSaulOffice. Uses the actual city, controller, clock, and player HDRP camera.
-    // This follow-up covers only the Saul location changes: doors, panes, furniture and the enclosed room.
+    // This follow-up covers the corrected reference layout, flush wooden door closures, and re-bound glazing.
     public sealed partial class Probe
     {
         IEnumerator SaulOfficeOnly()
@@ -34,7 +34,7 @@ namespace ABQ
                 "three distinct runtime doors: "+string.Join(", ",doors.Select(d=>d.DoorId)));
             Check(doors.All(d=>Mathf.Abs(d.Angle)<.10f && d.Width>.9f && Mathf.Abs(d.OpenAngle)>60),
                 "all authored doors start CLOSED; real hinges and walkable leaf widths");
-            Check(panes.Length>=44 && panes.All(p=>p.Query && p.Glass && p.Movement && p.Query.gameObject.layer==Revolver.TargetLayer &&
+            Check(panes.Length==39 && panes.All(p=>p.Query && p.Glass && p.Movement && p.Query.gameObject.layer==Revolver.TargetLayer &&
                 p.Movement.gameObject.layer==0 && !p.IsBroken && Live(p.Query) && Live(p.Movement) && Visible(p.Glass)),
                 "independently authored storefront/door/reception panes intact: "+panes.Length);
             Check(panes.Select(p=>p.Query).Distinct().Count()==panes.Length &&
@@ -73,6 +73,35 @@ namespace ABQ
                 return Physics.Raycast(point+n*.095f,-n,out var hit,.19f,mask,QueryTriggerInteraction.Ignore) && hit.collider==target;
             }
 
+            SaulOfficePane Pane(string id)=>panes.SingleOrDefault(p=>p.Query.name.EndsWith(id,StringComparison.Ordinal));
+            var heroFixed=Enumerable.Range(1,6).Select(i=>Pane("SAUL_R"+i.ToString("00")+"_LOW")).ToArray();
+            var entryPane=Pane("SAUL_ENTRY_LEAF");
+            var entryDoor=doors.SingleOrDefault(d=>d.DoorId=="SAUL_ENTRY");
+            var studyDoor=doors.SingleOrDefault(d=>d.DoorId=="SAUL_STUDY");
+            var staffDoor=doors.SingleOrDefault(d=>d.DoorId=="SAUL_SECRETARY");
+            Check(entryDoor && studyDoor && staffDoor &&
+                Vector3.Distance(entryDoor.ClosedCenter,W(-4.891f,.085f,-5.50f))<.035f &&
+                Vector3.Distance(studyDoor.ClosedCenter,W(0,.085f,1.55f))<.035f &&
+                Vector3.Distance(staffDoor.ClosedCenter,W(3.75f,.085f,-4.50f))<.045f,
+                "reference plan: entrance far left, centre study door, east cashier door");
+            Check(heroFixed.All(p=>p && p.Query.bounds.min.y>centre.y+.74f && p.Query.bounds.max.y>centre.y+2.80f) &&
+                heroFixed.Zip(heroFixed.Skip(1),(a,b)=>a.Query.bounds.center.x<b.Query.bounds.center.x).All(x=>x) &&
+                Pane("SAUL_ENTRY_TOP"),"six distinct tall panes right of entrance, opaque red kick panels below");
+            Check(Enumerable.Range(1,3).All(i=>Pane("SAUL_RECEPTION_"+i.ToString("00"))) &&
+                Enumerable.Range(1,3).All(i=>Mathf.Abs(Pane("SAUL_RECEPTION_"+i.ToString("00")).Query.bounds.center.x-centre.x-3.75f)<.035f),
+                "three independent cashier panes on the east wall");
+            Check(entryPane && entryDoor && entryPane.Lettering.Count==1 &&
+                entryPane.Query.transform.IsChildOf(entryDoor.transform) && entryPane.Movement.transform.IsChildOf(entryDoor.transform) &&
+                entryPane.Glass.transform.IsChildOf(entryDoor.transform) && entryPane.Lettering[0].transform.IsChildOf(entryDoor.transform) &&
+                heroFixed.Skip(1).Take(4).All(p=>p && p.Lettering.Count==1) && heroFixed[0] && heroFixed[0].Lettering.Count==0 &&
+                heroFixed[5] && heroFixed[5].Lettering.Count==0 && panes.Count(p=>p.Lettering.Count>0)==5,
+                "exact print owners: moving entry leaf + OPEN and three lettering panes");
+            var canopy=site.GetComponentsInChildren<Light>().Where(l=>l.name.StartsWith("LIGHT_SAUL_DOWN_",StringComparison.Ordinal)).ToArray();
+            Check(canopy.Length==4 && canopy.All(l=>l.enabled && l.type==LightType.Spot && Vector3.Dot(l.transform.forward,Vector3.down)>.99f),
+                "four authored downward canopy lights, local to the office");
+            if(!entryPane || !entryDoor || !studyDoor || !staffDoor || entryPane.Lettering.Count!=1 || heroFixed.Any(p=>!p) || !Pane("SAUL_RECEPTION_02"))
+            { Application.Quit(1);yield break; }
+
             // Check every pane before walking or firing. Near-side rays from both sides
             // must address that pane, never its mullion or an overlapping shared hitbox.
             Physics.SyncTransforms();
@@ -90,18 +119,83 @@ namespace ABQ
             Check(queryReady==panes.Length && solidReady==panes.Length,
                 $"all {panes.Length} panes have unobstructed independent shot and solid geometry (query={queryReady}, solids={solidReady})");
 
+            // Test real opaque triangles, not a collider drawn over an invisible gap.
+            // Rays sample both jamb lines and the lintel from straight and slightly
+            // oblique views; the normal 2.5 mm threshold is deliberately not a hole test.
+            bool OpaqueClosure(SaulOfficeDoor door,Vector3 normal)
+            {
+                var leaf=door.GetComponentsInChildren<BoxCollider>().FirstOrDefault(c=>c.gameObject.layer==0 &&
+                    c.name.Contains("Leaf"));
+                if(!leaf)return false;
+                var p0=door.ClosedCenter;
+                var tangent=Vector3.Cross(Vector3.up,normal).normalized;
+                float high=leaf.bounds.max.y-p0.y;
+                var region=leaf.bounds;region.Expand(.75f);
+                var meshSet=rr.Where(r=>Visible(r) && r.sharedMaterial.GetFloat("_SurfaceType")<.5f &&
+                    r.sharedMaterial.GetFloat("_AlphaCutoffEnable")<.5f && r.bounds.Intersects(region))
+                    .Select(r=>(view:r,asset:r.GetComponent<MeshFilter>()?.sharedMesh))
+                    .Where(a=>a.asset && a.asset.isReadable)
+                    .Select(a=>(a.view,vertices:a.asset.vertices,indices:a.asset.triangles)).ToArray();
+                if(meshSet.Length==0)return false;
+                bool Blocked(Vector3 origin,Vector3 direction)
+                {
+                    var ray=new Ray(origin,direction);
+                    foreach(var item in meshSet)
+                    {
+                        if(!item.view.bounds.IntersectRay(ray,out float boundsDistance) || boundsDistance>.70f)continue;
+                        var m=item.view.transform.worldToLocalMatrix;
+                        var o=m.MultiplyPoint3x4(origin);var d=m.MultiplyVector(direction);
+                        var v=item.vertices;var t=item.indices;
+                        for(int i=0;i<t.Length;i+=3)
+                        {
+                            var a=v[t[i]];var e1=v[t[i+1]]-a;var e2=v[t[i+2]]-a;
+                            var h=Vector3.Cross(d,e2);float det=Vector3.Dot(e1,h);
+                            if(Mathf.Abs(det)<1e-10f)continue;
+                            float inv=1/det;var q=o-a;float u=Vector3.Dot(q,h)*inv;
+                            if(u<-.00001f || u>1.00001f)continue;
+                            h=Vector3.Cross(q,e1);float w=Vector3.Dot(d,h)*inv;
+                            if(w<-.00001f || u+w>1.00001f)continue;
+                            float distance=Vector3.Dot(e2,h)*inv;
+                            if(distance>=0 && distance<=.70f)return true;
+                        }
+                    }
+                    return false;
+                }
+                int samples=0,misses=0;
+                void Sample(Vector3 p)
+                {
+                    foreach(float angle in new[]{-.10f,0f,.10f})
+                    {
+                        var dir=(normal+tangent*angle).normalized;
+                        samples++;
+                        if(Blocked(p-dir*.35f,dir))continue;
+                        if(misses<4)Debug.Log($"SAUL SEAM open ray {door.DoorId}: world={p:F4} angle={angle:F2}");
+                        misses++;
+                    }
+                }
+                foreach(float side in new[]{-1f,1f})
+                    foreach(float offset in new[]{-.006f,0f,.006f})
+                        foreach(float height in new[]{.17f,.56f,1.15f,high*.88f})
+                            Sample(p0+tangent*(side*(door.Width*.5f+offset))+Vector3.up*height);
+                foreach(float along in new[]{-.43f,-.21f,0f,.21f,.43f})
+                    foreach(float offset in new[]{-.006f,0f,.006f})
+                        Sample(p0+tangent*(door.Width*along)+Vector3.up*(high+offset));
+                Debug.Log($"SAUL SEAM {door.DoorId}: {samples-misses}/{samples} opaque mesh ray intersections, {meshSet.Length} readable candidates");
+                return misses==0;
+            }
+
             // Check the seam itself, not just a ray through the middle of a wall.
             var roof=FindSolid("COL_Roof");
             Check(roof && HitNamed(W(0,3.8f,-2),Vector3.up,1f,"COL_Roof") &&
-                HitNamed(W(-2.2f,3.8f,3.0f),Vector3.up,1f,"COL_Roof"),"solid ceiling over waiting room and staff nook");
-            foreach(string name in new[]{"LobbyWest","CashierHeaderWall","LobbyMid","LobbyEast","LobbyLintel","CashierBack","CashierReturnSouth","CashierDoorHeader","CashierReturnNorth"})
+                HitNamed(W(4.85f,3.8f,-1.8f),Vector3.up,1f,"COL_Roof"),"solid ceiling over waiting room and staff nook");
+            foreach(string name in new[]{"LobbyWest","LobbyEast","LobbyLintel","CashierHeaderWall","CashierDoorHeader","CashierReturnSouth","CashierReturnMid","CashierReturnNorth"})
             {
                 var c=FindSolid(name);
                 Check(c && roof && c.bounds.max.y>=roof.bounds.min.y-.015f,
                     $"wall {name} extends to roof underside; wall={ (c?c.bounds.max.y:0):F3} ceiling={ (roof?roof.bounds.min.y:0):F3}");
             }
             // Opaque furniture proxies must remain separate from fragile glass.
-            foreach(string name in new[]{"StaffCounter","StaffCabinet_0","StaffCabinet_1","StaffConsole","StaffChair","RowSeats0","RowSeats1","StudySettee","StudyChairChief","StudyChairWest","StudyChairEast"})
+            foreach(string name in new[]{"StaffCounter","StaffCabinet_0","StaffCabinet_1","StaffConsole","StaffChair","RowSeatsFront","RowSeatsBackWest","RowSeatsBackEast","RowSeatsCenterLeftA","RowSeatsCenterLeftB","RowSeatsCenterRightA","RowSeatsCenterRightB","StudySettee"})
                 Check(Live(FindSolid(name)),"authored opaque furniture collider: "+name);
             var date=walker.menu.Clock.Now.Date;
             walker.menu.Clock.SkipTo(date.AddHours(14));
@@ -167,7 +261,7 @@ namespace ABQ
             }
 
             IEnumerator DoorRoute(string id,string label,Vector3 normal,Vector3 outer,Vector3 inner,
-                Vector3 cameraStation,Vector3 cameraTarget,Vector3? innerNear=null)
+                Vector3 cameraStation,Vector3 cameraTarget,Vector3? innerNear=null,Vector3? outerNear=null)
             {
                 var door=doors.SingleOrDefault(d=>d.DoorId==id);
                 Check(door,"runtime door "+id);
@@ -178,7 +272,10 @@ namespace ABQ
                 yield return Hold(Vector2.zero,2f);
                 Physics.SyncTransforms();
                 Check(Mathf.Abs(door.Angle)<.15f && DoorBlocked(door,normal),id+" closed leaf physically blocks doorway");
+                if(id!="SAUL_ENTRY")Check(OpaqueClosure(door,normal),id+" actual opaque door/frame geometry seals side and top seams");
                 yield return Capture(label+"_Closed",cameraStation,cameraTarget,65);
+                var oldGlass=entryPane.Glass.bounds.center;
+                var oldPrint=entryPane.Lettering[0].bounds.center;
                 var doorCentre=door.ClosedCenter;
                 // Keep recording through the actual walk; save an open frame before the spring returns.
                 float peak=0;bool openPicture=false;
@@ -194,6 +291,10 @@ namespace ABQ
                         if(visual && !openPicture && Mathf.Abs(door.Angle)>=Mathf.Abs(door.OpenAngle)*.82f && !DoorBlocked(door,normal))
                         {
                             openPicture=true;
+                            if(id=="SAUL_ENTRY")
+                                Check(Vector3.Distance(oldGlass,entryPane.Glass.bounds.center)>.35f &&
+                                    Vector3.Distance(oldPrint,entryPane.Lettering[0].bounds.center)>.35f,
+                                    "entry glass and its printed lettering both actually move with opening leaf");
                             InputVector=Vector2.zero;
                             yield return Capture(label+"_Open",cameraStation,cameraTarget,65);
                         }
@@ -201,6 +302,7 @@ namespace ABQ
                     yield return Hold(Vector2.zero,.16f);
                     Check(Vector2.Distance(target,Position)<=.20f,$"{id} walk actually reached {dest.x:F2},{dest.z:F2} at {Position}");
                 }
+                if(outerNear.HasValue)yield return Cross(outerNear.Value,true);
                 if(innerNear.HasValue)yield return Cross(innerNear.Value,true);
                 yield return Cross(inner,true);
                 Check(peak>=Mathf.Abs(door.OpenAngle)*.82f && openPicture &&
@@ -210,8 +312,18 @@ namespace ABQ
                 Physics.SyncTransforms();
                 Check(Mathf.Abs(door.Angle)<.15f && DoorBlocked(door,normal),id+" auto-closes when first side clears sweep");
                 if(id=="SAUL_SECRETARY")
-                    yield return Capture("07_Secretary_Workspace",W(-1.64f,1.62f,3.18f),W(-4.48f,1.02f,2.58f),62);
+                    yield return Capture("07_Secretary_Workspace",W(4.95f,1.62f,-3.62f),W(4.85f,1.02f,-1.2f),68);
+                if(id=="SAUL_ENTRY")
+                {
+                    // New front door to the study aisle; no setup teleport between rows.
+                    yield return WalkTo(W(0,.08f,-3.85f));
+                    yield return WalkTo(W(0,.08f,.15f));
+                    yield return WalkTo(W(0,.08f,-3.85f));
+                    yield return WalkTo(inner);
+                }
                 peak=0;
+                if(innerNear.HasValue)yield return Cross(innerNear.Value,false);
+                if(outerNear.HasValue)yield return Cross(outerNear.Value,false);
                 yield return Cross(outer,false);
                 Check(peak>=Mathf.Abs(door.OpenAngle)*.82f &&
                     Vector3.Dot(transform.position-doorCentre,normal)<-.30f,
@@ -219,13 +331,17 @@ namespace ABQ
                 yield return Hold(Vector2.zero,2.0f);
                 Physics.SyncTransforms();
                 Check(Mathf.Abs(door.Angle)<.15f && DoorBlocked(door,normal),id+" returned to real closed barrier");
+                if(id!="SAUL_ENTRY")Check(OpaqueClosure(door,normal),id+" side/top seam remains light-tight after both crossings");
+                else Check(Vector3.Distance(oldGlass,entryPane.Glass.bounds.center)<.015f &&
+                    Vector3.Distance(oldPrint,entryPane.Lettering[0].bounds.center)<.015f,
+                    "entry glass and print return to their exact closed pose");
             }
-            yield return DoorRoute("SAUL_ENTRY","01_Entry",Vector3.forward,W(0,0,-8),W(0,.07f,-3.0f),
-                W(-1.45f,1.65f,-9.6f),W(0,1.30f,-5.5f));
-            yield return DoorRoute("SAUL_STUDY","03_Study",Vector3.forward,W(2.15f,.07f,-.95f),W(2.15f,.08f,3.85f),
-                W(3.0f,1.65f,-1.85f),W(2.15f,1.33f,1.55f));
-            yield return DoorRoute("SAUL_SECRETARY","05_Secretary",Vector3.left,W(1.25f,.08f,3.11f),W(-3.30f,.08f,3.15f),
-                W(.85f,1.66f,4.0f),W(-1.1f,1.25f,3.11f),W(-1.80f,.08f,3.10f));
+            yield return DoorRoute("SAUL_ENTRY","01_Entry",Vector3.forward,W(-4.88f,.10f,-7.55f),W(-4.0f,.08f,-3.55f),
+                W(-6.25f,1.65f,-9.3f),W(-4.45f,1.42f,-5.5f),W(-4.88f,.08f,-4.0f));
+            yield return DoorRoute("SAUL_STUDY","03_Study",Vector3.forward,W(0,.08f,-.35f),W(0,.08f,3.85f),
+                W(.05f,1.65f,-1.1f),W(0,1.33f,1.55f),W(0,.08f,2.4f));
+            yield return DoorRoute("SAUL_SECRETARY","05_Secretary",Vector3.right,W(1.8f,.08f,-3.85f),W(4.95f,.08f,-1.88f),
+                W(1.95f,1.66f,-3.0f),W(3.75f,1.25f,-4.5f),W(4.60f,.08f,-4.5f),W(2.85f,.08f,-4.5f));
 
             // Probe actual horizontal contact on solid furniture using the walking
             // capsule, rather than calling the desk/seat colliders directly.
@@ -251,14 +367,23 @@ namespace ABQ
                     horizontal>=body.radius-.075f && horizontal<=body.radius+.15f,
                     $"capsule blocked by {name}: moved={Vector2.Distance(begin,Position):F2}m clearance={horizontal:F2}m r={body.radius:F2}m");
             }
-            yield return FurnitureContact("RowSeats0",W(-3.85f,.07f,-2.4f),W(-5.35f,.07f,-2.4f));
-            yield return FurnitureContact("StaffCounter",W(-2.25f,.08f,3.15f),W(-2.25f,.08f,1.99f));
-            yield return FurnitureContact("StudySettee",W(-3.85f,.08f,5.16f),W(-5.23f,.08f,5.16f));
+            yield return FurnitureContact("RowSeatsFront",W(-1.62f,.08f,-4.10f),W(-1.62f,.08f,-4.89f));
+            yield return FurnitureContact("RowSeatsCenterRightB",W(1.60f,.08f,-1.74f),W(1.60f,.08f,-2.50f));
+            yield return FurnitureContact("StaffCounter",W(4.95f,.08f,-1.88f),W(4.03f,.08f,-1.88f));
 
-            yield return Capture("08_Reception_Seating_Blinds",W(.4f,1.67f,-1.40f),W(-4.05f,1.27f,-4.18f),92);
-            yield return Capture("09_Reception_Desk_Seams",W(2.7f,1.69f,-3.90f),W(-2.2f,2.13f,1.55f),91);
-            yield return Capture("10_Study_Sofa",W(-2.50f,1.76f,5.68f),W(-5.16f,1.04f,5.16f),77);
-            yield return Capture("11_Front_Glass_Before",W(0,1.85f,-15.0f),W(0,1.65f,-5.5f),77);
+            // Match the supplied photographs: a high reception corner looks toward
+            // the front six blind-covered panes and side cashier, and the central
+            // round window looks back over the desk to the study entrance.
+            yield return Capture("08_Reception_Reference",W(-4.78f,3.33f,.92f),W(.6f,.68f,-2.72f),68);
+            yield return Capture("09_Reception_Desk_Seams",W(-3.6f,1.69f,-3.85f),W(3.75f,1.79f,-1.67f),80);
+            yield return Capture("10_Study_From_Central_Round_Window",W(0,3.04f,8.64f),W(0,1.65f,1.55f),64);
+            yield return Capture("11_Front_Glass_Before",W(-.7f,1.85f,-16f),W(-.7f,2.35f,-5.5f),73);
+            walker.menu.Clock.SkipTo(date.AddDays(1).AddHours(1));
+            yield return Hold(Vector2.zero,1f);
+            Check(walker.Sky.Moon.y>0,"night canopy/roof-sign evidence uses actual nighttime");
+            yield return Capture("15_Front_Night_Reference",W(-8.8f,1.6f,-14.5f),W(-.7f,3.0f,-5.2f),68);
+            walker.menu.Clock.SkipTo(date.AddDays(1).AddHours(14));
+            yield return Hold(Vector2.zero,1f);
 
             // Only marked pane renderers (and the art stuck to their own glass)
             // may disappear. Every initially live opaque frame stays enabled.
@@ -268,15 +393,13 @@ namespace ABQ
             var shotPanes=new HashSet<SaulOfficePane>();
             var wheel=walker.menu.Wheel;
             wheel.Begin();wheel.Point(Vector2.one*4f);wheel.End(true);
-            IEnumerator ShootPane(string id,bool inside,bool picture=false)
+            IEnumerator ShootPane(string id,Vector3 outward,bool inside,bool picture=false)
             {
                 var pane=panes.SingleOrDefault(p=>p.Query.name.EndsWith(id,StringComparison.Ordinal));
                 Check(pane,"find the authored independent target "+id);
                 if(!pane)yield break;
                 var point=pane.Query.bounds.center;
-                Vector3 outward=Vector3.ProjectOnPlane(PaneNormal(pane),Vector3.up).normalized;
-                if(Vector3.Dot(outward,Vector3.back)<0)outward=-outward;
-                if(inside && !id.Contains("RECEPTION"))outward=-outward;
+                Check(Mathf.Abs(Vector3.Dot(outward,PaneNormal(pane)))>.98f,id+" uses correct reoriented pane normal");
                 var pos=point+outward*2.50f;
                 float yaw=Mathf.Atan2(-outward.x,-outward.z)*Mathf.Rad2Deg;
                 walker.TestAim=false;
@@ -309,34 +432,34 @@ namespace ABQ
                 walker.TestAim=false;
                 if(picture)
                 {
-                    if(id.Contains("RECEPTION"))yield return Capture("14_Secretary_Glass_After",W(-.15f,1.66f,-2.40f),W(-2.80f,1.71f,1.55f),72);
-                    else yield return Capture("12_Front_One_Pane_After",W(0,1.85f,-15.0f),W(0,1.65f,-5.5f),77);
+                    if(id.Contains("RECEPTION"))yield return Capture("14_Secretary_Glass_After",W(1.0f,1.66f,-1.73f),W(3.75f,1.71f,-1.73f),72);
+                    else yield return Capture("12_Front_One_Pane_After",W(-.7f,1.85f,-16f),W(-.7f,2.35f,-5.5f),73);
                 }
             }
 
             try
             {
-                // All panes had two-sided ray and movement checks above; select both
-                // heights within one bay, a lettered pane, the door, and the staff hatch
-                // for actual pistol input. One shot must not clear its neighbour.
-                yield return ShootPane("SAUL_L02_LOW",false,true);
-                yield return ShootPane("SAUL_L02_TOP",true);
-                yield return ShootPane("SAUL_R03_LOW",false);
-                yield return ShootPane("SAUL_ENTRY_LEAF",false);
-                yield return ShootPane("SAUL_RECEPTION_01",true,true);
-                Check(shotPanes.Count==5 && panes.Count(p=>p.IsBroken)==5,"exactly five real pistol shots broke exactly five independent panes");
+                // All 39 panes had two-sided solid and query checks above.
+                // Four actual pistol shots: central new lettering, separate OPEN,
+                // the repositioned printed door and one side cashier pane.
+                yield return ShootPane("SAUL_R04_LOW",Vector3.back,false,true);
+                yield return ShootPane("SAUL_R02_LOW",Vector3.back,false);
+                yield return ShootPane("SAUL_ENTRY_LEAF",Vector3.back,false);
+                yield return ShootPane("SAUL_RECEPTION_02",Vector3.left,true,true);
+                Check(shotPanes.Count==4 && panes.Count(p=>p.IsBroken)==4,"exactly four real pistol shots broke exactly four independent panes");
                 yield return Capture("13_Front_Glass_After",W(0,1.85f,-15.0f),W(0,1.65f,-5.5f),77);
                 // The glass door itself must still work after losing its pane.
                 walker.TestAim=false;wheel.FreeHand();
                 var entry=doors.SingleOrDefault(d=>d.DoorId=="SAUL_ENTRY");
                 if(entry)
                 {
-                    yield return Place(centre.x,centre.z-8f,0,0);
+                    yield return Place(centre.x-4.88f,centre.z-7.55f,0,.10f);
                     walker.SetOrbit(0,8,2.1f);
                     float peak=0;
-                    yield return WalkTo(W(0,.07f,-3f),()=>peak=Mathf.Max(peak,Mathf.Abs(entry.Angle)));
+                    yield return WalkTo(W(-4.88f,.08f,-4.0f),()=>peak=Mathf.Max(peak,Mathf.Abs(entry.Angle)));
+                    yield return WalkTo(W(-4.0f,.08f,-3.55f),()=>peak=Mathf.Max(peak,Mathf.Abs(entry.Angle)));
                     yield return Hold(Vector2.zero,2f);
-                    Check(peak>50 && Mathf.Abs(entry.Angle)<.15f && transform.position.z>centre.z-3.3f,
+                    Check(peak>50 && Mathf.Abs(entry.Angle)<.15f && transform.position.z>centre.z-3.8f,
                         $"glass-free leaf retains actual hinge motion and auto-return; peak={peak:F1}");
                 }
             }

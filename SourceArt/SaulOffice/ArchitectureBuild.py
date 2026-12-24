@@ -22,7 +22,7 @@ def lin(s): return s/12.92 if s<.04045 else ((s+.055)/1.055)**2.4
 def mater(n,color,rough=.6,metal=0.,grain=0.,alpha=1.):
     m=bpy.data.materials.new(n); mats[n]=m; co=tuple(lin(int(color[i:i+2],16)/255) for i in [0,2,4]); m.diffuse_color=(*co,alpha); m.use_nodes=True
     nd=m.node_tree.nodes; lk=m.node_tree.links; p=nd.get('Principled BSDF'); p.inputs['Base Color'].default_value=(*co,1);p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
-    if n=='ABQ_Glass':
+    if n in ('ABQ_Glass','ABQ_GlassBlue'):
         p.inputs['Transmission Weight'].default_value=.48; p.inputs['Alpha'].default_value=alpha;p.inputs['IOR'].default_value=1.46
     if grain:
         tex=nd.new('ShaderNodeTexNoise');tex.inputs['Scale'].default_value=grain;tex.inputs['Detail'].default_value=2.2
@@ -32,6 +32,19 @@ def mater(n,color,rough=.6,metal=0.,grain=0.,alpha=1.):
 for args in [
 ('ABQ_Stucco','cebda5',.89,0,66),('ABQ_Fascia','73897e',.70,.03,45),('ABQ_Flashing','aeb4ac',.42,.51),('ABQ_RibbedMetal','bec2b9',.44,.43),('ABQ_DarkFrame','3d483f',.36,.5),('ABQ_Glass','789184',.15,.06,0,.36),('ABQ_Slab','aaa392',.87,0,84),('ABQ_Roof','8c897e',.9,0,31),('ABQ_Equipment','a3a99b',.56,.36),('ABQ_Seal','383d3a',.82),('ABQ_Clay','a25048',.68,0,54),('ABQ_WarmMetal','897e68',.56,.45),('ABQ_Fastener','b7bab1',.33,.68),('ABQ_PanelBlue','38516a',.67,.05)]:
     mater(*args)
+for args in [('ABQ_SageBrick','75927a',.82,0,45),('ABQ_Soffit','8f897e',.86,0,72),('ABQ_Downlight','f8edde',.38,0),('ABQ_KickRed','a32324',.62,0,52),('ABQ_GlassBlue','324d6a',.24,.06,0,.79),('SGP_Cream','ded5bc',.65),('SGP_Millwork','c8bda7',.56),('SGP_Woodlight','a87a4d',.72)]:mater(*args)
+p=mats['ABQ_Downlight'].node_tree.nodes.get('Principled BSDF');p.inputs['Emission Color'].default_value=(1.,.89,.71,1);p.inputs['Emission Strength'].default_value=2.1
+# Preview-only original painted-brick pattern. Unity uses the matching
+# UV-mapped PBR textures produced by the material artist.
+bm=mats['ABQ_SageBrick']; nd=bm.node_tree.nodes; lk=bm.node_tree.links
+pr=nd.get('Principled BSDF'); coord=nd.new('ShaderNodeTexCoord'); brick=nd.new('ShaderNodeTexBrick')
+brick.inputs['Scale'].default_value=1.;brick.inputs['Brick Width'].default_value=.25;brick.inputs['Row Height'].default_value=1/13
+brick.inputs['Mortar Size'].default_value=.003;brick.inputs['Mortar Smooth'].default_value=.001
+brick.inputs['Color1'].default_value=(.165,.261,.179,1);brick.inputs['Color2'].default_value=(.231,.326,.237,1);brick.inputs['Mortar'].default_value=(.134,.183,.137,1)
+lk.new(coord.outputs['UV'],brick.inputs['Vector']);lk.new(brick.outputs['Color'],pr.inputs['Base Color'])
+bb=nd.new('ShaderNodeBump');bb.invert=True;bb.inputs['Strength'].default_value=.27;bb.inputs['Distance'].default_value=.013
+lk.new(brick.outputs['Fac'],bb.inputs['Height']);lk.new(bb.outputs['Normal'],pr.inputs['Normal'])
+
 def norm(a): return Vector(a).normalized()
 batch={}
 def setup(n,bevel=.0,cat=arch):
@@ -90,66 +103,103 @@ for x in [-17.88,17.88]:
 # Street shopfront; mullions have visible EPDM seals and snap-on bar caps; inset glass.
 # The pane key is stable across re-export; its matching COL_PANE_... is the
 # only collider occupying the transparent aperture. All dimensions in metres.
-def glass(key,pt,size,parent=None,hinge=None):
+def glass(key,pt,size,parent=None,hinge=None,mat='ABQ_Glass'):
     n='PANE_'+key
     centre=Vector(pt)
     if parent:
-        ob=Vector(hinge or (0,0,0)); box(n,pt,size,'ABQ_Glass')
+        ob=Vector(hinge or (0,0,0)); box(n,pt,size,mat)
         setup(n)['origin']=(0,0,0);setup(n)['parent']=parent
         col('PANE_'+key,pt,(size[0],.025,size[2]))
         setup('COL_PANE_'+key)['parent']=parent
     else:
-        box(n,(0,0,0),size,'ABQ_Glass')
+        box(n,(0,0,0),size,mat)
         setup(n)['origin']=pt
         col('PANE_'+key,pt,(size[0],.025,size[2]))
 def opaque_col(n,pt,size,parent=None):
     col(n,pt,size)
     if parent:setup('COL_'+n)['parent']=parent
 door_markers=[]
+def hero_storefront(door,dw):
+    # Approved user photo: left entry, one narrow sidelight and five full-height
+    # windows to its right. No fictitious horizontal transom through these windows.
+    # Stable pane and print IDs R01..R06 use the historical LOW suffix for the
+    # one real pane in each vertical opening; ENTRY_TOP remains a separate transom.
+    btm=.74; upper=2.92
+    boundaries=[-4.184,-3.584,-1.9152,-.2464,1.4224,3.0912,4.76]
+    for i,(l,r) in enumerate(zip(boundaries,boundaries[1:])):
+        bay='SAUL_R'+str(i+1).zfill(2);xc=(l+r)/2
+        box('A10_Hero_Red_KickPanels',(xc,-5.39,(btm+.065)/2),(r-l-.014,.222,btm-.065),'ABQ_KickRed',.006)
+        opaque_col('FRAME_'+bay+'_KICK',(xc,-5.39,(btm+.065)/2),(r-l,.222,btm-.065))
+        box('A11_Aluminum_Extrusions',(xc,-5.505,btm+.019),(r-l,.106,.045),'ABQ_Flashing',.003)
+        opaque_col('FRAME_'+bay+'_SILL',(xc,-5.505,btm+.019),(r-l,.118,.061))
+        z0,z1=.786,2.883
+        glass(bay+'_LOW',(xc,-5.505,(z1+z0)/2),(r-l-.070,.009,z1-z0),mat='ABQ_GlassBlue' if i==0 else 'ABQ_Glass')
+        box('A11_Aluminum_Extrusions',(xc,-5.50,upper),(r-l,.102,.049),'ABQ_Flashing',.003)
+        box('A13_EPDM_Glazing_Beads',(xc,-5.548,upper),(r-l-.03,.010,.060),'ABQ_Seal')
+        opaque_col('FRAME_'+bay+'_HEAD',(xc,-5.50,upper),(r-l,.122,.074))
+        for j,xx in ([(0,l),(1,r)] if i==0 else [(i+1,r)]):
+            # Photo has continuous vertical silver mullions to the ground
+            # around the red kick panels, not a featureless sheet beneath them.
+            base=.073
+            box('A11_Aluminum_Extrusions',(xx,-5.50,(base+upper)/2),(.067,.139,upper-base+.047),'ABQ_Flashing',.004)
+            box('A13_EPDM_Glazing_Beads',(xx,-5.548,(btm+upper)/2),(.075,.019,upper-btm+.047),'ABQ_Seal')
+            box('A14_Mullion_Covers',(xx,-5.574,(base+upper)/2),(.045,.022,upper-base+.047),'ABQ_Flashing',.002)
+            opaque_col('FRAME_SAUL_R_MULLION'+str(j),(xx,-5.50,(base+upper)/2),(.078,.171,upper-base+.047))
+        box('A15_Head_Stucco_Infill',(xc,-5.39,3.235),(r-l,.22,.585),'ABQ_Fascia',.004)
+    # Opaque sage-painted brick return and pier: genuinely solid masonry on
+    # both faces, matching the old shell depth and not blocking any pane.
+    for side,l,r in [('LEFT',-5.89,door-dw*.5-.07),('RIGHT',boundaries[-1],5.89)]:
+        xc=(l+r)/2; z0,z1=.065,3.5275
+        box('A18_Hero_Sage_Brick_Piers',(xc,-5.39,(z0+z1)/2),(r-l,.24,z1-z0),'ABQ_SageBrick',.004)
+        opaque_col('FRAME_SAUL_BRICK_'+side,(xc,-5.39,(z0+z1)/2),(r-l,.24,z1-z0))
+
 def shop(a,b,door,dw,hero,tag):
     upper=2.92;mid=2.31
-    for side,(l,r) in enumerate([(a,door-dw*.5-.066),(door+dw*.5+.066,b)]):
-        btm=(.74 if side==0 else .238) if hero else .37
-        k=3 if hero else max(2,round((r-l)/1.78))
-        sw='L' if side==0 else 'R'
-        face='ABQ_Clay' if ((hero and side==0) or (tag=='WEST' and side==0)) else 'ABQ_Fascia'
-        box('A10_Spandreled_Kickwalls',((l+r)/2,-5.39,(btm+.065)/2),(r-l,.222,btm-.065),face,.007)
-        opaque_col('FRAME_'+tag+'_'+sw+'_KICK',((l+r)/2,-5.39,(btm+.065)/2),(r-l,.222,btm-.065))
-        box('A11_Aluminum_Extrusions',((l+r)/2,-5.505,btm+.019),(r-l,.106,.045),'ABQ_Flashing',.003)
-        opaque_col('FRAME_'+tag+'_'+sw+'_SILL',((l+r)/2,-5.505,btm+.019),(r-l,.118,.061))
-        for i in range(k):
-            lo=l+(r-l)*i/k;hi=l+(r-l)*(i+1)/k
-            bay=tag+'_'+sw+str(i+1).zfill(2)
-            for row,z0,z1 in [('LOW',btm+.046,mid-.037),('TOP',mid+.037,upper-.037)]:
-                glass(bay+'_'+row,((lo+hi)/2,-5.505,(z1+z0)/2),(hi-lo-.070,.009,z1-z0))
-            for rail,z in [('MID',mid),('HEAD',upper)]:
-                box('A11_Aluminum_Extrusions',((lo+hi)/2,-5.50,z),(hi-lo,.102,.049),'ABQ_DarkFrame',.003)
-                box('A13_EPDM_Glazing_Beads',((lo+hi)/2,-5.548,z),(hi-lo-.03,.010,.060),'ABQ_Seal')
-                opaque_col('FRAME_'+bay+'_'+rail,((lo+hi)/2,-5.50,z),(hi-lo,.122,.074))
-            for j,xx in (([(0,lo),(1,hi)]) if i==0 else [(i+1,hi)]):
-                box('A11_Aluminum_Extrusions',(xx,-5.50,(btm+upper)/2),(.049,.139,upper-btm+.047),'ABQ_DarkFrame',.004)
-                box('A13_EPDM_Glazing_Beads',(xx,-5.548,(btm+upper)/2),(.075,.019,upper-btm+.047),'ABQ_Seal')
-                box('A14_Mullion_Covers',(xx,-5.574,(btm+upper)/2),(.037,.022,upper-btm+.047),'ABQ_Flashing',.002)
-                opaque_col('FRAME_'+tag+'_'+sw+'_MULLION'+str(j), (xx,-5.50,(btm+upper)/2),(.078,.171,upper-btm+.047))
-        box('A15_Head_Stucco_Infill',((l+r)/2,-5.39,3.235),(r-l,.22,.585),'ABQ_Fascia',.004)
-    head='A11_Aluminum_Extrusions'
+    if hero:
+        hero_storefront(door,dw)
+    else:
+        for side,(l,r) in enumerate([(a,door-dw*.5-.066),(door+dw*.5+.066,b)]):
+            btm=(.74 if side==0 else .238) if hero else .37
+            k=3 if hero else max(2,round((r-l)/1.78))
+            sw='L' if side==0 else 'R'
+            face='ABQ_Clay' if ((hero and side==0) or (tag=='WEST' and side==0)) else 'ABQ_Fascia'
+            box('A10_Spandreled_Kickwalls',((l+r)/2,-5.39,(btm+.065)/2),(r-l,.222,btm-.065),face,.007)
+            opaque_col('FRAME_'+tag+'_'+sw+'_KICK',((l+r)/2,-5.39,(btm+.065)/2),(r-l,.222,btm-.065))
+            box('A11_Aluminum_Extrusions',((l+r)/2,-5.505,btm+.019),(r-l,.106,.045),'ABQ_Flashing',.003)
+            opaque_col('FRAME_'+tag+'_'+sw+'_SILL',((l+r)/2,-5.505,btm+.019),(r-l,.118,.061))
+            for i in range(k):
+                lo=l+(r-l)*i/k;hi=l+(r-l)*(i+1)/k
+                bay=tag+'_'+sw+str(i+1).zfill(2)
+                for row,z0,z1 in [('LOW',btm+.046,mid-.037),('TOP',mid+.037,upper-.037)]:
+                    glass(bay+'_'+row,((lo+hi)/2,-5.505,(z1+z0)/2),(hi-lo-.070,.009,z1-z0))
+                for rail,z in [('MID',mid),('HEAD',upper)]:
+                    box('A11_Aluminum_Extrusions',((lo+hi)/2,-5.50,z),(hi-lo,.102,.049),'ABQ_DarkFrame',.003)
+                    box('A13_EPDM_Glazing_Beads',((lo+hi)/2,-5.548,z),(hi-lo-.03,.010,.060),'ABQ_Seal')
+                    opaque_col('FRAME_'+bay+'_'+rail,((lo+hi)/2,-5.50,z),(hi-lo,.122,.074))
+                for j,xx in (([(0,lo),(1,hi)]) if i==0 else [(i+1,hi)]):
+                    box('A11_Aluminum_Extrusions',(xx,-5.50,(btm+upper)/2),(.049,.139,upper-btm+.047),'ABQ_DarkFrame',.004)
+                    box('A13_EPDM_Glazing_Beads',(xx,-5.548,(btm+upper)/2),(.075,.019,upper-btm+.047),'ABQ_Seal')
+                    box('A14_Mullion_Covers',(xx,-5.574,(btm+upper)/2),(.037,.022,upper-btm+.047),'ABQ_Flashing',.002)
+                    opaque_col('FRAME_'+tag+'_'+sw+'_MULLION'+str(j), (xx,-5.50,(btm+upper)/2),(.078,.171,upper-btm+.047))
+            box('A15_Head_Stucco_Infill',((l+r)/2,-5.39,3.235),(r-l,.22,.585),'ABQ_Fascia',.004)
+    head='A11_Aluminum_Extrusions';frame='ABQ_Flashing' if hero else 'ABQ_DarkFrame'
     for edge,xx in [('LEFT',door-dw*.5-.036),('RIGHT',door+dw*.5+.036)]:
-        box(head,(xx,-5.50,1.49),(.07,.14,2.86),'ABQ_DarkFrame',.005)
+        box(head,(xx,-5.50,1.49),(.07,.14,2.86),frame,.005)
         opaque_col('FRAME_'+tag+'_ENTRY_JAMB_'+edge,(xx,-5.50,1.49),(.07,.14,2.86))
-    box(head,(door,-5.50,2.315),(dw+.056,.14,.075),'ABQ_DarkFrame',.005)
+    box(head,(door,-5.50,2.315),(dw+.056,.14,.075),frame,.005)
     opaque_col('FRAME_'+tag+'_ENTRY_LINTEL',(door,-5.50,2.315),(dw+.056,.14,.075))
-    glass(tag+'_ENTRY_TOP',(door,-5.505,2.613),(dw,.010,.526))
-    box(head,(door,-5.50,upper),(dw+.06,.14,.055),'ABQ_DarkFrame',.004)
+    glass(tag+'_ENTRY_TOP',(door,-5.505,2.613),(dw,.010,.526),mat='ABQ_GlassBlue' if hero else 'ABQ_Glass')
+    box(head,(door,-5.50,upper),(dw+.06,.14,.055),frame,.004)
     opaque_col('FRAME_'+tag+'_ENTRY_HEAD',(door,-5.50,upper),(dw+.06,.14,.074))
     box('A15_Head_Stucco_Infill',(door,-5.39,3.235),(dw+.14,.22,.585),'ABQ_Fascia',.004)
     box('A16_Accessible_Threshold',(door,-5.51,.0715),(dw+.08,.261,.027),'ABQ_Flashing',.004)
     opaque_col('FRAME_'+tag+'_THRESHOLD',(door,-5.51,.0715),(dw+.08,.261,.027))
     dn='DOOR_'+tag+'_ENTRY' if hero else 'A17_'+tag+'_EntryLeaf';ww=dw-.022;hh=2.204
     pos=(door-dw*.5,-5.50,.085)
-    pieces=[('LEFT',(.037,0,hh*.5),(.074,.052,hh),'ABQ_DarkFrame'),
-            ('RIGHT',(ww-.037,0,hh*.5),(.074,.052,hh),'ABQ_DarkFrame'),
+    pieces=[('LEFT',(.037,0,hh*.5),(.074,.052,hh),frame),
+            ('RIGHT',(ww-.037,0,hh*.5),(.074,.052,hh),frame),
             ('BOTTOM',(ww*.5,0,.11),(ww-.146,.052,.22),'ABQ_Flashing'),
-            ('TOP',(ww*.5,0,hh-.045),(ww-.146,.052,.09),'ABQ_DarkFrame')]
+            ('TOP',(ww*.5,0,hh-.045),(ww-.146,.052,.09),frame)]
     def wpt(pt):return tuple(Vector(pos)+Vector(pt))
     for role,pt,sz,mat in pieces:
         box(dn,pt,sz,mat,.004)
@@ -162,6 +212,20 @@ def shop(a,b,door,dw,hero,tag):
     if hero:
         glass(tag+'_ENTRY_LEAF',pane_pt,pane_sz,parent=dn)
         door_markers.append((tag+'_ENTRY',dn,pi*.5))
+        # Door-mounted Venetian blinds follow the actual hinged leaf, never
+        # join its breakable glazing or create an invisible glass blocker.
+        n='A17_Saul_Entry_Blinds'
+        box(n,(ww*.5,.062,hh-.105),(ww-.204,.050,.050),'SGP_Millwork',.003)
+        box(n,(ww*.5,.062,.247),(ww-.204,.047,.034),'SGP_Millwork',.003)
+        for j in range(34):
+            z=hh-.15-j*.053
+            a=math.radians(16); yc=.063
+            section=[(yc+u*cos(a)-v*sin(a),z+u*sin(a)+v*cos(a)) for u,v in [(-.022,-.003),(.022,-.003),(.022,.003),(-.022,.003)]]
+            prismx(n,.105,ww-.105,section,'SGP_Cream',0)
+        for x in [.19,ww-.19]:
+            cyl(n,(x,.046,.255),(x,.046,hh-.126),.0025,'SGP_Woodlight',6)
+        setup(n)['origin']=(0,0,0);setup(n)['parent']=dn
+
     else:
         glass(tag+'_ENTRY_LEAF',wpt(pane_pt),pane_sz)
     for s in (-1,1):
@@ -169,7 +233,7 @@ def shop(a,b,door,dw,hero,tag):
         cyl(dn,(ww-.092,s*.096,.87),(ww-.092,s*.096,1.09),.016,'ABQ_Fastener',12)
     box(dn,(.125,.051,hh-.075),(.17,.067,.067),'ABQ_Equipment',.007)
     rec=setup(dn);rec['origin']=pos;rec['rot']=0.0
-shop(-17.72,-6.11,-9.6,1.05,False,'WEST');shop(-5.89,5.89,0.,1.26,True,'SAUL');shop(6.11,17.72,14.15,1.05,False,'EAST')
+shop(-17.72,-6.11,-9.6,1.05,False,'WEST');shop(-5.89,5.89,-4.88,1.26,True,'SAUL');shop(6.11,17.72,14.15,1.05,False,'EAST')
 # Only opaque head-wall collision; never fill a window/door opening below its rail.
 opaque_col('FRONT_HEAD_WALL',(0,-5.39,(2.957+4.945)*.5),(35.52,.23,4.945-2.957))
 for j,x in enumerate([-17.85,-6,6,17.85]):
@@ -218,9 +282,22 @@ for xx in [-17.78,-15,-12,-9,-6,-3,0,3,6,9,12,15,17.78]:
         prismx('A26_Knee_Brackets',xq-.004,xq+.004,[(-5.52,3.36),(-5.52,3.83),(-6.19,3.59)],'ABQ_WarmMetal',.002)
     bar('A26_Knee_Brackets',(xx,-5.55,3.40),(xx,-6.33,3.66),.043,.05,'ABQ_Equipment',.003)
     box('A26_Knee_Brackets',(xx,-5.54,3.60),(.139,.052,.57),'ABQ_DarkFrame',.005)
+# Retain the adjacent shop battens. Hero canopy in the approved reference has
+# a warmly textured soffit, with four circular recessed opal lamps.
 for seg in range(6):
-    l=seg*6-18;box('A27_Canopy_Light_Battens',(l+3,-6.18,3.646),(1.24,.125,.061),'ABQ_Equipment',.009)
-    box('A27_Canopy_Light_Battens',(l+3,-6.18,3.603),(1.13,.098,.039),'ABQ_Flashing',.008)
+    l=seg*6-18; x=l+3
+    if -6 < x < 6:continue
+    box('A27_Canopy_Light_Battens',(x,-6.18,3.646),(1.24,.125,.061),'ABQ_Equipment',.009)
+    box('A27_Canopy_Light_Battens',(x,-6.18,3.603),(1.13,.098,.039),'ABQ_Flashing',.008)
+ya,yb=-7.605,-5.445
+prismx('A27_Saul_Soffit',-6,6,[(ya,ez(ya)-.111),(yb,ez(yb)-.111),(yb,ez(yb)-.088),(ya,ez(ya)-.088)],'ABQ_Soffit',.002)
+downlight_markers=[]
+for j,x in enumerate([-4.8,-1.7,1.4,4.5],1):
+    y=-6.18
+    cyl('A27_Saul_Downlight_Rims',(x,y,3.657),(x,y,3.701),.192,'ABQ_DarkFrame',28)
+    cyl('A27_Saul_Downlight_Rims',(x,y,3.642),(x,y,3.659),.183,'ABQ_Flashing',28)
+    cyl('A27_Saul_Downlight_Opal',(x,y,3.635),(x,y,3.651),.153,'ABQ_Downlight',28)
+    downlight_markers.append(('LIGHT_SAUL_DOWN_%02d'%j,(x,y,3.63)))
 # Two thin front end piers and one tenant division support; never block door.
 for x in [-17.86,-6.0,6.0,17.86]:
     box('A28_Canopy_End_Posts',(x,-7.42,1.66),(.101,.104,3.19),'ABQ_Fascia',.008)
@@ -328,7 +405,7 @@ for name,rec in batch.items():
             u,v=(y,z) if mx==0 else ((x,z) if mx==1 else (x,y));uv.data[li].uv=(u*s,v*s)
     if name.startswith('COL_'):
         ob.display_type='WIRE';ob.hide_render=True;ob['purpose']='Unity box proxy; remove render component in generated prefab.'
-    elif rec['bev'] and len(me.polygons)<17000 and name not in {'A19_Neighbor_Blind_Slats','A23_Roofing_Fasteners','A36_Service_Electrical','A42b_Condenser_Wire_Guards','A13_EPDM_Glazing_Beads'}:
+    elif rec['bev'] and len(me.polygons)<17000 and name not in {'A19_Neighbor_Blind_Slats','A23_Roofing_Fasteners','A36_Service_Electrical','A42b_Condenser_Wire_Guards','A13_EPDM_Glazing_Beads','A17_Saul_Entry_Blinds'}:
         be=ob.modifiers.new('Machined edge bevel','BEVEL');be.width={'A07_Parapet_Capping':.002,'A30_Rear_Service_Entries':.001,'A42_Packaged_Air_Units':.002}.get(name,rec['bev']);be.segments=2 if name.startswith(('A02_','A07_','DOOR_')) else 1;be.limit_method='ANGLE';be.angle_limit=.62;be.harden_normals=True
         wn=ob.modifiers.new('Face weighted shading','WEIGHTED_NORMAL');wn.keep_sharp=True
     objs.append(ob)
@@ -345,6 +422,7 @@ bpy.context.view_layer.update()
 def marker(n,p):
     o=bpy.data.objects.new(n,None);proxies.objects.link(o);o.location=p;o.empty_display_type='PLAIN_AXES';o.empty_display_size=.2;objs.append(o)
 marker('SAUL_FrontMarker',(0,-5.50,.1));marker('SAUL_RightMarker',(4,0,.1));marker('SAUL_UpMarker',(0,0,3))
+for name,pt in downlight_markers:marker(name,pt)
 # Centred full-scale reproducible FBX with non-baked transforms; verify markers after Unity import.
 for o in bpy.context.selected_objects:o.select_set(False)
 for o in objs:o.select_set(True)
@@ -360,6 +438,7 @@ me=bpy.data.meshes.new('Studio plane (excluded from FBX)');me.from_pydata([(-160
 def camera(n,eye,target,lens):
     cd=bpy.data.cameras.new(n); cam=bpy.data.objects.new(n,cd); studio.objects.link(cam);cam.location=eye;cam.rotation_euler=(Vector(target)-cam.location).to_track_quat('-Z','Y').to_euler();cd.lens=lens;return cam
 cams=[camera('Facade_Daylight',(-19,-34,6.45),(-.7,-2.8,2.4),30),camera('Shopfront_Detail',(-8,-17.5,2.88),(-.08,-5.45,2.36),28),camera('Rear_Service_Lane',(24,31,11.3),(1.2,3.8,2.65),28)]
+nightcam=camera('Shopfront_Night',(-6.9,-9.7,1.55),(-.25,-5.40,2.58),20)
 sc.camera=cams[0];sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_denoising=True;sc.cycles.device='CPU';sc.render.threads_mode='FIXED';sc.render.threads=3
 sc.render.resolution_x=1024;sc.render.resolution_y=608;sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.render.film_transparent=False
 # Keep preview environment from cluttering normal model editing. Cameras/sun are still active for F12.
@@ -385,4 +464,13 @@ if '--preview' in sys.argv:
     preview=SRC/'ArchitecturePreviews';preview.mkdir(exist_ok=True)
     for cam in cams:
         sc.camera=cam;sc.render.filepath=str(preview/(cam.name+'.png'));bpy.ops.render.render(write_still=True)
+    sc.world.node_tree.nodes['Background'].inputs['Color'].default_value=(.011,.019,.042,1)
+    sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value=.45
+    sunData.energy=.025
+    for name,pt in downlight_markers:
+        dat=bpy.data.lights.new('Night '+name,'SPOT');dat.energy=75;dat.color=(1,.92,.79)
+        dat.spot_size=math.radians(104);dat.spot_blend=.67;dat.shadow_soft_size=.12
+        o=bpy.data.objects.new(dat.name,dat);studio.objects.link(o);o.location=pt
+        o.rotation_euler=Vector((0,.30,-1)).to_track_quat('-Z','Y').to_euler()
+    sc.camera=nightcam;sc.render.filepath=str(preview/(nightcam.name+'.png'));bpy.ops.render.render(write_still=True)
 print('SAUL_ARCH_DONE',flush=True)

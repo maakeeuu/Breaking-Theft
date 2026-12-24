@@ -26,32 +26,58 @@ public static class SaulPrintShop {
  static void Stage(string f, int w,int h,Action<Graphics> fn) {
    using(var a=new Bitmap(w,h,PixelFormat.Format32bppArgb))using(var g=G(a)){g.Clear(Color.Transparent);fn(g);a.Save(f,ImageFormat.Png);}
  }
- static GraphicsPath Crest(){var a=new GraphicsPath();a.AddPolygon(new PointF[]{new PointF(20,375),new PointF(204,13),new PointF(311,71),new PointF(191,313)});return a;}
+ static GraphicsPath Crest(){var a=new GraphicsPath();a.AddPolygon(new PointF[]{new PointF(10,397),new PointF(64,131),new PointF(112,151),new PointF(247,7),new PointF(386,105),new PointF(421,117),new PointF(284,251),new PointF(321,278)});return a;}
  static void Billboard(Graphics g){
-   using(var bg=new LinearGradientBrush(new Rectangle(0,0,2048,410),Col("#A42526"),Col("#761E23"),89f)){g.FillRectangle(bg,0,0,2048,410);}
+   using(var bg=new LinearGradientBrush(new Rectangle(0,0,2048,410),Col("#A02C30"),Col("#771C24"),89f)){g.FillRectangle(bg,0,0,2048,410);}
    var rng=new Random(30039);
-   // Subtle enamel aging, not screen-sized dirt or a photographic overlay.
-   for(int i=0;i<28000;i++) {int x=rng.Next(2048),y=rng.Next(410);using(var b=new SolidBrush(Color.FromArgb(rng.Next(3,14),i%3==0?Color.Black:Color.White))){g.FillRectangle(b,x,y,rng.Next(1,4),1);}}
-   using(var crest=Crest()){g.FillPath(B("#1F3C54"),crest);g.DrawPath(P("#C5B29F",5),crest);}
-   using(var key=P("#CEA88D",2)){Line(g,key,24,386,194,327,326,74,212,7);}
-   // The original painted sign slants across a red cabinet. A 2px warm offset gives depth.
-   g.TranslateTransform(3,3);
-   Letter(g,"Better Call Saul!","Segoe Script",FontStyle.Bold,new RectangleF(304,54,1649,279),"#522626","",0,true,true);
-   g.TranslateTransform(-3,-3);
-   Letter(g,"Better Call Saul!","Segoe Script",FontStyle.Bold,new RectangleF(304,51,1649,279),"#F3E2C8","",0,true,true);
-   // A narrow hand-painted flourish, two subtly tapered ends.
-   var f=new GraphicsPath();f.AddBezier(553,345,855,306,1248,358,1469,316);f.AddBezier(1469,316,1324,367,919,327,553,345);g.FillPath(B("#D4B5A2"),f);f.Dispose();
-   using(var p=P("#662124",8))g.DrawLine(p,3,403,2045,403);
+   for(int i=0;i<22000;i++){int x=rng.Next(2048),y=rng.Next(410);using(var b=new SolidBrush(Color.FromArgb(rng.Next(3,14),i%3==0?Color.Black:Color.White))){g.FillRectangle(b,x,y,rng.Next(1,4),1);}}
+   using(var crest=Crest()){g.FillPath(B("#22384C"),crest);g.DrawPath(P("#D1D1C6",5),crest);}
+   using(var t=Glyph("\"Better Call Saul!\"","Segoe Script",FontStyle.Regular,new RectangleF(470,147,1490,188),true,true)){
+     t.Transform(new Matrix(1,0,-.17f,1,39,0));
+     using(var shadow=(GraphicsPath)t.Clone()){shadow.Transform(new Matrix(1,0,0,1,1.8f,2.4f));using(var b=B("#6B282C")) g.FillPath(b,shadow);}
+     using(var b=B("#F1E2CC"))g.FillPath(b,t);
+   }
+   using(var p=P("#671D25",4f))g.DrawLine(p,3,405,2045,405);
  }
  static void Window(Graphics g){
-   int cx=770;using(var ivory=P("#EEE7D3",10))using(var red=P("#972E35",19)){
-   Action<Pen> scales=p=>{g.DrawLine(p,cx,20,cx,94);Line(g,p,cx-80,41,cx-37,33,cx,38,cx+37,33,cx+80,41);
-    foreach(int side in new int[]{-1,1}){int ix=cx+side*66;Line(g,p,ix-24,71,ix,39,ix+24,71);g.DrawBezier(p,ix-25,72,ix-22,88,ix+22,88,ix+25,72);}
-    Line(g,p,cx-35,96,cx-12,92,cx+12,92,cx+35,96);};scales(red);scales(ivory);}
-   Letter(g,"SAUL GOODMAN","Georgia",FontStyle.Bold,new RectangleF(44,118,1448,149),"#F3EFDB","#A71F32",17,true,true);
-   Letter(g,"ATTORNEY AT LAW","Franklin Gothic Medium",FontStyle.Regular,new RectangleF(370,291,801,45),"#24343A","#E2DAD0",5,true,true);
-   Letter(g,"¡Se Habla Español!","Segoe Script",FontStyle.Bold,new RectangleF(381,368,775,86),"#B82936","#E1BEB4",3,true,true);
+   // Quiet tiny dark scales above the chunky white lettering, as on the replacement reference.
+   int cx=770;using(var pen=P("#343134",7)) {
+      g.DrawLine(pen,cx,9,cx,57);Line(g,pen,cx-49,19,cx-25,15,cx,19,cx+25,15,cx+49,19);
+      foreach(int side in new int[]{-1,1}){int ix=cx+side*41;Line(g,pen,ix-15,44,ix,18,ix+15,44);g.DrawBezier(pen,ix-15,44,ix-11,54,ix+11,54,ix+15,44);}
+      Line(g,pen,cx-24,59,cx+24,59);
+   }
+   Letter(g,"SAUL GOODMAN","Arial Black",FontStyle.Regular,new RectangleF(33,82,1470,146),"#F6EDE1","#842C30",3.8f,true,true);
+   Letter(g,"ATTORNEY AT LAW","Arial",FontStyle.Bold,new RectangleF(256,267,1024,56),"#242528","#D8CFC0",1.3f,true,true);
+   Letter(g,"¡Se Habla Español!","Arial",FontStyle.Bold|FontStyle.Italic,new RectangleF(166,355,1204,78),"#C92C34","",0,true,true);
  }
+ static void DoorPrint(Graphics g){
+   Letter(g,"SAUL GOODMAN","Arial Black",FontStyle.Regular,new RectangleF(24,56,464,61),"#FFF0E3","#862E2C",2.5f,true,true);
+   Letter(g,"ATTORNEY AT LAW","Arial",FontStyle.Bold,new RectangleF(74,135,364,31),"#5DB4D5","",0,true,true);
+   Letter(g,"(505) 165-CALL","Arial",FontStyle.Bold,new RectangleF(90,180,332,39),"#F5F0DC","",0,true,true);
+   using(var b=B("#F2EDE3"))g.FillRectangle(b,16,273,480,66);
+   using(var p=P("#B89982",1.8f))g.DrawRectangle(p,17,274,478,64);
+   Letter(g,"WALK-INS WELCOME","Arial",FontStyle.Bold,new RectangleF(30,288,452,34),"#BE3236","",0,true,true);
+ }
+ static void OpenPrint(Graphics g){
+   Action<Pen> oval=p=>{g.DrawArc(p,36,36,440,224,208,156);g.DrawArc(p,36,36,440,224,25,156);};
+   Action<Pen> letters=p=>{
+     g.DrawEllipse(p,87,105,66,100);
+     Line(g,p,179,205,179,105,216,105);g.DrawBezier(p,216,105,260,105,260,152,216,152);g.DrawLine(p,216,152,179,152);
+     Line(g,p,324,105,271,105,271,205,324,205);g.DrawLine(p,271,155,313,155);
+     Line(g,p,345,205,345,105,417,205,417,105);
+   };
+   using(var a=P("#0E7599",10))oval(a);
+   using(var a=P("#45B4DF",4))oval(a);
+   using(var a=P("#C73A29",10))letters(a);
+   using(var a=P("#FF8449",4.4f))letters(a);
+ }
+ public static void GenerateFacade(string d){
+    Stage(Path.Combine(d,"SG_BetterCall_Enamel.png"),2048,410,Billboard);
+    Stage(Path.Combine(d,"SG_WindowLettering.png"),1536,480,Window);
+    Stage(Path.Combine(d,"SG_WindowDoorLettering.png"),512,512,DoorPrint);
+    Stage(Path.Combine(d,"SG_WindowOpen.png"),512,300,OpenPrint);
+ }
+
  static void Bonds(Graphics g){
     using(var b=new LinearGradientBrush(new Rectangle(0,0,512,768),Col("#377296"),Col("#214D75"),76f)){g.FillRectangle(b,0,0,512,768);}
     using(var thin=P("#8AA8AD",3)){g.DrawRectangle(thin,7,9,498,750);g.DrawLine(thin,253,12,253,755);}
@@ -116,8 +142,7 @@ public static class SaulPrintShop {
  public static void GenerateMural(string d){Stage(Path.Combine(d,"SG_Constitution_Mural.png"),2048,2048,Mural);}
 
  public static void Generate(string d){
-    Stage(Path.Combine(d,"SG_BetterCall_Enamel.png"),2048,410,Billboard);
-    Stage(Path.Combine(d,"SG_WindowLettering.png"),1536,480,Window);
+    GenerateFacade(d);
     Stage(Path.Combine(d,"SG_BailBonds.png"),512,768,Bonds);
     GenerateMural(d);
  }
