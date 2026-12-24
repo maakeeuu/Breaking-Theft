@@ -290,28 +290,41 @@ box('Carpet',0,5.34,.071,11.76,7.86,.02)
 for i in range(-9,10):box('Woodline',i*.66,-2.04,.074,.006,6.86,.002)
 for i in range(10):box('Woodline',0,-5.45+i*.67,.074,11.72,.006,.002)
 grp('Reception_Partitions')
-# Buffet-height wall under the secretary's glazed service counter; plain-painted rear staff wall.
-Y=1.55; lh=.078;top=3.40
-def wallspan(x1,x2,z1,z2,wall,depth=.135):
+# Reception and staff partitions terminate at real underside of roof deck Z4.37.
+Y=1.55;lh=.078;top=4.375
+door_specs={}
+def wallspan(tag,x1,x2,z1,z2,wall,depth=.135):
     box(wall,(x1+x2)/2,Y,(z1+z2)/2,x2-x1,depth,z2-z1,.006)
-wallspan(-5.86,-4.47,lh,top,'Veneer');wallspan(-4.47,-1.23,lh,1.04,'Veneer');wallspan(-4.47,-1.23,2.27,top,'Veneer');wallspan(-1.23,1.47,lh,top,'Veneer');wallspan(2.84,5.87,lh,top,'Veneer');wallspan(1.47,2.84,2.54,top,'Veneer')
-collider('LobbyWallLeft',-2.195,Y,1.73,7.33,.13,3.30);collider('LobbyWallRight',4.355,Y,1.73,3.02,.13,3.30);collider('LobbyLintel',2.155,Y,2.97,1.37,.13,.86)
-# Individual dark grooves in warm simulated panel boards distinguish cheap waiting area from study.
+    collider(tag,(x1+x2)/2,Y,(z1+z2)/2,x2-x1,depth,z2-z1)
+wallspan('LobbyWest',-5.86,-4.47,lh,top,'Veneer')
+wallspan('CashierSillWall',-4.47,-1.23,lh,1.04,'Veneer')
+wallspan('CashierHeaderWall',-4.47,-1.23,2.27,top,'Veneer')
+wallspan('LobbyMid',-1.23,1.47,lh,top,'Veneer')
+wallspan('LobbyEast',2.84,5.87,lh,top,'Veneer')
+wallspan('LobbyLintel',1.47,2.84,2.54,top,'Veneer')
+# Vertical wood grooves continue to deck, following the six separate wall segments.
 for i in range(46):
     x=-5.78+i*.252
-    segments=[(.081,3.37)] if x<-4.47 or -1.23<x<1.47 or x>2.84 else ([(.081,1.02),(2.28,3.37)] if x<-1.23 else [(2.55,3.37)])
-    for lo,hi in segments:
-        box('Woodline',x,Y-.072,(hi+lo)/2,.010,.008,hi-lo)
+    segments=[(.081,top-.009)] if x<-4.47 or -1.23<x<1.47 or x>2.84 else ([(.081,1.02),(2.28,top-.009)] if x<-1.23 else [(2.55,top-.009)])
+    for lo,hi in segments:box('Woodline',x,Y-.072,(hi+lo)/2,.010,.008,hi-lo)
 for a,b in [(-5.87,1.47),(2.84,5.87)]:box('Woodline',(a+b)/2,Y-.072,.149,b-a,.055,.14,.006)
-# Glazing: center has a period-appropriate transaction slot, not a blocking wall on the player route.
+# Real cashier frame, solid base wall and two independently destructible pane targets.
 grp('Reception_ServiceHatch')
-for x in (-4.47,-2.85,-1.23):box('Millwork',x,Y-.04,1.65,.063,.20,1.26,.008)
-for z in (1.04,2.27):box('Millwork',-2.85,Y-.025,z,3.34,.22,.076,.008)
-for x in (-3.65,-2.04):box('Glass',x,Y,1.68,1.52,.012,1.11)
+for i,x in enumerate((-4.47,-2.85,-1.23)):
+    box('Millwork',x,Y-.04,1.655,.063,.20,1.26,.008);collider('CashierMullion'+str(i),x,Y-.04,1.655,.063,.20,1.26)
+for i,z in enumerate((1.04,2.27)):
+    box('Millwork',-2.85,Y-.025,z,3.34,.22,.076,.008);collider('CashierCrossbar'+str(i),-2.85,Y-.025,z,3.34,.22,.076)
+for i,x in enumerate((-3.66,-2.04),1):
+    tag='SAUL_RECEPTION_%02d'%i
+    grp('PANE_'+tag);box('Glass',x,Y,1.655,1.558,.012,1.154)
+    collider('PANE_'+tag,x,Y,1.655,1.558,.012,1.154)
+grp('Reception_ServiceHatch')
 box('Walnut',-2.85,Y-.055,1.029,3.46,.53,.077,.022)
+collider('ServiceSill',-2.85,Y-.055,1.029,3.46,.53,.077)
 box('Cabinet',-2.82,Y-.24,1.07,.62,.18,.021,.005)
 box('Gold',-.46,Y-.087,1.64,.70,.025,.19,.012);label('RECEPTION',(-.46,Y-.105,1.643),.089,'Woodline',.63)
 # Inner desk and stack, phone handset/chassis, filing drawers and labelled tabs behind service window.
+
 def phone(x,y,z):
     box('Iron',x,y,z+.031,.23,.18,.057,.017);box('Cabinet',x+.033,y-.026,z+.065,.12,.08,.012,.007)
     for i in range(3):
@@ -322,45 +335,76 @@ def paperstack(x,y,z,w=.27,d=.20,h=.055):
     for i in range(3):
         box('Paper',x+(.002 if i==1 else -.002),y-.003,z+h+.003+i*.004,w-.01,d-.009,.003)
 grp('Reception_StaffDesk')
-box('Veneer',-2.84,2.06,.87,3.19,.76,.085,.014)
-for x in (-4.15,-1.54):box('Woodline',x,2.11,.47,.42,.55,.72,.01)
-phone(-3.78,1.94,.915);paperstack(-2.01,2.00,.916)
-for i in range(3):
-    x=-5.37+i*.66
-    box('Cabinet',x,2.18,.79,.60,.66,1.36,.017)
+# A genuine worktop, compact drawers on the edges, open knee space, and an unobstructed
+# 1.15m aisle behind the counter; no filing cabinet dropped into another desk.
+box('Veneer',-2.84,1.99,.86,3.19,.62,.075,.014)
+for x in (-4.15,-1.54):
+    box('Woodline',x,2.003,.46,.39,.53,.69,.01)
+    for z in (.27,.48,.68):
+        box('Veneer',x,2.274,z,.349,.026,.18,.006)
+        box('Cabinet',x,2.297,z,.13,.025,.025,.005)
+phone(-3.85,1.92,.9);paperstack(-2.01,1.97,.900)
+collider('StaffCounter',-2.84,1.99,.49,3.19,.62,.81)
+# Two scaled files on the far left wall face the room, not the rear of the worktop.
+for i,yy in enumerate((2.72,3.29)):
+    move(-5.53,yy,.08,a=pi*.50)
+    box('Cabinet',0,0,.60,.52,.45,1.20,.018)
     for j in range(3):
-        z=.36+j*.42;box('Steel',x,1.839,z,.54,.028,.37,.012);box('Cabinet',x,1.82,z+.06,.21,.019,.08,.008);box('Iron',x,1.806,z-.04,.20,.024,.021,.006)
-# Glazed cashier has a dedicated lockable nook, not a sight-line into Saul's study.
+        z=.26+j*.35;box('Steel',0,-.235,z,.465,.025,.30,.009);box('Cabinet',0,-.255,z+.05,.19,.019,.066,.007);box('Iron',0,-.27,z-.03,.165,.02,.021,.005)
+    move();collider('StaffCabinet_'+str(i),-5.53,yy,.68,.45,.52,1.20)
+# Staff-room now 2.40m deep. Full-height wood walls join the main roof underside.
 grp('Reception_StaffAlcove')
-box('Veneer',-3.49,3.30,1.76,4.76,.11,3.35,.007)
-for j in range(20):box('Woodline',-5.77+j*.24,3.237,1.76,.011,.008,3.33)
-box('Millwork',-3.49,3.226,.164,4.76,.038,.145,.004)
-box('Veneer',-1.10,2.14,1.76,.11,1.08,3.35,.007)
-box('Walnut',-1.10,2.987,2.92,.11,.61,1.03,.004)
-collider('CashierBack',-3.49,3.30,1.76,4.76,.11,3.35)
-collider('CashierReturn',-1.10,2.14,1.76,.11,1.08,3.35)
-# File organizer and handwritten date tabs, slightly different manila files.
-box('Iron',-3.01,2.75,1.02,1.06,.32,.067,.010)
-for jj in range(9):
-    x=-3.48+jj*.11;hh=.28+(jj%4)*.017
-    box('Folder' if jj%3 else 'BookBurgundy',x,2.75,1.058+hh*.50,.086,.285,hh,.003)
-    box('Paper',x,2.605,1.058+hh-.042,.062,.007,.031)
-box('Woodline',-3.07,2.84,.93,2.22,.62,.075,.009)
-for xx in (-3.99,-2.14):box('Veneer',xx,2.84,.51,.23,.50,.77,.007)
-
+box('Veneer',-3.49,3.95,(top+lh)*.5,4.76,.11,top-lh,.007)
+for j in range(20):box('Woodline',-5.77+j*.24,3.887,(top+lh)*.5,.011,.008,top-lh-.012)
+box('Millwork',-3.49,3.876,.164,4.76,.038,.145,.004)
+collider('CashierBack',-3.49,3.95,(top+lh)*.5,4.76,.11,top-lh)
+def staffspan(tag,y0,y1,z0,z1):
+    box('Veneer',-1.10,(y0+y1)/2,(z0+z1)/2,.11,y1-y0,z1-z0,.007)
+    collider(tag,-1.10,(y0+y1)/2,(z0+z1)/2,.11,y1-y0,z1-z0)
+staffspan('CashierReturnSouth',1.55,2.44,lh,top)
+staffspan('CashierReturnNorth',3.78,3.95,lh,top)
+staffspan('CashierDoorHeader',2.44,3.78,2.34,top)
+for yy in (2.44,3.78):
+    box('Walnut',-1.10,yy,1.20,.21,.10,2.24,.010)
+    collider('StaffDoorJamb'+str(yy),-1.10,yy,1.20,.21,.10,2.24)
+box('Walnut',-1.10,3.11,2.34,.23,1.54,.12,.011)
+# Low console at the back left, comfortably away from the door swing and traffic.
+grp('Reception_StaffDesk')
+box('Woodline',-3.83,3.66,.86,1.46,.43,.075,.012)
+for xx in (-4.42,-3.24):box('Veneer',xx,3.66,.447,.23,.40,.73,.01)
+box('Iron',-4.04,3.65,.918,.78,.28,.05,.009)
+for j in range(6):
+    x=-4.31+j*.09;hh=.25+(j%3)*.016
+    box('Folder' if j%3 else 'BookBurgundy',x,3.65,.947+hh*.50,.076,.25,hh,.003)
+    box('Paper',x,3.52,.947+hh-.042,.055,.007,.031)
+paperstack(-3.37,3.67,.90,.25,.18,.014)
+collider('StaffConsole',-3.83,3.66,.49,1.46,.43,.81)
+# Independent closed doors. Door root pivot is the physical hinge; swing child stores
+# fully-open relative rotation. No dynamic leaf is merged into the static trim/wall.
+def make_door(did,pivot,yaw,w,h,opening,ornate):
+    grp('DOOR_'+did);move(*pivot,a=yaw)
+    box('Walnut',w/2,0,h/2,w,.072,h,.011)
+    fwidth=w*.355
+    for dz,hh in [(h*.25,h*.30),(h*.68,h*.40)]:
+        for s in (-1,1):
+            for dx in (w*.27,w*.73):
+                box('Woodline',dx,s*.038,dz,fwidth,.024,hh,.017)
+                box('Veneer',dx,s*.057,dz,fwidth-.070,.014,hh-.075,.017)
+    for s in (-1,1):
+        box('Brass',w-.105,s*.047,1.002,.058,.022,.13,.009);bulb('Brass',w-.105,s*.075,1.047,.034,.033,.034,12,8)
+    for z in (.17,h-.19):
+        lathe('Brass',.020,0,[(z-.045,.021,.021),(z+.045,.021,.021)],12)
+    door_specs[did]=(Matrix.Translation(pivot)@Euler((0,0,yaw)).to_matrix().to_4x4(),opening)
+    collider('DOOR_'+did+'_Leaf',w/2,0,h/2,w,.072,h)
+    move()
 grp('Reception_TrimAndDoor')
 for x in (1.436,2.872):
     box('Walnut',x,Y,1.30,.126,.22,2.47,.014);box('Veneer',x,Y-.117,1.30,.065,.028,2.45,.006)
+    collider('StudyDoorJamb'+str(x),x,Y,1.30,.126,.22,2.47)
 box('Walnut',2.155,Y,2.545,1.56,.23,.14,.015);box('Gold',2.155,Y-.119,2.545,.54,.015,.075,.006)
-# 95-degree opening, clear doorway. Outer edge in next room. Knobs and raised panels on both faces.
-move(2.88,1.65,.076,a=pi*.50);box('Walnut',.61,0,1.19,1.22,.085,2.37,.011)
-for dz,h in [(.53,.73),(1.60,.91)]:
-    for s in (-1,1):
-        for dx in (.34,.88):
-            box('Woodline',dx,s*.0435,dz,.44,.038,h,.025);box('Veneer',dx,s*.067,dz,.372,.016,h-.10,.021)
-for s in (-1,1):
-    box('Brass',1.125,s*.059,1.035,.059,.026,.13,.009);bulb('Brass',1.125,s*.088,1.105,.036,.034,.036,10,7)
-move();collider('OpenCarvedDoor',2.88,2.26,1.26,.085,1.22,2.37)
+make_door('SAUL_STUDY',(2.79,Y,.085),pi,1.265,2.36,-pi/2,True)
+make_door('SAUL_SECRETARY',(-1.10,3.72,.085),-pi/2,1.205,2.18,-pi/2,False)
+
 def chair(x,y,z,ang,style):
     global name
     move(x,y,z,a=ang)
@@ -388,19 +432,35 @@ def chair(x,y,z,ang,style):
         tube('Iron' if style=='waiting' else 'Walnut',[(xx,-d*.34,.40),(xx,-d*.26,.60),(xx,-d*.20,.65),(xx,d*.23,.66),(xx,d*.35,.61)],[.016,.016,.018,.019,.017],8)
         box('Rubber' if style=='waiting' else 'Walnut',xx,-.003,.655,.048,d*.58,.034,.011)
     move()
+grp('StaffChair')
+chair(-3.92,2.46,.083,0,'waiting')
+collider('StaffChair',-3.92,2.46,.50,.61,.53,.83)
 grp('Reception_LinkedSeats')
 # Separate seats with shared beam and battered green vinyl pads beneath the slatted blinds.
-for row,xx,ang,ys in [(0,-5.35,-pi/2,[-3.90,-3.15,-2.40,-1.65,-.90]),(1,5.35,pi/2,[-3.65,-2.90,-2.15,-1.40])]:
+for row,xx,ang,ys in [(0,-5.35,pi/2,[-3.90,-3.15,-2.40,-1.65,-.90]),(1,5.35,-pi/2,[-3.65,-2.90,-2.15,-1.40])]:
     for j,y in enumerate(ys):chair(xx,y,.076,ang,'waiting')
     tube('Iron',[(xx,ys[0]-.21,.40),(xx,ys[-1]+.21,.40)],.041,9)
     collider('RowSeats'+str(row),xx,(ys[0]+ys[-1])/2,.47,.58,ys[-1]-ys[0]+.59,.78)
 grp('Reception_SlatBlinds')
-# Partial height to maintain visibility through the corner storefront bays from outside.
-for x0,x1 in [(-5.60,-3.78),(3.78,5.60)]:
-    xc=(x0+x1)/2;box('Millwork',xc,-5.41,2.71,x1-x0,.058,.067,.006)
-    for i in range(14):
-        y=-5.40;z=2.644-i*.055;geo('Cream',[(x0,y+.021,z+.009),(x1,y+.021,z+.009),(x1,y-.022,z-.010),(x0,y-.022,z-.010)],[(0,1,2,3)])
-    for xx in (x0+.2,x1-.2):tube('Woodlight',[(xx,-5.42,1.91),(xx,-5.42,2.68)],.0035,5)
+# Six separate Venetian blinds matched to the actual six fixed storefront bays.
+# A clear doorway and partly open 16-degree louvers maintain storefront sign readability.
+for l,r in [(-6.,-.696),(.696,6.)]:
+    for j in range(3):
+        x0=l+(r-l)*j/3+.069;x1=l+(r-l)*(j+1)/3-.069;w=x1-x0;xc=(x0+x1)/2
+        y=-5.29
+        box('Millwork',xc,y,2.855,w,.066,.057,.006)
+        for k in range(25):
+            z=2.801-k*.054
+            move(xc,y,z,rx=math.radians(16))
+            box('Cream',0,0,0,w,.055,.006,.0017)
+            move()
+        box('Millwork',xc,y,1.482,w,.061,.041,.004)
+        for xx in (x0+.09,x1-.09):
+            tube('Woodlight',[(xx,y-.020,1.482),(xx,y-.020,2.834)],.0026,5)
+            tube('Woodlight',[(xx,y+.019,1.482),(xx,y+.019,2.834)],.0026,5)
+        tube('Woodlight',[(x1-.06,y-.013,2.82),(x1-.06,y-.013,1.32)],.0028,5)
+        bulb('Cream',x1-.06,y-.013,1.31,.011,.010,.024,9,5)
+
 # Waiting room wall details: stippled pinboard, leaflets and analog clock; water dispenser.
 grp('Reception_Notices')
 box('Walnut',4.40,Y-.09,1.65,1.40,.07,.85,.025);box('Folder',4.40,Y-.130,1.65,1.31,.026,.76,.009)
@@ -421,6 +481,7 @@ for xx,mm in [(-.08,'BookBurgundy'),(.08,'BookNavy')]:box(mm,xx,-.232,.68,.054,.
 lathe('ADA',0,0,[(.90,.095,.095),(.97,.088,.088),(1.015,.15,.15),(1.07,.166,.166),(1.27,.166,.166),(1.34,.148,.148),(1.365,.116,.116)],24)
 for zz in [1.09,1.17,1.24]:lathe('Steel',0,0,[(zz,.166,.166),(zz+.008,.169,.169)],24)
 move()
+collider('LobbyWater',4.80,.94,.52,.44,.40,.89);collider('LobbyCoffeeTable',-4.60,-4.54,.29,1.00,.56,.47)
 box('Veneer',-4.60,-4.54,.48,1.00,.56,.05,.025)
 for dx in (-.41,.41):
     for dy in (-.21,.21):tube('Woodline',[(-4.60+dx,-4.54+dy,.085),(-4.60+dx,-4.54+dy,.47)],.024,8)
@@ -431,6 +492,7 @@ segments=[((-5.29,6.85),(-3.30,8.92)),((-3.30,8.92),(3.30,8.92)),((3.30,8.92),(5
 for i,(p,q) in enumerate(segments):
     xx,yy=p;vx,vy=q[0]-xx,q[1]-yy;length=math.hypot(vx,vy);ang=math.atan2(vy,vx);move((xx+q[0])/2,(yy+q[1])/2,0,a=ang)
     box('Parchment',0,0,1.805,length,.075,3.47,.01)
+    collider('OfficeBackdrop'+str(i),0,0,1.805,length,.11,3.47)
     box('Millwork',0,-.069,.533,length,.085,.91,.008)
     for k,zz,ww in [(0,.142,.13),(1,.215,.039),(2,1.005,.074),(3,1.076,.042),(4,3.47,.074)]:
         box('Cream',0,-.10,zz,length,.115,ww,.008)
@@ -458,7 +520,7 @@ def column(x,y):
         for j in range(32):
             a=j*.30;r=.072*(1-j/37);pts.append((s*.226+r*cos(a),-.173,3.243+r*sin(a)))
         tube('Cream',pts,.012,7)
-    box('Cream',0,0,3.357,.59,.56,.142,.014);move()
+    box('Cream',0,0,3.357,.59,.56,.142,.014);collider('Column_%s_%s'%(x,y),0,0,1.76,.58,.58,3.34);move()
 for x,y in [(-5.22,6.83),(-3.30,8.78),(-1.10,8.77),(1.10,8.77),(3.30,8.78),(5.22,6.83)]:column(x,y)
 grp('Office_PortholeLightBoxes')
 def porthole(x,y,ang):
@@ -525,7 +587,7 @@ chair(0,7.13,.08,0,'boss');chair(-.90,4.36,.08,pi-.15,'guest');chair(.83,4.36,.0
 for s,x,y in [('Chief',0,7.13),('West',-.90,4.36),('East',.83,4.36)]:collider('StudyChair'+s,x,y,.50,.66,.55,.84)
 # Dark leather conversation settee and occasional table, not a row of cubes.
 grp('Office_SetteeAndLamp')
-move(-4.65,4.53,.08,a=-pi/2)
+move(-5.23,5.16,.08,a=pi/2)
 box('Walnut',0,0,.246,2.12,.80,.167,.037)
 for x in (-.85,.85):
     for y in (-.31,.31):lathe('Walnut',x,y,[(0,.047,.047),(.178,.067,.067)],10)
@@ -533,10 +595,11 @@ for j in range(3):box('Leather',-.62+.62*j,-.015,.411,.61,.67,.185,.071);box('Le
 for s in (-1,1):
     box('Leather',s*.963,-.01,.555,.192,.775,.318,.078)
     tube('Oxblood',[(s*.965,-.337,.617),(s*.965,-.29,.708),(s*.965,.29,.716)],[.071,.083,.083],12)
-move();collider('StudySettee',-4.65,4.53,.53,.87,2.12,.88)
-lathe('Walnut',-4.65,6.12,[(.079,.23,.23),(.123,.22,.22),(.16,.11,.11),(.56,.051,.051),(.62,.10,.10),(.638,.38,.38),(.681,.382,.382)],22)
-lathe('Brass',-4.65,6.12,[(.682,.125,.125),(.715,.119,.119),(.747,.066,.066),(.783,.050,.050),(.916,.028,.028),(1.083,.022,.022)],18)
-lathe('Cream',-4.65,6.12,[(1.045,.22,.22),(1.064,.228,.228),(1.387,.131,.131),(1.399,.121,.121)],24)
+move();collider('StudySettee',-5.23,5.16,.53,.87,2.12,.88)
+lathe('Walnut',-4.95,6.70,[(.079,.23,.23),(.123,.22,.22),(.16,.11,.11),(.56,.051,.051),(.62,.10,.10),(.638,.38,.38),(.681,.382,.382)],22)
+lathe('Brass',-4.95,6.70,[(.682,.125,.125),(.715,.119,.119),(.747,.066,.066),(.783,.050,.050),(.916,.028,.028),(1.083,.022,.022)],18)
+lathe('Cream',-4.95,6.70,[(1.045,.22,.22),(1.064,.228,.228),(1.387,.131,.131),(1.399,.121,.121)],24)
+collider('StudySideTable',-4.95,6.70,.38,.76,.76,.60)
 # case shelf in study with grouped varied spines and blind-stamped foil banding,
 # compact sideboard on opposite wall keeps aisle open.
 grp('Office_LawLibrary')
@@ -656,9 +719,9 @@ assert min(flag_clearances)>.70, 'Flag fabric intersects canted wall'
 # Ceiling fixtures only; illumination supplied by integration (no global exposure edits).
 grp('Interior_LightTrims')
 for x,y in [(-2.70,-2.14),(2.67,-2.14),(-2.65,.72),(2.67,.72)]:
-    box('Cabinet',x,y,3.407,1.30,.52,.085,.014)
-    box('Glow',x,y,3.357,1.19,.43,.015,.006)
-    for j in range(7):box('Millwork',x-.49+j*.165,y,3.345,.012,.43,.011)
+    box('Cabinet',x,y,4.3225,1.30,.52,.105,.014)
+    box('Glow',x,y,4.262,1.19,.43,.018,.006)
+    for j in range(7):box('Millwork',x-.49+j*.165,y,4.247,.012,.43,.011)
 # Material islands packed per authored group, with meaningful 0.5x metre UVs by dominant face axis.
 def instantiate():
     for (co,nam),(verts,faces,ms,sm) in agg.items():
@@ -681,6 +744,25 @@ def instantiate():
         ob=bpy.data.objects.new(nam,mesh);cols[co].objects.link(ob)
         if nam.startswith('COL_'):ob.hide_render=True;ob.display_type='WIRE'
         else:ob['description']='Authored in metres, Blender +Z up / front -Y; editable material islands.'
+    # Move the door geometry and collider to local pivot coordinates after mesh creation.
+    # The empty markers survive FBX import and make closed/open poses explicit.
+    for did,(mat,open_yaw) in door_specs.items():
+        leaf=bpy.data.objects['DOOR_'+did];co=bpy.data.objects['COL_DOOR_'+did+'_Leaf']
+        inv=mat.inverted()
+        for v in leaf.data.vertices:v.co=inv@v.co
+        leaf.matrix_world=mat
+        for v in co.data.vertices:v.co=inv@v.co
+        co.parent=leaf;co.matrix_parent_inverse=Matrix.Identity(4);co.matrix_basis=Matrix.Identity(4)
+        for key in ('HINGE_','SWING_'):
+            ob=bpy.data.objects.new(key+did,None);cols['Interior'].objects.link(ob)
+            ob.parent=leaf;ob.matrix_parent_inverse=Matrix.Identity(4)
+            ob.rotation_euler=(0,0,0 if key=='HINGE_' else open_yaw)
+            ob.empty_display_type='ARROWS';ob.empty_display_size=.14
+    bpy.context.view_layer.update()
+    for did,(mat,open_yaw) in door_specs.items():
+        ob=bpy.data.objects['DOOR_'+did];swing=bpy.data.objects['SWING_'+did]
+        print('DOOR_CONTRACT',did,'pivot',tuple(round(v,3) for v in ob.matrix_world.translation),'local yaw',round(swing.rotation_euler.z,4))
+
 instantiate()
 def camera(n,loc,target,lens):
     dat=bpy.data.cameras.new(n);dat.lens=lens;o=bpy.data.objects.new(n,dat);cols['Review'].objects.link(o);o.location=loc;o.rotation_euler=(Vector(target)-o.location).to_track_quat('-Z','Y').to_euler();return o
@@ -696,23 +778,30 @@ sc.world.color=(.52,.59,.7);sc.view_settings.view_transform='AgX';sc.view_settin
 bpy.ops.object.select_all(action='DESELECT')
 for kind in (['Interior'] if os.getenv('SG_INTERIOR_ONLY')=='1' else (['Environment'] if os.getenv('SG_ENV_ONLY')=='1' else ['Environment','Interior'])):
     for o in list(cols[kind].objects)+list(cols['Collision_'+kind].objects):o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=str(art/(kind+'.fbx')),use_selection=True,object_types={'MESH'},use_mesh_modifiers=True,
+    bpy.ops.export_scene.fbx(filepath=str(art/(kind+'.fbx')),use_selection=True,object_types={'MESH','EMPTY'},use_mesh_modifiers=True,
         global_scale=1,apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',axis_forward='-Z',axis_up='Y',use_space_transform=True,bake_space_transform=False,add_leaf_bones=False,mesh_smooth_type='FACE',bake_anim=False,path_mode='AUTO',use_custom_props=False)
     bpy.ops.object.select_all(action='DESELECT')
 # No external file references or version backups. Source ready for manual edit/re-export.
 bpy.ops.wm.save_as_mainfile(filepath=str(src/'OfficeProps.blend'),compress=True)
 for co in cols:
     if co=='Review':continue
-    print(co,'objects',len(cols[co].objects),'triangles',sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in cols[co].objects))
+    print(co,'objects',len(cols[co].objects),'triangles',sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in cols[co].objects if o.type=='MESH'))
 if os.getenv('SG_PREVIEW')=='1':
     dest=Path(os.environ['SG_PREVIEW_DIR']);dest.mkdir(exist_ok=True,parents=True)
     for i,cam in enumerate(cams):
         sc.camera=cam;sc.render.filepath=str(dest/(['liberty','study','waiting','forecourt'][i]+'.png'));bpy.ops.render.render(write_still=True)
 if os.getenv('SG_INTERIOR_PREVIEW')=='1':
-    # Separate QA still; reuses only props scene, not imported production shell/brand assets.
     dest=Path(os.environ['SG_PREVIEW_DIR']);dest.mkdir(exist_ok=True,parents=True)
-    sc.camera=camera('Wide player-facing revision QA',(2.05,2.10,1.55),(0,7.9,1.47),13.95)
-    sc.render.resolution_x=1280;sc.render.resolution_y=720
-    sc.render.filepath=str(dest/'study-flags-insignia.png');bpy.ops.render.render(write_still=True)
+    views=[('reception-door-blinds', camera('Lobby from entry',(0,-4.86,1.64),(0,1.55,1.65),22.0)),
+           ('reception-rows-and-blinds',camera('All blinds and facing chairs',(0,.82,1.67),(0,-5.42,1.63),17.0)),
+           ('secretary-closed-access',camera('Cashier side from study',(.65,4.5,1.65),(-1.10,3.10,1.45),25.5))]
+    sc.render.resolution_x=960;sc.render.resolution_y=540
+    for fn,cam in views:
+        sc.camera=cam;sc.render.filepath=str(dest/(fn+'.png'));bpy.ops.render.render(write_still=True)
+    # Inspection-only open swing: the editable sources and FBX remain CLOSED.
+    for did in door_specs:
+        ob=bpy.data.objects['DOOR_'+did];ob.rotation_euler.z+=door_specs[did][1]
+    sc.camera=camera('Inside secretary room',(-1.64,3.18,1.62),(-4.48,2.58,1.02),24)
+    sc.render.filepath=str(dest/'secretary-clear-aisle.png');bpy.ops.render.render(write_still=True)
 print('SAUL_PROPS_FINISHED')
 

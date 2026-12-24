@@ -88,47 +88,96 @@ for y in [-5.4,9.38]:
 for x in [-17.88,17.88]:
     for j in range(5):box('A07_Parapet_Capping',(x,-3.99+3*j,4.965),(.334,2.995,.073),'ABQ_Flashing',.008)
 # Street shopfront; mullions have visible EPDM seals and snap-on bar caps; inset glass.
+# The pane key is stable across re-export; its matching COL_PANE_... is the
+# only collider occupying the transparent aperture. All dimensions in metres.
+def glass(key,pt,size,parent=None,hinge=None):
+    n='PANE_'+key
+    centre=Vector(pt)
+    if parent:
+        ob=Vector(hinge or (0,0,0)); box(n,pt,size,'ABQ_Glass')
+        setup(n)['origin']=(0,0,0);setup(n)['parent']=parent
+        col('PANE_'+key,pt,(size[0],.025,size[2]))
+        setup('COL_PANE_'+key)['parent']=parent
+    else:
+        box(n,(0,0,0),size,'ABQ_Glass')
+        setup(n)['origin']=pt
+        col('PANE_'+key,pt,(size[0],.025,size[2]))
+def opaque_col(n,pt,size,parent=None):
+    col(n,pt,size)
+    if parent:setup('COL_'+n)['parent']=parent
+door_markers=[]
 def shop(a,b,door,dw,hero,tag):
-    btm=.238 if hero else .37; upper=2.92;mid=2.31
+    upper=2.92;mid=2.31
     for side,(l,r) in enumerate([(a,door-dw*.5-.066),(door+dw*.5+.066,b)]):
         btm=(.74 if side==0 else .238) if hero else .37
         k=3 if hero else max(2,round((r-l)/1.78))
+        sw='L' if side==0 else 'R'
         face='ABQ_Clay' if ((hero and side==0) or (tag=='WEST' and side==0)) else 'ABQ_Fascia'
         box('A10_Spandreled_Kickwalls',((l+r)/2,-5.39,(btm+.065)/2),(r-l,.222,btm-.065),face,.007)
+        opaque_col('FRAME_'+tag+'_'+sw+'_KICK',((l+r)/2,-5.39,(btm+.065)/2),(r-l,.222,btm-.065))
         box('A11_Aluminum_Extrusions',((l+r)/2,-5.505,btm+.019),(r-l,.106,.045),'ABQ_Flashing',.003)
-        col('Windows_'+tag+str(side),((l+r)/2,-5.48,1.48),(r-l,.095,2.84))
+        opaque_col('FRAME_'+tag+'_'+sw+'_SILL',((l+r)/2,-5.505,btm+.019),(r-l,.118,.061))
         for i in range(k):
             lo=l+(r-l)*i/k;hi=l+(r-l)*(i+1)/k
-            for z0,z1 in [(btm+.046,mid-.037),(mid+.037,upper-.037)]:
-                box('A12_Storefront_Glass',((lo+hi)/2,-5.505,(z1+z0)/2),(hi-lo-.070,.009,z1-z0),'ABQ_Glass')
-            for z in [mid,upper]:
+            bay=tag+'_'+sw+str(i+1).zfill(2)
+            for row,z0,z1 in [('LOW',btm+.046,mid-.037),('TOP',mid+.037,upper-.037)]:
+                glass(bay+'_'+row,((lo+hi)/2,-5.505,(z1+z0)/2),(hi-lo-.070,.009,z1-z0))
+            for rail,z in [('MID',mid),('HEAD',upper)]:
                 box('A11_Aluminum_Extrusions',((lo+hi)/2,-5.50,z),(hi-lo,.102,.049),'ABQ_DarkFrame',.003)
                 box('A13_EPDM_Glazing_Beads',((lo+hi)/2,-5.548,z),(hi-lo-.03,.010,.060),'ABQ_Seal')
-            for xx in ([lo,hi] if i==0 else [hi]):
+                opaque_col('FRAME_'+bay+'_'+rail,((lo+hi)/2,-5.50,z),(hi-lo,.122,.074))
+            for j,xx in (([(0,lo),(1,hi)]) if i==0 else [(i+1,hi)]):
                 box('A11_Aluminum_Extrusions',(xx,-5.50,(btm+upper)/2),(.049,.139,upper-btm+.047),'ABQ_DarkFrame',.004)
                 box('A13_EPDM_Glazing_Beads',(xx,-5.548,(btm+upper)/2),(.075,.019,upper-btm+.047),'ABQ_Seal')
                 box('A14_Mullion_Covers',(xx,-5.574,(btm+upper)/2),(.037,.022,upper-btm+.047),'ABQ_Flashing',.002)
+                opaque_col('FRAME_'+tag+'_'+sw+'_MULLION'+str(j), (xx,-5.50,(btm+upper)/2),(.078,.171,upper-btm+.047))
         box('A15_Head_Stucco_Infill',((l+r)/2,-5.39,3.235),(r-l,.22,.585),'ABQ_Fascia',.004)
     head='A11_Aluminum_Extrusions'
-    for xx in [door-dw*.5-.036,door+dw*.5+.036]:box(head,(xx,-5.50,1.49),(.07,.14,2.86),'ABQ_DarkFrame',.005)
+    for edge,xx in [('LEFT',door-dw*.5-.036),('RIGHT',door+dw*.5+.036)]:
+        box(head,(xx,-5.50,1.49),(.07,.14,2.86),'ABQ_DarkFrame',.005)
+        opaque_col('FRAME_'+tag+'_ENTRY_JAMB_'+edge,(xx,-5.50,1.49),(.07,.14,2.86))
     box(head,(door,-5.50,2.315),(dw+.056,.14,.075),'ABQ_DarkFrame',.005)
-    box('A12_Storefront_Glass',(door,-5.505,2.613),(dw,.010,.526),'ABQ_Glass');box(head,(door,-5.50,upper),(dw+.06,.14,.055),'ABQ_DarkFrame',.004)
+    opaque_col('FRAME_'+tag+'_ENTRY_LINTEL',(door,-5.50,2.315),(dw+.056,.14,.075))
+    glass(tag+'_ENTRY_TOP',(door,-5.505,2.613),(dw,.010,.526))
+    box(head,(door,-5.50,upper),(dw+.06,.14,.055),'ABQ_DarkFrame',.004)
+    opaque_col('FRAME_'+tag+'_ENTRY_HEAD',(door,-5.50,upper),(dw+.06,.14,.074))
     box('A15_Head_Stucco_Infill',(door,-5.39,3.235),(dw+.14,.22,.585),'ABQ_Fascia',.004)
-    box('A16_Accessible_Threshold',(door,-5.51,.074),(dw+.08,.261,.027),'ABQ_Flashing',.004)
-    dn='SAUL_EntryLeaf' if hero else 'A17_'+tag+'_EntryLeaf';ww=dw-.022;hh=2.204
-    for xx in [.037,ww-.037]:box(dn,(xx,0,hh*.5),(.074,.052,hh),'ABQ_DarkFrame',.004)
-    box(dn,(ww*.5,0,.11),(ww-.146,.052,.22),'ABQ_Flashing',.003);box(dn,(ww*.5,0,hh-.045),(ww-.146,.052,.09),'ABQ_DarkFrame',.003)
-    box(dn,(ww*.5,0,(.22+hh-.09)*.5),(ww-.147,.009,hh-.31),'ABQ_Glass')
+    box('A16_Accessible_Threshold',(door,-5.51,.0715),(dw+.08,.261,.027),'ABQ_Flashing',.004)
+    opaque_col('FRAME_'+tag+'_THRESHOLD',(door,-5.51,.0715),(dw+.08,.261,.027))
+    dn='DOOR_'+tag+'_ENTRY' if hero else 'A17_'+tag+'_EntryLeaf';ww=dw-.022;hh=2.204
+    pos=(door-dw*.5,-5.50,.085)
+    pieces=[('LEFT',(.037,0,hh*.5),(.074,.052,hh),'ABQ_DarkFrame'),
+            ('RIGHT',(ww-.037,0,hh*.5),(.074,.052,hh),'ABQ_DarkFrame'),
+            ('BOTTOM',(ww*.5,0,.11),(ww-.146,.052,.22),'ABQ_Flashing'),
+            ('TOP',(ww*.5,0,hh-.045),(ww-.146,.052,.09),'ABQ_DarkFrame')]
+    def wpt(pt):return tuple(Vector(pos)+Vector(pt))
+    for role,pt,sz,mat in pieces:
+        box(dn,pt,sz,mat,.004)
+        if hero:
+            opaque_col('DOOR_'+tag+'_ENTRY_'+role,pt,sz,parent=dn)
+        else:
+            opaque_col('DECOR_'+tag+'_ENTRY_'+role,wpt(pt),sz)
+    pane_pt=(ww*.5,0,(.22+hh-.09)*.5)
+    pane_sz=(ww-.147,.009,hh-.31)
+    if hero:
+        glass(tag+'_ENTRY_LEAF',pane_pt,pane_sz,parent=dn)
+        door_markers.append((tag+'_ENTRY',dn,pi*.5))
+    else:
+        glass(tag+'_ENTRY_LEAF',wpt(pane_pt),pane_sz)
     for s in (-1,1):
         for z in [.87,1.09]:cyl(dn,(ww-.092,s*.035,z),(ww-.092,s*.096,z),.014,'ABQ_Fastener',10)
         cyl(dn,(ww-.092,s*.096,.87),(ww-.092,s*.096,1.09),.016,'ABQ_Fastener',12)
     box(dn,(.125,.051,hh-.075),(.17,.067,.067),'ABQ_Equipment',.007)
-    pos=(door-dw*.5,-5.50,.085);q=math.radians(83 if hero else 0);rec=setup(dn);rec['origin']=pos;rec['rot']=q
-    col('Leaf_'+tag,(pos[0]+ww*.5*cos(q),pos[1]+ww*.5*sin(q),pos[2]+hh*.5),(ww,.055,hh),q)
+    rec=setup(dn);rec['origin']=pos;rec['rot']=0.0
 shop(-17.72,-6.11,-9.6,1.05,False,'WEST');shop(-5.89,5.89,0.,1.26,True,'SAUL');shop(6.11,17.72,14.15,1.05,False,'EAST')
-for x in [-17.85,-6,6,17.85]:
+# Only opaque head-wall collision; never fill a window/door opening below its rail.
+opaque_col('FRONT_HEAD_WALL',(0,-5.39,(2.957+4.945)*.5),(35.52,.23,4.945-2.957))
+for j,x in enumerate([-17.85,-6,6,17.85]):
     box('A18_Tenant_Pier',(x,-5.47,1.814),(.23,.33,3.50),'ABQ_Fascia',.014)
     box('A18_Tenant_Pier',(x,-5.57,.196),(.28,.29,.26),'ABQ_Slab',.01)
+    opaque_col('FRAME_PIER'+str(j),(x,-5.47,1.814),(.23,.33,3.50))
+    opaque_col('FRAME_PIER_BASE'+str(j),(x,-5.57,.196),(.28,.29,.26))
+
 # Blank neighboring storefronts have scale / local life without inventing trademarked graphics.
 for l,r in [(-17.65,-10.25),(6.22,13.50),(14.78,17.65)]:
     count=round((r-l)/1.55)
@@ -262,7 +311,7 @@ for j,(x,y) in enumerate([(-14.69,-.88),(4.79,7.77),(14.54,-1.16)]):
     cyl(n,(x,y,4.965),(x,y,5.012),.164,'ABQ_Equipment',20,equip,.178)
 # Frozen author-friendly assemblies: shared material datablocks, projected UVs in real metres.
 # Road-facing vertical surfaces use X/Z, the sides Y/Z, the roof X/Y. Fine trim tiles 1m; field materials 2m.
-MOVEMENT={'SAUL_EntryLeaf','A17_WEST_EntryLeaf','A17_EAST_EntryLeaf'}
+MOVEMENT={'DOOR_SAUL_ENTRY'}
 objs=[]
 for name,rec in batch.items():
     me=bpy.data.meshes.new(name+'_M');me.from_pydata(rec['v'],[],rec['f']);me.update()
@@ -280,9 +329,19 @@ for name,rec in batch.items():
     if name.startswith('COL_'):
         ob.display_type='WIRE';ob.hide_render=True;ob['purpose']='Unity box proxy; remove render component in generated prefab.'
     elif rec['bev'] and len(me.polygons)<17000 and name not in {'A19_Neighbor_Blind_Slats','A23_Roofing_Fasteners','A36_Service_Electrical','A42b_Condenser_Wire_Guards','A13_EPDM_Glazing_Beads'}:
-        be=ob.modifiers.new('Machined edge bevel','BEVEL');be.width={'A07_Parapet_Capping':.002,'A30_Rear_Service_Entries':.001,'A42_Packaged_Air_Units':.002}.get(name,rec['bev']);be.segments=2 if name.startswith(('A02_','A07_','SAUL_')) else 1;be.limit_method='ANGLE';be.angle_limit=.62;be.harden_normals=True
+        be=ob.modifiers.new('Machined edge bevel','BEVEL');be.width={'A07_Parapet_Capping':.002,'A30_Rear_Service_Entries':.001,'A42_Packaged_Air_Units':.002}.get(name,rec['bev']);be.segments=2 if name.startswith(('A02_','A07_','DOOR_')) else 1;be.limit_method='ANGLE';be.angle_limit=.62;be.harden_normals=True
         wn=ob.modifiers.new('Face weighted shading','WEIGHTED_NORMAL');wn.keep_sharp=True
     objs.append(ob)
+byname={ob.name:ob for ob in objs}
+for name,rec in batch.items():
+    if rec.get('parent'):
+        byname[name].parent=byname[rec['parent']]
+for id,door,angle in door_markers:
+    for label,rotation in [('HINGE_',0.),('SWING_',angle)]:
+        o=bpy.data.objects.new(label+id,None)
+        proxies.objects.link(o);o.parent=byname[door];o.location=(0,0,0);o.rotation_euler=(0,0,rotation)
+        o.empty_display_type='PLAIN_AXES';o.empty_display_size=.18;objs.append(o)
+bpy.context.view_layer.update()
 def marker(n,p):
     o=bpy.data.objects.new(n,None);proxies.objects.link(o);o.location=p;o.empty_display_type='PLAIN_AXES';o.empty_display_size=.2;objs.append(o)
 marker('SAUL_FrontMarker',(0,-5.50,.1));marker('SAUL_RightMarker',(4,0,.1));marker('SAUL_UpMarker',(0,0,3))

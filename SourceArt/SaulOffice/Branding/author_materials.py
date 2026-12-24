@@ -159,7 +159,10 @@ for i,x in enumerate((-1.57,.79,3.33,5.33)):
     for j,z in enumerate((4.184,5.747)):
         r=.014;hexp=[(x+r*math.cos(jj*math.tau/6),z+r*math.sin(jj*math.tau/6)) for jj in range(6)]
         slab('Marquee | dime hex %d %d'%(i,j),hexp,-5.815,-5.800,'SGB_Fastener')
-face('Window | reverse painted lawyer and scales',-5.65,-.87,-5.5549,1.02,2.38,'SGB_WindowPrint')
+# Per-pane paint decals share the same source artwork. Runtime binds by PRINT_/PANE_ id.
+sys.path.insert(0,str(src))
+from storefront_prints import create_storefront_prints
+create_storefront_prints(mesh)
 box('Blue display panel backing',4.32,5.66,-5.543,-5.535,.439,2.321,'SGB_Back')
 face('Window | blue BAIL BONDS',4.32,5.66,-5.546,.44,2.32,'SGB_BluePanels')
 # Original five parchment panels fit the faceted back wall and individually match the high portholes.

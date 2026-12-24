@@ -118,7 +118,7 @@ public static class SaulOfficeBake
             return mesh;
         }
     }
-    static void Box(GameObject parent,string name,Vector3[] points)
+    static BoxCollider Box(GameObject parent,string name,Vector3[] points)
     {
         var p=new List<Vector3>(8);
         foreach(var v in points)if(!p.Any(w=>(v-w).sqrMagnitude<0.00000001f))p.Add(v);
@@ -133,10 +133,95 @@ public static class SaulOfficeBake
             if(!p.Any(w=>(w-goal).sqrMagnitude<.000001f))continue;
             var box=new GameObject(name);box.transform.SetParent(parent.transform,false);
             box.transform.SetLocalPositionAndRotation(o+(vx+vy+vz)*.5f,Quaternion.LookRotation(z,y));
-            box.AddComponent<BoxCollider>().size=new Vector3(vx.magnitude,vy.magnitude,vz.magnitude);
-            return;
+            var collider=box.AddComponent<BoxCollider>();collider.size=new Vector3(vx.magnitude,vy.magnitude,vz.magnitude);
+            return collider;
         }
         throw new InvalidDataException("Can't derive an oriented box: "+name);
+    }
+    static BoxCollider ShotBox(BoxCollider physical, string label)
+    {
+        var queryObject=new GameObject(label);
+        queryObject.layer=ABQ.Revolver.TargetLayer;
+        queryObject.transform.SetParent(physical.transform,false);
+        var query=queryObject.AddComponent<BoxCollider>();
+        query.center=physical.center;query.size=physical.size;
+        // Layer 30 is the existing revolver query mask. Never make this
+        // duplicate a second physical barrier for walking, cars or ragdolls.
+        query.excludeLayers=~0;
+        return query;
+    }
+    sealed class DoorRig
+    {
+        internal string id;
+        internal Transform input;
+        internal GameObject root;
+        internal Vector3 pivot;
+        internal float swing;
+        internal readonly List<Vector3> corners=new();
+        internal readonly Dictionary<string,Geometry> frame=new();
+    }
+    static Vector3 Horizontal(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
+    static Dictionary<Transform,DoorRig> Doors(IEnumerable<GameObject> inputs,GameObject parent,Matrix4x4 correction)
+    {
+        var result=new Dictionary<Transform,DoorRig>();
+        foreach(var assembly in inputs)
+        {
+            var nodes=assembly.GetComponentsInChildren<Transform>(true);
+            foreach(var h in nodes.Where(t=>t.name.StartsWith("HINGE_",StringComparison.Ordinal)))
+            {
+                string id=h.name.Substring(6);
+                var input=nodes.SingleOrDefault(t=>t.name=="DOOR_"+id);
+                var swing=nodes.SingleOrDefault(t=>t.name=="SWING_"+id);
+                Require(input && swing && h.IsChildOf(input) && swing.IsChildOf(input),"invalid door hierarchy "+id);
+                var pivot=correction.MultiplyPoint3x4(h.position);
+                Require(Vector3.Distance(pivot,correction.MultiplyPoint3x4(input.position))<.035f
+                    && Vector3.Distance(pivot,correction.MultiplyPoint3x4(swing.position))<.035f,"hinge/leaf/swing pivot mismatch "+id);
+                // FBX may preserve axis-conversion transforms on nodes. Measure
+                // the author's two local orientations in corrected Unity space.
+                Vector3 side=Vector3.right;
+                if(Horizontal(correction.MultiplyVector(h.TransformDirection(side))).sqrMagnitude<.25f)side=Vector3.forward;
+                var a=Horizontal(correction.MultiplyVector(h.TransformDirection(side)));
+                var b=Horizontal(correction.MultiplyVector(swing.TransformDirection(side)));
+                float turn=Vector3.SignedAngle(a,b,Vector3.up);
+                Require(Mathf.Abs(turn)>75 && Mathf.Abs(turn)<108,"invalid authored swing "+id+": "+turn);
+                var root=new GameObject("DOOR_"+id);root.transform.SetParent(parent.transform,false);root.transform.localPosition=pivot;
+                result.Add(input,new DoorRig{id=id,input=input,root=root,pivot=pivot,swing=turn});
+            }
+        }
+        foreach(string id in new[]{"SAUL_ENTRY","SAUL_STUDY","SAUL_SECRETARY"})
+            Require(result.Values.Count(r=>r.id==id)==1,"missing required movable door "+id);
+        return result;
+    }
+    static DoorRig InDoor(Transform node,Dictionary<Transform,DoorRig> doors)
+    {
+        for(var p=node;p;p=p.parent)if(doors.TryGetValue(p,out var rig))return rig;
+        return null;
+    }
+    static MeshRenderer RenderPacket(Geometry geo,string name,Transform parent,Material mat,ref int tris)
+    {
+        var part=new GameObject(name);part.transform.SetParent(parent,false);
+        var mesh=geo.Save(name);part.AddComponent<MeshFilter>().sharedMesh=mesh;
+        var rr=part.AddComponent<MeshRenderer>();rr.sharedMaterial=mat;tris+=geo.tris.Count/3;
+        rr.shadowCastingMode=mat.GetFloat("_SurfaceType")>.5f?ShadowCastingMode.Off:ShadowCastingMode.On;
+        rr.lightProbeUsage=LightProbeUsage.Off;
+        return rr;
+    }
+    static void CompleteDoor(DoorRig rig)
+    {
+        Require(rig.corners.Count>=8,"missing moving physical leaf "+rig.id);
+        Bounds envelope=new Bounds(rig.corners[0],Vector3.zero);
+        foreach(var point in rig.corners)envelope.Encapsulate(point);
+        // All three doors are authored parallel to the office's local axes.
+        // Derive the actual closed segment from the leaf's collision, rather
+        // than assume a global left/right hinge or use a renderer bounding box.
+        bool x=envelope.size.x>envelope.size.z;
+        var along=x?Vector3.right*Mathf.Sign(envelope.center.x):Vector3.forward*Mathf.Sign(envelope.center.z);
+        var normal=Vector3.Cross(Vector3.up,along);
+        float width=rig.corners.Max(p=>Vector3.Dot(p,along));
+        float thickness=rig.corners.Max(p=>Mathf.Abs(Vector3.Dot(p,normal)));
+        Require(width>.85f && width<1.6f && thickness<.18f,"invalid closed leaf dimensions "+rig.id+": "+width+", "+thickness);
+        rig.root.AddComponent<ABQ.SaulOfficeDoor>().Configure(rig.id,along,width,Mathf.Max(.015f,thickness),rig.swing);
+        Debug.Log($"SAUL DOOR {rig.id}: hinge {rig.pivot}, width {width:F3}, open yaw {rig.swing:F1}, closed initially");
     }
     static void Practical(GameObject parent,string name,Vector3 position,Color colour,float range,float candela)
     {
@@ -170,29 +255,77 @@ public static class SaulOfficeBake
             Require(Vector3.Distance(f,new Vector3(0,.1f,-5.5f))<.05f && Vector3.Distance(r,new Vector3(4,.1f,0))<.12f,
                 $"FBX basis/metres wrong: corrected front={f} right={r}");
             var coll=new GameObject("Collision");coll.transform.SetParent(dst.transform,false);
+            var doorRoot=new GameObject("Doors");doorRoot.transform.SetParent(dst.transform,false);
+            var glazing=new GameObject("Glazing");glazing.transform.SetParent(dst.transform,false);
+            var doors=Doors(sourceNodes,doorRoot,correct);
             var batches=new Dictionary<(string layer,string key,string mat),Geometry>();
+            var panes=new Dictionary<string, MeshRenderer>();
+            var markings=new Dictionary<string, List<MeshRenderer>>();
+            var physicalPanes=new Dictionary<string,BoxCollider>();
+            var queryPanes=new Dictionary<string,BoxCollider>();
+            int triCount=0, physicalCount=0, queryCount=0;
             foreach(var layer in sourceNodes)
             {
                 foreach(var mf in layer.GetComponentsInChildren<MeshFilter>(true))
                 {
                     var mesh=mf.sharedMesh;if(!mesh)continue;
                     var to=correct*mf.transform.localToWorldMatrix;string obj=mf.name;
+                    var door=InDoor(mf.transform,doors);
+                    if(door!=null)to=Matrix4x4.Translate(-door.pivot)*to;
                     if(obj.StartsWith("COL_",StringComparison.OrdinalIgnoreCase))
                     {
-                        Box(coll,obj,mesh.vertices.Select(v=>to.MultiplyPoint3x4(v)).ToArray());continue;
+                        var corners=mesh.vertices.Select(v=>to.MultiplyPoint3x4(v)).ToArray();
+                        var physical=Box(door!=null?door.root:coll,obj,corners);physicalCount++;
+                        if(door!=null)door.corners.AddRange(corners);
+                        if(obj.StartsWith("COL_PANE_",StringComparison.Ordinal))
+                        {
+                            string id=obj.Substring(9);
+                            Require(!physicalPanes.ContainsKey(id),"duplicate pane physics "+id);
+                            physicalPanes.Add(id,physical);
+                            queryPanes.Add(id,ShotBox(physical,"SHOT_PANE_"+id));
+                        }
+                        else ShotBox(physical,"SHOT_"+obj.Substring(4));
+                        queryCount++;continue;
                     }
                     var renderer=mf.GetComponent<MeshRenderer>();if(!renderer)continue;
                     var slots=renderer.sharedMaterials;
                     Require(slots.Length==mesh.subMeshCount,$"{obj} has mismatched material slots.");
+                    bool isPane=obj.StartsWith("PANE_",StringComparison.Ordinal);
+                    bool isPrint=obj.StartsWith("PRINT_",StringComparison.Ordinal);
+                    if(isPane || isPrint)Require(slots.Length==1,"one independent pane/print must use exactly one render slot: "+obj);
                     for(int i=0;i<slots.Length;i++)
                     {
                         var mat=slots[i];Require(mat,$"{obj}: missing source material in slot {i}");
                         string id=mat.name;Require(mats.ContainsKey(id),$"{layer.name}/{obj}: unmapped Blender slot '{id}'");
+                        if(isPane || isPrint)
+                        {
+                            var packet=new Geometry();packet.Add(mesh,i,to);
+                            Require(packet.tris.Count>0,"empty pane/print "+obj);
+                            var view=RenderPacket(packet,obj,door!=null?door.root.transform:glazing.transform,mats[id],ref triCount);
+                            if(isPane)
+                            {
+                                Require(mats[id].GetFloat("_SurfaceType")>.5f,"pane is not transparent "+obj);
+                                panes.Add(obj.Substring(5),view);
+                            }
+                            else
+                            {
+                                string paneId=obj.Substring(6);
+                                if(!markings.TryGetValue(paneId,out var labels)){labels=new();markings.Add(paneId,labels);}
+                                labels.Add(view);
+                            }
+                            continue;
+                        }
+                        if(door!=null)
+                        {
+                            if(!door.frame.TryGetValue(id,out var packet)){packet=new();door.frame.Add(id,packet);}
+                            packet.Add(mesh,i,to); continue;
+                        }
                         bool close=obj.StartsWith("Detail_",StringComparison.OrdinalIgnoreCase);
                         if(layer.name=="Architecture" && obj.Length>=3 && obj[0]=='A' && int.TryParse(obj.Substring(1,2),out int idnum))
                             close |= idnum==13||idnum==14||idnum==19||idnum==22||idnum==23||idnum==27||idnum==31||idnum==33||idnum==34||idnum==40||idnum==43;
                         string key=close?"Trim":"Core";
-                        // Separate glass by façade bay so Unity can sort it against lettering and interiors.
+                        // Remaining decorative glass, e.g. bottles, stays in
+                        // its original visual packet, not a window target.
                         if(mats[id].GetFloat("_SurfaceType")>.5f)key+="_Glass"+Mathf.RoundToInt(to.MultiplyPoint3x4(mesh.bounds.center).x/4);
                         var token=(layer.name,key,id);
                         if(!batches.TryGetValue(token,out var geo)){geo=new Geometry();batches.Add(token,geo);}
@@ -200,8 +333,27 @@ public static class SaulOfficeBake
                     }
                 }
             }
+            foreach(var door in doors.Values)
+            {
+                Require(door.frame.Count>0,"missing independent visual leaf "+door.id);
+                foreach(var pair in door.frame)
+                    RenderPacket(pair.Value,"DOOR_"+door.id+"_"+pair.Key,door.root.transform,mats[pair.Key],ref triCount);
+                CompleteDoor(door);
+            }
+            Require(panes.Count>=44 && panes.Count==physicalPanes.Count && panes.Keys.All(physicalPanes.ContainsKey),"glass proxy/mesh correspondence");
+            Require(markings.Count==6 && markings.Keys.All(panes.ContainsKey),"window lettering does not map to individual panes");
+            foreach(var pair in panes)
+            {
+                string id=pair.Key;
+                var view=pair.Value;var physical=physicalPanes[id];var query=queryPanes[id];
+                Require(view.transform.IsChildOf(doorRoot.transform)==physical.transform.IsChildOf(doorRoot.transform),
+                    "window collider and artwork not on same type of moving/static assembly "+id);
+                Require(!view.transform.IsChildOf(doorRoot.transform) || view.transform.parent==physical.transform.parent,
+                    "moving pane and collider different hinges "+id);
+                var labels=markings.TryGetValue(id,out var prints)?prints.ToArray():Array.Empty<MeshRenderer>();
+                query.gameObject.AddComponent<ABQ.SaulOfficePane>().Configure(query,view,physical,labels);
+            }
             var lods=new Dictionary<string,List<Renderer>>();
-            int triCount=0;
             foreach(var pair in batches.OrderBy(p=>p.Key.layer).ThenBy(p=>p.Key.key).ThenBy(p=>p.Key.mat))
             {
                 var (layer,key,mat)=pair.Key;var geo=pair.Value;if(geo.tris.Count==0)continue;
@@ -228,11 +380,11 @@ public static class SaulOfficeBake
             // Warm spill from the two modeled 1.24 m battens under the hero tenancy's canopy.
             Practical(dst,"West canopy batten",new Vector3(-3f,3.54f,-6.18f),new Color(1f,.87f,.71f),4.8f,85f);
             Practical(dst,"East canopy batten",new Vector3(3f,3.54f,-6.18f),new Color(1f,.87f,.71f),4.8f,85f);
-            Require(coll.transform.childCount>=10,"missing authored collision boxes");
+            Require(physicalCount>=49,"missing authored collision boxes");
             Require(lods.Count>=4 && triCount>1000,"missing drawing layers");
             var saved=PrefabUtility.SaveAsPrefabAsset(dst,Pre);
             Require(saved,"could not save prefab");AssetDatabase.SaveAssets();
-            Debug.Log($"SAUL BAKE OK: {triCount} triangles, {batches.Count} static render batches, {coll.transform.childCount} boxes; basis front {f}, right {r}.");
+            Debug.Log($"SAUL BAKE OK: {triCount} triangles, {batches.Count} static render batches, {physicalCount} physical boxes, {queryCount} independent shot proxies, {panes.Count} individual panes, {doors.Count} closed doors; basis front {f}, right {r}.");
         }
         finally { Object.DestroyImmediate(dst);Object.DestroyImmediate(src); }
     }

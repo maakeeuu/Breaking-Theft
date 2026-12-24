@@ -42,6 +42,7 @@ namespace ABQ
             bool moved=front.Swing(p,desiredVelocity,radius,dt);
             moved|=garage.Swing(p,desiredVelocity,radius,dt);
             moved|=utility.Swing(p,desiredVelocity,radius,dt);
+            moved|=SaulOfficeDoor.TickAll(p,desiredVelocity,radius,dt);
             moved|=SlidePanel(p,desiredVelocity,dt);
             if(moved)Physics.SyncTransforms();
             Shoulders(p,desiredVelocity,dt);
@@ -198,7 +199,7 @@ namespace ABQ
             {
                 var c=contacts[i];
                 var t=c.transform;
-                if(t==slider || t==front.Panel || t==garage.Panel || t==utility.Panel)continue;
+                if(t==slider || t==front.Panel || t==garage.Panel || t==utility.Panel || SaulOfficeDoor.Owns(c))continue;
                 nearest=Mathf.Min(nearest,(point-c.ClosestPoint(point)).sqrMagnitude);
                 if(nearest==0f)return 1f; // Already at maximum pressure; later contacts cannot reduce it.
             }
