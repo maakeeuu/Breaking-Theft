@@ -17,6 +17,7 @@ namespace ABQ
         readonly List<Collider> disabled=new();
         readonly List<(BoxCollider box,Vector3 centre,Vector3 size)> floors=new();
         Mesh desertMesh,rampMesh;
+        readonly RoadNetwork roads;
 
         static bool In(float value,float low,float high)=>value>=low && value<=high;
         static bool Neighbor(Vector3 p,float x,float front)=>Mathf.Abs(p.x-x)<=7.2f && In(p.z,front,front+8);
@@ -24,6 +25,7 @@ namespace ABQ
 
         internal static float Height(Vector3 p)
         {
+            if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
             if(p.z<Far)return -.022f;                             // opposite sidewalk
             if(p.z< -17.92f)return -.095f;                        // asphalt
@@ -66,6 +68,8 @@ namespace ABQ
                 b.size-=Vector3.forward*trim;b.center+=Vector3.forward*(trim*.5f);
             }
 
+            roads=new RoadNetwork();
+
             var verts=new List<Vector3>();var indices=new List<int>();var uv=new List<Vector2>();
             void Slab(float x0,float x1,float z0,float z1,float y)
             {
@@ -75,13 +79,25 @@ namespace ABQ
             }
             void Sand(float x0,float x1,float z0,float z1)
             {
-                int i=verts.Count;
-                foreach(var v in new[]{new Vector3(x0,Desert,z0),new Vector3(x0,Desert,z1),
-                    new Vector3(x1,Desert,z1),new Vector3(x1,Desert,z0)})
+                // Keep the 25 km² surface visually identical while tessellating
+                // its collision mesh into short cells. A single rectangle here
+                // creates PhysX triangles longer than its stability threshold.
+                const float Cell=200f;
+                for(float x=x0;x<x1;x+=Cell)
                 {
-                    verts.Add(v);uv.Add(new Vector2(v.x,v.z)*.53f);
+                    float nx=Mathf.Min(x+Cell,x1);
+                    for(float z=z0;z<z1;z+=Cell)
+                    {
+                        float nz=Mathf.Min(z+Cell,z1);
+                        int i=verts.Count;
+                        foreach(var v in new[]{new Vector3(x,Desert,z),new Vector3(x,Desert,nz),
+                            new Vector3(nx,Desert,nz),new Vector3(nx,Desert,z)})
+                        {
+                            verts.Add(v);uv.Add(new Vector2(v.x,v.z)*.53f);
+                        }
+                        indices.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
+                    }
                 }
-                indices.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
                 Slab(x0,x1,z0,z1,Desert);
             }
             // Exact holes for existing geometry, especially the below-grade crawlspace and swimming pool.
@@ -183,6 +199,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            roads?.Dispose();
             foreach(var col in disabled)if(col)col.enabled=true;
             foreach(var f in floors)if(f.box){f.box.size=f.size;f.box.center=f.centre;}
             if(ground)Object.Destroy(ground);if(obstacles)Object.Destroy(obstacles);
