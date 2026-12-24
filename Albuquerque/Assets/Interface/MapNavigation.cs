@@ -15,7 +15,11 @@ namespace ABQ
         Vector2 navigationTarget;
         bool navigationHasTarget;
         bool navigationNoPath;
-        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-12200f,MapMaxZ=430f;
+        int navigationProgressSegment;
+        Vector2 navigationProgressPoint;
+        Vector2 navigationProgressLastPosition;
+        bool navigationProgressValid;
+        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-12450f,MapMaxZ=430f;
 
         Vector2 ClampMapPan(Rect mapRect,float size,Vector2 pan)
         {
@@ -26,7 +30,7 @@ namespace ABQ
             if(spanX<=mapRect.width)pan.x=p.x-(MapMinX+MapMaxX)*.5f;
             else pan.x=Mathf.Clamp(pan.x,p.x+halfX-MapMaxX,p.x-halfX-MapMinX);
             if(spanZ<=mapRect.height)pan.y=(MapMinZ+MapMaxZ)*.5f-p.z;
-            else pan.y=Mathf.Clamp(pan.y,MapMinZ-p.z-halfZ,MapMaxZ-p.z+halfZ);
+            else pan.y=Mathf.Clamp(pan.y,MapMinZ-p.z+halfZ,MapMaxZ-p.z-halfZ);
             return pan;
         }
 
@@ -211,6 +215,24 @@ namespace ABQ
             if (navigationHasTarget) cues.Tick();
             return true;
         }
+        void RefreshNavigationProgress(Vector2 current)
+        {
+            if (navigationProgressValid && (current - navigationProgressLastPosition).sqrMagnitude < .04f) return;
+            navigationProgressValid = true;
+            navigationProgressLastPosition = current;
+            navigationProgressSegment = 0;
+            navigationProgressPoint = navigationRoute != null && navigationRoute.Count > 0 ? navigationRoute[0] : current;
+            if (navigationRoute == null) return;
+            float bestDistance = float.PositiveInfinity;
+            for (int i = 1; i < navigationRoute.Count; i++)
+            {
+                Vector2 a = navigationRoute[i - 1], b = navigationRoute[i], delta = b - a;
+                float t = delta.sqrMagnitude > .001f ? Mathf.Clamp01(Vector2.Dot(current - a, delta) / delta.sqrMagnitude) : 0f;
+                Vector2 projected = a + delta * t;
+                float distance = (projected - current).sqrMagnitude;
+                if (distance < bestDistance) { bestDistance = distance; navigationProgressSegment = i - 1; navigationProgressPoint = projected; }
+            }
+        }
         void DrawNavigationOverlay(Rect r, bool large, float size)
         {
             if (!StreetMap) return;
@@ -228,15 +250,10 @@ namespace ABQ
             if (navigationNoPath && large)
                 Text(22, r.height - 70, r.width - 44, 38, "No road route", 21, Gold, true, TextAnchor.MiddleCenter);
             if (!navigationHasTarget || navigationRoute == null || navigationRoute.Count == 0) { GUI.EndGroup(); return; }
-            Vector2 current=new Vector2(p.x,p.z),progressPoint=navigationRoute[0];
-            int progressSegment=0;float bestDistance=float.PositiveInfinity;
-            for(int i=1;i<navigationRoute.Count;i++)
-            {
-                Vector2 a=navigationRoute[i-1],b=navigationRoute[i],delta=b-a;
-                float t=delta.sqrMagnitude>.001f?Mathf.Clamp01(Vector2.Dot(current-a,delta)/delta.sqrMagnitude):0;
-                Vector2 projected=a+delta*t;float distance=(projected-current).sqrMagnitude;
-                if(distance<bestDistance){bestDistance=distance;progressSegment=i-1;progressPoint=projected;}
-            }
+            Vector2 current=new Vector2(p.x,p.z);
+            RefreshNavigationProgress(current);
+            Vector2 progressPoint=navigationProgressPoint;
+            int progressSegment=navigationProgressSegment;
             DrawMapLine(origin+new Vector2(current.x,-current.y)*size,
                 origin+new Vector2(progressPoint.x,-progressPoint.y)*size,7,new Color32(246,199,99,235));
             for(int i=progressSegment+1;i<navigationRoute.Count-1;i++)
@@ -259,3 +276,4 @@ namespace ABQ
         }
     }
 }
+
