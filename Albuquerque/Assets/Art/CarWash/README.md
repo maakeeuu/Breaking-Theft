@@ -33,6 +33,9 @@ Exact albedo/roughness values remain art-direction approximations until manual i
 - CarWash_A1A_RoundEmblem: blue circular wall emblem, separate mesh, restrained emission.
 - CarWash_WeekendSpecialRed and CarWash_WeekendSpecialWhite: separate red and white materials for the readable sign geometry; use text/mesh, never frame pixels.
 - CarWash_MerchandiseAccent: small warm accent for racks, cards and product packaging, used sparingly.
+- CarWash_RegisterGray and CarWash_HandleWhiteGray: neutral gray registers and centered white-gray cylindrical handles.
+- CarWash_WainscotBrown and CarWash_TrimBeige: dark brown tile/wainscot and beige trim visible in the office.
+- CarWash_MerchPackagingGloss: glossy colored product packaging, not flat red/gray cubes.
 
 ## Integration and licensing
 
