@@ -29,7 +29,7 @@ namespace ABQ
 
         const string Prefix = "ABQ.Menu.";
         float W;
-        const float Step=61;
+        float SettingsStep => Mathf.Min(61f, 716f / ((int)Row.Play - (rayTracingAvailable ? 0 : 1)));
         int tab;
         readonly string[] pages={"КАРТА","НАСТРОЙКИ","УПРАВЛЕНИЕ","ИГРА"};
         Font script;
@@ -55,7 +55,7 @@ namespace ABQ
             zoom=1;
             cues.Tick();
         }
-        bool Here(Row item)=>tab==1?(int)item<10:tab==3&&(int)item>=10;
+        bool Here(Row item)=>tab==1?(int)item<(int)Row.Play:tab==3&&(int)item>=(int)Row.Play;
 
         static readonly string[] Quality = { "Среднее", "Высокое", "Ультра" };
         static readonly Color Ink = new Color32(11, 17, 16, 255);
@@ -63,17 +63,18 @@ namespace ABQ
         static readonly Color Muted = new Color32(189, 202, 189, 255);
         static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
-        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, Play, Quit }
+        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, Antialias, Anisotropy, Play, Quit }
         static readonly string[] Labels = {
             "Громкость звука", "Чувствительность мыши", "Качество графики", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
-            "Полный экран", "Мини-карта", "Счётчик FPS", "Продолжить", "Выйти из игры"
+            "Полный экран", "Мини-карта", "Счётчик FPS", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
             "Все звуки комнаты и шаги", "Скорость поворота камеры", "Тени, отражения и освещение",
             "Полноразмерный Native или доступный DLSS / FSR2", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
-            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра"
+            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра",
+            "Сглаживание краёв объектов", "Чёткость текстур под углом"
         };
         static readonly Row[] ActionRows = { Row.Play, Row.Quit };
         static readonly string[] UpscalerNames = { "Native", "DLSS", "FSR2" };
@@ -82,6 +83,7 @@ namespace ABQ
         Texture2D shade, pointer;
         GUIStyle style;
         bool vsync, full, rayTracing, exitPrompt, confirm, dirty, fpsVisible, upscalerUnavailable;
+        UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData samplingCamera;
         int volume, sensitivity, resolution;
         UpscalerBackend upscalerPreference, unavailableUpscaler;
         float scale, left, top, sw, sh, timeInRoom, nextRepeat;
@@ -117,6 +119,7 @@ namespace ABQ
             rayTracing = Get("rt", 0, 0, 1) != 0;
             HudVisible = Get("hud", 1, 0, 1) != 0;
             fpsVisible = Get("fps", 0, 0, 1) != 0;
+            GraphicsSampling.Load(Prefix, !Probe.Active, GraphicsLevel);
             upscalerPreference = (UpscalerBackend)Get("upscaler", (int)UpscalerBackend.NativeFullResolution, 0, 2);
             full = Get("full", Screen.fullScreen ? 1 : 0, 0, 1) != 0;
             BuildModes(useHigh ? 1080 : 0);
@@ -197,6 +200,7 @@ namespace ABQ
         void Save()
         {
             if (!dirty || Probe.Active) return;
+            GraphicsSampling.Save(Prefix);
             PlayerPrefs.SetInt(Prefix + "volume", volume);
             PlayerPrefs.SetInt(Prefix + "sensitivity", sensitivity);
             PlayerPrefs.SetInt(Prefix + "quality", GraphicsLevel);
@@ -272,13 +276,23 @@ namespace ABQ
         }
 
         bool Visible(Row row) => row != Row.Trace || rayTracingAvailable;
-        bool Disabled(Row row) => Application.isEditor && (row == Row.Full || row == Row.Resolution);
+        bool Disabled(Row row) => (Application.isEditor && (row == Row.Full || row == Row.Resolution))
+            || (row == Row.Antialias && Upscaler.OwnsAntialiasing)
+            || (row == Row.Anisotropy && GraphicsSampling.MaxAfChoice < 2);
+
+        internal void ApplySamplingQuality(UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData camera)
+        {
+            samplingCamera = camera;
+            GraphicsSampling.ApplyQuality(GraphicsLevel);
+            GraphicsSampling.ApplyCamera(camera, Upscaler.OwnsAntialiasing);
+        }
         Rect Slot(Row row)
         {
             int index=(int)row;
-            if(index>=10)return new Rect(left,top+182+(index-10)*80,W,75);
-            if(!rayTracingAvailable&&index>4)index--;
-            return new Rect(left,top+182+index*Step,W,Step-2);
+            if(index>=(int)Row.Play)return new Rect(left,top+182+(index-(int)Row.Play)*80,W,75);
+            if(!rayTracingAvailable&&index>(int)Row.Trace)index--;
+            float step=SettingsStep;
+            return new Rect(left,top+182+index*step,W,step-2);
         }
 
         void MoveFocus(int by)
@@ -316,6 +330,11 @@ namespace ABQ
                     }
                     break;
                 }
+                case Row.Antialias:
+                    GraphicsSampling.StepAa(dir);
+                    GraphicsSampling.ApplyCamera(samplingCamera, Upscaler.OwnsAntialiasing); break;
+                case Row.Anisotropy:
+                    GraphicsSampling.StepAf(dir); GraphicsSampling.ApplyQuality(GraphicsLevel); break;
                 case Row.Trace: rayTracing = !rayTracing; break;
                 case Row.VSync:
                     vsync = !vsync;
@@ -704,7 +723,7 @@ namespace ABQ
             {
                 if(tab==1)
                 {
-                    for(int i=0;i<10;i++)if(Visible((Row)i))DrawSetting((Row)i);
+                    for(int i=0;i<(int)Row.Play;i++)if(Visible((Row)i))DrawSetting((Row)i);
                 }
                 if(tab==2)
                 {
@@ -774,6 +793,8 @@ namespace ABQ
                     return upscalerUnavailable ? active + " • " + UpscalerNames[(int)unavailableUpscaler] + " недоступен" : active;
                 }
                 case Row.Fps: return OnOff(fpsVisible);
+                case Row.Antialias: return Upscaler.OwnsAntialiasing ? "В масштабировании" : GraphicsSampling.AaLabel;
+                case Row.Anisotropy: return GraphicsSampling.AfLabel;
                 case Row.Trace: return OnOff(RayTracing);
                 case Row.VSync: return OnOff(vsync);
                 case Row.Full: return OnOff(full);
