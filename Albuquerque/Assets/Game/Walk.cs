@@ -182,7 +182,7 @@ namespace ABQ
             {
                 if(menu.Paused || menu.Choosing || dt<=0)return;
                 Health.Advance(Time.deltaTime,false);
-                Car.Advance(dt);
+                Car.Advance(dt,Time.deltaTime);
                 return;
             }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();

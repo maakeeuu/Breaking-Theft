@@ -338,8 +338,29 @@ namespace ABQ
                 yield return Press(KeyCode.F);
                 yield return Hold(Vector2.zero,1.25f);
                 Check(Pocket() && !car.Running && !car.Cranking,"removed key cancels pending start");
-                yield return Press(KeyCode.F);
-                yield return Hold(Vector2.zero,1.4f);
+                // Keep the real starter cue and crank countdown aligned even when HDRP drops under 20fps.
+                int oldRate=Application.targetFrameRate, oldSync=QualitySettings.vSyncCount;
+                try
+                {
+                    QualitySettings.vSyncCount=0;
+                    Application.targetFrameRate=10;
+                    yield return new WaitForSecondsRealtime(.35f);
+                    float began=Time.realtimeSinceStartup;
+                    yield return Press(KeyCode.F);
+                    Check(Mounted() && car.Cranking && !car.Running,"low FPS: physical key starts crank");
+                    int samples=0; float sampleTime=0;
+                    while(car.Cranking && Time.realtimeSinceStartup-began<2.8f)
+                    {
+                        yield return null;
+                        samples++; sampleTime+=Time.unscaledDeltaTime;
+                    }
+                    float seconds=Time.realtimeSinceStartup-began, average=sampleTime/Mathf.Max(1,samples);
+                    Debug.Log($"ABQ IGNITION capped10fps duration={seconds:F3}s meanFrame={average:F3}s frames={samples}");
+                    Check(car.Running && average>.075f && seconds>=.85f && seconds<1.6f,
+                        "low FPS: starter catches within 1.6s at real sub-20fps");
+                }
+                finally {Application.targetFrameRate=oldRate;QualitySettings.vSyncCount=oldSync;}
+                yield return Hold(Vector2.zero,.35f);
                 Check(Mounted() && car.Running && car.Rpm>650 && car.Speed==0,"starter catches and idles, no automatic creep");
                 yield return ParkedDoor();
                 Check(!car.Occupied && cc.enabled && Mounted() && !car.Running && !car.Locked,"parked exit leaves the same ring in the lock");

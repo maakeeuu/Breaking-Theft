@@ -302,7 +302,7 @@ namespace ABQ
             audio.Click();
         }
 
-        internal void Advance(float dt)
+        internal void Advance(float dt,float elapsed)
         {
             walk.menu.MovementHint=null;
             // P/Escape and the navigation keys belong to the handset. Keep the driver in
@@ -314,6 +314,7 @@ namespace ABQ
             else if(!Seated)Board(dt);
             else
             {
+                AdvanceIgnition(elapsed);
                 var input=Probe.Active?Probe.InputVector:new Vector2(
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));

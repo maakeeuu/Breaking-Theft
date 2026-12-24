@@ -124,13 +124,16 @@ namespace ABQ
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
         }
 
+        // The recorded starter follows scaled game time, not the capped drive substeps.
+        void AdvanceIgnition(float elapsed)
+        {
+            if(!Cranking)return;
+            spinUp=Mathf.Max(0,spinUp-elapsed);
+            if(spinUp==0)Running=true;
+        }
+
         void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
         {
-            if(Cranking)
-            {
-                spinUp=Mathf.Max(0,spinUp-h);
-                if(spinUp==0)Running=true;
-            }
             if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
