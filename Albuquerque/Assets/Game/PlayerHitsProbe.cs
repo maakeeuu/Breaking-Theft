@@ -113,75 +113,84 @@ namespace ABQ
             Check(keys.Owned && keys.InHand && keys.Model==model,"normal F picks up the same ring");
         }
 
-        IEnumerator PlayerCarWindow()
+        IEnumerator GlassAmmo()
         {
-            var car=walker.Car;
-            var q=Quaternion.Euler(0,car.Heading,0);
-            Vector3 pane=car.Position+q*new Vector3(-.794f,1.35f,.308f);
-            var station=pane+q*Vector3.left*1.42f;
-            yield return Place(station.x,station.z,car.Heading+90);
-            walker.TestAim=true;
-            yield return Hold(Vector2.zero,.55f);
-            yield return AimAtVisiblePoint(pane,"parked driver window");
-            if(!centered)yield break;
-            var ray=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
-            bool bound=car.TryRaySurface(ray,8f,out var prior);
-            Check(bound && prior.Name=="MesaGlass/FrontDriver","first visible car surface is driver window");
-            if(!bound || prior.Name!="MesaGlass/FrontDriver")yield break;
-            int broken=car.BrokenWindows;
-            yield return Shot("MesaPlayerGlassBefore");
-            yield return PlayerFire("MesaGlass/FrontDriver");
-            Check(car.BrokenWindows==broken+1,"one car pane broke on normal click");
-            yield return Hold(Vector2.zero,.6f);
-            yield return AimAtVisiblePoint(pane,"now-open driver window");
-            ray=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
-            bool behind=car.TryRaySurface(ray,8f,out var after);
-            Check(!behind || (after.Name!=prior.Name && after.Distance>prior.Distance+.01f),
-                $"next view ray beyond window: {(behind?after.Name:"clear")}");
-            yield return PlayerFire(null);
-            Check(walker.Weapon.LastSurface!=prior.Name && car.BrokenWindows>=broken+1,"another click does not re-break the missing pane");
-            yield return Shot("MesaPlayerGlassAfter");
+            if(walker.Weapon.Loaded>0)yield break;
+            walker.TestAim=false;walker.TestReload=true;
+            yield return null;yield return Hold(Vector2.zero,2.4f);
+            walker.TestAim=true;yield return Hold(Vector2.zero,.35f);
+            Check(walker.Weapon.Loaded>0 && !walker.Weapon.Reloading,"normal revolver reload for successive panes");
         }
 
-        // A separate short action probe: no direct Shatter calls and no forced hit points.
-        IEnumerator PlayerWindshield()
+        // Real UI aim/input at three tested positions on each identified window.
+        // Querying is only diagnostic; PlayerFire uses the normal weapon/scene path.
+        IEnumerator PlayerPane(int id)
         {
-            var car=walker.Car;var q=Quaternion.Euler(0,car.Heading,0);
-            var focus=car.WindshieldFocus;
-            var station=car.Position+q*new Vector3(-.2f,0,3.55f);
-            yield return Place(station.x,station.z,car.Heading+180);
-            walker.TestAim=true;yield return Hold(Vector2.zero,.6f);
-            yield return AimAtVisiblePoint(focus,"intact front windshield");
-            if(!centered)yield break;
-            int start=car.BrokenWindows;
-            yield return PlayerFire("MesaGlass/FrontWindshield");
-            Check(!car.WindshieldBroken && car.BrokenWindows==start &&
-                car.WindshieldGlassFraction>.97f && car.WindshieldGlassFraction<.99999f &&
-                car.WindshieldCrackVertices>12,
-                $"first shot: real perforation, visible cracks, retained sheet={car.WindshieldGlassFraction:P3}");
-            yield return Shot("MesaWindshieldFirstImpact");
-            yield return Hold(Vector2.zero,.55f);
-            yield return AimAtVisiblePoint(focus+q*Vector3.right*.28f,"different point on surviving sheet");
-            if(!centered)yield break;
-            yield return PlayerFire("MesaGlass/FrontWindshield");
-            Check(car.WindshieldBroken && car.BrokenWindows==start+1 &&
-                car.WindshieldGlassFraction>0 && car.WindshieldGlassFraction<.05f && car.WindshieldCrackVertices==0,
-                $"second shot: only the perimeter scraps survive, retained={car.WindshieldGlassFraction:P2}");
-            yield return Hold(Vector2.zero,.9f);
-            var ray=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
-            Check(!car.TryRaySurface(ray,8,out var h) || h.Pane!=0,"next ray passes the clear windshield opening");
-            yield return Shot("MesaWindshieldTornOut");
+            var car=walker.Car;string surface=car.GlassName(id),label=surface.Replace("MesaGlass/","MesaGlass");
+            var point=car.GlassAim(id,0,out var outward);
+            // Sloping rear glass still needs a view from behind rather than directly above.
+            outward.y=0;outward.Normalize();
+            var station=point+outward*(id==0?2.80f:id>=7?1.95f:1.42f);
+            float yaw=Mathf.Atan2(-outward.x,-outward.z)*Mathf.Rad2Deg;
+            walker.TestAim=false;
+            yield return Place(station.x,station.z,yaw,Street.Height(station));
+            walker.TestAim=true;yield return Hold(Vector2.zero,.60f);
+            int broken=car.BrokenWindows;var old=new int[9];
+            for(int j=0;j<9;j++)old[j]=car.GlassImpacts(j);
+            float fraction=1;int cracks=0;
+            for(int stage=0;stage<3;stage++)
+            {
+                yield return GlassAmmo();
+                point=car.GlassAim(id,stage,out _);
+                yield return AimAtVisiblePoint(point,$"{surface} shot {stage+1}");
+                if(!centered)yield break;
+                var ray=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
+                bool actual=car.TryRaySurface(ray,8f,out var prior);
+                Check(actual && prior.Pane==id,$"real unblocked ray to {surface}: {(actual?prior.Name:"clear")}");
+                if(!actual || prior.Pane!=id)yield break;
+                if(stage==0)yield return Shot(label+"Intact");
+                yield return PlayerFire(surface);
+                // No other pane, even one sharing a renderer, receives this hit.
+                for(int j=0;j<9;j++)
+                    if(j!=id)Check(car.GlassImpacts(j)==old[j],$"{surface} stage {stage+1}: neighboring {car.GlassName(j)} unchanged");
+                int impact=car.GlassImpacts(id);float retained=car.GlassFraction(id);
+                int lines=car.GlassCracks(id);int holes=car.GlassHoles(id);
+                if(stage<2)
+                {
+                    Check(impact==stage+1 && holes==stage+1 && retained< fraction-.00001f && retained>.90f &&
+                        lines>cracks && car.BrokenWindows==broken,
+                        $"{surface} stage {stage+1}: retained={retained:P3} holes={holes} fractureVertices={lines}");
+                }
+                else
+                {
+                    Check(impact==3 && retained>0 && retained<.05f && lines==0 && car.BrokenWindows==broken+1,
+                        $"{surface} stage 3: opened, edge residue={retained:P3}");
+                }
+                Debug.Log($"ABQ GLASS {surface} {stage+1} impacts={impact} holes={holes} retained={retained:F5} lines={lines}");
+                fraction=retained;cracks=lines;
+                yield return Hold(Vector2.zero,stage==2?1f:.65f);
+                yield return Shot(label+"Stage"+(stage+1));
+            }
+            var openRay=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
+            Check(!car.TryRaySurface(openRay,8,out var behind) || behind.Pane!=id,"open pane no longer intercepts query: "+surface);
         }
+
+        IEnumerator PlayerCarWindow() {yield return PlayerPane(2);}
+        IEnumerator PlayerWindshield() {yield return PlayerPane(0);}
 
         IEnumerator VehicleGlassOnly()
         {
             var wheel=walker.menu.Wheel;wheel.Begin();wheel.Point(Vector2.one*4f);wheel.End(true);
+            var args=System.Environment.GetCommandLineArgs();int flag=System.Array.IndexOf(args,"-abqGlassPane");
             try
             {
-                yield return PlayerWindshield();
-                yield return PlayerCarWindow(); // independent tempered door still breaks in one.
+                if(flag>=0 && flag+1<args.Length && int.TryParse(args[flag+1],out int one) && one>=0 && one<9)
+                    yield return PlayerPane(one);
+                else if(System.Array.IndexOf(args,"-abqGlassSides")>=0)
+                    for(int id=1;id<9;id++)yield return PlayerPane(id);
+                else {yield return PlayerWindshield();yield return PlayerCarWindow();}
             }
-            finally{walker.TestFire=walker.TestAim=false;walker.TestLook=InputVector=Vector2.zero;}
+            finally{walker.TestFire=walker.TestAim=walker.TestReload=false;walker.TestLook=InputVector=Vector2.zero;}
             Debug.Log($"ABQ VEHICLE GLASS complete. Passed = {!failed}");
             Application.Quit(failed?1:0);
         }
