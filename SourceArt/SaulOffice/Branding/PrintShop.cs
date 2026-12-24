@@ -59,26 +59,66 @@ public static class SaulPrintShop {
        for(int i=0;i<word.Length;i++){Letter(g,""+word[i],"Georgia",FontStyle.Bold,new RectangleF(n*252+44,46+i*h,164,h-12),"#E7E1D2","#153B57",3,false,true);}
     }
  }
- static void Mural(Graphics g){
-   int w=1536,h=768;var rng=new Random(2036);
-   using(var bg=new LinearGradientBrush(new Rectangle(0,0,w,h),Col("#CFAE74"),Col("#ECDBB2"),27f)){g.FillRectangle(bg,0,0,w,h);}
-   // Fibres, pigment and faded brush irregularities, generated in this script.
-   for(int i=0;i<85000;i++){int x=rng.Next(w),y=rng.Next(h);using(var p=new Pen(Color.FromArgb(rng.Next(3,15),i%4==0?Color.White:Col("#7D5935")),1))g.DrawLine(p,x,y,x+rng.Next(1,6),y+(i%3==0?1:0));}
-   for(int i=0;i<400;i++){int x=rng.Next(-190,w),y=rng.Next(-100,h),r=rng.Next(50,210);using(var b=new SolidBrush(Color.FromArgb(rng.Next(1,4),Col(i%2==0?"#975D2F":"#FFEDD6"))))g.FillEllipse(b,x,y,r,r/2);}
-   Letter(g,"We the People","Palatino Linotype",FontStyle.Bold|FontStyle.Italic,new RectangleF(128,290,1274,145),"#654A32","",0,true,true);
-   using(var p=P("#826347",3)){g.DrawBezier(p,199,428,155,450,178,461,250,451);g.DrawBezier(p,1081,435,1186,409,1288,463,1372,416);}
-   string[] body={"of the United States, in Order to form a more perfect Union,","establish Justice, insure domestic Tranquility, provide for the common","defence, promote the general Welfare, and secure the Blessings of Liberty","to ourselves and our Posterity, do ordain and establish this Constitution","for the United States of America."};
-   for(int i=0;i<body.Length;i++){float rw=new float[]{1290,1390,1400,1405,720}[i];
-       Letter(g,body[i],"Segoe Script",FontStyle.Regular,new RectangleF(69,463+i*37,rw,28),"#886D4E","",0,true,false);}
-   Letter(g,"Article I.","Palatino Linotype",FontStyle.Bold|FontStyle.Italic,new RectangleF(75,655,312,37),"#70543A","",0,false,false);
-   Letter(g,"Section 1.  All legislative Powers herein granted shall be vested in a Congress","Segoe Script",FontStyle.Regular,new RectangleF(69,700,1410,25),"#836C51","",0,true,false);
-   Letter(g,"of the United States, which shall consist of a Senate and House of Representatives.","Segoe Script",FontStyle.Regular,new RectangleF(69,736,1400,24),"#836C51","",0,true,false);
+ // Five independent wall panels laid out on one 2048px atlas; all text is public-domain U.S. Constitution.
+ static string[] Passages={
+   "Article I. Section 5. Each House shall be the Judge of the Elections, Returns and Qualifications of its own Members, and a Majority of each shall constitute a Quorum to do Business; but a smaller Number may adjourn from day to day, and may be authorized to compel the Attendance of absent Members, in such Manner, and under such Penalties as each House may provide. Each House may determine the Rules of its Proceedings, punish its Members for disorderly Behaviour, and, with the Concurrence of two thirds, expel a Member. Each House shall keep a Journal of its Proceedings, and from time to time publish the same, excepting such Parts as may in their Judgment require Secrecy; and the Yeas and Nays of the Members of either House on any question shall, at the Desire of one fifth of those Present, be entered on the Journal. Neither House, during the Session of Congress, shall, without the Consent of the other, adjourn for more than three days, nor to any other Place than that in which the two Houses shall be sitting. Section 6. The Senators and Representatives shall receive a Compensation for their Services, to be ascertained by Law, and paid out of the Treasury of the United States. They shall in all Cases, except Treason, Felony and Breach of the Peace, be privileged from Arrest during their Attendance at the Session of their respective Houses, and in going to and returning from the same; and for any Speech or Debate in either House, they shall not be questioned in any other Place.",
+   "Article I. Section 3. The Senate of the United States shall be composed of two Senators from each State, chosen by the Legislature thereof, for six Years; and each Senator shall have one Vote. Immediately after they shall be assembled in Consequence of the first Election, they shall be divided as equally as may be into three Classes. The Seats of the Senators of the first Class shall be vacated at the Expiration of the second Year, of the second Class at the Expiration of the fourth Year, and of the third Class at the Expiration of the sixth Year, so that one third may be chosen every second Year; and if Vacancies happen by Resignation, or otherwise, during the Recess of the Legislature of any State, the Executive thereof may make temporary Appointments until the next Meeting of the Legislature, which shall then fill such Vacancies. No Person shall be a Senator who shall not have attained to the Age of thirty Years, and been nine Years a Citizen of the United States, and who shall not, when elected, be an Inhabitant of that State for which he shall be chosen. The Vice President of the United States shall be President of the Senate, but shall have no Vote, unless they be equally divided. The Senate shall chuse their other Officers, and also a President pro tempore, in the Absence of the Vice President, or when he shall exercise the Office of President of the United States.",
+   "of the United States, in Order to form a more perfect Union, establish Justice, insure domestic Tranquility, provide for the common defence, promote the general Welfare, and secure the Blessings of Liberty to ourselves and our Posterity, do ordain and establish this Constitution for the United States of America. Article I. Section 1. All legislative Powers herein granted shall be vested in a Congress of the United States, which shall consist of a Senate and House of Representatives. Section 2. The House of Representatives shall be composed of Members chosen every second Year by the People of the several States, and the Electors in each State shall have the Qualifications requisite for Electors of the most numerous Branch of the State Legislature. No Person shall be a Representative who shall not have attained to the Age of twenty five Years, and been seven Years a Citizen of the United States, and who shall not, when elected, be an Inhabitant of that State in which he shall be chosen. When Vacancies happen in the Representation from any State, the Executive Authority thereof shall issue Writs of Election to fill such Vacancies. The House of Representatives shall chuse their Speaker and other Officers; and shall have the sole Power of Impeachment.",
+   "Article I. Section 8. The Congress shall have Power To lay and collect Taxes, Duties, Imposts and Excises, to pay the Debts and provide for the common Defence and general Welfare of the United States; but all Duties, Imposts and Excises shall be uniform throughout the United States; To borrow Money on the credit of the United States; To regulate Commerce with foreign Nations, and among the several States, and with the Indian Tribes; To establish an uniform Rule of Naturalization, and uniform Laws on the subject of Bankruptcies throughout the United States; To coin Money, regulate the Value thereof, and of foreign Coin, and fix the Standard of Weights and Measures; To provide for the Punishment of counterfeiting the Securities and current Coin of the United States; To establish Post Offices and post Roads; To promote the Progress of Science and useful Arts, by securing for limited Times to Authors and Inventors the exclusive Right to their respective Writings and Discoveries; To constitute Tribunals inferior to the supreme Court; To make all Laws which shall be necessary and proper for carrying into Execution the foregoing Powers, and all other Powers vested by this Constitution in the Government of the United States, or in any Department or Officer thereof. Section 9. The Privilege of the Writ of Habeas Corpus shall not be suspended, unless when in Cases of Rebellion or Invasion the public Safety may require it. No Bill of Attainder or ex post facto Law shall be passed.",
+   "Article II. Section 1. The executive Power shall be vested in a President of the United States of America. He shall hold his Office during the Term of four Years, and, together with the Vice President, chosen for the same Term, be elected, as follows. No Person except a natural born Citizen, or a Citizen of the United States, at the time of the Adoption of this Constitution, shall be eligible to the Office of President; neither shall any Person be eligible to that Office who shall not have attained to the Age of thirty five Years, and been fourteen Years a Resident within the United States. The President shall, at stated Times, receive for his Services, a Compensation, which shall neither be encreased nor diminished during the Period for which he shall have been elected, and he shall not receive within that Period any other Emolument from the United States, or any of them. Before he enter on the Execution of his Office, he shall take the following Oath or Affirmation: I do solemnly swear (or affirm) that I will faithfully execute the Office of President of the United States, and will to the best of my Ability, preserve, protect and defend the Constitution of the United States. Section 3. He shall from time to time give to the Congress Information of the State of the Union, and recommend to their Consideration such Measures as he shall judge necessary and expedient."
+ };
+ static List<string> Lines(string body,int chars) {
+   var rows=new List<string>();string row="";
+   foreach(string word in body.Split(' ')){if(row.Length>0 && row.Length+word.Length+1>chars){rows.Add(row);row="";}row+=(row.Length>0?" ":"")+word;}
+   if(row.Length>0)rows.Add(row);return rows;
  }
+ static void MuralPanel(Graphics g,int index){
+   // Gutter space is deliberately the same warm paper color; mipmaps never sample a dark seam.
+   const int w=1024,h=682;
+   var rng=new Random(2036+index*107);
+   using(var bg=new LinearGradientBrush(new Rectangle(0,0,w,h),Col("#D6B279"),Col("#B58B52"),68f+index*11)){g.FillRectangle(bg,0,0,w,h);}
+   for(int i=0;i<30000;i++){int x=rng.Next(w),y=rng.Next(h);using(var p=new Pen(Color.FromArgb(rng.Next(3,19),i%4==0?Color.White:Col("#754B28")),1))g.DrawLine(p,x,y,x+rng.Next(1,5),y+(i%3==0?1:0));}
+   // Broad soft irregularities in aged tawny parchment.
+   for(int i=0;i<170;i++){
+      int x=rng.Next(-160,w),y=rng.Next(-100,h),r=rng.Next(55,210);
+      using(var p=new GraphicsPath()){
+        p.AddEllipse(x,y,r,(int)(r*.7));
+        using(var b=new PathGradientBrush(p)){
+          b.CenterColor=Color.FromArgb(rng.Next(2,12),Col(i%3==0?"#FFDBA8":"#8D501D"));
+          b.SurroundColors=new Color[]{Color.FromArgb(0,Col(i%3==0?"#FFDBA8":"#8D501D"))};g.FillPath(b,p);
+        }
+      }
+   }
+   using(var edge=P("#9F7749",2)){g.DrawRectangle(edge,15,15,w-31,h-31);}
+   using(var inner=P("#E1C28E",1.3f)){g.DrawRectangle(inner,19,19,w-39,h-39);}
+   bool center=index==2;
+   if(center){
+      Letter(g,"We the People","Gabriola",FontStyle.Regular,new RectangleF(215,106,594,66),"#664521","",0,true,true);
+      // A restrained pen stroke under the calligraphic header, not a gigantic modern logo.
+      using(var pen=P("#987248",1.7f))g.DrawBezier(pen,305,177,422,169,596,180,725,173);
+   }
+   // Different authentic passages on each panel. Rows are compact, individually measured and softly inked.
+   List<string> lines=Lines(Passages[index],center?77:71);
+   float start=center?190:114, end=646, step=(end-start)/lines.Count;
+   for(int i=0;i<lines.Count;i++){
+      string text=lines[i];float width=i==lines.Count-1?(w-108)*Math.Min(.96f,text.Length/(center?77f:71f)):w-108-(rng.Next(0,25));
+      Letter(g,text,"Times New Roman",FontStyle.Italic,new RectangleF(54,start+i*step,width,Math.Min(17.6f,step*.76f)),"#70502D","",0,true,false);
+   }
+ }
+ static void Mural(Graphics g){
+   g.Clear(Col("#D1AE76"));
+   for(int i=0;i<5;i++){
+      var state=g.Save();
+      g.TranslateTransform((i%2)*1024,(i/2)*682);
+      MuralPanel(g,i);g.Restore(state);
+   }
+ }
+ public static void GenerateMural(string d){Stage(Path.Combine(d,"SG_Constitution_Mural.png"),2048,2048,Mural);}
+
  public static void Generate(string d){
     Stage(Path.Combine(d,"SG_BetterCall_Enamel.png"),2048,410,Billboard);
     Stage(Path.Combine(d,"SG_WindowLettering.png"),1536,480,Window);
     Stage(Path.Combine(d,"SG_BailBonds.png"),512,768,Bonds);
-    Stage(Path.Combine(d,"SG_Constitution_Mural.png"),1536,768,Mural);
+    GenerateMural(d);
  }
 }
-

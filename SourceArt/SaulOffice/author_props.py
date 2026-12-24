@@ -462,7 +462,7 @@ def column(x,y):
 for x,y in [(-5.22,6.83),(-3.30,8.78),(-1.10,8.77),(1.10,8.77),(3.30,8.78),(5.22,6.83)]:column(x,y)
 grp('Office_PortholeLightBoxes')
 def porthole(x,y,ang):
-    move(x,y,0,a=ang);z=2.76
+    move(x,y,0,a=ang);z=3.04
     tube('Millwork',[(0,.08,z),(0,-.15,z)],.397,40)
     tube('Glow',[(0,-.15,z),(0,-.156,z)],.324,40)
     ring('Cream',(0,-.152,z),(0,1,0),.350,.031,46)
@@ -554,27 +554,105 @@ for row,zz in enumerate((.154,.664,1.174)):
         x+=w
         if x>1.17:break
 move();collider('CabinetBooks',5.37,4.42,1.0,.48,2.68,1.90)
-# Paired brass flagpoles on either flank of the set. Original pleated cloth meshes.
+# Both free-standing flags are inside the private study, with a clear 1m+ air gap to each
+# sloping octagonal wall. Sewn silk panels have a real back face, stitched edges and folds.
+# Deliberately drape toward the room's centre, not into the wall or toward the front of the desk.
 grp('Office_Flags')
-for idx,(x,y) in enumerate([(-4.50,7.03),(4.55,7.07)]):
-    lathe('Brass',x,y,[(.08,.18,.18),(.111,.18,.18),(.141,.122,.122),(.175,.064,.064),(2.64,.016,.016)],16)
-    bulb('Gold',x,y,2.682,.038,.038,.059,10,8)
-    rr=random.Random(31+idx);W,H=15,19
-    def flagpoint(t,v):
-        return (x+.44*t*(.30+.68*v)+.069*t*sin(9*t+2*v), y-.036-.07*t*cos(13.2*t+1.6*v),2.60-1.22*v-.43*t+.042*t*sin(10*t+1.7*v))
+flag_clearances=[]
+for idx,(x,y,side) in enumerate([(-4.14,6.54,1),(4.14,6.54,-1)]):
+    grp('Office_Flags')
+    # Heavy circular brass plinth, turned moulding, tube, separate finial and clip loops.
+    lathe('Brass',x,y,[(.084,.178,.178),(.098,.190,.190),(.126,.190,.190),(.149,.154,.154),(.166,.106,.106),(.198,.060,.060),(.229,.039,.039),(2.64,.019,.019)],24)
+    lathe('Gold',x,y,[(2.595,.028,.028),(2.635,.028,.028),(2.654,.038,.038)],20)
+    bulb('Gold',x,y,2.702,.041,.041,.054,14,9)
+    for z in (2.53,1.25):
+        ring('Gold',(x,y,z),(0,0,1),.027,.007,18)
+        tube('Brass',[(x+side*.017,y-.021,z),(x+side*.041,y-.045,z),(x+side*.052,y-.045,z-.018)],.009,8)
+    W,H=30,39
+    def flagpoint(t,v,face=0):
+        # Fold arcs start near the pole and become looser at the free edge;
+        # gravity sags the fly edge; no airborne wind-driven flat sheet.
+        w=.62+.095*sin(pi*(v+.07))
+        dx=.048+w*t+.012*sin(9*t+2*v)*t
+        wave=(.041*sin(2*pi*3.1*t+2.6*v)+.032*sin(2*pi*1.35*t-.97*v))*(.36+.64*t)
+        yy=y-.050+wave*t+.018*t*sin(3.5*v)
+        zz=2.53-1.28*v-(.31+.095*v)*t+.026*t*sin(10*t+2.1*v)
+        return (x+side*dx,yy+face*.0030,zz)
+    def face_mat(t,v):
+        if idx:return 'Ochre'
+        return 'BookNavy' if v<7/13 and t<.40 else ('ClothRed' if int(v*13)%2==0 else 'ClothIvory')
+    # Thickness ~6 mm; shared welded seams prevent flipped/missing one-sided fragments in HDRP.
     for j in range(H):
         for k in range(W):
             t,u=k/W,(k+1)/W;v,a=j/H,(j+1)/H
-            mm=('Ochre' if idx else ('BookNavy' if j<8 and k<7 else ('ClothRed' if int(v*13)%2==0 else 'ClothIvory')))
-            geo(mm,[flagpoint(t,v),flagpoint(u,v),flagpoint(u,a),flagpoint(t,a)],[(0,1,2,3)],True)
+            mm=face_mat((t+u)*.5,(v+a)*.5)
+            for face in (-1,1):
+                corners=[flagpoint(t,v,face),flagpoint(u,v,face),flagpoint(u,a,face),flagpoint(t,a,face)]
+                geo(mm,corners,[(0,1,2,3) if side*face==-1 else (3,2,1,0)],True)
+                for px,py,pz in corners:
+                    wy=8.92-(max(3.30,abs(px))-3.30)*2.07/1.99
+                    flag_clearances.append((wy-py)*1.99/math.hypot(1.99,2.07))
+    for j in range(H):
+        v,a=j/H,(j+1)/H
+        for t in (0.,1.):
+            mm=face_mat(t,(v+a)*.5)
+            geo(mm,[flagpoint(t,v,-1),flagpoint(t,a,-1),flagpoint(t,a,1),flagpoint(t,v,1)],[(0,1,2,3)],True)
+    for k in range(W):
+        t,u=k/W,(k+1)/W
+        for v in (0.,1.):
+            mm=face_mat((t+u)*.5,v-.00001 if v==1 else v)
+            geo(mm,[flagpoint(t,v,-1),flagpoint(u,v,-1),flagpoint(u,v,1),flagpoint(t,v,1)],[(0,1,2,3)],True)
+    # Face-correct closed appliques on BOTH sides of the cloth. Unity HDRP culls back faces:
+    # each little sewn patch has an inner/outer cap and rim with a consistent outside normal.
+    # A minimum 9.3 mm centre-plane offset keeps the cap above the tessellated fold.
+    grp('Office_FlagNM_Insignia' if idx else 'Office_FlagUS_Insignia')
+    def patch(mm,uvs,tri=False):
+        ct0=sum(t for t,v in uvs)/len(uvs);cv0=sum(v for t,v in uvs)/len(uvs)
+        # A tiny inset between adjacent elements avoids welding coplanar internal walls.
+        uvs=[(ct0+(t-ct0)*.997,cv0+(v-cv0)*.997) for t,v in uvs]
+        n=len(uvs);area=sum(uvs[i][0]*uvs[(i+1)%n][1]-uvs[(i+1)%n][0]*uvs[i][1] for i in range(n))
+        for face in (-1,1):
+            # Two independent watertight, 4.5 mm-thick micro-appliques, not hidden single sheets.
+            ps=[flagpoint(t,v,face*4.60) for t,v in uvs]+[flagpoint(t,v,face*3.10) for t,v in uvs]
+            forward=area*side*face>0
+            loop=list(range(n)) if forward else list(range(n-1,-1,-1))
+            ps.append(flagpoint(ct0,cv0,face*4.60));ps.append(flagpoint(ct0,cv0,face*3.10))
+            fs=[]
+            for j in range(n):
+                a,b=loop[j],loop[(j+1)%n]
+                fs += [(2*n,a,b),(2*n+1,b+n,a+n),(a+n,b+n,b,a)]
+            geo(mm,ps,fs,False)
+
     if idx:
+        # New Mexico state flag: Zia sun, four groups of four rays.
+        ct,cv=.56,.47;rad_t,rad_v=.066,.035
+        for k in range(32):
+            a,b=2*pi*k/32,2*pi*(k+1)/32
+            patch('ClothRed',[(ct+(rad_t+.011)*cos(a),cv+(rad_v+.006)*sin(a)),(ct+(rad_t+.011)*cos(b),cv+(rad_v+.006)*sin(b)),(ct+rad_t*cos(b),cv+rad_v*sin(b)),(ct+rad_t*cos(a),cv+rad_v*sin(a))])
         for i in range(4):
-            t=.48+i*.025
-            p=flagpoint(t,.41);q=flagpoint(t,.58);tube('ClothRed',[p,q],.006,5)
+            q=(i-1.5)*.021
+            for sg in (-1,1):
+                t0=ct+sg*.080;t1=ct+sg*(.182+.028*(1-abs(q)/.032))
+                for x0,x1 in zip([t0+(t1-t0)*j/6 for j in range(6)],[t0+(t1-t0)*(j+1)/6 for j in range(6)]):
+                    v=cv+q*.50;patch('ClothRed',[(x0,v-.004),(x1,v-.004),(x1,v+.004),(x0,v+.004)])
+                t=ct+q;v0=cv+sg*.043;v1=cv+sg*(.102+.014*(1-abs(q)/.032))
+                for y0,y1 in zip([v0+(v1-v0)*j/4 for j in range(4)],[v0+(v1-v0)*(j+1)/4 for j in range(4)]):
+                    patch('ClothRed',[(t-.007,y0),(t+.007,y0),(t+.007,y1),(t-.007,y1)])
     else:
-        for row in range(4):
-            for k in range(4):
-                p=flagpoint(.06+.099*k,.045+row*.085);bulb('ClothIvory',p[0],p[1]-.008,p[2],.006,.002,.006,5,4)
+        # 50 cream embroidered stars; material and stripe boundaries align with folded cloth.
+        for row in range(9):
+            count=6 if row%2==0 else 5
+            v=.031+row*.057
+            for k in range(count):
+                t=.035+(k+(0 if count==6 else .5))*.064
+                outline=[]
+                for l in range(10):
+                    a=-pi/2+l*pi/5;r=1 if l%2==0 else .44
+                    outline.append((t+r*.016*cos(a),v+r*.010*sin(a)))
+                patch('ClothIvory',outline)
+print('SGP flags minimum orthogonal distance from canted wallpaper',round(min(flag_clearances),3),'m')
+assert min(flag_clearances)>.70, 'Flag fabric intersects canted wall'
+
 # Ceiling fixtures only; illumination supplied by integration (no global exposure edits).
 grp('Interior_LightTrims')
 for x,y in [(-2.70,-2.14),(2.67,-2.14),(-2.65,.72),(2.67,.72)]:
@@ -616,7 +694,7 @@ sc.camera=cams[1];sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_de
 sc.render.resolution_x=720;sc.render.resolution_y=480;sc.render.resolution_percentage=100
 sc.world.color=(.52,.59,.7);sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast'
 bpy.ops.object.select_all(action='DESELECT')
-for kind in (['Environment'] if os.getenv('SG_ENV_ONLY')=='1' else ['Environment','Interior']):
+for kind in (['Interior'] if os.getenv('SG_INTERIOR_ONLY')=='1' else (['Environment'] if os.getenv('SG_ENV_ONLY')=='1' else ['Environment','Interior'])):
     for o in list(cols[kind].objects)+list(cols['Collision_'+kind].objects):o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=str(art/(kind+'.fbx')),use_selection=True,object_types={'MESH'},use_mesh_modifiers=True,
         global_scale=1,apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',axis_forward='-Z',axis_up='Y',use_space_transform=True,bake_space_transform=False,add_leaf_bones=False,mesh_smooth_type='FACE',bake_anim=False,path_mode='AUTO',use_custom_props=False)
@@ -630,5 +708,11 @@ if os.getenv('SG_PREVIEW')=='1':
     dest=Path(os.environ['SG_PREVIEW_DIR']);dest.mkdir(exist_ok=True,parents=True)
     for i,cam in enumerate(cams):
         sc.camera=cam;sc.render.filepath=str(dest/(['liberty','study','waiting','forecourt'][i]+'.png'));bpy.ops.render.render(write_still=True)
+if os.getenv('SG_INTERIOR_PREVIEW')=='1':
+    # Separate QA still; reuses only props scene, not imported production shell/brand assets.
+    dest=Path(os.environ['SG_PREVIEW_DIR']);dest.mkdir(exist_ok=True,parents=True)
+    sc.camera=camera('Wide player-facing revision QA',(2.05,2.10,1.55),(0,7.9,1.47),13.95)
+    sc.render.resolution_x=1280;sc.render.resolution_y=720
+    sc.render.filepath=str(dest/'study-flags-insignia.png');bpy.ops.render.render(write_still=True)
 print('SAUL_PROPS_FINISHED')
 

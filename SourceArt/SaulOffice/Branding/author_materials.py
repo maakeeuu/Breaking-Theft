@@ -162,11 +162,10 @@ for i,x in enumerate((-1.57,.79,3.33,5.33)):
 face('Window | reverse painted lawyer and scales',-5.65,-.87,-5.5549,1.02,2.38,'SGB_WindowPrint')
 box('Blue display panel backing',4.32,5.66,-5.543,-5.535,.439,2.321,'SGB_Back')
 face('Window | blue BAIL BONDS',4.32,5.66,-5.546,.44,2.32,'SGB_BluePanels')
-# Centre wall inside face: Y=8.92-0.0375=8.8825. Keep the print 25 mm in front.
-# Retain the UV position of the approved lettering, trim below the dado rail, and leave the columns/portholes ahead.
-mural=face('Private study | constitutional text mural',-2.925,2.925,8.8575,1.09,3.325,'SGB_Parchment')
-for loop in mural.data.uv_layers.active.data:
-    if loop.uv.y<.001:loop.uv.y=(1.09-.875)/(3.325-.875)
+# Original five parchment panels fit the faceted back wall and individually match the high portholes.
+sys.path.insert(0,str(src))
+from constitutional_panels import create_constitution_panels
+create_constitution_panels(mesh)
 # Combine the small construction geometry by material to reduce draw calls without merging lettering across rooms.
 for tag in ('SGB_Rim','SGB_Back','SGB_Fastener'):
     objs=[o for o in brand.objects if o.type=='MESH' and o.data.materials[0].name==tag]
@@ -201,6 +200,3 @@ sc.render.image_settings.file_format='PNG';sc.render.filepath=str(src/'SignagePr
 bpy.ops.wm.save_as_mainfile(filepath=str(src.parent/'SaulBranding.blend'),compress=True,relative_remap=False)
 bpy.ops.render.render(write_still=True)
 print('SAUL_BRANDING_DONE',len(cat),len(list(tex.glob('*.png'))))
-
-
-
