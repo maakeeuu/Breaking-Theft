@@ -1,0 +1,39 @@
+{
+  "feature": "A1A Car Wash",
+  "status": "pending",
+  "target_branch": "dev-optimization-alpha-test",
+  "base_commit": "9f0733be0dc94b894601fa8297c26ea63754dcb7",
+  "unity": {
+    "build_sha": null,
+    "resolution": null,
+    "quality": null,
+    "gpu": null,
+    "player_log": null
+  },
+  "screenshots": {
+    "road_front": {"status": "pending", "path": null, "note": ""},
+    "front_45": {"status": "pending", "path": null, "note": ""},
+    "side_canopy": {"status": "pending", "path": null, "note": ""},
+    "tunnel_entry": {"status": "pending", "path": null, "note": ""},
+    "tunnel_exit_parking": {"status": "pending", "path": null, "note": ""},
+    "close_end_facade": {"status": "pending", "path": null, "note": ""}
+  },
+  "interaction": {
+    "player_exterior": "pending",
+    "car_entry": "pending",
+    "car_exit": "pending",
+    "solid_colliders": "pending",
+    "openings_unblocked": "pending",
+    "road_access_clear": "pending",
+    "reload_no_duplicates": "pending"
+  },
+  "performance": {
+    "distant_frame_time_ms": null,
+    "front_45_frame_time_ms": null,
+    "tunnel_frame_time_ms": null,
+    "notes": ""
+  },
+  "sources_and_assumptions_documented": false,
+  "visual_unity_inspection_complete": false,
+  "last_updated_utc": null
+}

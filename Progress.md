@@ -365,3 +365,14 @@ Unity HDRP уже выполняет frustum culling отдельно для к�
 - Для точечного управления Editor добавлены `com.unity.pipeline 1.2.0` в `Packages/manifest.json` и lock-файл. Автоматически созданные Unity файлы настроек оставлены без изменения игровой логики.
 
 Проверка изменённого участка выполнена через Unity 6000.7.1f1: `script recompile` вернул `up_to_date`, `console status` показал `compilationFailed=false` и 0 ошибок. Windows x64 билд через `Production.Build` завершён успешно, `PLAYER BUILD: Succeeded`, ошибок сборки 0. Player не запускался. В логе остались только предупреждения лицензирования Unity и pre-baked collision для существующих 373 мешей.
+
+<!-- CARWASH_QA_START -->
+## A1A Car Wash QA checkpoint
+
+- QA worktree base: `9f0733be0dc94b894601fa8297c26ea63754dcb7`
+- Status: `pending-implementation`; no Unity visual inspection has been claimed.
+- Focused checklist: `Tools/CarWashQA.md`
+- Evidence manifest: `Tools/carwash_qa_evidence.json`
+- Static gate: `Tools/test_carwash_qa.py` (`--strict` must remain blocked until real Unity screenshots and a drive-through exist).
+- Required evidence: road-front, 45-degree, side/canopy, tunnel entry, tunnel exit/parking and close end-facade views; player walk; vehicle entry/exit; collider and road-clearance checks; three fixed performance samples.
+<!-- CARWASH_QA_END -->

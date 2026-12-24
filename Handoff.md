@@ -194,3 +194,17 @@ git push -u origin HEAD:astra/dev
 ```
 
 Замените пример сообщения коммита описанием фактических изменений. При работе через форк замените `origin` в последней команде на `fork`. Передайте владельцу ссылку на коммит или pull request из своей ветки в `main`. Оставьте слияние владельцу.
+
+
+<!-- CARWASH_QA_START -->
+## A1A Car Wash handoff
+
+This worktree contains a QA-only checklist and evidence template. It does not contain a completed car-wash model and must not be reported as finished.
+
+- Target branch: `dev-optimization-alpha-test`
+- Base commit inspected: `9f0733be0dc94b894601fa8297c26ea63754dcb7`
+- Integration point: `Albuquerque/Assets/Game/CityBuildings.cs`, `CarWash` at approximately `(101, 0, -1800)`
+- QA docs: `Tools/CarWashQA.md`, `Tools/test_carwash_qa.py`, `Tools/carwash_qa_evidence.json`
+- Completion blocker: only real Unity player screenshots, collider checks and a vehicle drive-through can change the evidence status from `pending` to `pass`. Blender previews or headless logs alone do not satisfy this gate.
+- Before implementation: preserve main and dot-dev-optimization-vex; replace the existing primitive landmark rather than overlaying it.
+<!-- CARWASH_QA_END -->
