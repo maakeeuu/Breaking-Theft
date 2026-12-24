@@ -195,16 +195,31 @@ git push -u origin HEAD:astra/dev
 
 Замените пример сообщения коммита описанием фактических изменений. При работе через форк замените `origin` в последней команде на `fork`. Передайте владельцу ссылку на коммит или pull request из своей ветки в `main`. Оставьте слияние владельцу.
 
+## 2026-12-24 | Saul Goodman office | start here
 
-<!-- CARWASH_QA_START -->
-## A1A Car Wash handoff
+Development branch: `dot-dev-optimization-vex`, post-merge baseline `e1b4539`. The owner's one-off approval for `781941f` in main applied **only** before office development. For office work, publish to VEX only. Keep the existing city, road layout, player, cars and rendering settings. The old Saul placeholder sits on the frontage road centerline (420, 0, 320). Proposed site (420, 0, 344) retains its approach and faces south; verify the exact final values at runtime. A1A, Jesse's house and Los Pollos are separate landmarks.
 
-This worktree contains a QA-only checklist and evidence template. It does not contain a completed car-wash model and must not be reported as finished.
+See [QA matrix and visual reference anchors](SourceArt/SaulOffice/QA.md) before signing off. The source of truth for runtime evidence will be the new player and its office-only log and screenshots, not the pre-office build. No live pass is claimed at this checkpoint.
 
-- Target branch: `dev-optimization-alpha-test`
-- Base commit inspected: `9f0733be0dc94b894601fa8297c26ea63754dcb7`
-- Integration point: `Albuquerque/Assets/Game/CityBuildings.cs`, `CarWash` at approximately `(101, 0, -1800)`
-- QA docs: `Tools/CarWashQA.md`, `Tools/test_carwash_qa.py`, `Tools/carwash_qa_evidence.json`
-- Completion blocker: only real Unity player screenshots, collider checks and a vehicle drive-through can change the evidence status from `pending` to `pass`. Blender previews or headless logs alone do not satisfy this gate.
-- Before implementation: preserve main and dot-dev-optimization-vex; replace the existing primitive landmark rather than overlaying it.
-<!-- CARWASH_QA_END -->
+### Office source handoff: assets and reproducible checks
+
+- Editable scenes: `SourceArt/SaulOffice/{SaulArchitecture,SaulBranding,OfficeProps}.blend`. Blender outputs: `Albuquerque/Assets/Art/SaulOffice/{Architecture,SaulBranding,Environment,Interior}.fbx`. Sign plates, deterministic surface generator, source proof and licensing notes: `SourceArt/SaulOffice/Branding/`. Game texture import table: `Albuquerque/Assets/Art/SaulOffice/SaulMaterialCatalog.json`; texture files in `Textures/` next to it.
+- Original architectural comparison: [References.md](SourceArt/SaulOffice/References.md). Active operating-office period from *Breaking Bad*, following the second-season introduction. Reported room and parking dimensions are game reconstructions; no licensed location survey is claimed. No reference still, bundled font binary or prebuilt office model is used as game art.
+- Visual workstreams: the shell artist corrected the left-hand red kick panels and bevel errors found during review; the props artist completed both reception and executive office as well as an inflatable Liberty and the parking environment; the branding/material artist supplied original raster plates and the shared PBR catalog. See [QA.md](SourceArt/SaulOffice/QA.md) for counts, visual observations and known limitations.
+- Unity integration is scoped to the existing landmark hook in `Assets/Game/CityBuildings.cs`, an editor importer/baker, prefab and office-specific player probe. A subsequent dated entry will record the actual build, results and evidence. Do not equate the Blender pass below with an in-player sign-off.
+
+### 2026-12-24 | VEX office: final compiled source and visual sign-off
+
+**Source:** `74a7762b4b4ca588810eac88d940984eff2040a6` authored the Blender models, art and catalog; `e5f63b29823bdede54eaef7a967fd2c3478f0534` integrates the playable location. Both follow `e1b4539` on `dot-dev-optimization-vex`. The latter integration commit is the exact compiled source, not a pre-fix build. The separate pre-office main merge did not contain the new office.
+
+**Find it:** from the White residence, take the existing road east to the northbound spine (x≈330), then east on the office frontage (z≈320) for roughly 90 m. The single replacement is north of that road at **(420, 0, 344)**, facing local/world **-Z**, 24 m north of the old placeholder center. The parking apron reaches the north shoulder. The front opening and inner door are usable by the normal walker.
+
+**Files:** Unity project `Albuquerque/`; runtime prefab `Albuquerque/Assets/Resources/Landmarks/SaulOffice.prefab`; location hook `Albuquerque/Assets/Game/CityBuildings.cs`; office-only QA hook `Game/Probe.cs` and `Game/SaulOfficeProbe.cs` under Assets; editor `Assets/Editor/SaulOffice{Bake,Importer}.cs`. Baked HDRP materials/meshes in `Albuquerque/Assets/Art/SaulOffice/Baked/{Materials,Meshes}/`; four original FBX and 37 textures under the same SaulOffice art folder. Editable .blend and authoring scripts are listed above and in [QA](SourceArt/SaulOffice/QA.md). [Complete compiled/source change inventory](SourceArt/SaulOffice/QA/CompiledFiles.txt).
+
+**Acceptance:** build03 succeeded with zero errors; final RX 580/D3D11 test returned `Passed = True`. Ten distinct native 1920x1080 game-camera captures were independently viewed, including street, sign, roof, physical threshold, separate rooms and nighttime. The visible striped rooftop base and readable parchment behind the desk are verified fixes. [Four-view sheet](SourceArt/SaulOffice/QA/Evidence/SaulOffice_Review.jpg) and three unmodified captures are in `SourceArt/SaulOffice/QA/Evidence/`; full set on the owner PC: `C:\Users\Walter\Breaking-Theft-Vex\SaulOfficeQA\Player03`. Rerun only the office probe (`-abqTest -abqSaulOffice -saulOutput <folder>`) if this landmark changes.
+
+**Limits:** footage of a driving player is not part of this test; the car-sized path and tire support were measured, and the player walked the interior. No FPS or runtime GPU memory benchmark was performed. The hero suite is accessible; adjoining retail units and rear doors are not additional playable interiors. No new quest, NPC or global graphics/upscaling change. Filename/hash details of the published Windows folder are handled by the build owner.
+
+## Target branch QA handoff
+
+The target branch keeps its existing A1A QA gate and evidence requirements from `dev-optimization-alpha-test`. The VEX landmark updates above are merged for review; Unity import/build remains subject to the target branch QA gates.

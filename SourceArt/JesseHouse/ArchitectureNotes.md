@@ -1,0 +1,17 @@
+# Jesse Pinkman House — authored exterior architecture
+
+Original Blender 5.3.1 model recreated from the user's façade/room photographs and dimensioned floor plans. No imported ready-made building. Interior floor structure, basement, furnished rooms and landscape are separate authored packages. The editable architecture source is `Architecture.blend`; `ArchitectureBuild.py` reproduces the source and `Albuquerque/Assets/Art/JesseHouse/Architecture.fbx` from the VEX checkout.
+
+## Geometry and integration contract
+
+- Metres, Blender X transverse, Y rear, Z up; the Unity site rotates to face the existing roadway. `Jesse_FrontMarker`, `Jesse_RightMarker`, `Jesse_DepthMarker`, `Jesse_UpMarker` preserve export basis. Main high floor .77m, lower living room .32m, upper 3.80m; basement −2.00m is owned by interior.
+- Three-arched veranda, side entry, broad radial divided-light living window, irregular fieldstone/brick masonry, wood trim, multi-wing/tower stucco shell, true glazed openings, detached double garage and courtyard, full side/rear elevations. Roofs use real overlapping barrel-clay units over continuous core `A35_Roof_Structure`; far LOD uses the same authored plate geometry with clay surfacing. Ridge units have small seams. Walls miter at corners and the living/porch continuous roof follows the reference.
+- 8 independent exterior hinged leaves (`FRONT`, `LAUNDRY_REAR`, `KITCHEN_SIDE`, `FAMILY_A_L`, `FAMILY_A_R`, `FAMILY_B_L`, `FAMILY_B_R`, `GARAGE_SIDE`) under `DOOR_JESSE_*`, with hinge/swing markers and separate physical parts. Detached garage has two `GARAGE_JESSE_*` rigid up-and-over assemblies with distinct openings, collider and open-pose marker; underside in horizontal open pose ≈2.242m.
+- 169 independent exterior glass sections: 157 rectangular panes, 12 radial fan wedges. Every `PANE_JESSE_*` has its own exact `COL_PANE_JESSE_*` tight collision prism. Opaque frame/mullion proxies are separate. Each of four French leaves carries six independent moving panes within its dynamic hierarchy. Runtime breakability/interaction is supplied by the Unity integration.
+- Native physical wall, porch, doorframe, stair and garage proxies, not broad boxes obstructing holes. Exterior rear thresholds .77m have proper entry approaches from grade −.045m, five .163m risers, .28m treads and .60m landings. Colliders `COL_A26_Rear_Laundry_*` and `COL_A26_Rear_Kitchen_*`.
+
+## Verification
+
+Final FBX SHA-256 `9DCF91B991806196E74C1305CD3DB5F1AD5798EC3CD7B01B3750D7611916386F`.
+
+Fresh native Blender FBX reimport: 235 visible mesh groups / 228,860 triangles, 828 exact physical proxies; 169 pane/169 collider pairs, 12 radial convex shapes. All 338/338 short centre rays from either face hit their corresponding distinct pane first. Zero degenerate faces (render or collider), missing UV, nonfinite geometry, invalid proxy boxes, unmapped glass, shape mismatches or failed first-hit tests. Eight external hinge roots and both garage opening marker poses verified. Six native exterior previews are provided in `ArchitecturePreviews/` from the corrected wall miters/roof/masonry export; final rear steps and minor trim/ridge seam corrections were applied after those previews. Native shell validation does not substitute for integrated in-game traversal, interactions, or shooting tests.
