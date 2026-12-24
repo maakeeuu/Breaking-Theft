@@ -514,6 +514,12 @@ namespace ABQ
                 Finish();
                 yield break;
             }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqHandling")>=0)
+            {
+                yield return DesertHandling(car);
+                Finish();
+                yield break;
+            }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqTopSpeed")>=0)
             {
                 yield return DesertTopSpeed(car);
