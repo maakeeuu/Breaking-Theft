@@ -298,6 +298,75 @@ namespace ABQ
             finally {InputVector=Vector2.zero;car.TestBrake=false;}
         }
 
+        // Fresh -abqTest -abqCar -abqIgnition. Use the same input routes as play,
+        // starting after the real table pickup and normal boarding. Never force Power or ownership.
+        IEnumerator PhysicalIgnition(Car car)
+        {
+            var keys=walker.Keys;
+            var ring=keys.Model;
+            var cast=GetComponent<Cast>();
+            var cc=GetComponent<CharacterController>();
+            IEnumerator Press(KeyCode key)
+            {
+                car.TestKey=key; UseHatch=key==KeyCode.E;
+                yield return null;
+                car.TestKey=KeyCode.None; UseHatch=false;
+            }
+            IEnumerator ParkedDoor()
+            {
+                yield return Press(KeyCode.E);
+                yield return Hold(Vector2.zero,1.8f);
+            }
+            bool Mounted()=>keys.Model==ring && keys.InIgnition && !keys.Owned &&
+                ring.parent && ring.parent.name=="Suspension" && ring.GetComponentInChildren<Renderer>().enabled;
+            bool Pocket()=>keys.Model==ring && !keys.InIgnition && keys.Owned &&
+                !keys.InHand && !ring.parent && !ring.GetComponentInChildren<Renderer>().enabled;
+            try
+            {
+                yield return Hold(Vector2.zero,1.4f);
+                Check(!cast.IsJesse && car.Seated && car.Running && Mounted(),"Walter: original table ring drives Mesa");
+                yield return Press(KeyCode.F);
+                Check(Pocket() && !car.Running && !car.Cranking,"Walter: physical removal cuts ignition");
+                yield return Hold(Vector2.up,1.4f);
+                Check(!car.Running && !car.Cranking && car.Speed==0,"no key, no throttle");
+                yield return Hold(Vector2.zero,.1f);
+                yield return Press(KeyCode.F);
+                Check(Mounted() && car.Cranking && !car.Running,"Walter: key inserted before crank");
+                yield return Hold(Vector2.up,.60f);
+                Check(car.Cranking && !car.Running && car.Speed==0,"starter blocks early throttle");
+                yield return Hold(Vector2.zero,.1f);
+                yield return Press(KeyCode.F);
+                yield return Hold(Vector2.zero,1.25f);
+                Check(Pocket() && !car.Running && !car.Cranking,"removed key cancels pending start");
+                yield return Press(KeyCode.F);
+                yield return Hold(Vector2.zero,1.4f);
+                Check(Mounted() && car.Running && car.Rpm>650 && car.Speed==0,"starter catches and idles, no automatic creep");
+                yield return ParkedDoor();
+                Check(!car.Occupied && cc.enabled && Mounted() && !car.Running && !car.Locked,"parked exit leaves the same ring in the lock");
+                yield return Press(KeyCode.U);
+                Check(!car.Locked,"cannot remotely lock keys inside");
+                cast.SwitchTo(true);
+                yield return Hold(Vector2.zero,.15f);
+                yield return ParkedDoor();
+                Check(cast.IsJesse && car.Seated && Mounted() && car.Cranking && !car.Running,"Jesse boards unlocked car using ring left by Walter");
+                yield return Hold(Vector2.zero,1.4f);
+                Check(car.Running && car.Speed==0,"Jesse automatic start without W");
+                yield return Press(KeyCode.F);
+                Check(Pocket() && !car.Running,"Jesse takes same ring from ignition");
+                yield return ParkedDoor();
+                yield return Press(KeyCode.U);
+                Check(car.Locked && !car.Occupied && cc.enabled && Pocket(),"Jesse: parked and locked with ring in pocket");
+                cast.SwitchTo(false);
+                yield return Hold(Vector2.zero,.12f);
+                yield return Press(KeyCode.E);
+                Check(!car.Occupied && car.Locked && !keys.Owned,"Walter cannot board using Jesse's pocketed ring");
+            }
+            finally
+            {
+                car.TestKey=KeyCode.None; UseHatch=false; InputVector=Vector2.zero;
+            }
+        }
+
         IEnumerator CarOnly()
         {
             bool sweep=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqRoadSweep")>=0;
@@ -350,8 +419,13 @@ namespace ABQ
             yield return Hold(Vector2.zero,1.12f);
             Check(car.Seated && !body.enabled && menu.HandsBusy && !car.Locked,"entry and seat");
             if(!car.Seated){Finish();yield break;}
-            yield return Tap(KeyCode.I);
-            yield return Hold(Vector2.zero,.7f);
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqIgnition")>=0)
+            {
+                yield return PhysicalIgnition(car);
+                Finish();
+                yield break;
+            }
+            yield return Hold(Vector2.zero,1.35f);
             Check(car.Running && car.Rpm>650 && car.Speed==0,"ignition at rest");
             var args=System.Environment.GetCommandLineArgs();
             bool crash=System.Array.IndexOf(args,"-abqCrashEjection")>=0;
@@ -457,6 +531,9 @@ namespace ABQ
             yield return Tap(KeyCode.C);
             yield return Hold(Vector2.zero,.22f);
             yield return Shot("MesaNightDrive");
+            car.TestBrake=true;
+            yield return Hold(Vector2.zero,.8f);
+            yield return Tap(KeyCode.F);
             yield return Tap(KeyCode.E);
             yield return Hold(Vector2.zero,1.9f);
             Check(!car.Occupied && !car.Running && !car.Lights && !menu.HandsBusy &&

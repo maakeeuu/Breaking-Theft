@@ -74,10 +74,7 @@ namespace ABQ
                 yield return Hold(Vector2.zero,1.9f);
                 Check(car.Seated && !body.enabled && menu.HandsBusy,"return to stopped Mesa with retained keys");
                 if(!car.Seated)yield break;
-                car.TestKey=KeyCode.I;
-                yield return null;
-                car.TestKey=KeyCode.None;
-                yield return Hold(Vector2.zero,.7f);
+                yield return Hold(Vector2.zero,1.3f); // Automatic starter on reboarding.
                 Check(car.Running && car.Speed==0,"restart Mesa after returning to seat");
             }
             IEnumerator ObserveFall(Vector3 forward,float approach,string label,bool pause)

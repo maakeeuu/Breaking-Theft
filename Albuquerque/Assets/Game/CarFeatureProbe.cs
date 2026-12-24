@@ -82,6 +82,7 @@ namespace ABQ
                 yield return PhoneKey(KeyCode.Escape);
                 Check(!menu.Paused && !phone.Open,"escape closes phone, not the pause menu");
                 yield return Hold(Vector2.zero,.7f);
+                yield return CarKey(KeyCode.F); // Take the ring before the parked exit.
                 yield return CarKey(KeyCode.E);
                 yield return Hold(Vector2.zero,1.9f);
                 Check(!car.Occupied && controller.enabled && !menu.HandsBusy && !phone.Visible && walker.Health.Hp==hp &&

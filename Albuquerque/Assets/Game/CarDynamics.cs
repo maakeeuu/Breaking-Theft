@@ -32,6 +32,7 @@ namespace ABQ
         internal float Heading=>model.Root.eulerAngles.y;
         internal float Speed=>speed;
         internal bool Running {get; private set;}
+        internal bool Cranking=>spinUp>0;
         internal float Rpm {get; private set;}
         internal bool Handbrake {get; private set;}
         internal string Gear=>!Running?"P":direction<0?"R":DriveLabels[gear];
@@ -73,12 +74,21 @@ namespace ABQ
 
         void Power(bool on)
         {
-            if(Running==on)return;
-            Running=on;
-            spinUp=on?.43f:0;
+            if(on)
+            {
+                if(Running || Cranking || !Seated || !walk.Keys.InIgnition)return;
+                spinUp=1.05f; // Existing 0.98-second starter cue; torque follows the catch.
+                audio.StartEngine();
+            }
+            else
+            {
+                if(!Running && !Cranking)return;
+                spinUp=0;
+                Running=false;
+                audio.CancelStart();
+            }
             gas=brake=shiftWait=directionWait=0;
             direction=gear=1;
-            if(on)audio.StartEngine();
         }
 
         // Integrate in short steps so counter-steering, wheel grip and damping
@@ -101,7 +111,12 @@ namespace ABQ
 
         void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
         {
-            spinUp=Mathf.Max(0,spinUp-h);
+            if(Cranking)
+            {
+                spinUp=Mathf.Max(0,spinUp-h);
+                if(spinUp==0)Running=true;
+            }
+            if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
             if(impactCooldown>0)impactCooldown=Mathf.Max(0,impactCooldown-h);

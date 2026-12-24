@@ -1,0 +1,31 @@
+"""Guard the input wiring and the runtime acceptance scenario. These are not a Unity playtest."""
+from pathlib import Path
+import unittest
+
+A=Path(__file__).resolve().parents[1]/"Albuquerque"/"Assets"
+def src(p): return (A/p).read_text()
+
+class PhysicalIgnition(unittest.TestCase):
+    def test_one_ring_and_current_owner(self):
+        keys=src("Game/HouseKeys.cs")
+        self.assertIn("state == State.Ignition",keys)
+        self.assertIn("model.SetParent(cabin,false)",keys)
+        self.assertIn("model.SetParent(null,true)",keys)
+        self.assertEqual(keys.count('Resources.Load<GameObject>("NM/HouseKeys")'),1)
+        self.assertIn("ownerIsJesse = cast.IsJesse",keys.split("internal bool RemoveFromIgnition()",1)[1].split("internal void Toggle",1)[0])
+    def test_drive_waits_until_crank_completes(self):
+        car=src("Game/Car.cs"); dyn=src("Game/CarDynamics.cs")
+        start=dyn.split("void Power(bool on)",1)[1].split("void Dynamics",1)[0]
+        self.assertNotIn("Running=on",start)
+        self.assertIn("!walk.Keys.InIgnition",start)
+        self.assertIn("audio.CancelStart()",start)
+        self.assertIn("if(spinUp==0)Running=true",dyn)
+        self.assertIn("if(!Running)input.y=0",dyn)
+        self.assertNotIn("if(input.y!=0 && !Running)Power(true);",car)
+        self.assertIn("keys || (!locked && walk.Keys.InIgnition)",car)
+    def test_runtime_acceptance_on_both_heroes(self):
+        probe=src("Game/CarProbe.cs")
+        self.assertIn('"-abqIgnition"',probe)
+        for token in ('cast.SwitchTo(true)','cast.SwitchTo(false)','KeyCode.F','car.Cranking','ring.parent','no key, no throttle','locked with ring in pocket'):
+            self.assertIn(token,probe)
+        self.assertNotIn("car.Power(",probe)

@@ -6,7 +6,7 @@ namespace ABQ
     // One physical ring. An inventory entry exists only while a hero owns it.
     internal sealed class HouseKeys : System.IDisposable
     {
-        enum State { Resting, Held, Pocket, Flying, Lost }
+        enum State { Resting, Held, Pocket, Flying, Lost, Ignition }
         enum Gesture { None, Take, Place, Toss }
         const int Mask = 1 << Revolver.TargetLayer;
         const float Radius = .023f;
@@ -253,6 +253,38 @@ namespace ABQ
             audio.Pocket();
             foreach (var r in renderers) r.enabled = false;
             ShowMarker = CanTake = CanPlace = false;
+        }
+
+        internal bool InIgnition => state == State.Ignition;
+
+        // This is the original ring from the table. The dashboard belongs to the
+        // sprung cabin (not the rotating steering wheel or the avatar skeleton).
+        internal bool InsertIntoIgnition(Transform cabin)
+        {
+            if (!Owned || Busy) return false;
+            state = State.Ignition;
+            pose.HasKeys = false;
+            CanTake = CanPlace = ShowMarker = returningHome = false;
+            model.SetParent(cabin,false);
+            var tilt = Quaternion.Euler(-38,-82,0);
+            var slot = new Vector3(-.327f,1.008f,.685f);
+            var bladeTip = new Vector3(-.031f,.003f,.072f);
+            model.SetLocalPositionAndRotation(slot - tilt*bladeTip,tilt);
+            foreach (var r in renderers) r.enabled = true;
+            audio.Pocket(); // existing quiet metal contact on the same ring
+            return true;
+        }
+
+        internal bool RemoveFromIgnition()
+        {
+            if (!InIgnition) return false;
+            model.SetParent(null,true);
+            ownerIsJesse = cast.IsJesse;
+            state = State.Pocket;
+            pose.HasKeys = false;
+            foreach (var r in renderers) r.enabled = false;
+            audio.Lift();
+            return true;
         }
 
         internal void Toggle()
