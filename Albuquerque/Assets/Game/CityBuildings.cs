@@ -24,7 +24,8 @@ namespace ABQ
 
             // The coordinates match the first verified road slice in RoadNetwork.
             CarWash(new Vector3(101f, 0, -1800f));
-            SaulOffice(new Vector3(420f, 0, 320f));
+            // The existing frontage runs east/west at Z=320; the apron meets its north shoulder.
+            SaulOffice(new Vector3(420f, 0, 344f));
             JesseHouse(new Vector3(-10620f, 0, -3890f));
             LosPollos(new Vector3(-12260f, 0, -11150f));
         }
@@ -57,12 +58,15 @@ namespace ABQ
 
         void SaulOffice(Vector3 centre)
         {
-            var site = Site("Saul Goodman office", centre, new Vector3(42, .04f, 24), pavement);
-            Block(site, "Saul strip mall", new Vector3(0, 3.1f, 2), new Vector3(36, 6.2f, 15), wall);
-            Block(site, "Saul awning", new Vector3(0, 5.4f, -6), new Vector3(36, .35f, 3), accent);
-            Block(site, "Saul windows", new Vector3(0, 3.0f, -5.55f), new Vector3(27, 2.4f, .16f), glass);
-            Sign(site, "LAW", new Vector3(0, 6.1f, -6.2f), new Color(.92f, .75f, .17f));
-            Sign(site, "OFFICE", new Vector3(0, 5.45f, -6.2f), Color.white, .6f);
+            var asset = Resources.Load<GameObject>("Landmarks/SaulOffice");
+            if (!asset)
+            {
+                Debug.LogError("Missing SaulOffice landmark prefab. Rebuild it with ABQ/Landmarks/Bake Saul office.");
+                return;
+            }
+            var site = Object.Instantiate(asset, root.transform, false);
+            site.name = "Saul Goodman office site";
+            site.transform.localPosition = centre;
         }
 
         void JesseHouse(Vector3 centre)

@@ -1,0 +1,243 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object = UnityEngine.Object;
+
+// Editor-time bake only: the player loads one static prefab, not four runtime FBX scenes.
+public static class SaulOfficeBake
+{
+    const string Src = "Assets/Art/SaulOffice/";
+    const string Gen = Src + "Baked/";
+    const string Pre = "Assets/Resources/Landmarks/SaulOffice.prefab";
+    static readonly string[] Names = { "Architecture", "SaulBranding", "Environment", "Interior" };
+    [Serializable] sealed class Catalog { public int version; public Entry[] materials; }
+    [Serializable] sealed class Entry
+    {
+        public string name, baseColor, baseMap, normalMap, maskMap, surface, emissionColor;
+        public float metallic, smoothness, normalScale, tileX, tileY, alpha, alphaCutoff, emissionIntensity;
+    }
+    static void Require(bool ok, string error) { if (!ok) throw new InvalidDataException("Saul office: " + error); }
+    static void Folder(string path)
+    {
+        path = path.TrimEnd('/');
+        if (AssetDatabase.IsValidFolder(path)) return;
+        var parent = path.Substring(0,path.LastIndexOf('/')); Folder(parent);
+        AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+    }
+    static Color ColorOf(string hex)
+    {
+        Require(ColorUtility.TryParseHtmlString(hex, out var col),"invalid sRGB colour " + hex);
+        return col;
+    }
+    static Dictionary<string,Material> Materials()
+    {
+        var data = JsonUtility.FromJson<Catalog>(File.ReadAllText(Src+"SaulMaterialCatalog.json"));
+        Require(data!=null && data.version==1 && data.materials!=null,"missing/incompatible material manifest.");
+        var shader=Shader.Find("HDRP/Lit"); Require(shader,"HDRP/Lit missing");
+        var lib=new Dictionary<string,Material>(StringComparer.Ordinal);
+        foreach (var e in data.materials)
+        {
+            Require(e.name!=null && e.name.All(c=>char.IsLetterOrDigit(c)||c=='_'),"invalid material name: "+e.name);
+            string file=Gen+"Materials/"+e.name+".mat";
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(file);
+            bool fresh=!mat;
+            if(fresh) mat=new Material(shader);
+            mat.name=e.name; mat.shader=shader; mat.enableInstancing=true;
+            bool glass=e.surface=="glass", cut=e.surface=="cutout";
+            var tint=ColorOf(e.baseColor); tint.a=e.alpha;
+            mat.SetColor("_BaseColor",tint);
+            mat.SetFloat("_Metallic",e.metallic); mat.SetFloat("_Smoothness",e.smoothness);
+            mat.SetFloat("_NormalScale",e.normalScale); mat.SetFloat("_SurfaceType",glass?1:0);
+            mat.SetFloat("_BlendMode",0); mat.SetFloat("_DoubleSidedEnable",glass || cut ? 1:0);
+            mat.SetFloat("_AlphaCutoffEnable",cut?1:0); mat.SetFloat("_AlphaCutoff",e.alphaCutoff);
+            mat.SetFloat("_TransparentFogEnable",1); mat.SetFloat("_RefractionModel",0);
+            mat.SetFloat("_ZWrite",glass?0:1); mat.SetFloat("_TransparentZWrite",0);
+            mat.renderQueue=glass?(int)RenderQueue.Transparent:cut?(int)RenderQueue.AlphaTest:(int)RenderQueue.Geometry;
+            foreach(var pair in new[]{("_BaseColorMap",e.baseMap),("_NormalMap",e.normalMap),("_MaskMap",e.maskMap)})
+            {
+                var tex=string.IsNullOrEmpty(pair.Item2)?null:AssetDatabase.LoadAssetAtPath<Texture2D>(Src+pair.Item2);
+                Require(string.IsNullOrEmpty(pair.Item2)||tex, $"missing {e.name} texture {pair.Item2}");
+                mat.SetTexture(pair.Item1,tex);
+            }
+            mat.SetTextureScale("_BaseColorMap", new Vector2(e.tileX,e.tileY));
+            var emission=ColorOf(e.emissionColor)*e.emissionIntensity;
+            mat.SetColor("_EmissiveColor", emission); mat.SetColor("_EmissiveColorLDR",ColorOf(e.emissionColor));
+            mat.SetFloat("_EmissiveIntensity",e.emissionIntensity); mat.SetFloat("_UseEmissiveIntensity",0);
+            HDMaterial.ValidateMaterial(mat);
+            if(fresh) AssetDatabase.CreateAsset(mat,file); else EditorUtility.SetDirty(mat);
+            lib.Add(e.name,mat);
+        }
+        return lib;
+    }
+    sealed class Geometry
+    {
+        internal readonly List<Vector3> pos=new(),norm=new();
+        internal readonly List<Vector4> tang=new();
+        internal readonly List<Vector2> uv=new();
+        internal readonly List<int> tris=new();
+        internal Bounds bounds;
+        internal void Add(Mesh src,int sub,Matrix4x4 to)
+        {
+            var v=src.vertices; var n=src.normals; var u=src.uv; var t=src.tangents;
+            var transNorm=to.inverse.transpose;
+            var map=new Dictionary<int,int>();
+            var indices=src.GetTriangles(sub);
+            bool flip=to.determinant<0;
+            int Write(int i)
+            {
+                if(map.TryGetValue(i,out int id))return id;
+                id=pos.Count; map[i]=id;
+                var p=to.MultiplyPoint3x4(v[i]); pos.Add(p);
+                if(id==0)bounds=new Bounds(p,Vector3.zero);else bounds.Encapsulate(p);
+                norm.Add(n.Length==v.Length?transNorm.MultiplyVector(n[i]).normalized:Vector3.up);
+                uv.Add(u.Length==v.Length?u[i]:default);
+                Vector4 tangent = t.Length==v.Length?t[i]:new Vector4(1,0,0,1);
+                Vector3 dir=to.MultiplyVector((Vector3)tangent).normalized;
+                tang.Add(new Vector4(dir.x,dir.y,dir.z,tangent.w*(flip?-1:1)));
+                return id;
+            }
+            for(int i=0;i<indices.Length;i+=3)
+            {
+                tris.Add(Write(indices[i])); tris.Add(Write(indices[i+(flip?2:1)])); tris.Add(Write(indices[i+(flip?1:2)]));
+            }
+        }
+        internal Mesh Save(string name)
+        {
+            var mesh=new Mesh{name=name,indexFormat=pos.Count>65534?IndexFormat.UInt32:IndexFormat.UInt16};
+            mesh.SetVertices(pos);mesh.SetNormals(norm);mesh.SetTangents(tang);mesh.SetUVs(0,uv);
+            mesh.SetTriangles(tris,0);mesh.bounds=bounds;
+            string file=Gen+"Meshes/"+name+".asset";
+            var old=AssetDatabase.LoadAssetAtPath<Mesh>(file);
+            if(old){ EditorUtility.CopySerialized(mesh,old); EditorUtility.SetDirty(old); Object.DestroyImmediate(mesh); mesh=old;}
+            else AssetDatabase.CreateAsset(mesh,file);
+            return mesh;
+        }
+    }
+    static void Box(GameObject parent,string name,Vector3[] points)
+    {
+        var p=new List<Vector3>(8);
+        foreach(var v in points)if(!p.Any(w=>(v-w).sqrMagnitude<0.00000001f))p.Add(v);
+        Require(p.Count==8, $"{name}: expected one six-faced box, got {p.Count} distinct corners");
+        var o=p[0]; var d=p.Skip(1).Select(c=>c-o).ToArray();
+        for(int i=0;i<d.Length;i++)for(int j=i+1;j<d.Length;j++)for(int k=j+1;k<d.Length;k++)
+        {
+            var vx=d[i];var vy=d[j];var vz=d[k];
+            var x=vx.normalized;var y=vy.normalized;var z=vz.normalized;
+            if(Mathf.Abs(Vector3.Dot(x,y))>.002f||Mathf.Abs(Vector3.Dot(x,z))>.002f||Mathf.Abs(Vector3.Dot(y,z))>.002f)continue;
+            var goal=o+vx+vy+vz;
+            if(!p.Any(w=>(w-goal).sqrMagnitude<.000001f))continue;
+            var box=new GameObject(name);box.transform.SetParent(parent.transform,false);
+            box.transform.SetLocalPositionAndRotation(o+(vx+vy+vz)*.5f,Quaternion.LookRotation(z,y));
+            box.AddComponent<BoxCollider>().size=new Vector3(vx.magnitude,vy.magnitude,vz.magnitude);
+            return;
+        }
+        throw new InvalidDataException("Can't derive an oriented box: "+name);
+    }
+    static void Practical(GameObject parent,string name,Vector3 position,Color colour,float range,float candela)
+    {
+        var go=new GameObject(name);go.transform.SetParent(parent.transform,false);go.transform.localPosition=position;
+        var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=colour;
+        light.lightUnit=LightUnit.Candela;light.intensity=candela;light.range=range;light.shadows=LightShadows.None;
+        if(!go.TryGetComponent<HDAdditionalLightData>(out _))go.AddComponent<HDAdditionalLightData>();
+    }
+    [MenuItem("ABQ/Landmarks/Bake Saul office")]
+    public static void Bake()
+    {
+        Folder(Gen+"Meshes"); Folder(Gen+"Materials"); Folder("Assets/Resources/Landmarks");
+        var mats=Materials();
+        var src=new GameObject("Baking inputs");var dst=new GameObject("SaulOffice");
+        try
+        {
+            var sourceNodes=new List<GameObject>();
+            foreach(var name in Names)
+            {
+                var asset=AssetDatabase.LoadAssetAtPath<GameObject>(Src+name+".fbx");
+                Require(asset, "Missing Blender export: "+name+".fbx");
+                var instance=Object.Instantiate(asset,src.transform,false); instance.name=name;sourceNodes.Add(instance);
+            }
+            var marker=sourceNodes[0].GetComponentsInChildren<Transform>(true);
+            Vector3 Loc(string name) { var t=marker.SingleOrDefault(a=>a.name==name); Require(t,"Missing "+name);return t.position; }
+            var front=Loc("SAUL_FrontMarker");var right=Loc("SAUL_RightMarker");
+            var yaw=Quaternion.Euler(0,Vector3.SignedAngle(Vector3.ProjectOnPlane(front,Vector3.up),Vector3.back,Vector3.up),0);
+            var correct=Matrix4x4.Scale(new Vector3((yaw*right).x<0?-1:1,1,1))*Matrix4x4.Rotate(yaw);
+            var f=correct.MultiplyPoint3x4(front);var r=correct.MultiplyPoint3x4(right);
+            Require(Vector3.Distance(correct.MultiplyPoint3x4(Loc("SAUL_UpMarker")),Vector3.up*3)<.03f,"upright landmark marker");
+            Require(Vector3.Distance(f,new Vector3(0,.1f,-5.5f))<.05f && Vector3.Distance(r,new Vector3(4,.1f,0))<.12f,
+                $"FBX basis/metres wrong: corrected front={f} right={r}");
+            var coll=new GameObject("Collision");coll.transform.SetParent(dst.transform,false);
+            var batches=new Dictionary<(string layer,string key,string mat),Geometry>();
+            foreach(var layer in sourceNodes)
+            {
+                foreach(var mf in layer.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var mesh=mf.sharedMesh;if(!mesh)continue;
+                    var to=correct*mf.transform.localToWorldMatrix;string obj=mf.name;
+                    if(obj.StartsWith("COL_",StringComparison.OrdinalIgnoreCase))
+                    {
+                        Box(coll,obj,mesh.vertices.Select(v=>to.MultiplyPoint3x4(v)).ToArray());continue;
+                    }
+                    var renderer=mf.GetComponent<MeshRenderer>();if(!renderer)continue;
+                    var slots=renderer.sharedMaterials;
+                    Require(slots.Length==mesh.subMeshCount,$"{obj} has mismatched material slots.");
+                    for(int i=0;i<slots.Length;i++)
+                    {
+                        var mat=slots[i];Require(mat,$"{obj}: missing source material in slot {i}");
+                        string id=mat.name;Require(mats.ContainsKey(id),$"{layer.name}/{obj}: unmapped Blender slot '{id}'");
+                        bool close=obj.StartsWith("Detail_",StringComparison.OrdinalIgnoreCase);
+                        if(layer.name=="Architecture" && obj.Length>=3 && obj[0]=='A' && int.TryParse(obj.Substring(1,2),out int idnum))
+                            close |= idnum==13||idnum==14||idnum==19||idnum==22||idnum==23||idnum==27||idnum==31||idnum==33||idnum==34||idnum==40||idnum==43;
+                        string key=close?"Trim":"Core";
+                        // Separate glass by façade bay so Unity can sort it against lettering and interiors.
+                        if(mats[id].GetFloat("_SurfaceType")>.5f)key+="_Glass"+Mathf.RoundToInt(to.MultiplyPoint3x4(mesh.bounds.center).x/4);
+                        var token=(layer.name,key,id);
+                        if(!batches.TryGetValue(token,out var geo)){geo=new Geometry();batches.Add(token,geo);}
+                        geo.Add(mesh,i,to);
+                    }
+                }
+            }
+            var lods=new Dictionary<string,List<Renderer>>();
+            int triCount=0;
+            foreach(var pair in batches.OrderBy(p=>p.Key.layer).ThenBy(p=>p.Key.key).ThenBy(p=>p.Key.mat))
+            {
+                var (layer,key,mat)=pair.Key;var geo=pair.Value;if(geo.tris.Count==0)continue;
+                string group=layer+(key.StartsWith("Trim")?"_Detail":"");
+                var parent=dst.transform.Find(group);if(!parent){parent=new GameObject(group).transform;parent.SetParent(dst.transform,false);}
+                var name=layer+"_"+key+"_"+mat;
+                var part=new GameObject(name);part.transform.SetParent(parent,false);
+                var mesh=geo.Save(name);part.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var rr=part.AddComponent<MeshRenderer>();rr.sharedMaterial=mats[mat];triCount+=geo.tris.Count/3;
+                rr.shadowCastingMode=mats[mat].GetFloat("_SurfaceType")>.5f?ShadowCastingMode.Off:ShadowCastingMode.On;
+                rr.lightProbeUsage=LightProbeUsage.Off;
+                if(!lods.TryGetValue(group,out var rs)){rs=new List<Renderer>();lods[group]=rs;}rs.Add(rr);
+            }
+            // Relative screen-height cutoffs: signs/silhouette survive at driving range, rooms/fasteners need not.
+            foreach(var pair in lods)
+            {
+                var go=dst.transform.Find(pair.Key).gameObject;var lod=go.AddComponent<LODGroup>();
+                float threshold=pair.Key.EndsWith("_Detail")?.06f:pair.Key=="Interior"?.07f:.008f;
+                lod.SetLODs(new[]{new LOD(threshold,pair.Value.ToArray())});lod.RecalculateBounds();
+            }
+            // Local, shadowless practical spill; neither touches the project's sky nor graphics preferences.
+            Practical(dst,"Waiting room warm practical",new Vector3(-.2f,2.9f,-1.7f),new Color(1f,.9f,.80f),6.4f,275f);
+            Practical(dst,"Private office warm practical",new Vector3(0,2.85f,5.08f),new Color(1f,.88f,.76f),7.2f,440f);
+            // Warm spill from the two modeled 1.24 m battens under the hero tenancy's canopy.
+            Practical(dst,"West canopy batten",new Vector3(-3f,3.54f,-6.18f),new Color(1f,.87f,.71f),4.8f,85f);
+            Practical(dst,"East canopy batten",new Vector3(3f,3.54f,-6.18f),new Color(1f,.87f,.71f),4.8f,85f);
+            Require(coll.transform.childCount>=10,"missing authored collision boxes");
+            Require(lods.Count>=4 && triCount>1000,"missing drawing layers");
+            var saved=PrefabUtility.SaveAsPrefabAsset(dst,Pre);
+            Require(saved,"could not save prefab");AssetDatabase.SaveAssets();
+            Debug.Log($"SAUL BAKE OK: {triCount} triangles, {batches.Count} static render batches, {coll.transform.childCount} boxes; basis front {f}, right {r}.");
+        }
+        finally { Object.DestroyImmediate(dst);Object.DestroyImmediate(src); }
+    }
+    public static void BuildWindows()
+    {
+        Bake(); Production.Build();
+    }
+}
