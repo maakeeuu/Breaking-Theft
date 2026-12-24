@@ -42,6 +42,11 @@ namespace ABQ
             var specialRed = Make("CarWash_WeekendSpecialRed", new Color(.68f, .035f, .025f), .08f, .42f, .16f, 1f, 1f);
             var specialWhite = Make("CarWash_WeekendSpecialWhite", new Color(.90f, .90f, .84f), .02f, .38f, .12f, 1f, 1f);
             var merchandise = Make("CarWash_MerchandiseAccent", new Color(.84f, .62f, .12f), .04f, .38f, .18f, 1f, 1f);
+            var register = Make("CarWash_RegisterGray", new Color(.42f, .44f, .43f), .12f, .42f, .14f, 1f, 1f);
+            var handles = Make("CarWash_HandleWhiteGray", new Color(.72f, .74f, .72f), .08f, .38f, .12f, 1f, 1f);
+            var wainscot = Make("CarWash_WainscotBrown", new Color(.18f, .10f, .065f), .03f, .32f, .16f, 2f, 2f);
+            var trim = Make("CarWash_TrimBeige", new Color(.64f, .55f, .43f), .02f, .30f, .12f, 1f, 1f);
+            var packaging = Make("CarWash_MerchPackagingGloss", new Color(.10f, .24f, .38f), .05f, .62f, .10f, 1f, 1f);
 
             SetTransparent(upperGlass);
             SetTransparent(lowerGlass);
@@ -53,7 +58,8 @@ namespace ABQ
             {
                 roof, stucco, canopy, upperGlass, lowerGlass, serviceMetal,
                 tunnelConcrete, asphalt, concrete, lettering, sign, slatwall,
-                blueCounter, roundEmblem, specialRed, specialWhite, merchandise
+                blueCounter, roundEmblem, specialRed, specialWhite, merchandise,
+                register, handles, wainscot, trim, packaging
             }) EditorUtility.SetDirty(material);
 
             AssetDatabase.SaveAssets();
