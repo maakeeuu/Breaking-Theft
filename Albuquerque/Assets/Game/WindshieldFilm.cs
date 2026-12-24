@@ -38,21 +38,27 @@ namespace ABQ
                 m.SetVertices(pos);m.SetNormals(norm);m.SetUVs(0,uv);m.SetColors(colors);m.SetTriangles(idx,0,true);
             }
         }
-        const int HoleEdges=12,Spokes=15;
+        const int HoleEdges=12;
         sealed class Wound
         {
             internal Vector2 Center;
             internal Vector2[] Rim=new Vector2[HoleEdges];
             internal Vector2 Lo,Hi;
-            internal float Seed,Size;
+            internal int Seed;
+
         }
         readonly Vertex[] vertices;
         readonly List<int> faces=new();
-        readonly List<Wound> wounds=new(2);
+        // Use local entropy rather than the game's shared random stream. Identical aim
+        // in a new game will not stamp the same spokes. One immutable event seed
+        // controls all artwork until the pane is removed; nothing rerolls per frame.
+        readonly System.Random entropy=new(System.Guid.NewGuid().GetHashCode());
+        Wound wound;
         readonly Dictionary<(int,int),int> edgeCount=new();
         readonly MeshRenderer source;
         readonly Vector3 chartU,chartV;
         readonly float area,spread;
+        readonly Vector2 chartLo,chartHi;
         // A triangle clipped by N convex half spaces can have at most 3+N corners.
         readonly Vertex[] poly=new Vertex[24],inside=new Vertex[24],outside=new Vertex[24];
         Mesh sheet,lines;
@@ -61,7 +67,12 @@ namespace ABQ
         internal int Impacts {get; private set;}
         internal float Fraction {get; private set;}=1;
         internal int CrackVertices=>cracks && cracks.enabled && lines?lines.vertexCount:0;
-        internal int Holes=>wounds.Count;
+        internal int Holes=>Impacts==1 && wound!=null?1:0;
+        internal int PatternSeed=>wound?.Seed??0;
+        internal int Branches {get; private set;}
+        internal int Rings {get; private set;}
+        internal float CrackCoverage {get; private set;}
+        internal Vector3 ImpactPoint {get; private set;}
         internal Vector3 Center {get;}
         internal Vector3 Normal {get;}
         internal WindshieldFilm(MeshRenderer view,List<Vector3> pos,int[] tri,int[] ids,int pane,Vector3[] norm,Vector2[] uv)
@@ -86,6 +97,7 @@ namespace ABQ
             chartV=Vector3.Cross(Normal,chartU).normalized;
             var lo=Chart(vertices[faces[0]].P);var hi=lo;
             foreach(int i in faces){var q=Chart(vertices[i].P);lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);}
+            chartLo=lo;chartHi=hi;
             spread=Mathf.Clamp(Mathf.Max(hi.x-lo.x,hi.y-lo.y)*.33f,.18f,.46f);
         }
         // Aiming points for opt-in player probes: choose distinct places on the actual
@@ -161,8 +173,7 @@ namespace ABQ
             }
             return kept;
         }
-        // Every fracture is clipped on the real surface. Intersect the actual remaining
-        // skin, not the original pane, so the second web never draws over the first hole.
+        // Every fracture is clipped on the actual remaining glass skin, not the hole.
         void Stroke(Batch ink,Batch skin,Vector2 a,Vector2 b,float width,Color tint)
         {
             var d=b-a;if(d.sqrMagnitude<1e-8f)return;
@@ -185,77 +196,139 @@ namespace ABQ
             // Tapered bands are still legible after temporal AA at ordinary third-person distances.
             // Narrow hairline split and muted pale lip, not a solid white ribbon.
             // Keep the subtle frosting local, with thinner and fainter outer branches.
-            w*=.66f;
+            w*=.60f;
             Stroke(ink,skin,a,b,w*1.85f,new Color(.63f,.69f,.72f,root?.27f:.15f));
             Stroke(ink,skin,a,b,w,new Color(.080f,.102f,.112f,.80f));
             var d=(b-a).normalized;var offset=new Vector2(-d.y,d.x)*w*.65f;
             Stroke(ink,skin,a+offset,b+offset,w*.64f,new Color(.77f,.83f,.85f,root?.88f:.79f));
         }
+        static float Range(System.Random random,float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
+
+        float RayExtent(Vector2 origin,Vector2 direction)
+        {
+            // Trace to an authored pane edge in its own chart, never a renderer's
+            // bounding rectangle. Works for bent windshield and trapezoidal quarters.
+            float far=0;
+            foreach(var pair in edgeCount)
+            {
+                if(pair.Value!=1)continue;
+                var a=Chart(vertices[pair.Key.Item1].P);var edge=Chart(vertices[pair.Key.Item2].P)-a;
+                float det=Cross(direction,edge);if(Mathf.Abs(det)<1e-8f)continue;
+                var p=a-origin;float along=Cross(p,edge)/det,u=Cross(p,direction)/det;
+                if(along>=0 && u>=-.0001f && u<=1.0001f)far=Mathf.Max(far,along);
+            }
+            return far;
+        }
+        void EdgeBranches(Batch ink,Batch skin,Wound w,System.Random random)
+        {
+            // A pane may have sharp corners missed by random angular samples. Seed
+            // four fine irregular branches towards the true chart extremities as well.
+            // Their bends depend on the event seed and their location on the exact hit.
+            for(int axis=0;axis<4;axis++)
+            {
+                bool horizontal=axis<2,min=axis%2==0;
+                float extreme=horizontal?(min?chartLo.x:chartHi.x):(min?chartLo.y:chartHi.y);
+                float span=horizontal?chartHi.x-chartLo.x:chartHi.y-chartLo.y;
+                var candidates=new List<Vector2>();
+                foreach(var e in edgeCount)
+                {
+                    if(e.Value!=1)continue;
+                    var a=Chart(vertices[e.Key.Item1].P);var b=Chart(vertices[e.Key.Item2].P);
+                    if(Mathf.Abs((horizontal?a.x:a.y)-extreme)<span*.025f)candidates.Add(a);
+                    if(Mathf.Abs((horizontal?b.x:b.y)-extreme)<span*.025f)candidates.Add(b);
+                }
+                if(candidates.Count==0)continue;
+                var tip=candidates[random.Next(candidates.Count)];
+                var delta=tip-w.Center;if(delta.sqrMagnitude<.0004f)continue;
+                var dir=delta.normalized;var side=new Vector2(-dir.y,dir.x);
+                var a1=Vector2.Lerp(w.Center,tip,Range(random,.20f,.38f))+side*Range(random,-.04f,.04f)*delta.magnitude;
+                var a2=Vector2.Lerp(w.Center,tip,Range(random,.54f,.73f))+side*Range(random,-.05f,.05f)*delta.magnitude;
+                var a3=Vector2.Lerp(w.Center,tip,.87f)+side*Range(random,-.018f,.018f)*delta.magnitude;
+                Crack(ink,skin,w.Center,a1,.0024f);Crack(ink,skin,a1,a2,.002f);
+                Crack(ink,skin,a2,a3,.0017f);Crack(ink,skin,a3,tip+dir*.002f,.0015f);
+            }
+        }
         void Web(Batch ink,Batch skin,Wound w)
         {
-            const int Rings=4;var rings=new Vector2[Rings+1,Spokes];
-            for(int i=0;i<Spokes;i++)
+            // Vary count, angles, length, topology and ring connectivity each hit.
+            // Every radial branch reaches the frame; no fixed radius patch on the glass.
+            var random=new System.Random(w.Seed);
+            int spokes=Branches=random.Next(area>.55f?20:16,area>.55f?27:23);
+            int ringsCount=Rings=random.Next(area>.55f?6:5,area>.55f?9:8);
+            var rings=new Vector2[ringsCount+1,spokes];var gaps=new float[spokes];
+            float total=0;
+            for(int i=0;i<spokes;i++){gaps[i]=Range(random,.60f,1.43f);total+=gaps[i];}
+            float angle=Range(random,0,2*Mathf.PI);
+            for(int i=0;i<spokes;i++)
             {
-                float angle=w.Seed+(2*Mathf.PI/Spokes)*i+.065f*Mathf.Sin(3.71f*i+w.Seed);
-                float reach=w.Size*(.62f+.38f*Mathf.Repeat(i*.618034f+w.Seed,1f));
-                for(int k=0;k<=Rings;k++)
+                float curvature=Range(random,1.45f,2.1f);
+                for(int k=0;k<=ringsCount;k++)
                 {
-                    float d=Mathf.Lerp(.022f,reach,(k+1f)/(Rings+1f));
-                    float wobble=k==0?.006f:.029f*Mathf.Sin(i*2.7f+k*3.13f+w.Seed);
-                    rings[k,i]=w.Center+Dir(angle+.16f*Mathf.Sin(i*2.2f+k*2.15f))*Mathf.Max(.035f,d+wobble);
+                    float t=k==ringsCount?1.06f:Mathf.Pow((k+1f+Range(random,-.22f,.22f))/(ringsCount+1f),curvature);
+                    var dir=Dir(angle+Range(random,-.09f,.09f));
+                    float reach=RayExtent(w.Center,dir);
+                    // The clipped final segment really touches the edge; inner nodes
+                    // bunch near the hole and steadily open into irregular cells.
+                    rings[k,i]=w.Center+dir*reach*t;
                 }
-                Crack(ink,skin,w.Center+Dir(angle)*.023f,rings[0,i],.0042f,true);
-                for(int k=1;k<=Rings;k++)Crack(ink,skin,rings[k-1,i],rings[k,i],Mathf.Lerp(.0036f,.0018f,k/(float)Rings));
-                if(i%3==0)
-                {
-                    var fork=rings[3,i]+Dir(angle+.47f)*reach*.21f;
-                    Crack(ink,skin,rings[2,i],fork,.0019f);
-                }
+                Crack(ink,skin,w.Center,rings[0,i],Range(random,.0034f,.0041f),true);
+                for(int k=1;k<=ringsCount;k++)
+                    Crack(ink,skin,rings[k-1,i],rings[k,i],Mathf.Lerp(.0031f,.00165f,k/(float)ringsCount)*Range(random,.85f,1.14f));
+                angle+=gaps[i]/total*(2*Mathf.PI);
             }
-            for(int i=0;i<HoleEdges;i++)Crack(ink,skin,w.Rim[i],w.Rim[(i+1)%HoleEdges],.0058f,true);
-            for(int k=0;k<Rings;k++)
-                for(int i=0;i<Spokes;i++)
+            for(int i=0;i<HoleEdges;i++)Crack(ink,skin,w.Rim[i],w.Rim[(i+1)%HoleEdges],.0054f,true);
+            for(int k=0;k<ringsCount;k++)
+                for(int i=0;i<spokes;i++)
                 {
-                    if((i+k*2)%7==0 && k>1)continue;
-                    Crack(ink,skin,rings[k,i],rings[k,(i+1)%Spokes],Mathf.Lerp(.0029f,.0018f,k/(float)Rings));
+                    int next=(i+1)%spokes;
+                    if(random.NextDouble()<(k<2?.07:.21))continue;
+                    Crack(ink,skin,rings[k,i],rings[k,next],Mathf.Lerp(.00245f,.0015f,k/(float)ringsCount)*Range(random,.82f,1.18f));
+                    // Uneven Y forks and oblique splits break up regular ring cells.
+                    if(k>0 && random.NextDouble()<.27)
+                        Crack(ink,skin,rings[k-1,i],Vector2.Lerp(rings[k,i],rings[k,next],Range(random,.3f,.74f)),.00145f);
                 }
+            EdgeBranches(ink,skin,w,random);
+        }
+        float Coverage(Batch ink)
+        {
+            if(ink.vertices.Count==0)return 0;
+            var lo=Chart(ink.vertices[0].P);var hi=lo;
+            foreach(var v in ink.vertices){var q=Chart(v.P);lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);}
+            var size=chartHi-chartLo;var actual=hi-lo;
+            return Mathf.Min(actual.x/Mathf.Max(.001f,size.x),actual.y/Mathf.Max(.001f,size.y));
         }
         internal void Puncture(Vector3 localImpact)
         {
-            Impacts++;
-            var center=Chart(localImpact);var seed=Mathf.Repeat(center.x*27.3f+center.y*9.1f+Impacts*.29f,1f)*6.28f;
-            var w=new Wound{Center=center,Seed=seed,Size=spread*(Impacts==1?1f:1.10f)};
-            if(wounds.Count>0 && (wounds[0].Center-center).sqrMagnitude<.0009f)
-            {
-                // A repeat into the same perforation widens the original mark rather than
-                // manufacturing a second, nonexistent impact point.
-                w.Center=wounds[0].Center;w.Size=spread*1.28f;wounds.Clear();
-            }
+            if(Impacts!=0)return;
+            Impacts=1;ImpactPoint=localImpact;
+            var center=Chart(localImpact);
+            int seed=entropy.Next(1,int.MaxValue);
+            var random=new System.Random(seed);
+            var w=new Wound{Center=center,Seed=seed};
+            float spin=Range(random,0,2*Mathf.PI);
             w.Lo=w.Hi=w.Center;
             for(int i=0;i<HoleEdges;i++)
             {
-                float rad=(wounds.Count==0 && Impacts==2?.031f:.022f)+.0018f*Mathf.Sin(i*2.433f+seed);
-                w.Rim[i]=w.Center+Dir(seed+i*(2*Mathf.PI/HoleEdges))*rad;
+                float rad=Range(random,.0205f,.0235f);
+                w.Rim[i]=w.Center+Dir(spin+i*(2*Mathf.PI/HoleEdges))*rad;
                 w.Lo=Vector2.Min(w.Lo,w.Rim[i]);w.Hi=Vector2.Max(w.Hi,w.Rim[i]);
             }
-            wounds.Add(w);
+            wound=w;
             var skin=new Batch();var ink=new Batch();
             for(int i=0;i<faces.Count;i+=3)skin.Add(vertices[faces[i]],vertices[faces[i+1]],vertices[faces[i+2]],Color.white);
-            foreach(var mark in wounds)skin=Subtract(skin,mark);
-            foreach(var mark in wounds)Web(ink,skin,mark);
+            skin=Subtract(skin,w);
+            Web(ink,skin,w);
             EnsureSheet();
             if(!fracture)
             {
                 var shader=Resources.Load<Shader>("ABQ/MesaPaneCracks");
                 fracture=new Material(shader?shader:source.sharedMaterial.shader){name="Mesa safety glass fractures"};
-                // HDRP only submits regular transparent renderers inside its 3000 +/- 50 group.
-                // 3250 is not a later transparency layer; it falls between HDRP's queues.
-                // Standard Mesa glazing is 3000, so 3030 is after glazing but still drawn.
+                // HDRP draws ordinary transparent objects only in its 3000 +/- 50 group.
                 fracture.renderQueue=3030;
                 cracks=Child("Mesa surface cracks",fracture,out lines);
                 cracks.sortingOrder=glazing.sortingOrder+1;
             }
-            skin.Write(sheet);ink.Write(lines,.0014f);Fraction=skin.area/area;
+            skin.Write(sheet);ink.Write(lines,.0014f);Fraction=skin.area/area;CrackCoverage=Coverage(ink);
         }
         internal void TearOut()
         {
@@ -281,7 +354,7 @@ namespace ABQ
                 scraps.Add(Vertex.Mix(va,vb,.12f),Vertex.Mix(va,vb,.88f),
                     Vertex.Mix(mid,vertices[c],depth*(.4f+.6f*s)),Color.white);
             }
-            EnsureSheet();scraps.Write(sheet);if(cracks)cracks.enabled=false;Fraction=scraps.area/area;Impacts=3;
+            EnsureSheet();scraps.Write(sheet);if(cracks)cracks.enabled=false;Fraction=scraps.area/area;Impacts=2;CrackCoverage=0;
         }
         void EnsureSheet(){if(!glazing)glazing=Child("Mesa staged glass",source.sharedMaterial,out sheet);}
         MeshRenderer Child(string name,Material material,out Mesh m)

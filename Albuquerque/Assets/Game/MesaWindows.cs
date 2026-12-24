@@ -25,6 +25,11 @@ namespace ABQ
         internal int GlassHoles(int pane)=>model.Windows.Holes(pane);
         internal float GlassFraction(int pane)=>model.Windows.Fraction(pane);
         internal int GlassCracks(int pane)=>model.Windows.Cracks(pane);
+        internal int GlassPattern(int pane)=>model.Windows.Pattern(pane);
+        internal int GlassBranches(int pane)=>model.Windows.Branches(pane);
+        internal int GlassRings(int pane)=>model.Windows.Rings(pane);
+        internal float GlassCrackCoverage(int pane)=>model.Windows.Coverage(pane);
+        internal Vector3 GlassImpactPoint(int pane)=>model.Windows.ImpactPoint(pane);
         internal Vector3 GlassAim(int pane,int shot,out Vector3 outward)=>model.Windows.AimPoint(pane,shot,out outward);
         internal bool CrossWindshield(Vector3 from,Vector3 to,Vector3 incoming)
             => model.Windows.CrossFront(from,to,incoming);
@@ -60,6 +65,11 @@ namespace ABQ
         internal int Holes(int id)=>films[id]?.Holes??0;
         internal float Fraction(int id)=>films[id]?.Fraction??1;
         internal int Cracks(int id)=>films[id]?.CrackVertices??0;
+        internal int Pattern(int id)=>films[id]?.PatternSeed??0;
+        internal int Branches(int id)=>films[id]?.Branches??0;
+        internal int Rings(int id)=>films[id]?.Rings??0;
+        internal float Coverage(int id)=>films[id]?.CrackCoverage??0;
+        internal Vector3 ImpactPoint(int id)=>byPane[id].Pose.TransformPoint(films[id].ImpactPoint);
         internal Vector3 AimPoint(int id,int shot,out Vector3 outward)
         {
             var p=byPane[id];var f=films[id];
@@ -219,7 +229,7 @@ namespace ABQ
             {
                 if(!p.View || !p.Pose)continue;
                 // Staged glass may have no intact triangles in the original renderer.
-                // Its authored surface remains a hit target until the third impact;
+                // Its authored surface remains a hit target until the second impact;
                 // use the immutable local mesh bounds, not an empty renderer's box.
                 if(p.PerFace==null && (!p.View.enabled || !Crosses(p.View.bounds,ray,best)))continue;
                 if(p.PerFace==null)
@@ -292,7 +302,7 @@ namespace ABQ
             int id=hit.Pane;
             if(id<0 || id>=byPane.Length || byPane[id]==null || (removed&(1<<id))!=0)return;
             var pane=films[id];
-            if(pane.Impacts<2)
+            if(pane.Impacts==0)
             {
                 pane.Puncture(byPane[id].Pose.InverseTransformPoint(hit.Point));
                 Refresh(byPane[id]);
@@ -301,7 +311,7 @@ namespace ABQ
             Release(hit,incoming,carry);
         }
 
-        // A third impact or a real crown/head crossing tears out the pane exactly once.
+        // A second impact or a real crown/head crossing tears out the pane exactly once.
         void Release(MesaSurface hit,Vector3 incoming,Vector3 carry)
         {
             int id=hit.Pane;

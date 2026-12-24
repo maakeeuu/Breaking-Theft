@@ -1,6 +1,7 @@
 """Geometry-level contracts for the nine staged vehicle glass meshes."""
 from collections import Counter
 import math
+import random
 from pathlib import Path
 import unittest
 from test_mesa_window_archive import archive, components
@@ -65,21 +66,65 @@ class ShippedWindshield(unittest.TestCase):
                     a,b,c=map(chart,(v[a],v[b],v[c]))
                     self.assertGreater((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]),1e-6)
 
-    def test_two_independent_perforations_on_every_real_curved_pane(self):
+    def test_first_perforation_at_different_points_on_each_real_pane(self):
         for key,v,t in self.panes:
             _,chart=view(v,t)
             mesh=[tuple(v[i] for i in f) for f in t]
             whole=sum(area(*f) for f in mesh)
             points=[mul(add(add(*f[:2]),f[2]),1/3) for f in mesh]
-            c1=chart(points[len(points)//3])
-            c2=max(map(chart,points),key=lambda p:length(sub(p,c1)))
-            with self.subTest(pane=key,faces=len(t)):
-                self.assertGreater(length(sub(c1,c2)),.07)
-                one=punch(mesh,chart,c1);two=punch(one,chart,c2)
-                a1=sum(area(*f) for f in one);a2=sum(area(*f) for f in two)
-                self.assertGreater((whole-a1)/whole,.00001)
-                self.assertGreater((a1-a2)/whole,.00001)
-                self.assertGreater(a2/whole,.90)
+            for i in (0,len(points)//3,len(points)-1):
+                center=chart(points[i])
+                with self.subTest(pane=key,faces=len(t),point=i):
+                    kept=punch(mesh,chart,center)
+                    ratio=sum(area(*f) for f in kept)/whole
+                    self.assertGreater(ratio,.90)
+                    self.assertLess(ratio,.99999)
+
+    def test_random_spokes_reach_entire_authored_pane_from_varying_impacts(self):
+        def cross2(a,b):return a[0]*b[1]-a[1]*b[0]
+        for key,v,t in self.panes:
+            _,chart=view(v,t)
+            ids={i for f in t for i in f}
+            xs,ys=zip(*(chart(v[i]) for i in ids))
+            edges=Counter(tuple(sorted((f[n],f[(n+1)%3]))) for f in t for n in range(3))
+            border=[(chart(v[a]),chart(v[b])) for (a,b),count in edges.items() if count==1]
+            centers=[chart(mul(add(add(v[f[0]],v[f[1]]),v[f[2]]),1/3)) for f in (t[0],t[len(t)//2],t[-1])]
+            signatures=set()
+            for center in centers:
+                for seed in range(12):
+                    rng=random.Random(seed)
+                    count=rng.randrange(16,23)
+                    gaps=[rng.uniform(.60,1.43) for _ in range(count)];total=sum(gaps)
+                    angle=rng.uniform(0,math.tau);ends=[]
+                    for gap in gaps:
+                        direction=(math.cos(angle),math.sin(angle));far=0
+                        for a,b in border:
+                            p=sub(a,center);edge=sub(b,a);det=cross2(direction,edge)
+                            if abs(det)<1e-8:continue
+                            reach=cross2(p,edge)/det;along=cross2(p,direction)/det
+                            if reach>=0 and -.0001<=along<=1.0001:far=max(far,reach)
+                        ends.append(add(center,mul(direction,far)))
+                        angle+=math.tau*gap/total
+                    # Like the runtime, also seed irregular branches towards actual
+                    # extremal boundary vertices; ray samples alone miss sharp corners.
+                    for axis in range(2):
+                        coords=[p[axis] for seg in border for p in seg]
+                        span=max(coords)-min(coords)
+                        for extreme in (min(coords),max(coords)):
+                            choices=[p for seg in border for p in seg if abs(p[axis]-extreme)<span*.025]
+                            ends.append(rng.choice(choices))
+                    ex,ey=zip(*ends)
+                    with self.subTest(pane=key,faces=len(t),seed=seed):
+                        self.assertGreater((max(ex)-min(ex))/(max(xs)-min(xs)),.82)
+                        self.assertGreater((max(ey)-min(ey))/(max(ys)-min(ys)),.82)
+                    signatures.add((count,tuple(round(x,4) for e in ends for x in e)))
+            self.assertGreaterEqual(len(signatures),30)
+        s=(GAME/'WindshieldFilm.cs').read_text()
+        self.assertIn('new(System.Guid.NewGuid().GetHashCode())',s)
+        self.assertIn('var random=new System.Random(w.Seed)',s)
+        self.assertIn('RayExtent(w.Center,dir)',s)
+        self.assertIn('EdgeBranches(ink,skin,w,random)',s)
+        self.assertIn('Crack(ink,skin,w.Center,rings[0,i]',s)
 
     def test_visible_edge_remnants_keep_under_five_percent_of_every_pane(self):
         for key,v,t in self.panes:
@@ -102,7 +147,8 @@ class ShippedWindshield(unittest.TestCase):
 
     def test_gun_and_real_body_crossing_have_distinct_entry_points(self):
         s=(GAME/'MesaWindows.cs').read_text()
-        self.assertIn('if(pane.Impacts<2)',s)
+        self.assertIn('if(pane.Impacts==0)',s)
+        self.assertIn('InverseTransformPoint(hit.Point)',s)
         self.assertIn('pane.Puncture(',s)
         crossing=s.split('internal bool CrossFront(',1)[1].split('internal void Shatter(',1)[0]
         self.assertIn('Release(', crossing)
@@ -114,10 +160,11 @@ class ShippedWindshield(unittest.TestCase):
     def test_cracks_are_depth_tested_two_tone_hdrp_geometry(self):
         s=(GAME/'WindshieldFilm.cs').read_text()
         shader=(GAME/'Resources/ABQ/MesaPaneCracks.shader').read_text()
-        self.assertIn('foreach(var mark in wounds)Web(ink,skin,mark)',s)
+        self.assertIn('Web(ink,skin,w)',s)
+        self.assertIn('Impacts=2;CrackCoverage=0',s)
         self.assertIn('Color(.080f,.102f,.112f,.80f)',s)
         self.assertIn('Color(.77f,.83f,.85f,root?.88f:.79f)',s)
-        self.assertIn('w*=.66f',s)
+        self.assertIn('w*=.60f',s)
         self.assertIn('Cull Off ZWrite Off ZTest LEqual',shader)
         self.assertIn('ForwardOnly',shader)
         self.assertIn('fracture.renderQueue=3030',s)

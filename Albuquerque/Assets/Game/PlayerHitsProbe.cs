@@ -122,7 +122,7 @@ namespace ABQ
             Check(walker.Weapon.Loaded>0 && !walker.Weapon.Reloading,"normal revolver reload for successive panes");
         }
 
-        // Real UI aim/input at three tested positions on each identified window.
+        // Real UI aim/input at two tested positions on each identified window.
         // Querying is only diagnostic; PlayerFire uses the normal weapon/scene path.
         IEnumerator PlayerPane(int id)
         {
@@ -138,7 +138,7 @@ namespace ABQ
             int broken=car.BrokenWindows;var old=new int[9];
             for(int j=0;j<9;j++)old[j]=car.GlassImpacts(j);
             float fraction=1,openDistance=0;int cracks=0;
-            for(int stage=0;stage<3;stage++)
+            for(int stage=0;stage<2;stage++)
             {
                 yield return GlassAmmo();
                 point=car.GlassAim(id,stage,out _);
@@ -149,27 +149,32 @@ namespace ABQ
                 Check(actual && prior.Pane==id,$"real unblocked ray to {surface}: {(actual?prior.Name:"clear")}");
                 if(!actual || prior.Pane!=id)yield break;
                 if(stage==0)yield return Shot(label+"Intact");
-                if(stage==2)openDistance=prior.Distance;
+                if(stage==1)openDistance=prior.Distance;
                 yield return PlayerFire(surface);
                 // No other pane, even one sharing a renderer, receives this hit.
                 for(int j=0;j<9;j++)
                     if(j!=id)Check(car.GlassImpacts(j)==old[j],$"{surface} stage {stage+1}: neighboring {car.GlassName(j)} unchanged");
                 int impact=car.GlassImpacts(id);float retained=car.GlassFraction(id);
                 int lines=car.GlassCracks(id);int holes=car.GlassHoles(id);
-                if(stage<2)
+                if(stage==0)
                 {
-                    Check(impact==stage+1 && holes==stage+1 && retained< fraction-.00001f && retained>.90f &&
-                        lines>cracks && car.BrokenWindows==broken,
-                        $"{surface} stage {stage+1}: retained={retained:P3} holes={holes} fractureVertices={lines}");
+                    float error=Vector3.Distance(prior.Point,car.GlassImpactPoint(id));
+                    int seed=car.GlassPattern(id),branches=car.GlassBranches(id),rings=car.GlassRings(id);
+                    float coverage=car.GlassCrackCoverage(id);
+                    Check(impact==1 && holes==1 && retained<fraction-.00001f && retained>.90f &&
+                        lines>cracks && car.BrokenWindows==broken && seed>0 &&
+                        branches>=16 && branches<=26 && rings>=5 && rings<=8 && coverage>.82f && error<.065f,
+                        $"{surface} stage 1: retained={retained:P3} holes={holes} fractureVertices={lines} actual impact error={error:F4}m; web coverage={coverage:P1}");
+                    Debug.Log($"ABQ GLASS PATTERN {surface} seed={seed} branches={branches} rings={rings} coverage={coverage:F3} impact={car.GlassImpactPoint(id):F4}");
                 }
                 else
                 {
-                    Check(impact==3 && retained>0 && retained<.05f && lines==0 && car.BrokenWindows==broken+1,
-                        $"{surface} stage 3: opened, edge residue={retained:P3}");
+                    Check(impact==2 && retained>0 && retained<.05f && lines==0 && holes==0 && car.BrokenWindows==broken+1,
+                        $"{surface} stage 2: opened, edge residue={retained:P3}");
                 }
                 Debug.Log($"ABQ GLASS {surface} {stage+1} impacts={impact} holes={holes} retained={retained:F5} lines={lines}");
                 fraction=retained;cracks=lines;
-                yield return Hold(Vector2.zero,stage==2?1f:.65f);
+                yield return Hold(Vector2.zero,stage==1?1f:.65f);
                 yield return Shot(label+"Stage"+(stage+1));
             }
             yield return AimAtVisiblePoint(point,"open "+surface);
@@ -192,7 +197,8 @@ namespace ABQ
                     yield return PlayerPane(one);
                 else if(System.Array.IndexOf(args,"-abqGlassSides")>=0)
                     for(int id=1;id<9;id++)yield return PlayerPane(id);
-                else {yield return PlayerWindshield();yield return PlayerCarWindow();}
+                else
+                    for(int id=0;id<9;id++)yield return PlayerPane(id);
             }
             finally{walker.TestFire=walker.TestAim=walker.TestReload=false;walker.TestLook=InputVector=Vector2.zero;}
             Debug.Log($"ABQ VEHICLE GLASS complete. Passed = {!failed}");
