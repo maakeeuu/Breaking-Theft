@@ -28,7 +28,7 @@ namespace ABQ
             float halfX=mapRect.width/(2f*size),halfZ=mapRect.height/(2f*size);
             float spanX=(MapMaxX-MapMinX)*size,spanZ=(MapMaxZ-MapMinZ)*size;
             if(spanX<=mapRect.width)pan.x=p.x-(MapMinX+MapMaxX)*.5f;
-            else pan.x=Mathf.Clamp(pan.x,p.x+halfX-MapMaxX,p.x-halfX-MapMinX);
+            else pan.x=Mathf.Clamp(pan.x,p.x-halfX-MapMaxX,p.x+halfX-MapMinX);
             if(spanZ<=mapRect.height)pan.y=(MapMinZ+MapMaxZ)*.5f-p.z;
             else pan.y=Mathf.Clamp(pan.y,MapMinZ-p.z+halfZ,MapMaxZ-p.z-halfZ);
             return pan;
@@ -195,7 +195,7 @@ namespace ABQ
         Vector2 MapWorldAtMouse(Rect mapRect,bool useMouse)
         {
             Vector3 p=car!=null && car.Occupied?car.Position:player.position;
-            if(!useMouse || lastMapSize<=.001f)return new Vector2(p.x,p.z);
+            if(!useMouse || lastMapSize<=.001f)return new Vector2(p.x-mapPan.x,p.z+mapPan.y);
             Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y),centre=mapRect.size*.5f;
             return new Vector2(
                 p.x-mapPan.x+(local.x-centre.x)/lastMapSize,
@@ -204,12 +204,13 @@ namespace ABQ
         bool HandleMapNavigationInput(bool mapRectContains, bool submit)
         {
             if (tab != 0 || !StreetMap) return false;
-            if (Hit(KeyCode.Backspace) || Hit(KeyCode.Delete)) { navigationHasTarget = false; navigationNoPath = false; navigationRoute = null; cues.Back(); return true; }
+            if (Hit(KeyCode.Backspace) || Hit(KeyCode.Delete)) { navigationHasTarget = false; navigationNoPath = false; navigationRoute = null; navigationProgressValid = false; cues.Back(); return true; }
             if (!submit) return false;
             Vector3 p = car != null && car.Occupied ? car.Position : player.position;
             Vector2 cursorWorld = MapWorldAtMouse(new Rect(left,top+180,span-5,651),mapRectContains);
             navigationTarget = NearestRoadPoint(cursorWorld).point;
             navigationRoute = BuildNavigationRoute(new Vector2(p.x, p.z), navigationTarget);
+            navigationProgressValid = false;
             navigationHasTarget = navigationRoute != null && navigationRoute.Count > 0;
             navigationNoPath = !navigationHasTarget;
             if (navigationHasTarget) cues.Tick();
@@ -276,4 +277,3 @@ namespace ABQ
         }
     }
 }
-
