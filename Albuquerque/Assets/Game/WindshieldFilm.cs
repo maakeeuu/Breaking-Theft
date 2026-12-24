@@ -182,7 +182,9 @@ namespace ABQ
         {
             // Pale frosted rim, a dark inner split and a thinner bright glass edge: stays
             // readable with a dark cabin, white paint or bright sky behind the glass.
-            Stroke(ink,skin,a,b,w*2.35f,new Color(.72f,.81f,.84f,root?.35f:.19f));
+            // Tapered bands are still legible after temporal AA at ordinary third-person distances.
+            w*=1.24f;
+            Stroke(ink,skin,a,b,w*2.15f,new Color(.69f,.76f,.79f,root?.42f:.27f));
             Stroke(ink,skin,a,b,w,new Color(.055f,.083f,.097f,.92f));
             var d=(b-a).normalized;var offset=new Vector2(-d.y,d.x)*w*.70f;
             Stroke(ink,skin,a+offset,b+offset,w*.70f,new Color(.92f,.97f,.99f,.98f));
@@ -244,7 +246,10 @@ namespace ABQ
             {
                 var shader=Resources.Load<Shader>("ABQ/MesaPaneCracks");
                 fracture=new Material(shader?shader:source.sharedMaterial.shader){name="Mesa safety glass fractures"};
-                fracture.renderQueue=Mathf.Max(3250,source.sharedMaterial.renderQueue+30);
+                // HDRP only submits regular transparent renderers inside its 3000 +/- 50 group.
+                // 3250 is not a later transparency layer; it falls between HDRP's queues.
+                // Standard Mesa glazing is 3000, so 3030 is after glazing but still drawn.
+                fracture.renderQueue=3030;
                 cracks=Child("Mesa surface cracks",fracture,out lines);
                 cracks.sortingOrder=glazing.sortingOrder+1;
             }

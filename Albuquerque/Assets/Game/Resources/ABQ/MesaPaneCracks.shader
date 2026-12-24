@@ -2,7 +2,7 @@ Shader "Hidden/ABQ/MesaPaneCracks"
 {
     SubShader
     {
-        Tags { "RenderPipeline"="HDRenderPipeline" "RenderType"="Transparent" "Queue"="Transparent+250" }
+        Tags { "RenderPipeline"="HDRenderPipeline" "RenderType"="Transparent" "Queue"="Transparent+30" }
         Pass
         {
             Name "ForwardOnly"
@@ -26,7 +26,11 @@ Shader "Hidden/ABQ/MesaPaneCracks"
             }
             float4 Frag(Varyings i) : SV_Target
             {
-                return float4(i.color.rgb * GetCurrentExposureMultiplier(), saturate(i.color.a));
+                // HDRP's forward color target is pre-exposed. These fine contrast bands
+                // represent a display-relative glass edge, not a physical light source:
+                // multiplying their normalized tint by scene exposure makes them vanish
+                // in daylight. A bounded neutral value also avoids bloom/neon.
+                return float4(i.color.rgb, saturate(i.color.a));
             }
             ENDHLSL
         }

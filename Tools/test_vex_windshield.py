@@ -119,3 +119,6 @@ class ShippedWindshield(unittest.TestCase):
         self.assertIn('Color(.92f,.97f,.99f,.98f)',s)
         self.assertIn('Cull Off ZWrite Off ZTest LEqual',shader)
         self.assertIn('ForwardOnly',shader)
+        self.assertIn('fracture.renderQueue=3030',s)
+        self.assertIn('Transparent+30',shader)
+        self.assertNotIn('GetCurrentExposureMultiplier()',shader)
