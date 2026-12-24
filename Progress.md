@@ -365,3 +365,26 @@ Unity HDRP уже выполняет frustum culling отдельно для к�
 - Для точечного управления Editor добавлены `com.unity.pipeline 1.2.0` в `Packages/manifest.json` и lock-файл. Автоматически созданные Unity файлы настроек оставлены без изменения игровой логики.
 
 Проверка изменённого участка выполнена через Unity 6000.7.1f1: `script recompile` вернул `up_to_date`, `console status` показал `compilationFailed=false` и 0 ошибок. Windows x64 билд через `Production.Build` завершён успешно, `PLAYER BUILD: Succeeded`, ошибок сборки 0. Player не запускался. В логе остались только предупреждения лицензирования Unity и pre-baked collision для существующих 373 мешей.
+## 2026-12-24 | VEX: Saul Goodman office | baseline and QA plan
+
+Office development began from `e1b4539` on `dot-dev-optimization-vex` (Windows). `9281137` merged the existing city from main; `de70928` merged `dev-optimization-alpha-test@9f0733b`. The owner separately authorized a **pre-office** VEX-to-main merge (`781941f`, parents `e397080` and `fcfc4ec`). `e1b4539` incorporated that ancestry into VEX. The peer branch was not changed; there is no authorization here to publish the office to main or the peer. See [visual QA plan](SourceArt/SaulOffice/QA.md).
+
+Six workstreams share this base: period/location research; Blender shell and access openings; HDRP surfaces and branding; parking/interior/Liberty props; Unity integration; independent visual QA and this handoff. At this checkpoint source research is underway, model/material/prop authoring is in progress, integration is preparing the prefab and test, and **runtime results are pending**. Only the new landmark is in test scope.
+
+### Office art review, before integration
+
+The first authored shell, its three Blender previews, separate branding FBX and material inputs exist. Independent review compared the parking-side facade to the 2013 GQ production still: the low gray-green fascia and continuous silver canopy read correctly, but the red lower panel under the hero windows initially read like skirting. The architecture artist is raising it. The rear roof caps, service doors, small fittings and wall joints show modeled depth; their exact layout is a reconstruction. The lettering, BAIL/BONDS panel and original script slogan are readable in source art, not yet verified on the live storefront. A game render and actual entrance traversal are still required.
+
+### Office first Windows build: physical checks passed; rendering gate still open
+
+`build01.log`: Unity Windows build succeeded, 0 errors. Office-only bake logged 147,604 visible source triangles, **83 static render batches** and 49 separate BoxColliders. The real RX 580/D3D11 player verified one replacement, an unobstructed road and car-size aisle, both parking tire tracks supported, glass/rear wall/floor collision and an actual CharacterController walk through the storefront into the back office and back through its doorway. No controlled car drive or FPS benchmark is claimed. All ten first-run screenshot files were identical black images and the probe correctly reported `Passed = False`. QA rejected these as appearance evidence; a camera-targeted recapture and real frame inspection are required before publication.
+
+### Office second player pass: visual correction returned to artists
+
+A dedicated capture target on the actual HDRP game camera resolved the black backbuffer. The local Radeon RX 580/D3D11 rendered ten distinct 1920x1080 images. Movement/collision and image checks passed, but side-by-side review with period reference stills found two art problems that automated checks had missed: the striped Liberty base was hidden by the parapet at eye level, and the parchment print behind the desk was occluded by the wall. Both were returned for focused correction; do not treat the second pass as final visual approval.
+
+### 2026-12-24 | VEX office: final Player03 visual and movement acceptance
+
+The asset checkpoint is `74a7762b4b4ca588810eac88d940984eff2040a6`; the compiled Unity integration is `e5f63b29823bdede54eaef7a967fd2c3478f0534`. The final four FBXs reimported with UVs on all 83 visual meshes; the editor baked 148,724 source triangles / 83 material render batches / 49 solid box proxies. After the art corrections, the actual raised striped Liberty support reads from the road and parking area, and the independently authored parchment is visible on the private-office wall rather than enclosed in it. Warm pools of local light now identify the entrance at night; the existing sky remains unchanged.
+
+`build03.log`: `PLAYER BUILD: Succeeded errors: 0`. `player03.log`: RX 580, D3D11, 1920x1080, `SAUL OFFICE PLAYER complete. Passed = True`. The walk through both doors and back, the road clearance/vehicle envelope, floor and glass/solid checks all passed. Independent QA inspected all ten actual frames and compared the two corrected views to the 2013 reference. See [visual report and limitations](SourceArt/SaulOffice/QA.md), [four-view sheet](SourceArt/SaulOffice/QA/Evidence/SaulOffice_Review.jpg) and [full change inventory](SourceArt/SaulOffice/QA/CompiledFiles.txt). This is landmark-only QA, not an FPS benchmark or unrelated regression run.

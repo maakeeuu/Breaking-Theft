@@ -14,6 +14,7 @@ namespace ABQ
         readonly WalterMotion pose;
         readonly PatioGlass glass;
         readonly HouseWindows windows;
+        readonly SaulOfficeGlass officeGlass = new();
         int keyHits, vehicleHits;
         readonly System.Func<Camera,Vector3,bool> keyVisible;
         bool clickedKey;
@@ -33,7 +34,7 @@ namespace ABQ
         internal float Recoil => pose.Kick;
         internal float Raised => pose.AimWeight;
         internal bool Aiming => Drawn && !Reloading && (settle > 0 || queued);
-        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + windows.Broken + vehicleHits;
+        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + windows.Broken + officeGlass.Broken + vehicleHits;
         internal string LastSurface { get; private set; }
 
         internal Revolver(Walk walk, WalterMotion actor)
@@ -240,7 +241,9 @@ namespace ABQ
                 else
                 {
                     LastSurface=hit.house.collider.name;
-                    if(!glass.TryBreak(hit.house) && !windows.TryBreak(hit.house,blocked?arm.normalized:path.direction))fx.Impact(hit.house);
+                    var direction = blocked ? arm.normalized : path.direction;
+                    if(!glass.TryBreak(hit.house) && !windows.TryBreak(hit.house,direction) &&
+                        !officeGlass.TryBreak(hit.house,direction))fx.Impact(hit.house);
                 }
             }
             fx.Flash(blocked?hit.Point+hit.Normal*.045f:muzzle,barrel.forward);
@@ -250,6 +253,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            officeGlass.Dispose();
             windows.Dispose();
             glass.Dispose();
             audio.Dispose();
