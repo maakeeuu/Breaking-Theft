@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    // Deterministic, license-clean palette generator for the A1A Car Wash slice.
+    // Screen-accurate material palette for the A1A Car Wash exterior.
     // Run once from Unity: ABQ > Car Wash > Create Material Palette.
     internal static class CarWashMaterialPalette
     {
@@ -21,36 +21,52 @@ namespace ABQ
             EnsureFolder("Assets/Art/CarWash", "Materials");
             EnsureFolder("Assets/Art/CarWash", "Textures");
 
-            var roof = Make("CarWash_Roof", new Color(.16f, .105f, .075f), .05f, .32f, .65f, 3f, 3f);
-            var stucco = Make("CarWash_Stucco", new Color(.78f, .74f, .66f), 0f, .28f, .38f, 2f, 2f);
-            var metal = Make("CarWash_PaintedMetal", new Color(.055f, .14f, .21f), .55f, .55f, .48f, 2f, 2f);
-            var glass = Make("CarWash_Glass", new Color(.025f, .095f, .14f), 0f, .86f, .22f, 1f, 1f);
-            var asphalt = Make("CarWash_Asphalt", new Color(.075f, .085f, .085f), 0f, .20f, .28f, 3f, 3f);
-            var concrete = Make("CarWash_Concrete", new Color(.38f, .37f, .34f), 0f, .25f, .35f, 2f, 2f);
-            var sign = Make("CarWash_A1A_Signage", new Color(.72f, .035f, .02f), .10f, .50f, .30f, 1f, 1f);
+            // These colors are restrained screen-reference approximations, not modern Mister branding.
+            var roof = Make("CarWash_RoofShingle", new Color(.14f, .085f, .055f), .02f, .30f, .68f, 3f, 3f);
+            var stucco = Make("CarWash_Stucco", new Color(.76f, .72f, .64f), 0f, .27f, .38f, 2f, 2f);
+            var canopy = Make("CarWash_CanopyBlueGray", new Color(.075f, .17f, .22f), .42f, .48f, .42f, 2f, 2f);
+            var upperGlass = Make("CarWash_UpperGlassCurved", new Color(.055f, .125f, .16f), .02f, .86f, .14f, 1f, 1f);
+            var lowerGlass = Make("CarWash_LowerGlazing", new Color(.028f, .072f, .085f), .02f, .72f, .10f, 1f, 1f);
+            var serviceMetal = Make("CarWash_ServiceMetal", new Color(.24f, .26f, .24f), .62f, .38f, .34f, 2f, 2f);
+            var tunnelConcrete = Make("CarWash_TunnelConcrete", new Color(.32f, .33f, .31f), 0f, .30f, .34f, 2f, 2f);
+            var asphalt = Make("CarWash_Asphalt", new Color(.060f, .066f, .062f), 0f, .18f, .30f, 3f, 3f);
+            var concrete = Make("CarWash_Concrete", new Color(.34f, .34f, .31f), 0f, .24f, .34f, 2f, 2f);
+            var lettering = Make("CarWash_RooftopLettering", new Color(.025f, .18f, .30f), .12f, .50f, .22f, 1f, 1f);
+            var sign = Make("CarWash_A1A_Signage", new Color(.025f, .18f, .30f), .08f, .48f, .22f, 1f, 1f);
 
-            if (glass.HasProperty("_SurfaceType")) glass.SetFloat("_SurfaceType", 1f);
-            if (glass.HasProperty("_BlendMode")) glass.SetFloat("_BlendMode", 0f);
-            if (glass.HasProperty("_AlphaCutoffEnable")) glass.SetFloat("_AlphaCutoffEnable", 0f);
-            if (sign.HasProperty("_EmissiveColor"))
+            SetTransparent(upperGlass);
+            SetTransparent(lowerGlass);
+            SetEmission(lettering, new Color(.008f, .045f, .08f), .18f);
+            SetEmission(sign, new Color(.008f, .045f, .08f), .18f);
+
+            foreach (var material in new[]
             {
-                sign.SetColor("_EmissiveColor", new Color(.025f, .002f, .001f));
-                if (sign.HasProperty("_EmissiveIntensity")) sign.SetFloat("_EmissiveIntensity", .35f);
-            }
+                roof, stucco, canopy, upperGlass, lowerGlass, serviceMetal,
+                tunnelConcrete, asphalt, concrete, lettering, sign
+            }) EditorUtility.SetDirty(material);
 
-            EditorUtility.SetDirty(roof);
-            EditorUtility.SetDirty(stucco);
-            EditorUtility.SetDirty(metal);
-            EditorUtility.SetDirty(glass);
-            EditorUtility.SetDirty(asphalt);
-            EditorUtility.SetDirty(concrete);
-            EditorUtility.SetDirty(sign);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("ABQ car wash material palette created: " + MaterialRoot);
+            Debug.Log("ABQ screen-accurate car wash palette created: " + MaterialRoot);
         }
 
-        static Material Make(string name, Color color, float metallic, float smoothness, float normalScale, float tileX, float tileY)
+        static void SetTransparent(Material material)
+        {
+            if (material.HasProperty("_SurfaceType")) material.SetFloat("_SurfaceType", 1f);
+            if (material.HasProperty("_BlendMode")) material.SetFloat("_BlendMode", 0f);
+            if (material.HasProperty("_AlphaCutoffEnable")) material.SetFloat("_AlphaCutoffEnable", 0f);
+            if (material.HasProperty("_TransparentSortPriority")) material.SetFloat("_TransparentSortPriority", 0f);
+        }
+
+        static void SetEmission(Material material, Color color, float intensity)
+        {
+            if (!material.HasProperty("_EmissiveColor")) return;
+            material.SetColor("_EmissiveColor", color);
+            if (material.HasProperty("_EmissiveIntensity")) material.SetFloat("_EmissiveIntensity", intensity);
+        }
+
+        static Material Make(string name, Color color, float metallic, float smoothness,
+            float normalScale, float tileX, float tileY)
         {
             string path = MaterialRoot + "/" + name + ".mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -61,6 +77,7 @@ namespace ABQ
             var normal = Texture(stem + "_normal", color, true);
             var shader = Shader.Find("HDRP/Lit") ?? Shader.Find("Lit") ?? Shader.Find("Standard");
             var material = new Material(shader) { name = name };
+
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
@@ -71,7 +88,10 @@ namespace ABQ
             if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normal);
             if (material.HasProperty("_NormalScale")) material.SetFloat("_NormalScale", normalScale);
             if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", normalScale);
-            material.mainTextureScale = new Vector2(tileX, tileY);\n            if (material.HasProperty("_BaseColorMap_ST")) material.SetVector("_BaseColorMap_ST", new Vector4(tileX, tileY, 0f, 0f));
+            material.mainTextureScale = new Vector2(tileX, tileY);
+            if (material.HasProperty("_BaseColorMap_ST"))
+                material.SetVector("_BaseColorMap_ST", new Vector4(tileX, tileY, 0f, 0f));
+
             AssetDatabase.CreateAsset(material, path);
             return material;
         }
@@ -85,10 +105,11 @@ namespace ABQ
             var image = new Texture2D(Resolution, Resolution, TextureFormat.RGBA32, true, normal);
             image.name = name;
             var pixels = new Color32[Resolution * Resolution];
+            int seed = StableHash(name);
             for (int y = 0; y < Resolution; y++)
             for (int x = 0; x < Resolution; x++)
             {
-                int seed = StableHash(name);\n                float n = Noise(x, y, seed);
+                float n = Noise(x, y, seed);
                 if (normal)
                 {
                     float dx = .5f + (n - .5f) * .12f;
@@ -104,11 +125,14 @@ namespace ABQ
                         Mathf.Clamp01(baseColor.b * shade), 1f);
                 }
             }
+
             image.SetPixels32(pixels);
             image.Apply(true, true);
-            File.WriteAllBytes(path, image.EncodeToPNG());
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, path);
+            File.WriteAllBytes(absolute, image.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(image);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer != null)
             {
@@ -122,7 +146,17 @@ namespace ABQ
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        static int StableHash(string value)\n        {\n            unchecked\n            {\n                int hash = 17;\n                for (int i = 0; i < value.Length; i++) hash = hash * 31 + value[i];\n                return hash;\n            }\n        }\n\n        static float Noise(int x, int y, int seed)
+        static int StableHash(string value)
+        {
+            unchecked
+            {
+                int hash = 17;
+                for (int i = 0; i < value.Length; i++) hash = hash * 31 + value[i];
+                return hash;
+            }
+        }
+
+        static float Noise(int x, int y, int seed)
         {
             unchecked
             {
