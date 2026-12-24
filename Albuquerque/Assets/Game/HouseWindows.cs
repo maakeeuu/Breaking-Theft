@@ -77,7 +77,7 @@ namespace ABQ
                 if(q && views.TryGetValue(name,out var v) && v.enabled && v.sharedMaterial && v.sharedMaterial.name=="Sheer")cloth.Add(q);
             }
             var filters=asset.GetComponentsInChildren<MeshFilter>(true);
-            if(filters.Length!=12){Debug.LogError("ABQ expected twelve window skins");return;}
+            if(filters.Length!=48){Debug.LogError("ABQ expected forty-eight independent window sections");return;}
             foreach(var f in filters)
             {
                 var key=f.name.Split('@');

@@ -58,7 +58,7 @@ namespace ABQ
             // ShotFx is the project's existing HDRP transparent billboard shader.
             // Style 1 is the soft wisp branch; no texture or extra material asset
             // is required and the renderer never writes depth or casts shadows.
-            var shader = Resources.Load<Shader>("NM/ShotFx");
+            var shader = Resources.Load<Shader>("NM/ShotFx") ?? Shader.Find("Hidden/ABQ/ShotFx");
             material = shader ? new Material(shader) : null;
             if (material) material.name = "Mesa exhaust gas";
             renderer.sharedMaterial = material;
@@ -83,7 +83,7 @@ namespace ABQ
                 // A short startup lift makes the engine state readable while idling stays restrained.
                 float revs = Mathf.InverseLerp(760f, 5800f, Mathf.Max(760f, rpm));
                 float road = Mathf.InverseLerp(1.5f, 50f, Mathf.Abs(speed));
-                float rate = 1.85f + revs * 4.1f + road * 3.1f + startup * 11f;
+                float rate = 2.45f + revs * 4.1f + road * 3.1f + startup * 11f;
                 for (int i = 0; i < 2; i++)
                 {
                     budget[i] += dt * rate * (i == 0 ? .98f : 1.02f);
@@ -108,7 +108,7 @@ namespace ABQ
             if (count == Capacity) return;
             Vector3 back = -body.forward;
             Vector3 side = body.right;
-            Vector3 point = body.TransformPoint(Outlet[outlet]) + back * .018f + body.up * .01f;
+            Vector3 point = body.TransformPoint(Outlet[outlet]) + back * .12f + body.up * .015f;
             float drift = Mathf.Clamp(Mathf.Abs(speed) * .012f, 0f, .55f);
             Vector3 velocity = back * Roll(random, .42f + drift, 1.20f + drift)
                 + body.up * Roll(random, .16f, .42f + .16f * revs)
@@ -118,10 +118,10 @@ namespace ABQ
                 velocity = velocity,
                 // ShotFx style 1 is intentionally soft; this neutral gray-brown
                 // tint keeps exhaust readable without blooming like a muzzle flash.
-                color = new Color(.27f, .275f, .26f, Roll(random, .10f, .18f)),
-                size = Roll(random, .12f, .23f) * (1f + .20f * revs),
+                color = new Color(.29f, .295f, .285f, Roll(random, .20f, .30f) * (1f + .35f * (startup / .48f))),
+                size = Roll(random, .16f, .29f) * (1f + .25f * revs),
                 age = 0f,
-                lifetime = Roll(random, .72f, 1.28f),
+                lifetime = Roll(random, .95f, 1.55f),
                 angle = Roll(random, -Mathf.PI, Mathf.PI),
                 angular = Roll(random, -1.6f, 1.6f)
             };
@@ -198,4 +198,5 @@ namespace ABQ
         }
     }
 }
+
 

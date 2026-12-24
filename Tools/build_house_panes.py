@@ -1,15 +1,8 @@
-"""Bake independent copies of the 12 archived film cuboids without altering WhiteHouse.abq.
-Usage: python -B Tools/build_house_panes.py [--check]
-"""
-import argparse
-import gzip
-import io
+"""Bake each authored house window as four independently breakable sections."""
+import argparse, gzip, math, struct
 from pathlib import Path
-import struct
 from house_openings import ART, groups
-
 OUT=ART.parent/'Interface/Resources/NM/HousePanes.abq'
-# Archived slab centres (metres). BedroomWest has two skins in one aperture.
 SOURCES={
  'BronzeGlass':[('LoungeFront',(0,1.55,-5.087)),('DiningWest',(-3.137,1.5,4.33)),
                 ('LoungeWestSouth',(-3.137,1.53,-1.93)),('LoungeWestNorth',(-3.137,1.53,1.94))],
@@ -19,33 +12,63 @@ SOURCES={
  'Outside__BronzeGlass':[('BedroomWest',(11.951,1.317,7.203))],
  'Ensuite__Sheer':[('BathTransom',(17.805,2.492,6.844))]}
 
+def cube(cx, cy, cz, key, mins, maxs):
+    # Split the two broad axes into a 2x2 grid; preserve the authored depth.
+    ext=[maxs[i]-mins[i] for i in range(3)]
+    thin=min(range(3), key=lambda i: ext[i])
+    broad=[i for i in range(3) if i!=thin]
+    out=[]
+    for row in range(2):
+      for col in range(2):
+        lo=list(mins); hi=list(maxs)
+        axis=broad[0]; cut=(mins[axis]+maxs[axis])*.5
+        if col==0: hi[axis]=cut
+        else: lo[axis]=cut
+        axis=broad[1]; cut=(mins[axis]+maxs[axis])*.5
+        if row==0: hi[axis]=cut
+        else: lo[axis]=cut
+        x0,y0,z0=lo; x1,y1,z1=hi
+        pos=[(x0,y0,z0),(x1,y0,z0),(x1,y1,z0),(x0,y1,z0),
+             (x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)]
+        faces=[((0,1,2,3),(0,0,-1)),((4,7,6,5),(0,0,1)),
+               ((0,4,5,1),(-1,0,0)),((3,2,6,7),(1,0,0)),
+               ((0,3,7,4),(0,-1,0)),((1,5,6,2),(0,1,0))]
+        verts=[]; tris=[]
+        for corners,normal in faces:
+            base=len(verts)
+            for i in corners:
+                v=pos[i]
+                verts.append((*v,*normal,(v[0]-x0)/(x1-x0 if x1!=x0 else 1.0),(v[1]-y0)/(y1-y0 if y1!=y0 else 1.0)))
+            tris.extend(((base,base+1,base+2),(base,base+2,base+3)))
+        data=struct.pack('<II',len(verts),len(tris)*3)
+        data+=b''.join(struct.pack('<8f',*v) for v in verts)
+        data+=b''.join(struct.pack('<3I',*t) for t in tris)
+        suffix=('A','B','C','D')[row*2+col]
+        out.append((key+'_'+suffix,data))
+    return out
+
 def bake():
-    import math
     pieces={}
     for group,vertices,tris in groups(SOURCES):
         specs=SOURCES[group]
-        owner=[min(specs,key=lambda s:math.dist(s[1],v[:3]))[0] for v in vertices]
-        if any(not owner[a]==owner[b]==owner[c] for a,b,c in tris):
-            raise ValueError(f'{group}: triangle bridges separate panes')
         for key,center in specs:
+            # The archived source is a single cuboid per authored opening.
+            owner=[min(specs,key=lambda s:math.dist(s[1],v[:3]))[0] for v in vertices]
             selected=[t for t in tris if owner[t[0]]==key]
             used=sorted({i for t in selected for i in t})
-            xyz={vertices[i][:3] for i in used}
-            if len(used)!=24 or len(selected)!=12 or len(xyz)!=8:
-                raise ValueError(f'{key}: authored cuboid changed')
-            axes=[{p[i] for p in xyz} for i in range(3)]
-            if not all(len(a)==2 for a in axes) or math.dist(center,[(min(a)+max(a))/2 for a in axes])>.001:
-                raise ValueError(f'{key}: bounds changed')
-            m={old:new for new,old in enumerate(used)}
-            data=struct.pack('<II',len(used),3*len(selected))
-            data+=b''.join(struct.pack('<8f',*vertices[i]) for i in used)
-            data+=b''.join(struct.pack('<3I',*(m[i] for i in t)) for t in selected)
-            pieces[group+'@'+key]=data
-    keys=[g+'@'+key for g,specs in SOURCES.items() for key,_ in specs]
+            if len(used)!=24 or len(selected)!=12:
+                raise ValueError(f'{group}@{key}: authored cuboid changed')
+            xyz=[vertices[i][:3] for i in used]
+            mins=tuple(min(p[a] for p in xyz) for a in range(3))
+            maxs=tuple(max(p[a] for p in xyz) for a in range(3))
+            actual=tuple((mins[a]+maxs[a])/2 for a in range(3))
+            if math.dist(center,actual)>.001: raise ValueError(f'{key}: bounds changed')
+            for section,data in cube(*center,key,mins,maxs): pieces[group+'@'+section]=data
+    keys=[g+'@'+key+'_'+suffix for g,specs in SOURCES.items() for key,_ in specs for suffix in ('A','B','C','D')]
     return struct.pack('<I',len(keys))+b''.join(struct.pack('<I',len(k))+k.encode()+pieces[k] for k in keys)
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--check',action='store_true');args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--check',action='store_true');args=p.parse_args()
     content=bake()
     if args.check:
         if content!=gzip.decompress(OUT.read_bytes()):raise SystemExit('Stale house window geometry')

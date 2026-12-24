@@ -126,7 +126,7 @@ namespace ABQ
             if(cameraInitial.sqrMagnitude<.1f)cameraInitial=cameraBack;
             if(!StartedInSeat)
                 roadContact=new PhysicsMaterial("Driver clothing on road"){
-                    dynamicFriction=.92f,staticFriction=.98f,bounciness=0f,
+                                        dynamicFriction=.55f,staticFriction=.68f,bounciness=0f,
                     frictionCombine=PhysicsMaterialCombine.Maximum,bounceCombine=PhysicsMaterialCombine.Minimum};
             float massScale=walk.GetComponent<Cast>().IsJesse?.90f:.98f;
             int Link(string name,string tip,int parent,float radius,float mass,float swing,float extension=0)
@@ -139,7 +139,7 @@ namespace ABQ
                 var body=obj.AddComponent<Rigidbody>();body.mass=mass*massScale;
                 body.interpolation=RigidbodyInterpolation.Interpolate;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-                body.linearDamping=.13f;body.angularDamping=StartedInSeat?.32f:.58f;body.maxAngularVelocity=StartedInSeat?18f:8f;
+                body.linearDamping=.08f;body.angularDamping=StartedInSeat?.48f:.65f;body.maxAngularVelocity=StartedInSeat?10f:8f;
                 body.solverIterations=12;body.solverVelocityIterations=4;
                 var capsule=obj.AddComponent<CapsuleCollider>();
                 capsule.direction=1;capsule.radius=radius;
@@ -153,10 +153,11 @@ namespace ABQ
                     joint.connectedBody=parts[parent].Body;
                     joint.axis=Vector3.up;joint.swingAxis=Vector3.right;
                     joint.enableCollision=false;joint.enableProjection=true;
-                    joint.lowTwistLimit=new SoftJointLimit{limit=-28};
-                    joint.highTwistLimit=new SoftJointLimit{limit=28};
-                    joint.swing1Limit=new SoftJointLimit{limit=swing};
-                    joint.swing2Limit=new SoftJointLimit{limit=swing*.7f};
+                    float jointSwing=name.StartsWith("Arm")?45f:name.StartsWith("Elbow")?25f:name.StartsWith("Thigh")?30f:name.StartsWith("Knee")?18f:swing;
+                    joint.lowTwistLimit=new SoftJointLimit{limit=-18};
+                    joint.highTwistLimit=new SoftJointLimit{limit=18};
+                    joint.swing1Limit=new SoftJointLimit{limit=jointSwing};
+                    joint.swing2Limit=new SoftJointLimit{limit=Mathf.Min(jointSwing*.55f,18f)};
                 }
                 obj.AddComponent<DriverFallContact>().Owner=this;
                 parts.Add(new Part{Bone=bone,Body=body,LocalPos=bone.localPosition,LocalRot=bone.localRotation,
@@ -395,6 +396,7 @@ namespace ABQ
         bool RestingSupport(out bool hoodOnly)
         {
             bool road=false,hood=false,coreHood=false;
+            int roadCount=0,coreCount=0;
             int layers=StartedInSeat?1|(1<<MesaHood.Layer):1;
             for(int i=0;i<parts.Count;i++)
             {
@@ -402,18 +404,21 @@ namespace ABQ
                 var b=capsule.bounds;
                 var from=b.center+Vector3.up*.07f;
                 if(!Physics.Raycast(from,Vector3.down,out var surface,b.extents.y+.17f,layers,QueryTriggerInteraction.Ignore) ||
-                   surface.normal.y<.43f || Vector3.Distance(capsule.ClosestPoint(surface.point),surface.point)>.13f)
+                   surface.normal.y<.43f || Vector3.Distance(capsule.ClosestPoint(surface.point),surface.point)>.06f)
                     continue;
                 bool onHood=surface.collider.gameObject.layer==MesaHood.Layer;
-                hood|=onHood;road|=!onHood;coreHood|=onHood && i<4;
+                hood|=onHood;road|=!onHood;
+                if(!onHood){roadCount++;if(i<4)coreCount++;}
+                coreHood|=onHood && i<4;
             }
-            grounded|=road;hoodOnly=coreHood || hood && !road;
+            bool supported=roadCount>=2 && coreCount>=1;
+            grounded|=supported;hoodOnly=coreHood || hood && !road;
             if((road || hood) && !supportLogged)
             {
                 supportLogged=true;
                 if(Probe.Active)Debug.Log($"ABQ EJECTION REST SUPPORT t={age:F2} road={road} hood={hood} coreHood={coreHood} pelvis={parts[0].Body.position}");
             }
-            return road || hood;
+            return supported || hoodOnly;
         }
 
         void ShiftFromHood()
@@ -426,7 +431,7 @@ namespace ABQ
             var right=Vector3.Cross(Vector3.up,walk.Car.ReleaseForward).normalized;
             if(Vector3.Dot(Focus-walk.Car.Position,right)<0)right=-right;
             if(Physics.SphereCast(Focus,.20f,right,out _,1.1f,1,QueryTriggerInteraction.Ignore))right=-right;
-            foreach(var p in parts)p.Body.AddForce(right*1.55f+Vector3.up*.08f,ForceMode.VelocityChange);
+            foreach(var p in parts)p.Body.AddForce(right*.70f+Vector3.up*.04f,ForceMode.VelocityChange);
             settled=0;
             if(Probe.Active)Debug.Log($"ABQ EJECTION HOOD SHIFT t={age:F2} pelvis={Focus} direction={right}");
         }
@@ -655,3 +660,4 @@ namespace ABQ
         }
     }
 }
+
