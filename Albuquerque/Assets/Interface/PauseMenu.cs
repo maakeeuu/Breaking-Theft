@@ -866,9 +866,9 @@ namespace ABQ
             // HUD uses a wider default window so the surrounding district is
             // legible; full-map zoom remains user-controlled and unchanged.
             float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f*.55f;
-            lastMapSize=size;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
             Vector2 point=street?DrawStreet(r,large,out size):HousePlan.Draw(r,player.position,size,scale,map,wing,mapPan);
+            lastMapSize=size;
             DrawNavigationOverlay(r,large,size);
             float px=point.x,py=point.y,s=large?57:37;
             var old=GUI.matrix;
@@ -965,4 +965,7 @@ namespace ABQ
         }
     }
 }
+
+
+
 

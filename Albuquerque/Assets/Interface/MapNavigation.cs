@@ -19,7 +19,7 @@ namespace ABQ
         Vector2 navigationProgressPoint;
         Vector2 navigationProgressLastPosition;
         bool navigationProgressValid;
-        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-12450f,MapMaxZ=430f;
+        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-12200f,MapMaxZ=430f;
 
         Vector2 ClampMapPan(Rect mapRect,float size,Vector2 pan)
         {
@@ -28,7 +28,7 @@ namespace ABQ
             float halfX=mapRect.width/(2f*size),halfZ=mapRect.height/(2f*size);
             float spanX=(MapMaxX-MapMinX)*size,spanZ=(MapMaxZ-MapMinZ)*size;
             if(spanX<=mapRect.width)pan.x=p.x-(MapMinX+MapMaxX)*.5f;
-            else pan.x=Mathf.Clamp(pan.x,p.x-halfX-MapMaxX,p.x+halfX-MapMinX);
+            else pan.x=Mathf.Clamp(pan.x,p.x+halfX-MapMaxX,p.x-halfX-MapMinX);
             if(spanZ<=mapRect.height)pan.y=(MapMinZ+MapMaxZ)*.5f-p.z;
             else pan.y=Mathf.Clamp(pan.y,MapMinZ-p.z+halfZ,MapMaxZ-p.z-halfZ);
             return pan;
@@ -277,3 +277,4 @@ namespace ABQ
         }
     }
 }
+
