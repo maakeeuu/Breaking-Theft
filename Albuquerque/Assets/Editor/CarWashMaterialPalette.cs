@@ -71,7 +71,7 @@ namespace ABQ
             if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normal);
             if (material.HasProperty("_NormalScale")) material.SetFloat("_NormalScale", normalScale);
             if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", normalScale);
-            material.mainTextureScale = new Vector2(tileX, tileY);
+            material.mainTextureScale = new Vector2(tileX, tileY);\n            if (material.HasProperty("_BaseColorMap_ST")) material.SetVector("_BaseColorMap_ST", new Vector4(tileX, tileY, 0f, 0f));
             AssetDatabase.CreateAsset(material, path);
             return material;
         }
@@ -88,11 +88,11 @@ namespace ABQ
             for (int y = 0; y < Resolution; y++)
             for (int x = 0; x < Resolution; x++)
             {
-                float n = Noise(x, y, name.GetHashCode());
+                int seed = StableHash(name);\n                float n = Noise(x, y, seed);
                 if (normal)
                 {
                     float dx = .5f + (n - .5f) * .12f;
-                    float dy = .5f + (Noise(x + 13, y + 7, name.GetHashCode()) - .5f) * .12f;
+                    float dy = .5f + (Noise(x + 13, y + 7, seed) - .5f) * .12f;
                     pixels[y * Resolution + x] = new Color(dx, dy, 1f, 1f);
                 }
                 else
@@ -122,7 +122,7 @@ namespace ABQ
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        static float Noise(int x, int y, int seed)
+        static int StableHash(string value)\n        {\n            unchecked\n            {\n                int hash = 17;\n                for (int i = 0; i < value.Length; i++) hash = hash * 31 + value[i];\n                return hash;\n            }\n        }\n\n        static float Noise(int x, int y, int seed)
         {
             unchecked
             {
