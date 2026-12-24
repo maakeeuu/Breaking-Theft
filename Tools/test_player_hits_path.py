@@ -29,7 +29,7 @@ class PlayerHitsPath(unittest.TestCase):
             self.assertNotIn(forbidden,probe)
         for expected in ('walker.TestLook=new Vector2','walker.TestFire=true','gun.Loaded==ammo-1',
                          'gun.LastSurface==expected','TakeKeys=true','keys.Owned && keys.InHand',
-                         "car.BrokenWindows==broken+1",'after.Distance>prior.Distance', 'visibleTravel>.06f'):
+                         "car.BrokenWindows==broken+1",'after.Distance>openDistance+.01f','after.Pane!=id','visibleTravel>.06f'):
             self.assertIn(expected,probe)
 
     def test_same_camera_branch_and_click_edge(self):

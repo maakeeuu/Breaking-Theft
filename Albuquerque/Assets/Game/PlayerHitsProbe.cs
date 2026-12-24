@@ -137,7 +137,7 @@ namespace ABQ
             walker.TestAim=true;yield return Hold(Vector2.zero,.60f);
             int broken=car.BrokenWindows;var old=new int[9];
             for(int j=0;j<9;j++)old[j]=car.GlassImpacts(j);
-            float fraction=1;int cracks=0;
+            float fraction=1,openDistance=0;int cracks=0;
             for(int stage=0;stage<3;stage++)
             {
                 yield return GlassAmmo();
@@ -149,6 +149,7 @@ namespace ABQ
                 Check(actual && prior.Pane==id,$"real unblocked ray to {surface}: {(actual?prior.Name:"clear")}");
                 if(!actual || prior.Pane!=id)yield break;
                 if(stage==0)yield return Shot(label+"Intact");
+                if(stage==2)openDistance=prior.Distance;
                 yield return PlayerFire(surface);
                 // No other pane, even one sharing a renderer, receives this hit.
                 for(int j=0;j<9;j++)
@@ -171,8 +172,11 @@ namespace ABQ
                 yield return Hold(Vector2.zero,stage==2?1f:.65f);
                 yield return Shot(label+"Stage"+(stage+1));
             }
+            yield return AimAtVisiblePoint(point,"open "+surface);
+            if(!centered)yield break;
             var openRay=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
-            Check(!car.TryRaySurface(openRay,8,out var behind) || behind.Pane!=id,"open pane no longer intercepts query: "+surface);
+            Check(!car.TryRaySurface(openRay,8,out var after) || (after.Pane!=id && after.Distance>openDistance+.01f),
+                "open pane lets ray reach a farther surface or clear space: "+surface);
         }
 
         IEnumerator PlayerCarWindow() {yield return PlayerPane(2);}
