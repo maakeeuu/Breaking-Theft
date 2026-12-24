@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -19,6 +20,7 @@ namespace ABQ
             Check(site && !GameObject.Find("A1A building") && !GameObject.Find("A1A glass front") &&
                 !GameObject.Find("A1A canopy"),"unique authored A1A replaces primitive placeholder");
             if(!site){Application.Quit(1);yield break;}
+            if(Array.IndexOf(args,"-a1aFixes")>=0){yield return A1ACarWashFixes(site);yield break;}
             var centre=site.transform.position;
             Vector3 W(float x,float y,float z)=>centre+new Vector3(x,y,z);
             Check(Vector3.Distance(centre,new Vector3(118.1f,0,-1772.9f))<.035f,
@@ -297,6 +299,335 @@ namespace ABQ
             Check(walker.Sky.Moon.y>0,"real evening sky active for landmark night evidence");
             yield return Capture("18_Front_Night",W(-37,1.8f,-30),W(5,4,0),70);
             Debug.Log($"A1A CAR WASH PLAYER complete. Passed = {!failed}; evidence={folder}");
+            Application.Quit(failed?1:0);
+        }
+
+        // The post-playtest revision uses this isolated acceptance path. It does not
+        // repeat the original city/vehicle/glass/graphics regression or alter gameplay.
+        IEnumerator A1ACarWashFixes(GameObject site)
+        {
+            var centre=site.transform.position;
+            Vector3 W(float x,float y,float z)=>centre+new Vector3(x,y,z);
+            bool Live(Collider c)=>c && c.enabled && c.gameObject.activeInHierarchy;
+            bool Visible(Renderer r)=>r && r.enabled && r.gameObject.activeInHierarchy;
+            var allRenderers=site.GetComponentsInChildren<MeshRenderer>();
+            var solids=site.GetComponentsInChildren<Collider>().Where(c=>c.gameObject.layer==0 && !c.isTrigger && Live(c)).ToArray();
+            var panes=site.GetComponentsInChildren<SaulOfficePane>();
+            var cam=walker.view;
+            Physics.SyncTransforms();
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-a1aStaffOnly")>=0)
+            {
+                walker.menu.Clock.SkipTo(walker.menu.Clock.Now.Date.AddHours(14));
+                yield return StaffRoute();
+                Debug.Log($"A1A CAR WASH STAFF ONLY complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);yield break;
+            }
+            bool wired=panes.Length==160 && panes.All(p=>p.Query && p.Glass && p.Movement &&
+                p.Query.gameObject.layer==Revolver.TargetLayer && p.Movement.gameObject.layer==0 &&
+                !p.IsBroken && Live(p.Query) && Live(p.Movement) && Visible(p.Glass));
+            Check(wired,"A1A all 160 architectural pane render/solid/query bindings intact; actual="+panes.Length);
+            if(!wired){Application.Quit(1);yield break;}
+            Check(panes.Select(p=>p.Query).Distinct().Count()==panes.Length &&
+                panes.Select(p=>p.Glass).Distinct().Count()==panes.Length &&
+                panes.Select(p=>p.Movement).Distinct().Count()==panes.Length,
+                "every A1A pane owns distinct glazing renderer, solid slab and game shot target");
+            Vector3 Normal(SaulOfficePane p)
+            {
+                var q=p.Query;var d=q.size;
+                return q.transform.TransformDirection(d.x<=d.y&&d.x<=d.z?Vector3.right:d.y<=d.z?Vector3.up:Vector3.forward).normalized;
+            }
+            bool DirectAt(Vector3 point,Vector3 n,int mask,Collider expected)=>
+                Physics.Raycast(point+n*.075f,-n,out var hit,.15f,mask,QueryTriggerInteraction.Ignore)&&hit.collider==expected;
+            bool Direct(SaulOfficePane p,Vector3 n,int mask,Collider expected)=>DirectAt(p.Query.bounds.center,n,mask,expected);
+            SaulOfficePane Pane(string id)=>panes.SingleOrDefault(p=>p.Query.name.EndsWith(id,StringComparison.Ordinal));
+            int shotReady=0,solidReady=0;
+            foreach(var p in panes)
+            {
+                var n=Normal(p);
+                if(Direct(p,n,1<<Revolver.TargetLayer,p.Query)&&Direct(p,-n,1<<Revolver.TargetLayer,p.Query))shotReady++;
+                else Check(false,"independent nearest shot geometry: "+p.Query.name);
+                if(Direct(p,n,1,p.Movement)&&Direct(p,-n,1,p.Movement))solidReady++;
+                else Check(false,"independent nearest solid slab: "+p.Movement.name);
+            }
+            Check(shotReady==panes.Length&&solidReady==panes.Length,$"all panes geometrically distinct from both sides: {shotReady} query, {solidReady} physical");
+
+            // Use actual baked mesh data, rather than only ground colliders. Detect
+            // nearly coplanar upward material layers at non-edge sample points.
+            var horizontal=new List<(string mat,Vector3 a,Vector3 b,Vector3 c)>();
+            var paint=new List<(string mat,Vector3 a,Vector3 b,Vector3 c)>();
+            foreach(var r in allRenderers)
+            {
+                if(!Visible(r)||!r.sharedMaterial||r.bounds.max.y<centre.y-.12f||r.bounds.min.y>centre.y+.12f)continue;
+                var m=r.GetComponent<MeshFilter>()?.sharedMesh;if(!m||!m.isReadable)continue;
+                var mat=r.sharedMaterial.name;
+                var to=site.transform.worldToLocalMatrix*r.transform.localToWorldMatrix;
+                var v=m.vertices;for(int j=0;j<v.Length;j++)v[j]=to.MultiplyPoint3x4(v[j]);
+                var t=m.triangles;
+                for(int j=0;j<t.Length;j+=3)
+                {
+                    var a=v[t[j]];var b=v[t[j+1]];var c=v[t[j+2]];
+                    if(Mathf.Min(a.y,b.y,c.y)<-.12f||Mathf.Max(a.y,b.y,c.y)>.12f)continue;
+                    if(mat=="A1P_ADA"||mat=="A1P_Stripe")paint.Add((mat,a,b,c));
+                    var n=Vector3.Cross(b-a,c-a);
+                    if(n.y>1e-8f && Mathf.Abs(n.x)+Mathf.Abs(n.z)<n.y*.08f && Mathf.Min(a.z,b.z,c.z)<5.70f && Mathf.Max(a.z,b.z,c.z)>.85f && Mathf.Min(a.x,b.x,c.x)<24.5f && Mathf.Max(a.x,b.x,c.x)>-24.5f)horizontal.Add((mat,a,b,c));
+                }
+            }
+            bool HeightAt((string mat,Vector3 a,Vector3 b,Vector3 c) t,float x,float z,out float y)
+            {
+                y=0;
+                var a=t.a;var u=t.b-a;var v=t.c-a;
+                var det=u.x*v.z-u.z*v.x;if(Mathf.Abs(det)<1e-10f)return false;
+                var w=new Vector2(x-a.x,z-a.z);float s=(w.x*v.z-w.y*v.x)/det,q=(u.x*w.y-u.z*w.x)/det;
+                // Ignore shared triangle edges, where both adjacent triangles may legitimately hit.
+                if(s<=.00005f||q<=.00005f||s+q>=.99995f)return false;
+                y=a.y+s*u.y+q*v.y;return true;
+            }
+            var floor=new List<(string mat,float y)>();
+            int sampled=0,coincident=0;float minGap=float.PositiveInfinity;
+            for(float x=-23.83f;x<23.9f;x+=.457f)
+                foreach(float z in new[]{.95f,1.027f,1.093f,1.74f,2.104f,2.129f,2.255f,2.374f,2.516f,2.633f,2.653f,3.151f,3.563f,4.197f,4.841f,5.537f,5.579f})
+                {
+                    floor.Clear();
+                    foreach(var tri in horizontal)if(HeightAt(tri,x,z,out float h))floor.Add((tri.mat,h));
+                    if(floor.Count>0)sampled++;
+                    for(int i=0;i<floor.Count;i++)for(int j=i+1;j<floor.Count;j++)
+                    {
+                        if(floor[i].mat==floor[j].mat)continue;
+                        var gap=Mathf.Abs(floor[i].y-floor[j].y);minGap=Mathf.Min(minGap,gap);
+                        if(gap>=.00075f)continue;
+                        if(coincident<5)Debug.Log($"A1A FLOOR overlap local ({x:F3},{z:F3}): {floor[i].mat}/{floor[j].mat} gap={gap:F6}");
+                        coincident++;
+                    }
+                }
+            Check(sampled>1200 && coincident==0,$"actual floor/rail/wet geometry has no sampled unlike near-coplanar surfaces (<0.75mm), {sampled} locations, overlaps={coincident}, min gap={minGap:F5}m");
+            var blue=paint.Where(t=>t.mat=="A1P_ADA").SelectMany(t=>new[]{t.a,t.b,t.c}).ToArray();
+            Check(blue.Length>=3,"actual accessible parking paint field has a mesh footprint");
+            float cx=-20f,cz=-16f;
+            if(blue.Length>=3)
+            {
+                float left=blue.Min(v=>v.x),right=blue.Max(v=>v.x),bottom=blue.Min(v=>v.z),top=blue.Max(v=>v.z);
+                cx=(left+right)*.5f;cz=(bottom+top)*.5f;
+                bool In(Vector3 v)=>v.x>=left-.006f&&v.x<=right+.006f&&v.z>=bottom-.006f&&v.z<=top+.006f;
+                var cross=paint.Where(t=>t.mat=="A1P_Stripe"&&
+                    Mathf.Min(t.a.x,t.b.x,t.c.x)<right-.013f&&Mathf.Max(t.a.x,t.b.x,t.c.x)>left+.013f&&
+                    Mathf.Min(t.a.z,t.b.z,t.c.z)<top-.013f&&Mathf.Max(t.a.z,t.b.z,t.c.z)>bottom+.013f&&
+                    !(In(t.a)&&In(t.b)&&In(t.c))).Count();
+                // Any intersecting white triangle crossing the blue field is a striping defect;
+                // white wheelchair graphic itself must be wholly contained in the field.
+                var icon=paint.Count(t=>t.mat=="A1P_Stripe"&&In(t.a)&&In(t.b)&&In(t.c));
+                Check(right-left>.8f&&top-bottom>.9f&&right-left<2.1f&&top-bottom<2.1f&&Mathf.Abs(cx+22.875f)<.035f&&Mathf.Abs(cz+16.30f)<.035f&&left>-23.92f&&right<-21.83f&&cross==0&&icon>12,
+                    $"ADA symbol centered in clear individual bay, blue={left:F3}..{right:F3}/{bottom:F3}..{top:F3}, crossing stripes={cross}, icon triangles={icon}");
+            }
+
+            int roofSamples=0;
+            foreach(float x in new[]{-24f,-23.25f,-22.6f,-17f,-9f,0f,9f,17f,22.6f,23.25f,24f})
+                foreach(float z in new[]{1.1f,2.15f,3.30f,4.41f,5.50f})
+                {
+                    float expected=Mathf.Abs(x)>22.75f?5.75f:4.85f;
+                    var hit=Physics.RaycastAll(W(x,3.65f,z),Vector3.up,3.0f,1,QueryTriggerInteraction.Ignore)
+                        .FirstOrDefault(h=>h.collider.transform.IsChildOf(site.transform)&&h.collider.name.Contains("TunnelCeiling_Span"));
+                    if(hit.collider&&Mathf.Abs(hit.point.y-centre.y-expected)<.09f)roofSamples++;
+                    else Check(false,$"tunnel ceiling local ({x:F2},{z:F2}) expected surface {expected:F2} (actual {hit.point.y:F2})");
+                }
+            Check(roofSamples==55,"continuous lowered tunnel ceiling including two unobstructed taller glazed-end alcoves");
+            var ceilingLights=site.GetComponentsInChildren<Light>().Where(l=>l.name.StartsWith("LIGHT_A1A_TUNNEL_",StringComparison.Ordinal)).ToArray();
+            Check(ceilingLights.Length==8&&ceilingLights.All(l=>l && l.enabled && l.intensity>0 &&
+                Physics.RaycastAll(l.transform.position,Vector3.up,1.2f,1,QueryTriggerInteraction.Ignore)
+                    .Any(h=>h.collider.name.Contains("TunnelCeiling_Span"))),"eight actual local tunnel fixture lights are below and attached to new ceiling geometry");
+            // Focused clearance only: above-car ceiling changed, actual long drive was
+            // already completed in Player01. Confirm large envelope remains unobstructed.
+            var envelope=Physics.BoxCastAll(W(-25.8f,1.20f,3.3f),new Vector3(.94f,1.16f,2.30f),Vector3.right,
+                Quaternion.Euler(0,90,0),51.6f,1,QueryTriggerInteraction.Ignore);
+            Check(!envelope.Any(h=>h.collider.transform.IsChildOf(site.transform)),"revised roof and hanging equipment preserve full 2.32m vehicle envelope");
+
+            // Distinguish the three wall-mounted cabinets, two independent freestanding
+            // steel stands beside glazing, and all five grounded floor pump plinths.
+            var motors=solids.Where(c=>c.name.Contains("TunnelControlUnit")).ToArray();
+            var cabinets=solids.Where(c=>c.name.Contains("ControlCabinet_")).ToArray();
+            var stands=solids.Where(c=>c.name.Contains("ControlStand_")).ToArray();
+            Check(motors.Length==5&&cabinets.Length==5&&stands.Length==4,"five pump bases, five real control cases, four structural feet/stands");
+            bool OnFloor(Collider c,float tolerance)
+            {
+                var b=c.bounds;var o=new Vector3(b.center.x,b.min.y+.065f,b.center.z);
+                return Physics.RaycastAll(o,Vector3.down,.24f,1,QueryTriggerInteraction.Ignore)
+                    .Any(h=>h.collider.name.Contains("TunnelSlab")&&Mathf.Abs(b.min.y-h.point.y)<tolerance);
+            }
+            Check(motors.All(c=>OnFloor(c,.05f))&&stands.All(c=>OnFloor(c,.025f)),"all visible pump bases and independent cabinet stands have actual floor support");
+            int mounted=0;
+            foreach(var c in cabinets)
+            {
+                var b=c.bounds;
+                if(b.center.z-centre.z<2)
+                {
+                    var behind=new Vector3(b.center.x,b.center.y,b.min.z-.002f);
+                    if(Physics.RaycastAll(behind,Vector3.back,.12f,1,QueryTriggerInteraction.Ignore)
+                        .Any(h=>h.collider.name.Contains("CentralPartition")))mounted++;
+                }
+                else
+                {
+                    b.Expand(.018f);
+                    if(stands.Count(q=>q.bounds.Intersects(b))>=2)mounted++;
+                }
+            }
+            Check(mounted==5,"all cabinet rear faces within actual wall support depth or joined to two steel stand uprights");
+
+            IEnumerator Capture(string label,Vector3 station,Vector3 target,float fov)
+            {
+                bool was=walker.enabled;int layers=cam.cullingMask;float fo=cam.fieldOfView;
+                var prev=new Pose(cam.transform.position,cam.transform.rotation);
+                var old=RenderTexture.active;Texture2D frame=null;RenderTexture rt=null;
+                try
+                {
+                    CapturingHead=true;walker.enabled=false;cam.cullingMask=layers&~(1<<8);
+                    cam.transform.SetPositionAndRotation(station,Quaternion.LookRotation(target-station));
+                    cam.fieldOfView=fov;HDCamera.GetOrCreate(cam).Reset();
+                    int width=Mathf.Max(640,Screen.width),height=Mathf.Max(360,Screen.height);
+                    rt=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                    var request=new RenderPipeline.StandardRequest{destination=rt};
+                    Check(RenderPipeline.SupportsRenderRequest(cam,request),"actual HDRP player camera: "+label);
+                    for(int k=0;k<6;k++){yield return null;RenderPipeline.SubmitRenderRequest(cam,request);}
+                    RenderTexture.active=rt;frame=new Texture2D(width,height,TextureFormat.RGB24,false);
+                    frame.ReadPixels(new Rect(0,0,width,height),0,0);frame.Apply(false);
+                    Check(HasPicture(frame),label+" actual rendered frame");
+                    File.WriteAllBytes(Path.Combine(folder,label+".png"),frame.EncodeToPNG());
+                    Debug.Log($"A1A FIX CAMERA {label}: eye={station}, aim={target}, FOV={fov}, {width}x{height}");
+                }
+                finally
+                {
+                    RenderTexture.active=old;if(frame)Destroy(frame);if(rt)RenderTexture.ReleaseTemporary(rt);
+                    cam.transform.SetPositionAndRotation(prev.position,prev.rotation);cam.fieldOfView=fo;cam.cullingMask=layers;
+                    HDCamera.GetOrCreate(cam).Reset();walker.enabled=was;CapturingHead=false;
+                }
+            }
+            IEnumerator WalkTo(Vector3 goal)
+            {
+                var target=new Vector2(goal.x,goal.z);
+                for(float timeout=3+Vector2.Distance(target,Position)*1.6f;
+                    timeout>0&&Vector2.Distance(target,Position)>.13f;timeout-=Step)
+                {InputVector=(target-Position).normalized;yield return null;}
+                yield return Hold(Vector2.zero,.16f);
+                Check(Vector2.Distance(target,Position)<=.22f,$"actual visitor reached ({goal.x:F2},{goal.z:F2}) at {Position}");
+            }
+            // Stage visitor in actual A1A location before HDRP camera/exposure samples.
+            yield return Place(centre.x-21.65f,centre.z-12f,0,-.04f);
+            walker.SetOrbit(0,8,2.1f);walker.menu.Clock.SkipTo(walker.menu.Clock.Now.Date.AddHours(14));
+            yield return Hold(Vector2.zero,1.5f);
+            yield return Capture("01_ADA",W(cx-2.2f,4.4f,cz-2.6f),W(cx,0,cz),58);
+            yield return Capture("02_Tunnel_Floor",W(-23.3f,2.25f,3.3f),W(-7,1.35f,3.3f),70);
+            yield return Capture("03_Tunnel_Ceiling",W(0,1.8f,3.30f),W(10,3.74f,3.30f),69);
+            yield return Capture("04_Control_Mount",W(-20f,1.65f,2.9f),W(-17.25f,1.12f,.72f),60);
+            yield return Capture("04B_Control_Stand",W(-11f,1.65f,3.3f),W(-8.70f,1.05f,5.55f),60);
+            yield return WalkTo(W(-21.65f,0,-6.05f));
+            yield return WalkTo(W(-21.65f,0,-3.70f));
+            // New period U-shaped counter on the south side of the longitudinal aisle.
+            yield return WalkTo(W(-21.65f,0,-2.20f));
+            yield return WalkTo(W(-17.25f,0,-2.20f));
+            Check(GetComponent<CharacterController>().isGrounded,"actual visitor grounded beside long cashier counter");
+            var counter=solids.SingleOrDefault(c=>c.name.EndsWith("LobbyCashierCounter",StringComparison.Ordinal));
+            var wings=solids.Where(c=>c.name.Contains("LobbyCashierReturn")).ToArray();
+            Check(counter&&counter.bounds.size.x>3.8f&&counter.bounds.size.z<1.1f&&wings.Length==2,
+                "revised longitudinal counter and two separate U-return blocks");
+            var till=Physics.RaycastAll(W(-17.25f,.76f,-2.20f),Vector3.back,1.3f,1,QueryTriggerInteraction.Ignore)
+                .FirstOrDefault(h=>h.collider==counter);
+            Check(till.collider,"actual counter is reachable and physical from the clear customer aisle");
+            yield return Capture("05_Cashier_Reference",W(-21.8f,1.63f,-2.72f),W(-13.6f,1.42f,-3.55f),65);
+            yield return Capture("06_Cashier_Register",W(-17.95f,1.65f,-2.12f),W(-16.55f,1.30f,-3.25f),58);
+            yield return WalkTo(W(-21.65f,0,-2.20f));yield return WalkTo(W(-21.65f,0,-3.70f));yield return WalkTo(W(-21.65f,0,-12.0f));
+            Check(transform.position.z<centre.z-11.8f&&GetComponent<CharacterController>().isGrounded,"visitor freely exits revised customer area to forecourt");
+
+            // Newly authorized staff room door uses the existing movement-driven hinge.
+            IEnumerator StaffRoute()
+            {
+            var staff=site.GetComponentsInChildren<SaulOfficeDoor>().SingleOrDefault(d=>d.DoorId=="A1A_STAFF");
+            Check(staff,"period cashier's actual staff door, not a sealed decorative panel");
+            if(staff)
+            {
+                bool Blocks()
+                {
+                    var a=staff.ClosedCenter+Vector3.up*1.12f;
+                    return Physics.RaycastAll(a-Vector3.right*.58f,Vector3.right,1.16f,1,QueryTriggerInteraction.Ignore)
+                        .Any(h=>h.collider.transform.IsChildOf(staff.transform));
+                }
+                yield return Place(centre.x-14.2f,centre.z-4.83f,90,.064f);
+                // InputVector is camera-local. Keep yaw zero for world-axis waypoint inputs.
+                walker.SetOrbit(0,8,2.1f);yield return Hold(Vector2.zero,2f);
+                Check(Mathf.Abs(staff.Angle)<.15f&&Blocks()&&staff.Width>1.10f&&staff.Width<1.35f,"staff leaf starts closed with real solid doorway collision");
+                yield return Capture("06B_Staff_Door_Closed",W(-14.65f,1.65f,-4.83f),W(-12,1.42f,-4.83f),66);
+                float peak=0;bool openPicture=false;
+                IEnumerator Cross(Vector3 dest,bool visual)
+                {
+                    var target=new Vector2(dest.x,dest.z);
+                    for(float timeout=3+Vector2.Distance(target,Position)*1.6f;timeout>0&&Vector2.Distance(target,Position)>.13f;timeout-=Step)
+                    {
+                        InputVector=(target-Position).normalized;yield return null;peak=Mathf.Max(peak,Mathf.Abs(staff.Angle));
+                        if(visual&&!openPicture&&Mathf.Abs(staff.Angle)>=Mathf.Abs(staff.OpenAngle)*.82f&&!Blocks())
+                        {
+                            openPicture=true;InputVector=Vector2.zero;
+                            yield return Capture("06C_Staff_Door_Open",W(-14.65f,1.65f,-4.83f),W(-12,1.42f,-4.83f),66);
+                        }
+                    }
+                    yield return Hold(Vector2.zero,.16f);
+                    Check(Vector2.Distance(target,Position)<=.22f,$"staff walking route actually reached {dest.x:F2},{dest.z:F2}, position={Position}");
+                }
+                yield return Cross(W(-9.30f,.064f,-4.83f),true);
+                Check(openPicture&&peak>=Mathf.Abs(staff.OpenAngle)*.82f&&transform.position.x>centre.x-9.60f,$"normal walking opens staff leaf and crosses into rear service room, peak={peak:F1}, expected={staff.OpenAngle:F1}");
+                yield return Hold(Vector2.zero,2f);Physics.SyncTransforms();Check(Mathf.Abs(staff.Angle)<.15f&&Blocks(),"staff door closes after visitor clears its swing");
+                peak=0;yield return Cross(W(-14.20f,.064f,-4.83f),false);
+                Check(peak>=Mathf.Abs(staff.OpenAngle)*.82f&&transform.position.x<centre.x-13.90f,$"staff door also opens from the service side and player crosses back, peak={peak:F1}");
+                yield return Hold(Vector2.zero,2f);Physics.SyncTransforms();Check(Mathf.Abs(staff.Angle)<.15f&&Blocks(),"staff leaf physically closes after return");
+            }
+            }
+            yield return StaffRoute();
+
+            var fragile=new HashSet<MeshRenderer>(panes.Select(p=>p.Glass).Concat(panes.SelectMany(p=>p.Lettering)));
+            var opaque=allRenderers.Where(r=>Visible(r)&&!fragile.Contains(r)).ToArray();
+            var paneSolids=new HashSet<Collider>(panes.Select(p=>p.Movement));
+            var fixedSolids=solids.Where(c=>!paneSolids.Contains(c)).ToArray();
+            var fired=new HashSet<SaulOfficePane>();
+            var wheel=walker.menu.Wheel;wheel.Begin();wheel.Point(Vector2.one*4f);wheel.End(true);
+            IEnumerator Shoot(string id,Vector3 outward,float distance,bool inside)
+            {
+                var pane=Pane(id);Check(pane,"explicit authored target "+id);if(!pane)yield break;
+                var point=pane.Query.bounds.center;
+                Check(Mathf.Abs(Vector3.Dot(outward,Normal(pane)))>.98f,id+" selected correct physical face");
+                var station=point+outward*distance;float floorY=inside?.065f:-.04f;
+                float yaw=Mathf.Atan2(-outward.x,-outward.z)*Mathf.Rad2Deg;
+                walker.TestAim=false;yield return Place(station.x,station.z,yaw,floorY);
+                walker.SetOrbit(yaw,10,2.38f);walker.TestAim=true;yield return Hold(Vector2.zero,.60f);
+                yield return GlassAmmo();yield return AimAtVisiblePoint(point,id);if(!centered)yield break;
+                var ray=cam.ViewportPointToRay(new Vector3(.5f,.5f));
+                bool actual=Physics.Raycast(ray,out var before,45f,1<<Revolver.TargetLayer,QueryTriggerInteraction.Ignore)&&before.collider==pane.Query;
+                Check(actual,id+" real game reticle nearest hit = "+(before.collider?before.collider.name:"none"));
+                if(!actual)yield break;
+                yield return PlayerFire(pane.Query.name);yield return Hold(Vector2.zero,.65f);
+                if(pane.IsBroken)fired.Add(pane);
+                Physics.SyncTransforms();
+                Check(pane.IsBroken&&!Live(pane.Query)&&!Live(pane.Movement)&&!Visible(pane.Glass)&&pane.Lettering.All(r=>!Visible(r)),
+                    id+" one actual shot removes exactly this visual and physical pane");
+                Check(panes.All(p=>fired.Contains(p)?p.IsBroken&&!Live(p.Query)&&!Live(p.Movement)&&!Visible(p.Glass):
+                    !p.IsBroken&&Live(p.Query)&&Live(p.Movement)&&Visible(p.Glass)),id+" every other pane remains independent and intact");
+                Check(opaque.All(Visible)&&fixedSolids.All(Live),id+" mullions, frames, equipment, opaque structure stay intact");
+                Check(!DirectAt(point,outward,1<<Revolver.TargetLayer,pane.Query)&&!DirectAt(point,outward,1,pane.Movement),id+" glass-free physical/query opening");
+                walker.TestAim=false;
+            }
+            try
+            {
+                yield return Capture("07_Side_Panes_Before",W(-14.7f,1.72f,-10.1f),W(-14.7f,1.8f,-6.05f),64);
+                yield return Shoot("A1A_SIDE_S02_01",Vector3.back,2.5f,false);
+                yield return Capture("08_Side_One_Pane_After",W(-14.7f,1.72f,-10.1f),W(-14.7f,1.8f,-6.05f),64);
+                yield return Capture("09_Entry_Leaf_Before",W(-20.0f,1.55f,-5.27f),W(-22.3f,1.21f,-5.38f),64);
+                yield return Shoot("A1A_PUBLIC_ENTRY_LEAF",Vector3.right,2.5f,true);
+                yield return Capture("10_Entry_Leaf_After",W(-20.0f,1.55f,-5.27f),W(-22.3f,1.21f,-5.38f),64);
+                yield return Capture("11_Upper_End_Before",W(36f,2.2f,-.64f),W(24.478f,5.3f,-.64f),60);
+                yield return Shoot("A1A_UPPER_EAST_05_01",Vector3.right,9.5f,false);
+                yield return Capture("12_Upper_End_After",W(36f,2.2f,-.64f),W(24.478f,5.3f,-.64f),60);
+                yield return Capture("13_Shutter_Pane_Before",W(17.5f,1.9f,3.0f),W(24.21f,4.18f,3.0f),62);
+                yield return Shoot("A1A_SHUTTER_EAST_04",Vector3.left,6.7f,false);
+                yield return Capture("14_Shutter_Pane_After",W(17.5f,1.9f,3.0f),W(24.21f,4.18f,3.0f),62);
+                Check(fired.Count==4&&panes.Count(p=>p.IsBroken)==4,"four distinct real game shots broke exactly four panes, including side, entry, high end and shutter");
+            }
+            finally { walker.TestAim=walker.TestFire=walker.TestReload=false;walker.TestLook=InputVector=Vector2.zero;wheel.FreeHand(); }
+            Debug.Log($"A1A CAR WASH FIXES complete. Passed = {!failed}; evidence={folder}");
             Application.Quit(failed?1:0);
         }
     }

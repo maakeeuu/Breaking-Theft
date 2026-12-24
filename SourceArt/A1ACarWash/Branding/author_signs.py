@@ -108,7 +108,7 @@ box('Pylon | price cross-strap',(px,py,4.64),3.37,.035,.09,(-1,0,0),'A1B_BlueSte
 disk('Pylon | period price plate',(px,py,4.64),1.20,.10,(-1,0,0),'A1B_BlueSteel','A1B_Price',True)
 # Existing blue welcome canopy and the two authentically round branded discs (not stretched decals).
 quad('Canopy | welcome to A1A CARWASH',(28.,-14.110,3.63),5.55,.36,(0,-1,0),'A1B_CanopyFace')
-disk('Interior | cashier A1A round badge',(-12.160,-2.95,2.11),1.40,.030,(-1,0,0),'A1B_BlueSteel','A1B_RoundLogo')
+disk('Interior | cashier A1A round badge',(-12.147,-2.12,2.11),1.40,.030,(-1,0,0),'A1B_BlueSteel','A1B_RoundLogo')
 disk('Interior | wash exit A1A badge',(24.235,.40,2.15),.86,.030,(-1,0,0),'A1B_BlueSteel','A1B_RoundLogo')
 # Exactly the owner-authorized named separate sign meshes and four independent collider proxies.
 for ob in brand.objects:
@@ -126,6 +126,3 @@ sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_denoising=True;sc.re
 sc.view_settings.view_transform='AgX';sc.render.resolution_x=1200;sc.render.resolution_y=720;sc.render.resolution_percentage=100
 bpy.ops.wm.save_as_mainfile(filepath=str(src.parent/'A1ABranding.blend'),compress=True,relative_remap=False)
 print('A1A_BRANDING_DONE',len(brand.objects),'materials',len(materials),'collider boxes',len([o for o in brand.objects if o.name.startswith('COL_')]))
-
-
-
