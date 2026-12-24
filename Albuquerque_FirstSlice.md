@@ -48,3 +48,20 @@
 - https://www.google.com/maps/
 
 Источники используются для географии и визуальных ориентиров. Кадры сериала применяются как референсы внешнего вида, а не как готовые игровые ассеты.
+
+## Координатная сверка и реальные дорожные связи
+
+Для проверки расстояний использованы геокодированные точки и автомобильный маршрут по уличной сети. Это рабочая географическая основа, которую нужно перенести в игровой масштаб после фиксации высот и ширины дорог.
+
+- Walter → A1A: около 2,52 км. Маршрут проходит по Piermont Drive NE, Comanche Road NE, Eubank Boulevard NE и Menaul Boulevard NE.
+- Walter → Saul: около 1,10 км. Маршрут проходит по Piermont Drive NE, San Gabriel Road NE и Eubank Boulevard NE.
+- A1A → Saul: около 2,70 км через Menaul Boulevard NE и Eubank Boulevard NE.
+- Saul → Jesse: около 16,57 км через Eubank Boulevard NE, Montgomery Boulevard NE, Montaño Road NE, Pan American Freeway, Locust Street NE, Doctor Martin Luther King Junior Avenue NE, Marquette Avenue NW, 3rd Street NW, Roma Avenue NW, Laguna Boulevard SW и 16th Street SW.
+- Jesse → Los Pollos: около 10,51 км через 16th Street SW, Park Avenue SW, 8th Street SW, Avenida Dolores Huerta SW и Isleta Boulevard SW.
+- A1A → Los Pollos: около 24,06 км через Menaul Boulevard NE, San Mateo Boulevard NE, Coronado Freeway, Pan American Freeway, Rio Bravo Boulevard SE и Isleta Boulevard SW.
+
+## Решение для первой версии
+
+Первый играбельный городской кусок строится вокруг северо-восточного кластера. В него входят дом Уолтера, A1A и офис Сола, связанные Piermont, San Gabriel, Comanche, Eubank и Menaul. Связь с южным кластером Los Pollos и домом Джесси добавляется отдельной магистралью через Pan American Freeway и Isleta, а не растягиванием соседних кварталов. Пустынный выезд выводится из северо-восточного кластера отдельной дорогой за пределами жилой сетки.
+
+Такой порядок сохраняет реальные расстояния между группами локаций и позволяет первой версии быть компактной по наполнению, сохраняя масштаб дорог.

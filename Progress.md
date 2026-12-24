@@ -342,3 +342,7 @@ Unity HDRP уже выполняет frustum culling отдельно для к�
 ## 24 декабря 2026 · Сверка дорожных связей
 
 Уточнены реальные ориентиры A1A/Octopus Car Wash (9516 Snow Heights Circle NE), Saul office (9800 Montgomery Blvd NE), Walter house (3828 Piermont Dr NE) и Los Pollos/Twisters на Isleta Blvd SW. Зафиксированы расхождения источников по адресу Twisters и дому Джесси, поэтому координаты этих двух точек пока не блокируются. В [Albuquerque_FirstSlice.md](Albuquerque_FirstSlice.md) описана дорожная иерархия первого маршрута: жилая улица → коллектор → коммерческий подъезд → выезд в пустыню. Перед реализацией дорог остаётся сверить спутниковую геометрию и финальные адреса двух неоднозначных точек.
+
+## 24 декабря 2026 · Координатная дорожная сверка
+
+Геокодированы Walter house, Octopus/A1A, Saul office, Jesse filming house и Los Pollos/Twisters. Маршруты по дорожной сети дали 2,52 км Walter→A1A, 1,10 км Walter→Saul, 16,57 км Saul→Jesse, 10,51 км Jesse→Los Pollos и 24,06 км A1A→Los Pollos. Для первого городского куска выбрана северо-восточная связка Piermont, San Gabriel, Comanche, Eubank и Menaul, после чего отдельная магистраль ведёт к южному кластеру через Pan American Freeway и Isleta. Детали записаны в [Albuquerque_FirstSlice.md](Albuquerque_FirstSlice.md).
