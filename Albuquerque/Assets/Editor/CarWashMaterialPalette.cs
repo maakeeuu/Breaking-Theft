@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    // Screen-accurate material palette for the A1A Car Wash exterior.
+    // Screen-accurate material palette for the A1A Car Wash exterior/interior.
     // Run once from Unity: ABQ > Car Wash > Create Material Palette.
     internal static class CarWashMaterialPalette
     {
@@ -21,7 +21,7 @@ namespace ABQ
             EnsureFolder("Assets/Art/CarWash", "Materials");
             EnsureFolder("Assets/Art/CarWash", "Textures");
 
-            // These colors are restrained screen-reference approximations, not modern Mister branding.
+            // Screen-era palette, not modern Mister Car Wash branding.
             var roof = Make("CarWash_RoofShingle", new Color(.14f, .085f, .055f), .02f, .30f, .68f, 3f, 3f);
             var stucco = Make("CarWash_Stucco", new Color(.76f, .72f, .64f), 0f, .27f, .38f, 2f, 2f);
             var canopy = Make("CarWash_CanopyBlueGray", new Color(.075f, .17f, .22f), .42f, .48f, .42f, 2f, 2f);
@@ -34,15 +34,26 @@ namespace ABQ
             var lettering = Make("CarWash_RooftopLettering", new Color(.025f, .18f, .30f), .12f, .50f, .22f, 1f, 1f);
             var sign = Make("CarWash_A1A_Signage", new Color(.025f, .18f, .30f), .08f, .48f, .22f, 1f, 1f);
 
+            // Screen-led interior: vivid blue reception/counters, white-gray slatwall,
+            // circular blue A1A emblem, red-white Weekend Special, and merchandise accents.
+            var slatwall = Make("CarWash_InteriorSlatwall", new Color(.78f, .80f, .78f), 0f, .34f, .28f, 2f, 2f);
+            var blueCounter = Make("CarWash_InteriorBlueCounter", new Color(.025f, .18f, .55f), .10f, .46f, .20f, 1f, 1f);
+            var roundEmblem = Make("CarWash_A1A_RoundEmblem", new Color(.025f, .20f, .48f), .08f, .50f, .16f, 1f, 1f);
+            var specialRed = Make("CarWash_WeekendSpecialRed", new Color(.68f, .035f, .025f), .08f, .42f, .16f, 1f, 1f);
+            var specialWhite = Make("CarWash_WeekendSpecialWhite", new Color(.90f, .90f, .84f), .02f, .38f, .12f, 1f, 1f);
+            var merchandise = Make("CarWash_MerchandiseAccent", new Color(.84f, .62f, .12f), .04f, .38f, .18f, 1f, 1f);
+
             SetTransparent(upperGlass);
             SetTransparent(lowerGlass);
             SetEmission(lettering, new Color(.008f, .045f, .08f), .18f);
             SetEmission(sign, new Color(.008f, .045f, .08f), .18f);
+            SetEmission(roundEmblem, new Color(.004f, .035f, .12f), .16f);
 
             foreach (var material in new[]
             {
                 roof, stucco, canopy, upperGlass, lowerGlass, serviceMetal,
-                tunnelConcrete, asphalt, concrete, lettering, sign
+                tunnelConcrete, asphalt, concrete, lettering, sign, slatwall,
+                blueCounter, roundEmblem, specialRed, specialWhite, merchandise
             }) EditorUtility.SetDirty(material);
 
             AssetDatabase.SaveAssets();
