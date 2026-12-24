@@ -116,6 +116,14 @@ Add a dated entry under the appropriate section:
 - Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
 
 
+#### 2026-12-24 - Vex - more arcade corner authority
+- Branch `dot-dev-optimization-vex`; compiled source `36fc00d3103e5430dbc0e5407600e4619d92d4fe`; latest merged peer `4d985615af1514e1b73c6884796b5a49b78f30e9` unchanged. No main, Astra, or peer branch writes.
+- User playtest preferred easier, more arcade road bends. Only vehicle steering/grip response changed: progressive assist above 8 m/s, full around 15.2 m/s, game-like 17.6 m/s^2 full grip, quicker input/counter/recentring; no heading snap, automatic speed target, extra acceleration, or player/camera/house/other feature changes. Low speed, reverse, handbrake, driverless coasting, existing damage/tire logic and weight transfer retained. Speeds, quarter angles and radii are approximate gameplay references, not hardcoded turn behavior.
+- Focused offline handling suite 7/7 PASS. Unity 6000.7.1f1 Windows x64 exit 0, `PLAYER BUILD: Succeeded errors: 0`. Real Radeon RX580/D3D11/1920x1080 `-abqTest -abqCar -abqHandling` PASS exit 0, no exception markers: low-speed turn 17.96 degrees; 60.01 km/h coasting right held 83.00 degrees in 1.48s, radius16.36m, exit54.79km/h, final92.91 degrees, neutral0.000; 90.06 km/h powered left held83.05 degrees in 2.35s, radius43.69m, W accelerated to103.30km/h, final89.07 degrees, neutral0.000. Both normal brake/stops with no impact; ordinary gameplay framing/body lean. Subjective feel is for user playtest.
+- Per user instruction only current changed feature tested; no repeated legacy runtime probes or full old offline suite. Previous documented friend's old house topology/name mismatch not retested or changed.
+- Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
