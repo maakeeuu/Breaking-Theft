@@ -44,6 +44,13 @@ namespace ABQ
         internal GameClock Clock { get; } = new GameClock();
         internal Handset Phone { get; private set; }
         float zoom=1;
+        // Full-map pan is expressed in world metres. Zero keeps the player
+        // centred; dragging the map moves the viewport without changing the
+        // world or spawning any marker objects.
+        Vector2 mapPan;
+        Vector2 mapDragLast;
+        bool mapDragging;
+        float lastMapSize;
         float span => Mathf.Min(1520,sw*.86f);
         float right => left+span;
         Rect TabRect(int i)=>new Rect(left+span*i/4,top+106,span/4-5,58);
@@ -53,6 +60,8 @@ namespace ABQ
             focus=tab==1?Row.Sound:Row.Play;
             drag=-1;
             zoom=1;
+            mapPan=Vector2.zero;
+            mapDragging=false;
             cues.Tick();
         }
         bool Here(Row item)=>tab==1?(int)item<(int)Row.Play:tab==3&&(int)item>=(int)Row.Play;
@@ -219,7 +228,7 @@ namespace ABQ
         {
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
-            if(value&&!Paused){ tab=0;zoom=1; }
+            if(value&&!Paused){ tab=0;zoom=1;mapPan=Vector2.zero;mapDragging=false; }
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;
@@ -453,6 +462,7 @@ namespace ABQ
             bool hover = (raw - previousMouse).sqrMagnitude > .5f;
             previousMouse = raw;
             if (!Input.GetMouseButton(0)) drag = -1;
+            if (!Input.GetMouseButton(0)) mapDragging=false;
             if (!exitPrompt && drag >= 0)
             {
                 DragSlider((Row)drag);
@@ -490,9 +500,27 @@ namespace ABQ
                 if(h!=0){Page(tab+h);return;}
                 if(tab==0)
                 {
+                    Rect mapRect=new Rect(left,top+180,span-5,651);
+                    if (HandleMapNavigationInput(true, submit)) return;
+                    if(click && mapRect.Contains(mouse))
+                    {
+                        mapDragging=true;
+                        mapDragLast=mouse;
+                    }
+                    if(mapDragging && Input.GetMouseButton(0))
+                    {
+                        Vector2 delta=mouse-mapDragLast;
+                        if(lastMapSize>.001f) mapPan += delta/lastMapSize;
+                        mapDragLast=mouse;
+                        return;
+                    }
                     float changeZoom=Input.mouseScrollDelta.y-v;
-                    if(changeZoom!=0)zoom=Mathf.Clamp(zoom+changeZoom*.22f,1,2.4f);
-                    if(submit||click&&new Rect(left,top+180,span,668).Contains(mouse))zoom=zoom>1?1:1.75f;
+                    if(changeZoom!=0)zoom=Mathf.Clamp(zoom+changeZoom*.22f,.005f,2.4f);
+                    if(Hit(KeyCode.C)) mapPan=Vector2.zero;
+                    if(submit||click&&mapRect.Contains(mouse))
+                    {
+                        if(!mapDragging) zoom=zoom>.95f ? .35f : 1f;
+                    }
                 }
                 else if(submit)SetPaused(false);
                 return;
@@ -835,8 +863,10 @@ namespace ABQ
             if(!map||!player)return;
             bool street=StreetMap;
             float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f;
+            lastMapSize=size;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
-            Vector2 point=street?DrawStreet(r,large,out size):HousePlan.Draw(r,player.position,size,scale,map,wing);
+            Vector2 point=street?DrawStreet(r,large,out size):HousePlan.Draw(r,player.position,size,scale,map,wing,mapPan);
+            DrawNavigationOverlay(r,large,size);
             float px=point.x,py=point.y,s=large?57:37;
             var old=GUI.matrix;
             GUIUtility.RotateAroundPivot(car.Occupied?car.Heading:player.eulerAngles.y,point*scale);
@@ -932,3 +962,5 @@ namespace ABQ
         }
     }
 }
+
+

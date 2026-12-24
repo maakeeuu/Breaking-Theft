@@ -56,14 +56,14 @@ namespace ABQ
 
         // The source artwork runs east downwards. Rotate its visible crop around
         // the join, rounding both panels to the same physical pixel boundary.
-        internal static Vector2 Draw(Rect r, Vector3 p, float size, float scale, Texture2D original, Texture2D wing)
+        internal static Vector2 Draw(Rect r, Vector3 p, float size, float scale, Texture2D original, Texture2D wing, Vector2 pan=default)
         {
             float Centre(float value,float lo,float hi,float half)=>hi-lo<=2*half?(lo+hi)*.5f:
                 Mathf.Clamp(value,lo+half,hi-half);
             Rect area=Area(p);
             float cx=Centre(p.x,area.xMin,area.xMax,r.width/(2*size));
             float cz=Centre(p.z,area.yMin,area.yMax,r.height/(2*size));
-            Vector2 origin=r.center+new Vector2(-cx,cz)*size;
+            Vector2 origin=r.center+new Vector2(-cx+pan.x,cz+pan.y)*size;
             Vector2 ScreenPoint(float x,float z)=>origin+new Vector2(x,-z)*size;
             void Panel(Texture2D tex,Rect world,bool rotate=false)
             {

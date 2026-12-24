@@ -10,6 +10,37 @@ namespace ABQ
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
         static bool BeyondNeighborhood(Vector3 p)=>p.x< -65 || p.x>66.2f || p.z< -80 || p.z>27;
         bool StreetMap=>car.Occupied || player.position.y>-.5f && (player.position.z< -7.5f || BeyondPlot(player.position));
+
+        readonly struct MapRoad
+        {
+            internal readonly float coordinate,start,end,width;
+            internal readonly bool vertical,major;
+            internal MapRoad(float coordinate,float start,float end,float width,bool vertical,bool major)
+            {this.coordinate=coordinate;this.start=start;this.end=end;this.width=width;this.vertical=vertical;this.major=major;}
+        }
+        // Read-only projection of RoadNetwork.BuildLines. The minimap consumes
+        // the same surveyed routes; it never creates or changes world roads.
+        static readonly MapRoad[] MapRoads=
+        {
+            new(-22.7f,60,330,8,false,false),new(-1800,-2500,330,14,false,true),
+            new(-3855,-12200,-2500,14,false,true),new(-11150,-12450,-11900,8,false,false),
+            new(-3855,-10850,-10200,8,false,false),new(320,170,520,8,false,false),
+            new(330,-1800,430,14,true,true),new(-2500,-3855,-1800,14,true,true),
+            new(-10200,-10550,-3855,14,true,true),new(-12200,-11150,-3855,14,true,true),
+            new(75,-2080,-1650,8,true,false),new(330,120,520,8,true,false),
+            new(-10550,-4050,-3650,8,true,false)
+        };
+        readonly struct MapBuilding
+        {
+            internal readonly Vector2 centre,size;
+            internal MapBuilding(float x,float z,float w,float h){centre=new Vector2(x,z);size=new Vector2(w,h);}
+        }
+        // Existing CityBuildings sites, used only as map footprints.
+        static readonly MapBuilding[] MapBuildings=
+        {
+            new(118.1f,-1772.9f,74,46),new(420,344,52,40),
+            new(-10620f,-3875.1f,38,30),new(-12260f,-11150f,46,34)
+        };
         string Location
         {
             get
@@ -63,9 +94,50 @@ namespace ABQ
             // The local atlas stays in world space. Keep the tracking arrow centered
             // outside the old test strip as well, even at the 12.5 km map edges.
             Vector2 point=r.size*.5f;
-            Vector2 origin=point+new Vector2(-p.x,p.z)*size;
+            Vector2 origin=point+new Vector2(-p.x+mapPan.x,p.z+mapPan.y)*size;
             var viewport=new Rect(Vector2.zero,r.size);
             GUI.BeginGroup(Pixels(r));
+            // Draw the same road skeleton and existing landmark footprints used
+            // by the world systems. This is intentionally a 2D projection only.
+            foreach(var road in MapRoads)
+            {
+                Vector2 a,b;
+                if(road.vertical)
+                {
+                    a=origin+new Vector2(road.coordinate,-road.start)*size;
+                    b=origin+new Vector2(road.coordinate,-road.end)*size;
+                }
+                else
+                {
+                    a=origin+new Vector2(road.start,-road.coordinate)*size;
+                    b=origin+new Vector2(road.end,-road.coordinate)*size;
+                }
+                float minX=Mathf.Min(a.x,b.x),minY=Mathf.Min(a.y,b.y);
+                float width=Mathf.Max(2,road.vertical?road.width*size:Mathf.Abs(b.x-a.x));
+                float height=Mathf.Max(2,road.vertical?Mathf.Abs(b.y-a.y):road.width*size);
+                if(!road.vertical) { minY-=road.width*size*.5f; height=road.width*size; }
+                else minX-=road.width*size*.5f;
+                var rr=new Rect(minX,minY,width,height);
+                if(viewport.Overlaps(rr)) Box(rr,road.major?new Color32(68,79,75,240):new Color32(76,88,84,210));
+                if(road.major && size>.12f)
+                {
+                    if(road.vertical)
+                        for(float t=8;t<Mathf.Abs(b.y-a.y);t+=16) Box(new Rect(a.x-1.2f,Mathf.Min(a.y,b.y)+t,2.4f,5),Opacity(Ivory,.45f));
+                    else
+                        for(float t=8;t<Mathf.Abs(b.x-a.x);t+=16) Box(new Rect(Mathf.Min(a.x,b.x)+t,a.y-1.2f,5,2.4f),Opacity(Ivory,.45f));
+                }
+            }
+            foreach(var building in MapBuildings)
+            {
+                Vector2 centre=origin+new Vector2(building.centre.x,-building.centre.y)*size;
+                var rr=new Rect(centre.x-building.size.x*size*.5f,centre.y-building.size.y*size*.5f,
+                    building.size.x*size,building.size.y*size);
+                if(viewport.Overlaps(rr))
+                {
+                    Box(rr,new Color32(126,139,128,220));
+                    Box(new Rect(rr.x+2,rr.y+2,Mathf.Max(1,rr.width-4),Mathf.Max(1,rr.height-4)),new Color32(35,47,42,240));
+                }
+            }
             var plot=new Rect(origin.x-6.25f*size,origin.y-20.75f*size,28.05f*size,38.75f*size);
             if(viewport.Overlaps(plot))HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
             float street=origin.y+17.5f*size;
