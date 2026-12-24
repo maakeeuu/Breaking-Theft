@@ -74,10 +74,7 @@ namespace ABQ
                 yield return Hold(Vector2.zero,1.9f);
                 Check(car.Seated && !body.enabled && menu.HandsBusy,"return to stopped Mesa with retained keys");
                 if(!car.Seated)yield break;
-                car.TestKey=KeyCode.I;
-                yield return null;
-                car.TestKey=KeyCode.None;
-                yield return Hold(Vector2.zero,.7f);
+                yield return Hold(Vector2.zero,1.3f); // Automatic starter on reboarding.
                 Check(car.Running && car.Speed==0,"restart Mesa after returning to seat");
             }
             IEnumerator ObserveFall(Vector3 forward,float approach,string label,bool pause)
@@ -380,6 +377,8 @@ namespace ABQ
                     Check(severeSpeed>=Car.EjectClosing && car.Condition<1 && car.Speed==0 &&
                           car.DentedParts>0 && realHit && !car.Occupied && tumble.Active,
                         "strong physical pole impact stops/damages car and ejects driver without E");
+                    Check(Mathf.Abs(car.AlignmentPull)>.001f && Mathf.Abs(car.AlignmentPull)<.03f && car.HoodLeaking,
+                        "severe front contact starts restrained hood steam and small steering offset");
                     Vector3 seat=Quaternion.Euler(0,-car.Heading,0)*(tumble.StartFocus-car.Position);
                     Check(tumble.StartedInSeat && Mathf.Abs(seat.x+.39f)<.23f &&
                         Mathf.Abs(seat.y-.695f)<.30f && Mathf.Abs(seat.z-.155f)<.25f,
@@ -391,7 +390,8 @@ namespace ABQ
                 if(crash)
                 {
                     Check(tumble.CrossedWindshield && car.WindshieldBroken &&
-                        car.BrokenWindows==glassBefore+1,"physical head/crown crosses and shatters only the real front windshield");
+                        car.BrokenWindows==glassBefore+1 && car.WindshieldGlassFraction>0 && car.WindshieldGlassFraction<.05f,
+                        $"physical head/crown crossing tears the real front pane, {car.WindshieldGlassFraction:P2} at perimeter");
                     Check(tumble.HoodPenetration<.16f,$"driver stays above solid hood, depth={tumble.HoodPenetration:F3}, real hood contacts={tumble.HoodContacts}");
                 }
                 if(failed)yield break;

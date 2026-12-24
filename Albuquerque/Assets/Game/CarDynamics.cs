@@ -19,6 +19,11 @@ namespace ABQ
         // lifetime of this scene, across changes of driver/seat, not saved to disk.
         internal float Condition {get; private set;}=1;
         internal int DentedParts=>model.DentedParts;
+        internal int PunctureMask=>model.Tires.Mask;
+        internal float TireDeflation(int wheel)=>model.Tires.Loss(wheel);
+        internal float AlignmentPull {get;private set;}
+        internal bool HoodLeaking=>hoodSteam!=null && hoodSteam.HoodActive;
+        CarExhaustVfx hoodSteam;
         internal int DetachedParts=>model.DetachedParts;
         internal string LastDetachedPart=>model.LastDetachedPart;
         internal Rigidbody LatestDebris=>model.LatestDebris;
@@ -32,6 +37,7 @@ namespace ABQ
         internal float Heading=>model.Root.eulerAngles.y;
         internal float Speed=>speed;
         internal bool Running {get; private set;}
+        internal bool Cranking=>spinUp>0;
         internal float Rpm {get; private set;}
         internal bool Handbrake {get; private set;}
         internal string Gear=>!Running?"P":direction<0?"R":DriveLabels[gear];
@@ -59,6 +65,16 @@ namespace ABQ
             float strength=Mathf.InverseLerp(2.4f,17f,closing);
             impactCooldown=.42f;
             Condition=Mathf.Max(0,Condition-.32f*strength);
+            // Only a genuinely severe front contact; an already worn car does
+            // not develop a new alignment fault from a scratch or rear impact.
+            if(closing>=13.5f && Condition<=.78f && local.z>1.0f && (toLocal*normal).z<-.55f)
+            {
+                float side=local.x<-.04f?-1f:1f;
+                float magnitude=Mathf.Lerp(.012f,.026f,Mathf.InverseLerp(13.5f,24f,closing));
+                if(magnitude>=Mathf.Abs(AlignmentPull))AlignmentPull=side*magnitude;
+                hoodSteam??=new CarExhaustVfx(model.Body,walk.view.transform);
+                hoodSteam.Leak(side,strength);
+            }
             // Show the mark on the old pose (the blocked trial pose was not accepted).
             local.x=Mathf.Clamp(local.x,-.94f,.94f);
             local.y=Mathf.Clamp(local.y,.44f,1.26f);
@@ -73,12 +89,21 @@ namespace ABQ
 
         void Power(bool on)
         {
-            if(Running==on)return;
-            Running=on;
-            spinUp=on?.43f:0;
+            if(on)
+            {
+                if(Running || Cranking || !Seated || !walk.Keys.InIgnition)return;
+                spinUp=1.05f; // Existing 0.98-second starter cue; torque follows the catch.
+                audio.StartEngine();
+            }
+            else
+            {
+                if(!Running && !Cranking)return;
+                spinUp=0;
+                Running=false;
+                audio.CancelStart();
+            }
             gas=brake=shiftWait=directionWait=0;
             direction=gear=1;
-            if(on)audio.StartEngine();
         }
 
         // Integrate in short steps so counter-steering, wheel grip and damping
@@ -99,9 +124,17 @@ namespace ABQ
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
         }
 
+        // The recorded starter follows scaled game time, not the capped drive substeps.
+        void AdvanceIgnition(float elapsed)
+        {
+            if(!Cranking)return;
+            spinUp=Mathf.Max(0,spinUp-elapsed);
+            if(spinUp==0)Running=true;
+        }
+
         void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
         {
-            spinUp=Mathf.Max(0,spinUp-h);
+            if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
             if(impactCooldown>0)impactCooldown=Mathf.Max(0,impactCooldown-h);
@@ -131,6 +164,7 @@ namespace ABQ
             if(unattended)resist+=UnattendedRollingDrag+UnattendedAeroDrag*v*v;
             float drive=direction>0?Mathf.Min(4.32f,64/(city+6+HighGearTaper*highway)):2.88f;
             if(Condition<1)drive*=EnginePull;
+            if(model.Tires.Total>0)resist+=.19f*model.Tires.Total;
             if(shiftWait>0)drive*=.43f;
             if(!reversing && !Handbrake && contactTime<=0)
                 speed=Mathf.Max(-7.8f,speed+gas*direction*drive*h);
@@ -144,8 +178,11 @@ namespace ABQ
             float lockAngle=34/(1+.0056f*v*v);
             if(Condition<1)lockAngle*=SteeringTravel;
             wheelAngle=steer*(.72f+.28f*Mathf.Abs(steer))*lockAngle*Mathf.Deg2Rad;
+            float bias=Mathf.Clamp(AlignmentPull+model.Tires.Pull,-.042f,.042f);
+            if(bias!=0)wheelAngle+=bias*lockAngle*Mathf.Deg2Rad;
             float demand=speed*Mathf.Tan(wheelAngle)/Wheelbase;
             float grip=(Handbrake?11.2f:8.45f)/Mathf.Max(1,v);
+            if(model.Tires.Total>0)grip*=1f-.045f*model.Tires.Total;
             float yaw=Mathf.Clamp(demand*(Handbrake?1.39f:1),-grip,grip);
             turnRate=Mathf.Lerp(turnRate,yaw,yawBlend);
             float lateral=turnRate*speed;
@@ -203,7 +240,7 @@ namespace ABQ
             centre.y=floor;
             model.Root.SetPositionAndRotation(centre,rot);
             // Later substeps read the root, but only the final sprung body pose is rendered.
-            if(finalStep)model.Body.SetLocalPositionAndRotation(Vector3.up*(bounce-floor),Quaternion.Euler(tilt,0,lean));
+            if(finalStep)model.SetSprungPose(bounce-floor,tilt,lean);
         }
     }
 }

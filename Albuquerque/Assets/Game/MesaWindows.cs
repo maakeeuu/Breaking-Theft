@@ -10,6 +10,7 @@ namespace ABQ
         internal Vector3 Point, Normal;
         internal float Distance;
         internal string Name;
+        internal Transform SurfacePose;
         internal int Pane;
     }
 
@@ -17,15 +18,20 @@ namespace ABQ
     {
         internal int BrokenWindows => model.Windows.Broken;
         internal bool WindshieldBroken=>model.Windows.FrontBroken;
+        internal float WindshieldGlassFraction=>model.Windows.GlassFraction;
+        internal int WindshieldCrackVertices=>model.Windows.CrackVertices;
         internal bool CrossWindshield(Vector3 from,Vector3 to,Vector3 incoming)
             => model.Windows.CrossFront(from,to,incoming);
         internal bool TryRaySurface(Ray ray, float maxDistance, out MesaSurface hit)
             => model.Windows.Query(ray,maxDistance,out hit);
         internal void StrikeSurface(MesaSurface hit, Vector3 incoming)
-            => model.Windows.Shatter(hit,incoming,model.Root.forward*speed);
+        {
+            if(model.Tires.Strike(hit.SurfacePose))return;
+            model.Windows.Shatter(hit,incoming,model.Root.forward*speed);
+        }
     }
 
-    // Only the four independently audited glass sections are breakable. Other rendered
+    // Only the nine independently audited glass sections are breakable. Other rendered
     // triangles still occlude them, including the seats, posts, closed body and moving door.
     internal sealed class MesaWindows : System.IDisposable
     {
@@ -40,6 +46,9 @@ namespace ABQ
         readonly MesaGlassBurst[] bursts = new MesaGlassBurst[2];
         readonly Transform root;
         readonly AudioClip chime;
+        readonly WindshieldFilm film;
+        internal float GlassFraction=>film?.Fraction??1;
+        internal int CrackVertices=>film?.CrackVertices??0;
         int damageVersion, removed, nextBurst;
         internal int Broken { get; private set; }
 
@@ -108,7 +117,8 @@ namespace ABQ
                     {
                         if(System.Array.IndexOf(ids,id)<0)continue;
                         byPane[id]=part;
-                        artwork[id]=new MesaGlassBurst.Template(data.Vertex,data.Index,ids,id,normals,uv);
+                        artwork[id]=new MesaGlassBurst.Template(data.Vertex,data.Index,ids,id,normals,uv,tempered:id!=0);
+                        if(id==0)film=new WindshieldFilm(view,data.Vertex,data.Index,ids,normals,uv);
                     }
                 }
             }
@@ -219,7 +229,7 @@ namespace ABQ
                                 last,out float t,out var norm))continue;
                         last=t;best=t/scale;found=true;
                         hit=new MesaSurface { Point=ray.GetPoint(best),Normal=inverse.transpose.MultiplyVector(norm).normalized,
-                            Distance=best,Pane=id,Name=id<0?p.Name:Names[id] };
+                            Distance=best,Pane=id,SurfacePose=p.Pose,Name=id<0?p.Name:Names[id] };
                     }
                 }
             }
@@ -250,7 +260,7 @@ namespace ABQ
             }
             if(!found)return false;
             var point=p.Pose.TransformPoint(ray.GetPoint(best));
-            Shatter(new MesaSurface{Pane=0,Point=point,Normal=inverse.transpose.MultiplyVector(normal).normalized,
+            Release(new MesaSurface{Pane=0,Point=point,Normal=inverse.transpose.MultiplyVector(normal).normalized,
                 Name=Names[0]},incoming,incoming*.32f);
             return true; // includes a previously shattered windshield
         }
@@ -259,12 +269,38 @@ namespace ABQ
         {
             int id=hit.Pane;
             if(id<0 || id>=byPane.Length || byPane[id]==null || (removed&(1<<id))!=0)return;
+            if(id==0 && !film.Punctured)
+            {
+                var front=byPane[0];
+                film.Puncture(front.Pose.InverseTransformPoint(hit.Point));
+                Refresh(front);
+                return;
+            }
+            Release(hit,incoming,carry);
+        }
+
+        // A second pistol impact or a real crown/head crossing tears out the sheet once.
+        void Release(MesaSurface hit,Vector3 incoming,Vector3 carry)
+        {
+            int id=hit.Pane;
+            if((removed&(1<<id))!=0)return;
             var p=byPane[id];removed|=1<<id;Broken++;
+            if(id==0)film.TearOut();
+            Refresh(p);
+            bursts[nextBurst].Launch(artwork[id],p.Pose,p.View,hit.Point,incoming,carry,chime);
+            nextBurst=(nextBurst+1)%bursts.Length;
+        }
+
+        void Refresh(Part p)
+        {
+            bool liveFilm=p==byPane[0] && film.Punctured && !FrontBroken;
+            int hidden=removed | (liveFilm?1:0);
             var original=p.Geometry.Index;var remaining=new List<int>(original.Length);
             for(int i=0;i<original.Length;i+=3)
-                if((removed&(1<<p.PerFace[i/3]))==0){remaining.Add(original[i]);remaining.Add(original[i+1]);remaining.Add(original[i+2]);}
+                if((hidden&(1<<p.PerFace[i/3]))==0){remaining.Add(original[i]);remaining.Add(original[i+1]);remaining.Add(original[i+2]);}
             var old=p.BrokenCopy;
-            if(remaining.Count==0)p.View.enabled=false;
+            // Keep its original query bounds when the only surviving pane is the film.
+            if(remaining.Count==0 && !liveFilm)p.View.enabled=false;
             else
             {
                 // Imported mesh and all source streams remain untouched. Single shared material,
@@ -273,14 +309,13 @@ namespace ABQ
                 copy.SetTriangles(remaining,0,false);copy.bounds=p.Original.bounds;
                 p.Filter.sharedMesh=copy;p.BrokenCopy=copy;
             }
-            if(remaining.Count==0){p.Filter.sharedMesh=p.Original;p.BrokenCopy=null;}
+            if(remaining.Count==0 && !liveFilm){p.Filter.sharedMesh=p.Original;p.BrokenCopy=null;}
             if(old)Object.Destroy(old);
-            bursts[nextBurst].Launch(artwork[id],p.Pose,p.View,hit.Point,incoming,carry,chime);
-            nextBurst=(nextBurst+1)%bursts.Length;
         }
 
         public void Dispose()
         {
+            film?.Dispose();
             foreach(var b in bursts)b?.Dispose();
             foreach(var p in parts)
                 if(p.BrokenCopy){if(p.Filter)p.Filter.sharedMesh=p.Original;Object.Destroy(p.BrokenCopy);}

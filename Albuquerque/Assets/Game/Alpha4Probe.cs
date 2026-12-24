@@ -137,7 +137,7 @@ namespace ABQ
                 if(failed) yield break;
                 yield return UseCar();
                 var cc=GetComponent<CharacterController>();
-                Check(!car.Occupied && cc.enabled && cc.isGrounded && walker.Keys.Owned &&
+                Check(!car.Occupied && cc.enabled && cc.isGrounded && walker.Keys.InIgnition && !walker.Keys.Owned &&
                     Street.TryOpenGround(transform.position,out float y) && Mathf.Abs(transform.position.y-y)<.12f,
                     "exit and stand on playable desert beyond old street");
                 if(failed) yield break;

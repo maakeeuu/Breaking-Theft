@@ -85,7 +85,7 @@ class DriverPhone(unittest.TestCase):
     def test_seat_controls_and_phone_navigation_use_distinct_input_edges(self):
         src=(ASSETS/'Game/Car.cs').read_text()
         nav=(ASSETS/'Interface/Handset.cs').read_text().split('public bool HandleKeys(',1)[1].split('void SyncOwner',1)[0]
-        controls=src.split('internal void Advance(float dt)',1)[1].split('void Feedback',1)[0]
+        controls=src.split('internal void Advance(float dt,float elapsed)',1)[1].split('void Feedback',1)[0]
         keys=lambda s:set(re.findall(r'KeyCode\.(\w+)',s))
         self.assertFalse((keys(controls)|{'E'}) & keys(nav))
         self.assertIn('if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();',controls)
@@ -93,12 +93,12 @@ class DriverPhone(unittest.TestCase):
         self.assertIn('Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);',controls)
         self.assertIn('pose.Motorist(1,steer,gas-brake,dt);',controls)
         self.assertNotIn('Phone.',controls.split('if(!Seated)Board(dt);',1)[1])
-        boarding=src.split('if(!byDoor || !keys || !Use)return false;',1)[1].split('void Leave()',1)[0]
+        boarding=src.split('if(!byDoor || !canBoard || !Use)return false;',1)[1].split('void Leave()',1)[0]
         self.assertIn('walk.Weapon.Show(false);',boarding)
         self.assertIn('walk.menu.HandsBusy=true;',boarding)
         walk=(ASSETS/'Game/Walk.cs').read_text().split('if(Car.Occupied)',1)[1].split('if (Keys.InHand',1)[0]
         self.assertIn('if(menu.Paused || menu.Choosing || dt<=0)return;',walk)
-        self.assertIn('Car.Advance(dt);',walk)
+        self.assertIn('Car.Advance(dt,Time.deltaTime);',walk)
         self.assertNotIn('Weapon.Show(true)',walk)
 
 

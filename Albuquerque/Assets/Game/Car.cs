@@ -119,6 +119,7 @@ namespace ABQ
             Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
             if(local.sqrMagnitude>100)return false;
             bool keys=walk.Keys.Owned;
+            bool canBoard=keys || (!locked && walk.Keys.InIgnition);
             if(Down(KeyCode.U))
             {
                 if(keys)Lock(!locked);
@@ -126,9 +127,9 @@ namespace ABQ
             }
             bool byDoor=local.x<-.8f && local.x> -2.35f && Mathf.Abs(local.z-.24f)<1.17f && Mathf.Abs(local.y)<.45f;
             if(notice>0)walk.menu.MovementHint=message;
-            else if(byDoor)walk.menu.MovementHint=!keys?"Нужны ключи со столика":
+            else if(byDoor)walk.menu.MovementHint=!canBoard?"Нужны ключи со столика":
                 locked?"E   Отпереть и сесть":"E   Сесть за руль";
-            if(!byDoor || !keys || !Use)return false;
+            if(!byDoor || !canBoard || !Use)return false;
             if(locked)Lock(false);
             walk.Keys.Pocket();
             walk.Cash.Pocket();
@@ -242,6 +243,9 @@ namespace ABQ
         internal void Coast(float dt)
         {
             if(dt<=0)return;
+            if(model.Tires.Mask!=0 && model.Tires.Advance(dt) && !Occupied && !unattended)
+                model.Axles(steer,wheelAngle,speed,turnRate,Rpm,0);
+            hoodSteam?.TickHood(dt,model.Root.forward*speed);
             if(releasedDoor>0)
             {
                 releasedDoor=Mathf.MoveTowards(releasedDoor,0,dt*1.45f);
@@ -273,7 +277,11 @@ namespace ABQ
             Dynamics(Vector2.zero,false,dt);
             if(phase<1)return;
             state=enter?State.Driving:State.Parked;
-            if(!enter)
+            if(enter)
+            {
+                if(walk.Keys.InIgnition || walk.Keys.InsertIntoIgnition(model.Body))Power(true);
+            }
+            else
             {
                 walk.view.fieldOfView=walkFov;
                 walk.view.nearClipPlane=walkNear;
@@ -294,23 +302,32 @@ namespace ABQ
             audio.Click();
         }
 
-        internal void Advance(float dt)
+        internal void Advance(float dt,float elapsed)
         {
             walk.menu.MovementHint=null;
             // P/Escape and the navigation keys belong to the handset. Keep the driver in
             // the seat until the handset is fully stowed, even on a simultaneous E press.
             if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
+            bool changeKey=Seated && Down(KeyCode.F) && !walk.menu.Phone.Open && !walk.menu.Phone.Visible;
             if(!Occupied)return; // A moving exit detached the driver this frame.
             if(ExitingAtSpeed)MovingExit(dt);
             else if(!Seated)Board(dt);
             else
             {
+                AdvanceIgnition(elapsed);
                 var input=Probe.Active?Probe.InputVector:new Vector2(
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-                // The engine starts from the first W/S input and never stops while seated.
-                // It is shut down only by Leave(), so idle exhaust continues while parked in-seat.
-                if(input.y!=0 && !Running)Power(true);
+                if(changeKey)
+                {
+                    if(Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");
+                    else if(walk.Keys.RemoveFromIgnition())
+                    {
+                        Power(false);
+                        Tell("Ключи в кармане");
+                    }
+                    else if(walk.Keys.InsertIntoIgnition(model.Body))Power(true);
+                }
                 if(Down(KeyCode.L))manualLight=!Lights;
                 if(Down(KeyCode.X))
                 {
@@ -453,6 +470,7 @@ namespace ABQ
         {
             dust?.Dispose();
             exhaust?.Dispose();
+            hoodSteam?.Dispose();
             audio.Dispose();
             hood?.Dispose();
             model.Dispose();
