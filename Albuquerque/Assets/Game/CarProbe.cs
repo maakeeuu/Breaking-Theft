@@ -449,7 +449,8 @@ namespace ABQ
             yield return Hold(Vector2.zero,1.35f);
             Check(car.Running && car.Rpm>650 && car.Speed==0,"ignition at rest");
             var args=System.Environment.GetCommandLineArgs();
-            bool crash=System.Array.IndexOf(args,"-abqCrashEjection")>=0;
+            bool crash=System.Array.IndexOf(args,"-abqCrashEjection")>=0 ||
+                System.Array.IndexOf(args,"-abqCrashRecovery")>=0;
             if(crash || System.Array.IndexOf(args,"-abqEjection")>=0)
             {
                 yield return VehicleEjection(car,crash);
@@ -511,6 +512,12 @@ namespace ABQ
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqVehiclePhone")>=0)
             {
                 yield return VehiclePhone(car);
+                Finish();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqHandling")>=0)
+            {
+                yield return DesertHandling(car);
                 Finish();
                 yield break;
             }

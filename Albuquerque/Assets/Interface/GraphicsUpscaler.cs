@@ -6,226 +6,164 @@ using UnityEngine.Rendering.HighDefinition;
 
 namespace ABQ
 {
-    internal enum UpscalerBackend : byte
-    {
-        NativeFullResolution,
-        DLSS,
-        FSR2
-    }
-
-    internal interface IGraphicsUpscalerProvider
-    {
-        UpscalerBackend Backend { get; }
-        bool IsSupported(Camera camera);
-        bool Apply(Camera camera);
-        void Disable(Camera camera);
-    }
-
-    static class UpscalerAssetContract
-    {
-        internal static bool Has(string upscalerName)
-        {
-            var asset = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
-            if (asset == null) return false;
-            var settings = asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
-            return settings.enabled && settings.advancedUpscalerNames != null &&
-                   settings.advancedUpscalerNames.Contains(upscalerName);
-        }
-
-        internal static bool SupportsFsr2Platform()
-        {
-            if (!SystemInfo.supportsComputeShaders) return false;
-            var type = SystemInfo.graphicsDeviceType;
-            return type == GraphicsDeviceType.Direct3D11 ||
-                   type == GraphicsDeviceType.Direct3D12 ||
-                   type == GraphicsDeviceType.Vulkan;
-        }
-    }
-
-    internal static class GraphicsUpscalerRegistry
-    {
-        static readonly List<IGraphicsUpscalerProvider> providers = new List<IGraphicsUpscalerProvider>();
-        internal static IReadOnlyList<IGraphicsUpscalerProvider> Providers => providers;
-
-        static GraphicsUpscalerRegistry()
-        {
-#if ENABLE_NVIDIA
-            Register(new NvidiaDlssProvider());
-#endif
-#if ENABLE_AMD
-            Register(new AmdFsr2Provider());
-#endif
-        }
-
-        internal static void Register(IGraphicsUpscalerProvider provider)
-        {
-            if (provider == null || provider.Backend == UpscalerBackend.NativeFullResolution || providers.Exists(p => p.Backend == provider.Backend)) return;
-            providers.Add(provider);
-        }
-
-#if ENABLE_NVIDIA
-        sealed class NvidiaDlssProvider : IGraphicsUpscalerProvider
-        {
-            public UpscalerBackend Backend => UpscalerBackend.DLSS;
-
-            public bool IsSupported(Camera camera)
-            {
-                if (camera == null || !UpscalerAssetContract.Has("DLSS") ||
-                    !SystemInfo.graphicsDeviceVendor.ToLowerInvariant().Contains("nvidia")) return false;
-                if (!UnityEngine.NVIDIA.NVUnityPlugin.IsLoaded()) return false;
-                var device = UnityEngine.NVIDIA.GraphicsDevice.CreateGraphicsDevice();
-                return device != null && device.IsFeatureAvailable(UnityEngine.NVIDIA.GraphicsDeviceFeature.DLSS);
-            }
-
-            public bool Apply(Camera camera)
-            {
-                if (!IsSupported(camera)) return false;
-                var hd = camera.GetComponent<HDAdditionalCameraData>();
-                if (hd == null) return false;
-                camera.allowDynamicResolution = true;
-                hd.allowDynamicResolution = true;
-                hd.allowDeepLearningSuperSampling = true;
-                hd.deepLearningSuperSamplingUseOptimalSettings = true;
-                hd.allowFidelityFX2SuperResolution = false;
-                Debug.Log("ABQ upscaler: DLSS enabled through HDRP dynamic resolution.");
-                return true;
-            }
-
-            public void Disable(Camera camera)
-            {
-                var hd = camera ? camera.GetComponent<HDAdditionalCameraData>() : null;
-                if (camera) camera.allowDynamicResolution = false;
-                if (hd != null) hd.allowDeepLearningSuperSampling = false;
-            }
-        }
-#endif
-
-#if ENABLE_AMD
-        sealed class AmdFsr2Provider : IGraphicsUpscalerProvider
-        {
-            public UpscalerBackend Backend => UpscalerBackend.FSR2;
-
-            public bool IsSupported(Camera camera)
-            {
-                if (camera == null || !UpscalerAssetContract.Has("FSR2") ||
-                    !UpscalerAssetContract.SupportsFsr2Platform()) return false;
-                if (!UnityEngine.AMD.AMDUnityPlugin.IsLoaded()) return false;
-                return UnityEngine.AMD.GraphicsDevice.CreateGraphicsDevice() != null;
-            }
-
-            public bool Apply(Camera camera)
-            {
-                if (!IsSupported(camera)) return false;
-                var hd = camera.GetComponent<HDAdditionalCameraData>();
-                if (hd == null) return false;
-                camera.allowDynamicResolution = true;
-                hd.allowDynamicResolution = true;
-                hd.allowDeepLearningSuperSampling = false;
-                hd.allowFidelityFX2SuperResolution = true;
-                hd.fidelityFX2SuperResolutionUseOptimalSettings = true;
-                Debug.Log("ABQ upscaler: FSR2 enabled through HDRP dynamic resolution.");
-                return true;
-            }
-
-            public void Disable(Camera camera)
-            {
-                var hd = camera ? camera.GetComponent<HDAdditionalCameraData>() : null;
-                if (camera) camera.allowDynamicResolution = false;
-                if (hd != null) hd.allowFidelityFX2SuperResolution = false;
-            }
-        }
-#endif
-    }
+    // Values 0..2 are already stored in existing profiles.
+    internal enum UpscalerBackend : byte { NativeFullResolution, DLSS, FSR2, FSR3, FSR4, FSR1 }
 
     internal sealed class GraphicsUpscaler : IDisposable
     {
+        static readonly UpscalerBackend[] Order = { UpscalerBackend.NativeFullResolution, UpscalerBackend.DLSS,
+            UpscalerBackend.FSR4, UpscalerBackend.FSR3, UpscalerBackend.FSR2, UpscalerBackend.FSR1 };
+        static readonly string[] Names = { "Native", "DLSS", "FSR 2", "FSR 3", "FSR 4", "FSR 1" };
+        const float QualityPercent = 100f / 1.5f;
         Camera camera;
         HDAdditionalCameraData hd;
-        IGraphicsUpscalerProvider provider;
-        internal UpscalerBackend ActiveBackend { get; private set; } = UpscalerBackend.NativeFullResolution;
-        internal bool SupportsNativeDynamicResolution { get; private set; }
-
-        internal bool OptionalBackendAvailable
-        {
-            get
-            {
-                if (camera == null) return false;
-                foreach (var candidate in GraphicsUpscalerRegistry.Providers)
-                    if (candidate.IsSupported(camera)) return true;
-                return false;
-            }
-        }
-
+        HDRenderPipelineAsset asset;
+        List<string> priorities;
+        string[] original;
+        readonly Dictionary<string, bool> frameworkSupport = new Dictionary<string, bool>();
+        internal UpscalerBackend ActiveBackend { get; private set; }
+        internal bool OwnsAntialiasing => ActiveBackend != UpscalerBackend.NativeFullResolution && ActiveBackend != UpscalerBackend.FSR1;
+        internal static string Name(UpscalerBackend choice) => Names[(int)choice];
         internal string StatusText
         {
             get
             {
-                if (ActiveBackend == UpscalerBackend.DLSS) return "DLSS";
-                if (ActiveBackend == UpscalerBackend.FSR2) return "FSR2";
-                return SupportsNativeDynamicResolution ? "Native • 100% (DRS available)" : "Native • 100%";
+                if (!camera || ActiveBackend == UpscalerBackend.NativeFullResolution) return "Native • 100%";
+                // Actual internal width, not the requested percentage (hardware alignment can vary).
+                var rendered = HDCamera.GetOrCreate(camera);
+                return Name(ActiveBackend) + (camera.pixelWidth > 0 && rendered.actualWidth > 0
+                    ? " • " + Mathf.RoundToInt(rendered.actualWidth * 100f / camera.pixelWidth) + "%" : "");
             }
         }
 
+        static string Id(UpscalerBackend b) => b == UpscalerBackend.FSR4 ? "amd.fsr4" :
+            b == UpscalerBackend.FSR3 ? "amd.fsr3" : b == UpscalerBackend.FSR2 ? "FSR2" :
+            b == UpscalerBackend.DLSS ? "DLSS" : null;
+
         internal void Attach(Camera target)
         {
+            Dispose();
             camera = target;
-            // SystemInfo is only safe after Unity has deserialized the component.
-            SupportsNativeDynamicResolution = camera != null && SystemInfo.supportsDynamicResolution;
             hd = camera ? camera.GetComponent<HDAdditionalCameraData>() : null;
+            BindAsset();
             ApplyNative();
+        }
+
+        void BindAsset()
+        {
+            var next = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
+            if (next == asset && priorities != null) return;
+            RestorePriorities();
+            asset = next;
+            priorities = asset ? asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.advancedUpscalerNames : null;
+            original = priorities?.ToArray();
+            frameworkSupport.Clear();
+        }
+
+        void RestorePriorities()
+        {
+            if (priorities == null || original == null) return;
+            priorities.Clear();
+            priorities.AddRange(original);
+        }
+
+        bool Supports(UpscalerBackend requested)
+        {
+            if (!camera || !hd) return false;
+            if (requested == UpscalerBackend.NativeFullResolution) return true;
+            if (!asset || priorities == null || !asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
+                return false;
+            if (!SystemInfo.supportsComputeShaders) return false;
+
+            // FSR1 is the real HDRP EASU/RCAS filter, not bilinear scaling labelled "FSR".
+            if (requested == UpscalerBackend.FSR1) return true;
+            string id = Id(requested);
+            if (id == null || Array.IndexOf(original, id) < 0) return false;
+            if (requested == UpscalerBackend.DLSS) return HDDynamicResolutionPlatformCapabilities.DLSSDetected;
+            if (requested == UpscalerBackend.FSR2) return HDDynamicResolutionPlatformCapabilities.FSR2Detected;
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12) return false;
+
+            // Checking that AMDUnityPlugin.dll exists does not prove that FSR3/4 runs on this GPU.
+            // Query the actual registered Unity provider, the same native-device check HDRP uses.
+            if (frameworkSupport.TryGetValue(id, out bool supported)) return supported;
+            if (!UpscalerRegistry.s_RegisteredUpscalers.TryGetValue(id, out var registration)) return false;
+            try
+            {
+                var implementation = (IUpscaler)Activator.CreateInstance(registration.UpscalerType);
+                supported = implementation.isSupportedOnDevice;
+            }
+            catch (Exception ex)
+            {
+                supported = false;
+                Debug.LogWarning($"ABQ {id} unavailable: {ex.Message}");
+            }
+            frameworkSupport[id] = supported;
+            return supported;
         }
 
         internal bool TrySelect(UpscalerBackend requested)
         {
-            if (camera == null) return false;
-            if (requested == UpscalerBackend.NativeFullResolution)
+            BindAsset();
+            if (!Supports(requested)) return false; // never discard a working choice on an unavailable one
+            if (requested == UpscalerBackend.NativeFullResolution) { ApplyNative(); return true; }
+
+            // HDRP 17.7 evaluates this priority list every frame; just setting camera toggles cannot
+            // select an IUpscaler. Limit the in-memory list to the selected, supported provider.
+            // Preserve the serialized build-time inclusion list; restore it on Native/dispose.
+            priorities.Clear();
+            string id = Id(requested);
+            if (id != null) priorities.Add(id);
+            hd.allowDeepLearningSuperSampling = requested == UpscalerBackend.DLSS;
+            hd.allowFidelityFX2SuperResolution = requested == UpscalerBackend.FSR2;
+            hd.deepLearningSuperSamplingUseOptimalSettings = true;
+            hd.fidelityFX2SuperResolutionUseCustomQualitySettings = true;
+            hd.fidelityFX2SuperResolutionUseOptimalSettings = true;
+            hd.fidelityFX2SuperResolutionQuality = 0; // AMD Quality, 1.5x per axis
+            hd.allowDynamicResolution = camera.allowDynamicResolution = true;
+            DynamicResolutionHandler.SetUpscaleFilter(camera, requested == UpscalerBackend.FSR1
+                ? DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres
+                : asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.upsampleFilter);
+            DynamicResolutionHandler.SetDynamicResScaler(QualityScale, DynamicResScalePolicyType.ReturnsPercentage);
+            ActiveBackend = requested;
+            GraphicsSampling.ApplyCamera(hd, OwnsAntialiasing);
+            return true;
+        }
+
+        static float QualityScale() => QualityPercent;
+        static float NativeScale() => 100f;
+
+        internal void Step(int dir)
+        {
+            int from = Array.IndexOf(Order, ActiveBackend);
+            for (int n = 1; n <= Order.Length; n++)
             {
-                ApplyNative();
-                return true;
+                int i = (from + (dir < 0 ? -n : n) + Order.Length) % Order.Length;
+                if (TrySelect(Order[i])) return;
             }
-            ApplyNative();
-            try
-            {
-                foreach (var candidate in GraphicsUpscalerRegistry.Providers)
-                {
-                    if (candidate.Backend != requested || !candidate.IsSupported(camera)) continue;
-                    if (candidate.Apply(camera))
-                    {
-                        provider = candidate;
-                        ActiveBackend = requested;
-                        return true;
-                    }
-                }
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning($"ABQ upscaler {requested} unavailable: {error.Message}");
-            }
-            return false;
         }
 
         internal void Apply()
         {
-            if (camera == null) return;
-            if (provider != null && provider.IsSupported(camera) && provider.Apply(camera)) return;
-            ApplyNative();
+            if (!TrySelect(ActiveBackend)) ApplyNative();
         }
 
         internal void ApplyNative()
         {
-            if (provider != null && camera != null) provider.Disable(camera);
-            provider = null;
+            RestorePriorities();
             ActiveBackend = UpscalerBackend.NativeFullResolution;
-            if (camera == null) return;
+            if (!camera) return;
             camera.allowDynamicResolution = false;
-            if (hd != null)
+            if (hd)
             {
                 hd.allowDynamicResolution = false;
                 hd.allowDeepLearningSuperSampling = false;
                 hd.allowFidelityFX2SuperResolution = false;
             }
+            if (asset) DynamicResolutionHandler.SetUpscaleFilter(camera, asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.upsampleFilter);
+            DynamicResolutionHandler.SetDynamicResScaler(NativeScale, DynamicResScalePolicyType.ReturnsPercentage);
             if (ScalableBufferManager.widthScaleFactor != 1f || ScalableBufferManager.heightScaleFactor != 1f)
                 ScalableBufferManager.ResizeBuffers(1f, 1f);
+            GraphicsSampling.ApplyCamera(hd, OwnsAntialiasing);
         }
 
         public void Dispose()
@@ -233,8 +171,10 @@ namespace ABQ
             ApplyNative();
             camera = null;
             hd = null;
+            asset = null;
+            priorities = null;
+            original = null;
+            frameworkSupport.Clear();
         }
     }
 }
-
-
