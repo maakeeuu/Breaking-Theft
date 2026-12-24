@@ -141,12 +141,12 @@ namespace ABQ
             var plot=new Rect(origin.x-6.25f*size,origin.y-20.75f*size,28.05f*size,38.75f*size);
             if(viewport.Overlaps(plot))HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
             float street=origin.y+17.5f*size;
-            var road=new Rect(origin.x-55*size,street,115*size,10.5f*size);
-            if(viewport.Overlaps(road))
+            var drivewayRect=new Rect(origin.x-55*size,street,115*size,10.5f*size);
+            if(viewport.Overlaps(drivewayRect))
             {
-                Box(road,new Color32(68,79,75,240));
-                Box(road.x,street,road.width,.19f*size,Muted);
-                Box(road.x,road.yMax-.19f*size,road.width,.19f*size,Muted);
+                Box(drivewayRect,new Color32(68,79,75,240));
+                Box(drivewayRect.x,street,drivewayRect.width,.19f*size,Muted);
+                Box(drivewayRect.x,drivewayRect.yMax-.19f*size,drivewayRect.width,.19f*size,Muted);
                 for(int i=-42;i<50;i+=6)
                     Box(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
             }
@@ -218,3 +218,4 @@ namespace ABQ
         }
     }
 }
+
