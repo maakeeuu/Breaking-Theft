@@ -26,6 +26,12 @@ namespace ABQ
         Vector3 cameraBack,lastSafe,oldHead,standFeet;
         readonly List<BoneSnapshot> fallenPose=new(),initialPose=new();
         readonly List<Part> parts=new();
+        readonly Collider[] recoveryContacts=new Collider[8];
+        float wedgedStill,shiftStrength=.70f;
+        Vector3 previousShift;
+        bool shifted;
+        internal bool RecoveryRoadSupport{get;private set;}
+        internal float RecoverySupportSeconds=>settled;
         readonly Dictionary<(Rigidbody,Collider),float> lastLoadedContact=new();
         const float UsefulContactEnergy=6.25f;
         internal bool Active=>root!=null;
@@ -97,6 +103,7 @@ namespace ABQ
             preTravel=stepTravel=launch.magnitude;GroundedCarLead=GroundedSpeedGap=0;
             FirstGroundAge=FirstCoreGroundAge=-1;FirstGroundTravel=FirstCoreGroundTravel=FirstGroundImpulse=MaxRoadRebound=MaxGroundedSpin=0;FirstGroundWasCore=false;
             LaunchGroundClearance=float.PositiveInfinity;roadCandidateLogged=supportLogged=false;nextHoodShift=0;
+            wedgedStill=0;shiftStrength=.70f;shifted=false;RecoveryRoadSupport=false;
             launchFixed=Time.fixedTime;lastRoadFixed=-10;
             cameraAge=0;startEye=walk.view.transform.position;startRotation=walk.view.transform.rotation;
             startFov=walk.view.fieldOfView;startNear=walk.view.nearClipPlane;
@@ -395,45 +402,96 @@ namespace ABQ
         // an arbitrary tall ray under the player's nominal controller root.
         bool RestingSupport(out bool hoodOnly)
         {
-            bool road=false,hood=false,coreHood=false;
+            bool hood=false,coreHood=false;
             int roadCount=0,coreCount=0;
             int layers=StartedInSeat?1|(1<<MesaHood.Layer):1;
             for(int i=0;i<parts.Count;i++)
             {
                 var capsule=parts[i].Body.GetComponent<CapsuleCollider>();
-                var b=capsule.bounds;
-                var from=b.center+Vector3.up*.07f;
-                if(!Physics.Raycast(from,Vector3.down,out var surface,b.extents.y+.17f,layers,QueryTriggerInteraction.Ignore) ||
-                   surface.normal.y<.43f || Vector3.Distance(capsule.ClosestPoint(surface.point),surface.point)>.06f)
-                    continue;
-                bool onHood=surface.collider.gameObject.layer==MesaHood.Layer;
-                hood|=onHood;road|=!onHood;
-                if(!onHood){roadCount++;if(i<4)coreCount++;}
-                coreHood|=onHood && i<4;
+                // A rotated capsule may be supported only at its downhill
+                // end. Its centre ray can miss actual load-bearing ground.
+                float half=Mathf.Max(0,capsule.height*.5f-capsule.radius);
+                bool partRoad=false,partHood=false;
+                for(int sample=-1;sample<=1;sample++)
+                {
+                    var sphere=capsule.transform.TransformPoint(capsule.center+Vector3.up*(sample*half));
+                    var from=sphere+Vector3.up*.07f;
+                    if(!Physics.Raycast(from,Vector3.down,out var surface,capsule.radius+.17f,
+                        layers,QueryTriggerInteraction.Ignore) || surface.normal.y<.43f ||
+                        Vector3.Distance(capsule.ClosestPoint(surface.point),surface.point)>.06f)continue;
+                    bool onHood=surface.collider.gameObject.layer==MesaHood.Layer;
+                    partHood|=onHood;partRoad|=!onHood;
+                }
+                hood|=partHood;coreHood|=partHood && i<4;
+                if(partRoad){roadCount++;if(i<4)coreCount++;}
             }
-            bool supported=roadCount>=2 && coreCount>=1;
-            grounded|=supported;hoodOnly=coreHood || hood && !road;
-            if((road || hood) && !supportLogged)
+            // One supported torso capsule or two real limb supports are enough
+            // when the body has actually settled. A braced injured person need
+            // not have his chest pressed flat against the asphalt.
+            bool supported=roadCount>=2 || coreCount>=1;
+            grounded|=supported;
+            hoodOnly=hood && (!supported || coreHood && roadCount<2);
+            RecoveryRoadSupport=supported && !hoodOnly;
+            if((supported || hood) && !supportLogged)
             {
                 supportLogged=true;
-                if(Probe.Active)Debug.Log($"ABQ EJECTION REST SUPPORT t={age:F2} road={road} hood={hood} coreHood={coreHood} pelvis={parts[0].Body.position}");
+                if(Probe.Active)Debug.Log($"ABQ EJECTION REST SUPPORT t={age:F2} roadParts={roadCount} coreRoad={coreCount} hood={hood} coreHood={coreHood} pelvis={parts[0].Body.position}");
             }
             return supported || hoodOnly;
+        }
+
+        bool NearRecoveryObstacle()
+        {
+            int layers=StartedInSeat?1|(1<<MesaHood.Layer):1;
+            foreach(var p in parts)
+            {
+                var cap=p.Body.GetComponent<CapsuleCollider>();
+                float half=Mathf.Max(0,cap.height*.5f-cap.radius);
+                var a=cap.transform.TransformPoint(cap.center-Vector3.up*half);
+                var b=cap.transform.TransformPoint(cap.center+Vector3.up*half);
+                if(Physics.OverlapCapsuleNonAlloc(a,b,cap.radius+.035f,recoveryContacts,
+                    layers,QueryTriggerInteraction.Ignore)>0)return true;
+            }
+            return false;
         }
 
         void ShiftFromHood()
         {
             if(age<nextHoodShift)return;
             nextHoodShift=age+1.2f;
-            // If the survivor comes to rest on the hood, a small sideways
-            // body roll moves him off its real surface. Gravity and contacts
-            // finish the descent. Do not remove the hood or place him on-road.
+            // Keep the existing gentle physical roll. If a body is wedged
+            // against a pole or supported only by the hood, prefer the nearby
+            // clear roadside instead of removing its collision or teleporting.
             var right=Vector3.Cross(Vector3.up,walk.Car.ReleaseForward).normalized;
             if(Vector3.Dot(Focus-walk.Car.Position,right)<0)right=-right;
-            if(Physics.SphereCast(Focus,.20f,right,out _,1.1f,1,QueryTriggerInteraction.Ignore))right=-right;
-            foreach(var p in parts)p.Body.AddForce(right*.70f+Vector3.up*.04f,ForceMode.VelocityChange);
-            settled=0;
-            if(Probe.Active)Debug.Log($"ABQ EJECTION HOOD SHIFT t={age:F2} pelvis={Focus} direction={right}");
+            if(FindRecoveryFeet(2.6f,out var nearby))
+            {
+                var clear=Vector3.ProjectOnPlane(nearby-Focus,Vector3.up).normalized;
+                if(clear.sqrMagnitude>.1f)right=clear;
+            }
+            if(Physics.SphereCast(Focus,.20f,right,out _,1.0f,1,QueryTriggerInteraction.Ignore))right=-right;
+            if(shifted && Vector3.Distance(previousShift,Focus)<.20f)
+                shiftStrength=Mathf.Min(1.20f,shiftStrength+.17f);
+            else shiftStrength=.70f;
+            previousShift=Focus;shifted=true;
+            foreach(var p in parts)p.Body.AddForce(right*shiftStrength+Vector3.up*.04f,ForceMode.VelocityChange);
+            settled=wedgedStill=0;
+            if(Probe.Active)Debug.Log($"ABQ EJECTION RECOVERY SHIFT t={age:F2} pelvis={Focus} direction={right} push={shiftStrength:F2}");
+        }
+
+        bool FindRecoveryFeet(float radius,out Vector3 feet)
+        {
+            feet=default;
+            for(int i=0;i<17;i++)
+            {
+                var offset=i==0?Vector3.zero:Quaternion.Euler(0,i*45,0)*Vector3.forward*
+                    (i<=8?radius*.48f:radius);
+                var p=Focus+offset;
+                if(Physics.Raycast(p+Vector3.up*1.05f,Vector3.down,out var ground,3.4f,1,QueryTriggerInteraction.Ignore)
+                   && ground.normal.y>.55f && ClearAt(ground.point))
+                {feet=ground.point+Vector3.up*.025f;return true;}
+            }
+            return false;
         }
 
         internal bool Step(float dt,out Vector3 feet)
@@ -472,12 +530,13 @@ namespace ABQ
                 contactPeak=slideWork=peakContactSpeed=0;
             preTravel=BodyTravel();TrackCoast();
             if(walk.Health.Dead)return false;
-            var pelvis=parts[0].Body;
             // Actual near-capsule support remains valid after PhysX stops sending
             // contact callbacks on sleeping bodies; no recovery while airborne.
             bool hoodOnly=false;
+            RecoveryRoadSupport=false;
             bool support=age>.65f && RestingSupport(out hoodOnly);
-            bool down=support;
+            bool coreQuiet=true;
+            float massLinear=0,massAngular=0;
             bool recentRoad=FirstGroundAge>=0 && Time.fixedTime-lastRoadFixed<.18f;
             float sum=0;Vector3 com=Vector3.zero;
             foreach(var p in parts)
@@ -493,7 +552,10 @@ namespace ABQ
                 }
                 else p.Body.angularDamping=support?1.8f:StartedInSeat?.42f:.75f;
                 if(support && age>1) p.Body.linearDamping=.58f;
-                if(p.Body.linearVelocity.sqrMagnitude>1.35f || p.Body.angularVelocity.sqrMagnitude>3.2f)down=false;
+                float linear=p.Body.linearVelocity.sqrMagnitude,angular=p.Body.angularVelocity.sqrMagnitude;
+                massLinear+=linear*p.Body.mass;massAngular+=angular*p.Body.mass;
+                if((p.Body==parts[0].Body || p.Body==parts[1].Body || p.Body==parts[2].Body) &&
+                    (linear>1.35f || angular>4.5f))coreQuiet=false;
                 com+=p.Body.worldCenterOfMass*p.Body.mass;sum+=p.Body.mass;
             }
             if(FirstGroundAge>=0 && sum>0)
@@ -501,20 +563,25 @@ namespace ABQ
                 com/=sum;MaxRoadRebound=Mathf.Max(MaxRoadRebound,com.y-Street.Height(com));
                 MaxGroundedSpin=Mathf.Max(MaxGroundedSpin,parts[0].Body.angularVelocity.magnitude);
             }
-            settled=down?settled+dt:0;
+            // A fingertip or shin can vibrate at an obstacle after the body
+            // is at rest. Measure whole-body mass-weighted motion and the
+            // independent pelvis/spine/chest, not the fastest single proxy.
+            bool calm=coreQuiet && sum>0 && massLinear/sum<1.35f && massAngular/sum<4.5f;
+            bool down=support && calm;
+            settled=down?settled+dt:support && coreQuiet?Mathf.Max(0,settled-2*dt):0;
+            if(!support && calm && age>1.5f && NearRecoveryObstacle())
+            {
+                wedgedStill+=dt;
+                if(wedgedStill>.55f)ShiftFromHood();
+            }
+            else wedgedStill=0;
             if(age<.9f || settled<.45f)return false;
             if(hoodOnly){ShiftFromHood();return false;}
-            // Find a clear spot on actual world ground, not inside the car or a wall.
-            for(int i=0;i<17;i++)
-            {
-                var offset=i==0?Vector3.zero:Quaternion.Euler(0,i*45,0)*Vector3.forward*(i<=8?.7f:1.45f);
-                var p=Focus+offset;
-                if(Physics.Raycast(p+Vector3.up*1.05f,Vector3.down,out var ground,3.4f,1,QueryTriggerInteraction.Ignore)
-                   && ground.normal.y>.55f && ClearAt(ground.point))
-                {BeginRecovery(ground.point+Vector3.up*.025f);return false;}
-            }
-            if(age>10 && Physics.Raycast(lastSafe+Vector3.up*.6f,Vector3.down,out var floor,2f,1,QueryTriggerInteraction.Ignore)
-               && floor.normal.y>.55f && ClearAt(floor.point))BeginRecovery(floor.point+Vector3.up*.025f);
+            // Recover only in local unobstructed actual ground space. If
+            // temporarily wedged, shift by physics instead of an old distant
+            // doorstep fallback that could visibly move a survivor elsewhere.
+            if(FindRecoveryFeet(1.45f,out var stand)){BeginRecovery(stand);return false;}
+            ShiftFromHood();
             return false;
         }
 
@@ -534,6 +601,7 @@ namespace ABQ
                     fallenPose.Add(new BoneSnapshot{Bone=bone,Position=bone.position,Rotation=bone.rotation});
             root.SetActive(false);
             walk.Car.DisableHoodContact();
+            if(Probe.Active)Debug.Log($"ABQ EJECTION GETUP BEGIN hp={walk.Health.Hp} t={age:F2} settled={settled:F2} feet={feet} pelvis={Focus}");
             standFeet=feet;riseTime=0;GettingUp=true;
             walk.transform.SetPositionAndRotation(feet,Quaternion.LookRotation(forward));
             for(int i=0;i<fallenPose.Count;i++)
