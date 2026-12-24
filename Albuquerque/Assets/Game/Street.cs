@@ -45,6 +45,7 @@ namespace ABQ
         internal static bool IsDustSurface(Vector3 p)
         {
             if(!In(p.x,-Limit,Limit) || !In(p.z,-Limit,Limit))return false;
+            if(JesseHouseSite.AuthoredParcel(p))return false; // no desert dust on this real house, lawn and paving
             if(In(p.x,West,East) && p.z<WalkFront)return false;
             if(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN))return false;
             if(Neighbor(p,-15.27f,-5.83f) || Neighbor(p,30.58f,-5.17f))return false;
@@ -56,6 +57,7 @@ namespace ABQ
         {
             y=Height(p);
             return In(p.x,-Limit,Limit) && In(p.z,-Limit,Limit) &&
+                !JesseHouseSite.BelowGradeOpening(p) &&
                 !(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN)) &&
                 !Neighbor(p,-15.27f,-5.83f) && !Neighbor(p,30.58f,-5.17f);
         }
@@ -114,8 +116,36 @@ namespace ABQ
                 }
                 Slab(x0,x1,z0,z1,Desert);
             }
+            // The southern sand slab used to run through Jesse's future basement.
+            // Subtract only the two authored retaining/stair rectangles from
+            // both the rendered sand and its physical boxes. Everything else
+            // retains the original height, material and world-continuous UVs.
+            var south=new List<Rect>{Rect.MinMaxRect(-Limit,-Limit,Limit,-80f)};
+            foreach(var cut in JesseHouseSite.Excavation)
+            {
+                var next=new List<Rect>();
+                foreach(var r in south)
+                {
+                    float x0=Mathf.Max(r.xMin,cut.xMin),x1=Mathf.Min(r.xMax,cut.xMax);
+                    float z0=Mathf.Max(r.yMin,cut.yMin),z1=Mathf.Min(r.yMax,cut.yMax);
+                    if(x1<=x0 || z1<=z0){next.Add(r);continue;}
+                    void Remainder(float a,float b,float c,float d)
+                    {
+                        if(b>a && d>c)next.Add(Rect.MinMaxRect(a,c,b,d));
+                    }
+                    // Four nonoverlapping strips: lateral whole depth; the
+                    // two end strips occupy only the intersection's width.
+                    Remainder(r.xMin,x0,r.yMin,r.yMax);
+                    Remainder(x1,r.xMax,r.yMin,r.yMax);
+                    Remainder(x0,x1,r.yMin,z0);
+                    Remainder(x0,x1,z1,r.yMax);
+                }
+                south=next;
+            }
+            foreach(var r in south)Sand(r.xMin,r.xMax,r.yMin,r.yMax);
+
             // Exact holes for existing geometry, especially the below-grade crawlspace and swimming pool.
-            Sand(-Limit,Limit,-Limit,-80);Sand(-Limit,-65,-80,-29.65f);Sand(65,Limit,-80,-29.65f);
+            Sand(-Limit,-65,-80,-29.65f);Sand(65,Limit,-80,-29.65f);
             Sand(-Limit,West,-29.65f,27);Sand(East,Limit,-29.65f,27);
             Sand(LotW,LotE,LotN,27);Sand(-Limit,Limit,27,Limit);
             desertMesh=new Mesh{name="Open desert"};

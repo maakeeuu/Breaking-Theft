@@ -27,7 +27,8 @@ namespace ABQ
             CarWash(new Vector3(118.1f, 0, -1772.9f));
             // The existing frontage runs east/west at Z=320; the apron meets its north shoulder.
             SaulOffice(new Vector3(420f, 0, 344f));
-            JesseHouse(new Vector3(-10620f, 0, -3890f));
+            // Jesse's original south parcel; the entrance faces its existing frontage road.
+            JesseHouse(JesseHouseSite.Centre);
             LosPollos(new Vector3(-12260f, 0, -11150f));
         }
 
@@ -75,11 +76,15 @@ namespace ABQ
 
         void JesseHouse(Vector3 centre)
         {
-            var site = Site("Jesse Pinkman house", centre, new Vector3(30, .04f, 22), pavement);
-            Block(site, "Jesse residence", new Vector3(0, 3.5f, 2), new Vector3(24, 7, 14), wall);
-            Block(site, "Jesse roof", new Vector3(0, 7.2f, 2), new Vector3(26, .55f, 16), roof);
-            Block(site, "Jesse porch", new Vector3(0, 1.7f, -6.2f), new Vector3(10, .25f, 4), pavement);
-            Block(site, "Jesse entry", new Vector3(0, 2.5f, -6.22f), new Vector3(2.2f, 4.5f, .18f), glass);
+            var asset = Resources.Load<GameObject>("Landmarks/JesseHouse");
+            if (!asset)
+            {
+                Debug.LogError("Missing Jesse house landmark prefab. Rebuild it with ABQ/Landmarks/Bake Jesse house.");
+                return;
+            }
+            var site = Object.Instantiate(asset, root.transform, false);
+            site.name = "Jesse Pinkman house site";
+            site.transform.SetLocalPositionAndRotation(centre,JesseHouseSite.Facing);
         }
 
         void LosPollos(Vector3 centre)
