@@ -16,6 +16,25 @@ namespace ABQ
         bool navigationHasTarget;
         bool navigationNoPath;
 
+        void ZoomMapAt(Rect mapRect, float delta)
+        {
+            float next=Mathf.Clamp(zoom+delta*.22f,.005f,2.4f);
+            if(Mathf.Abs(next-zoom)<.00001f){zoom=next;return;}
+            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
+            Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y);
+            Vector2 centre=mapRect.size*.5f;
+            if(lastMapSize>.001f)
+            {
+                Vector2 world=new Vector2(
+                    p.x-mapPan.x+(local.x-centre.x)/lastMapSize,
+                    p.z+mapPan.y-(local.y-centre.y)/lastMapSize);
+                float dx=local.x-centre.x,dy=local.y-centre.y;
+                mapPan.x=p.x+dx/next-world.x;
+                mapPan.y=world.y-p.z+dy/next;
+            }
+            zoom=next;
+        }
+
         void EnsureNavigationGraph()
         {
             if (navigationGraphBuilt) return;
@@ -112,23 +131,71 @@ namespace ABQ
             return result;
         }
 
+        readonly struct RoadProjection
+        {
+            internal readonly Vector2 point;
+            internal readonly int line;
+            internal RoadProjection(Vector2 point, int line) { this.point = point; this.line = line; }
+        }
+
+        RoadProjection NearestRoadPoint(Vector2 point)
+        {
+            float best = float.PositiveInfinity; Vector2 bestPoint = point; int bestLine = -1;
+            for (int i = 0; i < MapRoads.Length; i++)
+            {
+                var road = MapRoads[i];
+                Vector2 a = road.vertical ? new Vector2(road.coordinate, road.start) : new Vector2(road.start, road.coordinate);
+                Vector2 b = road.vertical ? new Vector2(road.coordinate, road.end) : new Vector2(road.end, road.coordinate);
+                Vector2 delta = b - a;
+                float t = delta.sqrMagnitude < .001f ? 0f : Mathf.Clamp01(Vector2.Dot(point - a, delta) / delta.sqrMagnitude);
+                Vector2 projected = Vector2.Lerp(a, b, t);
+                float distance = (projected - point).sqrMagnitude;
+                if (distance < best) { best = distance; bestPoint = projected; bestLine = i; }
+            }
+            return new RoadProjection(bestPoint, bestLine);
+        }
+
+        List<Vector2> BuildNavigationRoute(Vector2 from, Vector2 to)
+        {
+            RoadProjection start = NearestRoadPoint(from);
+            RoadProjection goal = NearestRoadPoint(to);
+            if (start.line < 0 || goal.line < 0) return null;
+            if (start.line == goal.line)
+            {
+                var direct = new List<Vector2> { start.point };
+                if ((goal.point - start.point).sqrMagnitude > .04f) direct.Add(goal.point);
+                return direct;
+            }
+            List<Vector2> graph = FindNavigationRoute(start.point, goal.point);
+            if (graph == null || graph.Count == 0) return null;
+            var route = new List<Vector2> { start.point };
+            route.AddRange(graph);
+            if ((route[route.Count - 1] - goal.point).sqrMagnitude > .04f) route.Add(goal.point);
+            return route;
+        }
+        Vector2 MapWorldAtMouse(Rect mapRect,bool useMouse)
+        {
+            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
+            if(!useMouse || lastMapSize<=.001f)return new Vector2(p.x,p.z);
+            Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y),centre=mapRect.size*.5f;
+            return new Vector2(
+                p.x-mapPan.x+(local.x-centre.x)/lastMapSize,
+                p.z+mapPan.y-(local.y-centre.y)/lastMapSize);
+        }
         bool HandleMapNavigationInput(bool mapRectContains, bool submit)
         {
             if (tab != 0 || !StreetMap) return false;
             if (Hit(KeyCode.Backspace) || Hit(KeyCode.Delete)) { navigationHasTarget = false; navigationNoPath = false; navigationRoute = null; cues.Back(); return true; }
             if (!submit) return false;
             Vector3 p = car != null && car.Occupied ? car.Position : player.position;
-            Vector2 cursorWorld = new Vector2(p.x - mapPan.x, p.z + mapPan.y);
-            int node = NearestNavigationNode(cursorWorld);
-            if (node < 0) return true;
-            navigationTarget = navigationNodes[node];
-            navigationRoute = FindNavigationRoute(new Vector2(p.x, p.z), navigationTarget);
+            Vector2 cursorWorld = MapWorldAtMouse(new Rect(left,top+180,span-5,651),mapRectContains);
+            navigationTarget = NearestRoadPoint(cursorWorld).point;
+            navigationRoute = BuildNavigationRoute(new Vector2(p.x, p.z), navigationTarget);
             navigationHasTarget = navigationRoute != null && navigationRoute.Count > 0;
             navigationNoPath = !navigationHasTarget;
             if (navigationHasTarget) cues.Tick();
             return true;
         }
-
         void DrawNavigationOverlay(Rect r, bool large, float size)
         {
             if (!StreetMap) return;
@@ -146,28 +213,34 @@ namespace ABQ
             if (navigationNoPath && large)
                 Text(22, r.height - 70, r.width - 44, 38, "No road route", 21, Gold, true, TextAnchor.MiddleCenter);
             if (!navigationHasTarget || navigationRoute == null || navigationRoute.Count == 0) { GUI.EndGroup(); return; }
-            for (int i = 1; i < navigationRoute.Count; i++)
+            Vector2 current=new Vector2(p.x,p.z),progressPoint=navigationRoute[0];
+            int progressSegment=0;float bestDistance=float.PositiveInfinity;
+            for(int i=1;i<navigationRoute.Count;i++)
             {
-                Vector2 a = origin + new Vector2(navigationRoute[i - 1].x, -navigationRoute[i - 1].y) * size;
-                Vector2 b = origin + new Vector2(navigationRoute[i].x, -navigationRoute[i].y) * size;
-                Vector2 delta = b - a; float length = delta.magnitude;
-                if (length < .1f) continue;
-                int steps = Mathf.Clamp(Mathf.CeilToInt(length / 8f), 1, 180);
-                for (int s = 0; s <= steps; s++)
-                {
-                    Vector2 q = Vector2.Lerp(a, b, s / (float)steps);
-                    Box(new Rect(q.x - 3.2f, q.y - 3.2f, 6.4f, 6.4f), new Color32(246, 199, 99, 235));
-                }
+                Vector2 a=navigationRoute[i-1],b=navigationRoute[i],delta=b-a;
+                float t=delta.sqrMagnitude>.001f?Mathf.Clamp01(Vector2.Dot(current-a,delta)/delta.sqrMagnitude):0;
+                Vector2 projected=a+delta*t;float distance=(projected-current).sqrMagnitude;
+                if(distance<bestDistance){bestDistance=distance;progressSegment=i-1;progressPoint=projected;}
             }
+            DrawMapLine(origin+new Vector2(current.x,-current.y)*size,
+                origin+new Vector2(progressPoint.x,-progressPoint.y)*size,7,new Color32(246,199,99,235));
+            for(int i=progressSegment+1;i<navigationRoute.Count-1;i++)
+                DrawMapLine(origin+new Vector2(navigationRoute[i].x,-navigationRoute[i].y)*size,
+                    origin+new Vector2(navigationRoute[i+1].x,-navigationRoute[i+1].y)*size,7,new Color32(246,199,99,235));
             Vector2 target = origin + new Vector2(navigationTarget.x, -navigationTarget.y) * size;
             Box(new Rect(target.x - 9, target.y - 9, 18, 18), new Color32(246, 199, 99, 255));
             Box(new Rect(target.x - 5, target.y - 5, 10, 10), Ink);
             GUI.EndGroup();
         }
+
+        void DrawMapLine(Vector2 a,Vector2 b,float width,Color color)
+        {
+            Vector2 delta=b-a;float length=delta.magnitude;
+            if(length<.1f)return;
+            Vector2 centre=(a+b)*.5f;var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,centre);
+            Box(new Rect(centre.x-length*.5f,centre.y-width*.5f,length,width),color);
+            GUI.matrix=saved;
+        }
     }
 }
-
-
-
-
-

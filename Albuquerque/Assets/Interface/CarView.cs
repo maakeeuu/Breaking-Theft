@@ -162,8 +162,12 @@ namespace ABQ
                 Box(park.x-5*u,park.y+6*u,10*u,3*u,Ink);
                 GUI.matrix=saved;
             }
+            // Return the player's actual projected point. When the map is
+            // panned this moves the green triangle with the world instead of
+            // leaving it glued to the viewport centre.
+            Vector2 playerPoint=origin+new Vector2(p.x,-p.z)*size;
             GUI.EndGroup();
-            return r.position+point;
+            return r.position+playerPoint;
         }
 
         void DrawDashboard()

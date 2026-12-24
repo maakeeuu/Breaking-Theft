@@ -501,7 +501,7 @@ namespace ABQ
                 if(tab==0)
                 {
                     Rect mapRect=new Rect(left,top+180,span-5,651);
-                    if (HandleMapNavigationInput(true, submit)) return;
+                    if (HandleMapNavigationInput(false, submit)) return;
                     if(click && mapRect.Contains(mouse))
                     {
                         mapDragging=true;
@@ -515,7 +515,7 @@ namespace ABQ
                         return;
                     }
                     float changeZoom=Input.mouseScrollDelta.y-v;
-                    if(changeZoom!=0)zoom=Mathf.Clamp(zoom+changeZoom*.22f,.005f,2.4f);
+                    if(changeZoom!=0)ZoomMapAt(mapRect,changeZoom);
                     if(Hit(KeyCode.C)) mapPan=Vector2.zero;
                     if(submit||click&&mapRect.Contains(mouse))
                     {
@@ -862,7 +862,9 @@ namespace ABQ
         {
             if(!map||!player)return;
             bool street=StreetMap;
-            float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f;
+            // HUD uses a wider default window so the surrounding district is
+            // legible; full-map zoom remains user-controlled and unchanged.
+            float size=large?HousePlan.Fit(r,player.position)*zoom:r.height/6.8f*.55f;
             lastMapSize=size;
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
             Vector2 point=street?DrawStreet(r,large,out size):HousePlan.Draw(r,player.position,size,scale,map,wing,mapPan);
@@ -962,5 +964,4 @@ namespace ABQ
         }
     }
 }
-
 
