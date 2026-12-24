@@ -86,7 +86,7 @@ namespace ABQ
             chartV=Vector3.Cross(Normal,chartU).normalized;
             var lo=Chart(vertices[faces[0]].P);var hi=lo;
             foreach(int i in faces){var q=Chart(vertices[i].P);lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);}
-            spread=Mathf.Clamp(Mathf.Max(hi.x-lo.x,hi.y-lo.y)*.39f,.21f,.54f);
+            spread=Mathf.Clamp(Mathf.Max(hi.x-lo.x,hi.y-lo.y)*.33f,.18f,.46f);
         }
         // Aiming points for opt-in player probes: choose distinct places on the actual
         // pane, then interpolate the surface triangle under the chosen chart coordinate.
@@ -183,11 +183,13 @@ namespace ABQ
             // Pale frosted rim, a dark inner split and a thinner bright glass edge: stays
             // readable with a dark cabin, white paint or bright sky behind the glass.
             // Tapered bands are still legible after temporal AA at ordinary third-person distances.
-            w*=1.24f;
-            Stroke(ink,skin,a,b,w*2.15f,new Color(.69f,.76f,.79f,root?.42f:.27f));
-            Stroke(ink,skin,a,b,w,new Color(.055f,.083f,.097f,.92f));
-            var d=(b-a).normalized;var offset=new Vector2(-d.y,d.x)*w*.70f;
-            Stroke(ink,skin,a+offset,b+offset,w*.70f,new Color(.92f,.97f,.99f,.98f));
+            // Narrow hairline split and muted pale lip, not a solid white ribbon.
+            // Keep the subtle frosting local, with thinner and fainter outer branches.
+            w*=.66f;
+            Stroke(ink,skin,a,b,w*1.85f,new Color(.63f,.69f,.72f,root?.27f:.15f));
+            Stroke(ink,skin,a,b,w,new Color(.080f,.102f,.112f,.80f));
+            var d=(b-a).normalized;var offset=new Vector2(-d.y,d.x)*w*.65f;
+            Stroke(ink,skin,a+offset,b+offset,w*.64f,new Color(.77f,.83f,.85f,root?.88f:.79f));
         }
         void Web(Batch ink,Batch skin,Wound w)
         {
@@ -222,12 +224,12 @@ namespace ABQ
         {
             Impacts++;
             var center=Chart(localImpact);var seed=Mathf.Repeat(center.x*27.3f+center.y*9.1f+Impacts*.29f,1f)*6.28f;
-            var w=new Wound{Center=center,Seed=seed,Size=spread*(Impacts==1?1f:1.13f)};
+            var w=new Wound{Center=center,Seed=seed,Size=spread*(Impacts==1?1f:1.10f)};
             if(wounds.Count>0 && (wounds[0].Center-center).sqrMagnitude<.0009f)
             {
                 // A repeat into the same perforation widens the original mark rather than
                 // manufacturing a second, nonexistent impact point.
-                w.Center=wounds[0].Center;w.Size=spread*1.35f;wounds.Clear();
+                w.Center=wounds[0].Center;w.Size=spread*1.28f;wounds.Clear();
             }
             w.Lo=w.Hi=w.Center;
             for(int i=0;i<HoleEdges;i++)
