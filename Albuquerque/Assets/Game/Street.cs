@@ -18,6 +18,7 @@ namespace ABQ
         readonly List<(BoxCollider box,Vector3 centre,Vector3 size)> floors=new();
         Mesh desertMesh,rampMesh;
         readonly RoadNetwork roads;
+        readonly CityBuildings buildings;
 
         static bool In(float value,float low,float high)=>value>=low && value<=high;
         static bool Neighbor(Vector3 p,float x,float front)=>Mathf.Abs(p.x-x)<=7.2f && In(p.z,front,front+8);
@@ -81,6 +82,7 @@ namespace ABQ
             }
 
             roads=new RoadNetwork();
+            buildings=new CityBuildings();
 
             var verts=new List<Vector3>();var indices=new List<int>();var uv=new List<Vector2>();
             void Slab(float x0,float x1,float z0,float z1,float y)
@@ -211,6 +213,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            buildings?.Dispose();
             roads?.Dispose();
             foreach(var col in disabled)if(col)col.enabled=true;
             foreach(var f in floors)if(f.box){f.box.size=f.size;f.box.center=f.centre;}
