@@ -391,7 +391,8 @@ namespace ABQ
                 if(crash)
                 {
                     Check(tumble.CrossedWindshield && car.WindshieldBroken &&
-                        car.BrokenWindows==glassBefore+1,"physical head/crown crosses and shatters only the real front windshield");
+                        car.BrokenWindows==glassBefore+1 && car.WindshieldGlassFraction>0 && car.WindshieldGlassFraction<.05f,
+                        $"physical head/crown crossing tears the real front pane, {car.WindshieldGlassFraction:P2} at perimeter");
                     Check(tumble.HoodPenetration<.16f,$"driver stays above solid hood, depth={tumble.HoodPenetration:F3}, real hood contacts={tumble.HoodContacts}");
                 }
                 if(failed)yield break;

@@ -816,6 +816,11 @@ namespace ABQ
                 yield return HouseWindowsOnly();
                 yield break;
             }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqVehicleGlass")>=0)
+            {
+                yield return VehicleGlassOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPlayerHits")>=0)
             {
                 yield return PlayerHitsOnly();

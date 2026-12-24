@@ -30,7 +30,7 @@ namespace ABQ
                 int x=a.x.CompareTo(b.x);if(x!=0)return x;
                 int y=a.y.CompareTo(b.y);return y!=0?y:a.z.CompareTo(b.z);
             }
-            internal Template(List<Vector3> pos,int[] idx,int[] ids,int pane,Vector3[] norm,Vector2[] uv)
+            internal Template(List<Vector3> pos,int[] idx,int[] ids,int pane,Vector3[] norm,Vector2[] uv,bool tempered=false)
             {
                 var faces=new List<Face>();
                 Sample V(int i)=>new Sample{P=pos[i],N=norm.Length==pos.Count?norm[i]:Vector3.zero,
@@ -46,18 +46,22 @@ namespace ABQ
                     var ab=Sample.Mid(a,b);var bc=Sample.Mid(b,c);var ca=Sample.Mid(c,a);
                     Add(a,ab,ca);Add(ab,b,bc);Add(ca,bc,c);Add(ab,bc,ca);
                 }
-                int groups=Mathf.Min(16,faces.Count);
+                // Door/side/hatch tempered panes break into smaller granules than the laminate.
+                // Keep the legacy house debris and front-screen sheet pieces unchanged.
+                int groups=Mathf.Min(tempered?48:16,faces.Count);
                 Centers=new Vector3[groups];
                 // Distribute seed points over the curved pane rather than assuming a flat XY quad.
                 Centers[0]=faces[faces.Count/2].Center;
+                var nearest=new float[faces.Count];
+                for(int i=0;i<nearest.Length;i++)nearest[i]=float.PositiveInfinity;
                 for(int g=1;g<groups;g++)
                 {
                     float best=-1;
-                    foreach(var f in faces)
+                    for(int i=0;i<faces.Count;i++)
                     {
-                        float near=float.PositiveInfinity;
-                        for(int i=0;i<g;i++)near=Mathf.Min(near,(f.Center-Centers[i]).sqrMagnitude);
-                        if(near>best){best=near;Centers[g]=f.Center;}
+                        var center=faces[i].Center;
+                        nearest[i]=Mathf.Min(nearest[i],(center-Centers[g-1]).sqrMagnitude);
+                        if(nearest[i]>best){best=nearest[i];Centers[g]=center;}
                     }
                 }
                 var totals=new Vector3[groups];var weights=new float[groups];
@@ -113,7 +117,7 @@ namespace ABQ
         }
 
         struct Motion { internal Vector3 Position,Velocity,Axis; internal Quaternion Rotation; internal float Twirl,Life,Size; }
-        readonly Motion[] pieces=new Motion[16];
+        readonly Motion[] pieces=new Motion[48];
         Template shape;Mesh mesh;MeshRenderer display;AudioSource audioSource;
         float age,floor;
 

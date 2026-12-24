@@ -143,6 +143,49 @@ namespace ABQ
             yield return Shot("MesaPlayerGlassAfter");
         }
 
+        // A separate short action probe: no direct Shatter calls and no forced hit points.
+        IEnumerator PlayerWindshield()
+        {
+            var car=walker.Car;var q=Quaternion.Euler(0,car.Heading,0);
+            var focus=car.WindshieldFocus;
+            var station=car.Position+q*new Vector3(-.2f,0,3.55f);
+            yield return Place(station.x,station.z,car.Heading+180);
+            walker.TestAim=true;yield return Hold(Vector2.zero,.6f);
+            yield return AimAtVisiblePoint(focus,"intact front windshield");
+            if(!centered)yield break;
+            int start=car.BrokenWindows;
+            yield return PlayerFire("MesaGlass/FrontWindshield");
+            Check(!car.WindshieldBroken && car.BrokenWindows==start &&
+                car.WindshieldGlassFraction>.97f && car.WindshieldGlassFraction<.99999f &&
+                car.WindshieldCrackVertices>12,
+                $"first shot: real perforation, visible cracks, retained sheet={car.WindshieldGlassFraction:P3}");
+            yield return Shot("MesaWindshieldFirstImpact");
+            yield return Hold(Vector2.zero,.55f);
+            yield return AimAtVisiblePoint(focus+q*Vector3.right*.28f,"different point on surviving sheet");
+            if(!centered)yield break;
+            yield return PlayerFire("MesaGlass/FrontWindshield");
+            Check(car.WindshieldBroken && car.BrokenWindows==start+1 &&
+                car.WindshieldGlassFraction>0 && car.WindshieldGlassFraction<.05f && car.WindshieldCrackVertices==0,
+                $"second shot: only the perimeter scraps survive, retained={car.WindshieldGlassFraction:P2}");
+            yield return Hold(Vector2.zero,.9f);
+            var ray=walker.view.ViewportPointToRay(new Vector3(.5f,.5f));
+            Check(!car.TryRaySurface(ray,8,out var h) || h.Pane!=0,"next ray passes the clear windshield opening");
+            yield return Shot("MesaWindshieldTornOut");
+        }
+
+        IEnumerator VehicleGlassOnly()
+        {
+            var wheel=walker.menu.Wheel;wheel.Begin();wheel.Point(Vector2.one*4f);wheel.End(true);
+            try
+            {
+                yield return PlayerWindshield();
+                yield return PlayerCarWindow(); // independent tempered door still breaks in one.
+            }
+            finally{walker.TestFire=walker.TestAim=false;walker.TestLook=InputVector=Vector2.zero;}
+            Debug.Log($"ABQ VEHICLE GLASS complete. Passed = {!failed}");
+            Application.Quit(failed?1:0);
+        }
+
         IEnumerator PlayerHitsOnly()
         {
             var wheel=walker.menu.Wheel;
