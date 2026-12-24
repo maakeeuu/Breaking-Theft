@@ -20,6 +20,12 @@ namespace ABQ
         internal bool WindshieldBroken=>model.Windows.FrontBroken;
         internal float WindshieldGlassFraction=>model.Windows.GlassFraction;
         internal int WindshieldCrackVertices=>model.Windows.CrackVertices;
+        internal string GlassName(int pane)=>model.Windows.PaneName(pane);
+        internal int GlassImpacts(int pane)=>model.Windows.Impacts(pane);
+        internal int GlassHoles(int pane)=>model.Windows.Holes(pane);
+        internal float GlassFraction(int pane)=>model.Windows.Fraction(pane);
+        internal int GlassCracks(int pane)=>model.Windows.Cracks(pane);
+        internal Vector3 GlassAim(int pane,int shot,out Vector3 outward)=>model.Windows.AimPoint(pane,shot,out outward);
         internal bool CrossWindshield(Vector3 from,Vector3 to,Vector3 incoming)
             => model.Windows.CrossFront(from,to,incoming);
         internal bool TryRaySurface(Ray ray, float maxDistance, out MesaSurface hit)
@@ -46,9 +52,20 @@ namespace ABQ
         readonly MesaGlassBurst[] bursts = new MesaGlassBurst[2];
         readonly Transform root;
         readonly AudioClip chime;
-        readonly WindshieldFilm film;
-        internal float GlassFraction=>film?.Fraction??1;
-        internal int CrackVertices=>film?.CrackVertices??0;
+        readonly WindshieldFilm[] films=new WindshieldFilm[9];
+        internal float GlassFraction=>Fraction(0);
+        internal int CrackVertices=>Cracks(0);
+        internal string PaneName(int id)=>Names[id];
+        internal int Impacts(int id)=>films[id]?.Impacts??0;
+        internal int Holes(int id)=>films[id]?.Holes??0;
+        internal float Fraction(int id)=>films[id]?.Fraction??1;
+        internal int Cracks(int id)=>films[id]?.CrackVertices??0;
+        internal Vector3 AimPoint(int id,int shot,out Vector3 outward)
+        {
+            var p=byPane[id];var f=films[id];
+            outward=p.Pose.TransformDirection(f.Normal);
+            return p.Pose.TransformPoint(f.SightPoint(shot));
+        }
         int damageVersion, removed, nextBurst;
         internal int Broken { get; private set; }
 
@@ -118,7 +135,7 @@ namespace ABQ
                         if(System.Array.IndexOf(ids,id)<0)continue;
                         byPane[id]=part;
                         artwork[id]=new MesaGlassBurst.Template(data.Vertex,data.Index,ids,id,normals,uv,tempered:id!=0);
-                        if(id==0)film=new WindshieldFilm(view,data.Vertex,data.Index,ids,normals,uv);
+                        films[id]=new WindshieldFilm(view,data.Vertex,data.Index,ids,id,normals,uv);
                     }
                 }
             }
@@ -200,7 +217,11 @@ namespace ABQ
             bool found=false;float best=maxDistance;
             foreach(var p in parts)
             {
-                if(!p.View.enabled || !Crosses(p.View.bounds,ray,best))continue;
+                if(!p.View || !p.Pose)continue;
+                // Staged glass may have no intact triangles in the original renderer.
+                // Its authored surface remains a hit target until the third impact;
+                // use the immutable local mesh bounds, not an empty renderer's box.
+                if(p.PerFace==null && (!p.View.enabled || !Crosses(p.View.bounds,ray,best)))continue;
                 if(p.PerFace==null)
                 {
                     // Cosmetic dents keep the same triangle topology; ray tests must follow
@@ -217,6 +238,7 @@ namespace ABQ
                 if(scale<.00001f)continue;
                 var local=new Ray(inverse.MultiplyPoint3x4(ray.origin),dir/scale);
                 var d=p.Geometry;float last=best*scale;
+                if(!Crosses(d.Bounds,local,last))continue;
                 for(int k=0;k<d.Chunks.Length;k++)
                 {
                     if(!Crosses(d.Chunks[k],local,last))continue;
@@ -269,23 +291,23 @@ namespace ABQ
         {
             int id=hit.Pane;
             if(id<0 || id>=byPane.Length || byPane[id]==null || (removed&(1<<id))!=0)return;
-            if(id==0 && !film.Punctured)
+            var pane=films[id];
+            if(pane.Impacts<2)
             {
-                var front=byPane[0];
-                film.Puncture(front.Pose.InverseTransformPoint(hit.Point));
-                Refresh(front);
+                pane.Puncture(byPane[id].Pose.InverseTransformPoint(hit.Point));
+                Refresh(byPane[id]);
                 return;
             }
             Release(hit,incoming,carry);
         }
 
-        // A second pistol impact or a real crown/head crossing tears out the sheet once.
+        // A third impact or a real crown/head crossing tears out the pane exactly once.
         void Release(MesaSurface hit,Vector3 incoming,Vector3 carry)
         {
             int id=hit.Pane;
             if((removed&(1<<id))!=0)return;
             var p=byPane[id];removed|=1<<id;Broken++;
-            if(id==0)film.TearOut();
+            films[id].TearOut();
             Refresh(p);
             bursts[nextBurst].Launch(artwork[id],p.Pose,p.View,hit.Point,incoming,carry,chime);
             nextBurst=(nextBurst+1)%bursts.Length;
@@ -293,14 +315,14 @@ namespace ABQ
 
         void Refresh(Part p)
         {
-            bool liveFilm=p==byPane[0] && film.Punctured && !FrontBroken;
-            int hidden=removed | (liveFilm?1:0);
+            int hidden=removed;
+            for(int id=0;id<films.Length;id++)
+                if(byPane[id]==p && Impacts(id)>0)hidden|=1<<id;
             var original=p.Geometry.Index;var remaining=new List<int>(original.Length);
             for(int i=0;i<original.Length;i+=3)
                 if((hidden&(1<<p.PerFace[i/3]))==0){remaining.Add(original[i]);remaining.Add(original[i+1]);remaining.Add(original[i+2]);}
             var old=p.BrokenCopy;
-            // Keep its original query bounds when the only surviving pane is the film.
-            if(remaining.Count==0 && !liveFilm)p.View.enabled=false;
+            if(remaining.Count==0)p.View.enabled=false;
             else
             {
                 // Imported mesh and all source streams remain untouched. Single shared material,
@@ -309,13 +331,13 @@ namespace ABQ
                 copy.SetTriangles(remaining,0,false);copy.bounds=p.Original.bounds;
                 p.Filter.sharedMesh=copy;p.BrokenCopy=copy;
             }
-            if(remaining.Count==0 && !liveFilm){p.Filter.sharedMesh=p.Original;p.BrokenCopy=null;}
+            if(remaining.Count==0){p.Filter.sharedMesh=p.Original;p.BrokenCopy=null;}
             if(old)Object.Destroy(old);
         }
 
         public void Dispose()
         {
-            film?.Dispose();
+            foreach(var film in films)film?.Dispose();
             foreach(var b in bursts)b?.Dispose();
             foreach(var p in parts)
                 if(p.BrokenCopy){if(p.Filter)p.Filter.sharedMesh=p.Original;Object.Destroy(p.BrokenCopy);}
