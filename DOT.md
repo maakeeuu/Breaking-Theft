@@ -124,6 +124,15 @@ Add a dated entry under the appropriate section:
 - Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
 
 
+#### 2026-12-24 - Vex - real FSR scaling, graphics sampling and surviving crash get-up
+- Branch `dot-dev-optimization-vex`; compiled source `36c3c0f8705fef3fc86a25300fa9788f40b43434`; latest merged peer `4d985615af1514e1b73c6884796b5a49b78f30e9` unchanged. No main, Astra, or peer branch writes. Combined AA/AF, supported upscaler repair and survivor recovery only.
+- Real Windows RX580 at 1280x720: `-abqTest -abqFsrScaling -force-d3d11` PASS HDRP actual temporal FSR2 and spatial FSR1/EASU, each input854x480 output1280x720; Native restores1280x720. Separate DX12 same probe PASS actual `amd.fsr3`, FSR2, FSR1/EASU at854x480 ->1280x720, then Native restored. DLSS/FSR4 unavailable on this tested card, skipped honestly. Built-in Unity6.7 scaling has no implemented frame-generation provider; no fake FG option. Actual FSR screenshot inspected; no measured FPS gain claim.
+- Real `-abqTest -abqSampling -force-d3d11` PASS: actual HDRP camera None/FXAA/SMAA/TAA, explicit preference retained across preset changes, temporal owner helper suppresses redundant AA and Native restores saved SMAA; AF Off/2x/4x/8x/16x Unity modes, hardware bounds, pref round-trip and invalid defaults. The real 1280x720 pause screenshot shows readable separate AA and AF rows fitting above footer; original UI retained.
+- Real `-abqTest -abqCar -abqCrashRecovery -force-d3d11` PASS: actual pole collision, four real injury doses, explicitly logged diagnostic 8 HP precondition before physical get-up (not claim naturally reached exactly 8 in every crash). Actual supporting road capsule checks, stable get-up begins t3.54 after .45 settled, 1.62s get-up; survivor remains HP8, no death fee, zero hood depth, physics/controls restored, normal walking verified. Actual collision windshield crossing and ejection preserved.
+- All four current Windows probes exit 0 with expected Passed=True markers and no runtime exceptions. Unity 6000.7.1f1 Windows x64 exit 0, `PLAYER BUILD: Succeeded errors: 0`. Focused offline 11/11 (AA/AF4, FSR4, survivor3), only current features tested per user. Previous documented friend's old house topology/name mismatch not retested or changed; no old full suite result claimed.
+- Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
