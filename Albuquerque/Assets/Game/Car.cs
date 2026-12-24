@@ -235,7 +235,7 @@ namespace ABQ
             if(walk.menu.Phone.Open)walk.menu.Phone.Toggle();
             audio.Horn(false);
             unattended=closing==0 && Mathf.Abs(speed)>.1f;
-            if(!unattended)Power(false);
+            Power(false);
             walk.Fall.Start(velocity,closing,fallback);
         }
 
@@ -478,3 +478,4 @@ namespace ABQ
         }
     }
 }
+
