@@ -99,6 +99,14 @@ Add a dated entry under the appropriate section:
 - Deliver complete Windows folder, not ZIP; retain newest plus at most two prior manifest-owned VEX versions. Documentation-only commit follows exact compiled source.
 
 
+#### 2026-12-24 - Vex - unique full-pane fracture pattern, two-hit vehicle glass
+- Branch `dot-dev-optimization-vex`; compiled source `e43e7fb620c33ff88d57927ca79bbb976c9b56fc`, user-requested latest merged peer `4d985615af1514e1b73c6884796b5a49b78f30e9` unchanged at build/publication. No main, Astra or peer branch writes.
+- Car glass only: the first actual shot makes a small geometric perforation and a unique thin radial/irregular fine-cell web extending to the full affected pane; event seed is immutable, no frame-by-frame random rebuild. Second shot releases only the hit pane, leaving small edge remnants; physical driver crossing instantly clears an intact windshield. Inspected full-resolution front, door, quarter and rear frames for readable thinner webs centered at real impact and staying on the glass; second shot leaves clear opening. Static source reviewed for stable event mesh; no continuous video flicker measurement.
+- Final Windows player Radeon RX 580/D3D11/1920x1080: `-abqTest -abqVehicleGlass` all 9 independent panes/18 real shots passed, first retained 99.002-99.885%, 98.3-100% chart-axis coverage, actual impact error logged 0.0000m, second retained 1.544-2.792%, neighboring panes unchanged and farther/clear ray after opening. Fresh `-abqTest -abqVehicleGlass -abqGlassPane 0` also passed; same hit position within 0.0001m produced visibly different topology (seed 75399749, 22 branches/22671 vertices vs 1362342616, 26 branches/25584 vertices). Both screenshots retained as evidence. `-abqTest -abqCar -abqCrashEjection` passed with intact front torn out immediately (2.18% retained edges), visible continuous before/crossing, hood depth zero/22 genuine hood contacts, five staged injuries then normal death/respawn. All three final runs exited 0 with expected Passed=True markers and no exception markers.
+- Unity 6000.7.1f1 Windows x64 build exit 0, `PLAYER BUILD: Succeeded errors: 0`. Offline 99/100; dedicated windshield 6/6 and deterministic house generator --check passed. Existing friend's house geometry caveat unchanged: exact old 12-skin topology assertion is incompatible with 48 newly named sections; earlier merged old HouseWindows live probe failed old unsplit names BedroomWest and Breakfast. No house source, guard, or renderer data changed here, no new claim of house behavior. Previous tire/ignition/ejection feature code retained.
+- Deliver complete Windows folder, not ZIP; retain newest plus two prior manifest-owned VEX versions. This documentation-only commit follows exact compiled source.
+
+
 ### Decisions
 
 <!-- Record decisions that affect both branches. -->
