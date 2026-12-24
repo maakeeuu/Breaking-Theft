@@ -18,8 +18,8 @@ namespace ABQ
         static void CreatePalette()
         {
             EnsureFolder("Assets/Art", "CarWash");
-            EnsureFolder(MaterialRoot, "Materials");
-            EnsureFolder(TextureRoot, "Textures");
+            EnsureFolder("Assets/Art/CarWash", "Materials");
+            EnsureFolder("Assets/Art/CarWash", "Textures");
 
             var roof = Make("CarWash_Roof", new Color(.16f, .105f, .075f), .05f, .32f, .65f, 3f, 3f);
             var stucco = Make("CarWash_Stucco", new Color(.78f, .74f, .66f), 0f, .28f, .38f, 2f, 2f);
