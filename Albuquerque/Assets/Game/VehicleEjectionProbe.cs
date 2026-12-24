@@ -377,6 +377,8 @@ namespace ABQ
                     Check(severeSpeed>=Car.EjectClosing && car.Condition<1 && car.Speed==0 &&
                           car.DentedParts>0 && realHit && !car.Occupied && tumble.Active,
                         "strong physical pole impact stops/damages car and ejects driver without E");
+                    Check(Mathf.Abs(car.AlignmentPull)>.001f && Mathf.Abs(car.AlignmentPull)<.03f && car.HoodLeaking,
+                        "severe front contact starts restrained hood steam and small steering offset");
                     Vector3 seat=Quaternion.Euler(0,-car.Heading,0)*(tumble.StartFocus-car.Position);
                     Check(tumble.StartedInSeat && Mathf.Abs(seat.x+.39f)<.23f &&
                         Mathf.Abs(seat.y-.695f)<.30f && Mathf.Abs(seat.z-.155f)<.25f,

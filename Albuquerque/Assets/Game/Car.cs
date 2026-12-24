@@ -243,6 +243,9 @@ namespace ABQ
         internal void Coast(float dt)
         {
             if(dt<=0)return;
+            if(model.Tires.Mask!=0 && model.Tires.Advance(dt) && !Occupied && !unattended)
+                model.Axles(steer,wheelAngle,speed,turnRate,Rpm,0);
+            hoodSteam?.TickHood(dt,model.Root.forward*speed);
             if(releasedDoor>0)
             {
                 releasedDoor=Mathf.MoveTowards(releasedDoor,0,dt*1.45f);
@@ -466,6 +469,7 @@ namespace ABQ
         {
             dust?.Dispose();
             exhaust?.Dispose();
+            hoodSteam?.Dispose();
             audio.Dispose();
             hood?.Dispose();
             model.Dispose();

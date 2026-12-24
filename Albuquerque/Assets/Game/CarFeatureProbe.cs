@@ -169,6 +169,7 @@ namespace ABQ
             {
                 Check(car.DetachedParts==0 && car.Condition==1,"undamaged car starts with no loose bumper");
                 yield return Reverse(true);
+                Check(car.AlignmentPull==0 && !car.HoodLeaking,"parking tap cannot start a hood leak or alignment pull");
                 Check(peak>.6f && peak<2.4f && car.Condition==1 && car.DetachedParts==0,"parking-speed garage tap leaves bumper attached");
                 if(failed)yield break;
                 yield return DriveOut();
@@ -176,6 +177,7 @@ namespace ABQ
                 yield return Detail("MesaBumperBefore",root.TransformPoint(new Vector3(0,.5f,-2.24f)));
                 yield return Reverse(false);
                 var part=car.LatestDebris;
+                Check(car.AlignmentPull==0 && !car.HoodLeaking,"substantial rear contact cannot set front-only damage");
                 Check(peak>=Car.BreakawayClosing && car.Condition<1 && car.DetachedParts==1 && car.LastDetachedPart=="RearBumper",
                     $"first substantial rear impact releases exactly its rear bumper at {peak:F2} m/s");
                 if(failed)yield break;

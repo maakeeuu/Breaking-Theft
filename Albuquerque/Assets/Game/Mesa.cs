@@ -23,6 +23,8 @@ namespace ABQ
         readonly float[] turn=new float[4];
         readonly MesaDents dents=new();
         internal readonly MesaWindows Windows;
+        internal readonly MesaTires Tires;
+        float sprungY,sprungPitch,sprungRoll;
         readonly MesaDetach detach;
         internal int DetachedParts=>detach.Count;
         internal string LastDetachedPart=>detach.Last;
@@ -123,6 +125,7 @@ namespace ABQ
             Hull(new Vector3(0,.55f,0),new Vector3(1.86f,.91f,4.52f));
             Hull(new Vector3(0,1.31f,-.41f),new Vector3(1.61f,.72f,2.95f));
             // Register only after the door, axles and duplicated wheels have their final parents.
+            Tires=new MesaTires(Root,wheels);
             Windows=new MesaWindows(Root);
             detach=MesaDetach.Bind(Root,dents,Windows);
         }
@@ -150,6 +153,19 @@ namespace ABQ
             Glow("CabRed",power?15:0);
         }
 
+        internal void SetSprungPose(float y,float pitch,float roll)
+        {
+            sprungY=y;sprungPitch=pitch;sprungRoll=roll;
+            if(Tires.Mask==0)ApplyTireStance(); // damaged stance follows the new axle angles below
+        }
+
+        void ApplyTireStance(float speed=0)
+        {
+            float y=sprungY,pitch=sprungPitch,roll=sprungRoll;
+            Tires.Chassis(ref y,ref pitch,ref roll,speed,turn);
+            Body.SetLocalPositionAndRotation(Vector3.up*y,Quaternion.Euler(pitch,0,roll));
+        }
+
         static readonly Quaternion RightWheelFlip=Quaternion.Euler(0,180,0);
 
         internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
@@ -164,12 +180,15 @@ namespace ABQ
                 bool right=i%2==1;
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
-                hub.y=.355f+Street.Height(Root.TransformPoint(hub))-rootY;
+                float radius=.355f-MesaTires.RadiusLoss*Tires.Loss(i);
+                hub.y=radius+Street.Height(Root.TransformPoint(hub))-rootY;
                 float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
-                turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(.355f*Mathf.Cos(toe)))%360;
-                wheels[i].SetLocalPositionAndRotation(hub,Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*
-                    (right?RightWheelFlip:Quaternion.identity));
+                turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
+                var rotation=Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
+                wheels[i].SetLocalPositionAndRotation(hub,rotation);
+                Tires.Place(i,hub,toe,rotation);
             }
+            if(Tires.Mask!=0)ApplyTireStance(speed);
         }
 
         public void Dispose()

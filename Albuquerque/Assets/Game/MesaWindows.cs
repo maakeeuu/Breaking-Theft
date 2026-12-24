@@ -10,6 +10,7 @@ namespace ABQ
         internal Vector3 Point, Normal;
         internal float Distance;
         internal string Name;
+        internal Transform SurfacePose;
         internal int Pane;
     }
 
@@ -24,7 +25,10 @@ namespace ABQ
         internal bool TryRaySurface(Ray ray, float maxDistance, out MesaSurface hit)
             => model.Windows.Query(ray,maxDistance,out hit);
         internal void StrikeSurface(MesaSurface hit, Vector3 incoming)
-            => model.Windows.Shatter(hit,incoming,model.Root.forward*speed);
+        {
+            if(model.Tires.Strike(hit.SurfacePose))return;
+            model.Windows.Shatter(hit,incoming,model.Root.forward*speed);
+        }
     }
 
     // Only the nine independently audited glass sections are breakable. Other rendered
@@ -225,7 +229,7 @@ namespace ABQ
                                 last,out float t,out var norm))continue;
                         last=t;best=t/scale;found=true;
                         hit=new MesaSurface { Point=ray.GetPoint(best),Normal=inverse.transpose.MultiplyVector(norm).normalized,
-                            Distance=best,Pane=id,Name=id<0?p.Name:Names[id] };
+                            Distance=best,Pane=id,SurfacePose=p.Pose,Name=id<0?p.Name:Names[id] };
                     }
                 }
             }

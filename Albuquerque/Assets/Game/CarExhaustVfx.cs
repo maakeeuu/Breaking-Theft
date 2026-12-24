@@ -10,7 +10,7 @@ namespace ABQ
     // has two chrome outlet tubes in Body__Steel (local x +/- .59, y .20,
     // z -2.22), so the emitters are anchored to those authored rear outlets,
     // not to a guessed vehicle centre or a detached bumper.
-    internal sealed class CarExhaustVfx : IDisposable
+    internal sealed partial class CarExhaustVfx : IDisposable
     {
         const int Capacity = 64;
         static readonly Vector3[] Outlet =
