@@ -367,11 +367,13 @@ MonoBehaviour:
       bufferFormat: 74
     dynamicResolutionSettings:
       enabled: 1
-      useMipBias: 0
+      useMipBias: 1
       advancedUpscalersByPriority: 
       advancedUpscalerNames:
       - DLSS
       - FSR2
+      - amd.fsr4
+      - amd.fsr3
       - STP
       DLSSPerfQualitySetting: 0
       DLSSInjectionPoint: 0
@@ -394,8 +396,8 @@ MonoBehaviour:
       fsrSharpness: 0.92
       upscalerOptions: []
       maxPercentage: 100
-      minPercentage: 100
-      dynResType: 1
+      minPercentage: 50
+      dynResType: 0
       upsampleFilter: 1
       forceResolution: 0
       forcedPercentage: 100

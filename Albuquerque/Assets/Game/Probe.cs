@@ -846,6 +846,11 @@ namespace ABQ
                 yield return CarOnly();
                 yield break;
             }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqFsrScaling")>=0)
+            {
+                yield return FsrScalingOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSky")>=0)
             {
                 yield return SkyOnly();

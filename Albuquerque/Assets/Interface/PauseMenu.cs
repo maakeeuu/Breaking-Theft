@@ -71,13 +71,12 @@ namespace ABQ
         };
         static readonly string[] SettingInfo = {
             "Все звуки комнаты и шаги", "Скорость поворота камеры", "Тени, отражения и освещение",
-            "Полноразмерный Native или доступный DLSS / FSR2", "Затенение контактов через DXR",
+            "Исходное разрешение или доступное масштабирование FSR / DLSS", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
             "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра",
             "Сглаживание краёв объектов", "Чёткость текстур под углом"
         };
         static readonly Row[] ActionRows = { Row.Play, Row.Quit };
-        static readonly string[] UpscalerNames = { "Native", "DLSS", "FSR2" };
         readonly List<Vector2Int> modes = new List<Vector2Int>();
         Font sans, display;
         Texture2D shade, pointer;
@@ -120,7 +119,7 @@ namespace ABQ
             HudVisible = Get("hud", 1, 0, 1) != 0;
             fpsVisible = Get("fps", 0, 0, 1) != 0;
             GraphicsSampling.Load(Prefix, !Probe.Active, GraphicsLevel);
-            upscalerPreference = (UpscalerBackend)Get("upscaler", (int)UpscalerBackend.NativeFullResolution, 0, 2);
+            upscalerPreference = (UpscalerBackend)Get("upscaler", (int)UpscalerBackend.NativeFullResolution, 0, (int)UpscalerBackend.FSR1);
             full = Get("full", Screen.fullScreen ? 1 : 0, 0, 1) != 0;
             BuildModes(useHigh ? 1080 : 0);
             AudioListener.volume = volume * .01f;
@@ -316,18 +315,9 @@ namespace ABQ
                 case Row.Quality: GraphicsLevel = (GraphicsLevel + 3 + dir) % 3; break;
                 case Row.Upscaler:
                 {
-                    var requested = (UpscalerBackend)(((int)Upscaler.ActiveBackend + dir + 3) % 3);
-                    if (Upscaler.TrySelect(requested))
-                    {
-                        upscalerPreference = Upscaler.ActiveBackend;
-                        upscalerUnavailable = false;
-                    }
-                    else
-                    {
-                        unavailableUpscaler = requested;
-                        upscalerUnavailable = requested != UpscalerBackend.NativeFullResolution;
-                        upscalerPreference = Upscaler.ActiveBackend;
-                    }
+                    Upscaler.Step(dir);
+                    upscalerPreference = Upscaler.ActiveBackend;
+                    upscalerUnavailable = false;
                     break;
                 }
                 case Row.Antialias:
@@ -789,8 +779,8 @@ namespace ABQ
                 case Row.Quality: return Quality[GraphicsLevel];
                 case Row.Upscaler:
                 {
-                    string active = UpscalerNames[(int)Upscaler.ActiveBackend];
-                    return upscalerUnavailable ? active + " • " + UpscalerNames[(int)unavailableUpscaler] + " недоступен" : active;
+                    string active = Upscaler.StatusText;
+                    return upscalerUnavailable ? active + " • " + GraphicsUpscaler.Name(unavailableUpscaler) + " недоступен" : active;
                 }
                 case Row.Fps: return OnOff(fpsVisible);
                 case Row.Antialias: return Upscaler.OwnsAntialiasing ? "В масштабировании" : GraphicsSampling.AaLabel;
