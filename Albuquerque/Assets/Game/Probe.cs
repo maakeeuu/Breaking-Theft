@@ -811,6 +811,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSampling")>=0)
+            {
+                yield return GraphicsSamplingOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTires")>=0)
             {
                 yield return TireDamageOnly();
@@ -839,6 +844,11 @@ namespace ABQ
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqCar")>=0)
             {
                 yield return CarOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqFsrScaling")>=0)
+            {
+                yield return FsrScalingOnly();
                 yield break;
             }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSky")>=0)

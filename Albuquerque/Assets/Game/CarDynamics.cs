@@ -9,6 +9,11 @@ namespace ABQ
         // Normal contact speed, not road speed. Hard reverse impacts can qualify too.
         internal const float BreakawayClosing=6.5f;
         const float Wheelbase=2.75f;
+        // Road-game handling: substantially more corner authority beyond
+        // parking speed, but yaw still follows wheelbase, bounded lateral
+        // acceleration and the existing weighted steering/damping.
+        const float HandlingBegin=8f, HandlingFull=15.2f, RoadGrip=8.45f, AssistedGrip=17.6f;
+        const float TurnResponse=1.65f, CounterResponse=1.6f, CentreResponse=1.5f, HighwayLockScale=.96f;
         const float HalfTrack=.794f;
         internal const float EjectClosing=12f, WalkOffLimit=1.65f;
         float crashClosing; Vector3 crashVelocity; bool unattended;
@@ -173,15 +178,25 @@ namespace ABQ
             speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
             if(!Running && !unattended)speed=0;
 
-            float steerRate=input.x==0?4.7f:steer*input.x<0?6.3f:3.0f;
+            // Parking, reverse, the existing handbrake slide and driverless
+            // coast keep their original response. On faster roads the keyboard
+            // builds steering more promptly and returns smoothly to centre.
+            float assist=Handbrake || unattended?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(HandlingBegin,HandlingFull,v));
+            float steerRate=input.x==0?4.7f+CentreResponse*assist:
+                steer*input.x<0?6.3f+CounterResponse*assist:3.0f+TurnResponse*assist;
             steer=Mathf.MoveTowards(steer,input.x,h*steerRate);
             float lockAngle=34/(1+.0056f*v*v);
             if(Condition<1)lockAngle*=SteeringTravel;
-            wheelAngle=steer*(.72f+.28f*Mathf.Abs(steer))*lockAngle*Mathf.Deg2Rad;
+            // Keep a useful graduated steering range rather than reaching full
+            // lateral grip on the slightest tap. Full lock still steers harder.
+            float driverLock=lockAngle*Mathf.Lerp(1,HighwayLockScale,assist);
+            wheelAngle=steer*(.72f+.28f*Mathf.Abs(steer))*driverLock*Mathf.Deg2Rad;
+            // Do not amplify, hide or remove the established damage offsets.
             float bias=Mathf.Clamp(AlignmentPull+model.Tires.Pull,-.042f,.042f);
             if(bias!=0)wheelAngle+=bias*lockAngle*Mathf.Deg2Rad;
             float demand=speed*Mathf.Tan(wheelAngle)/Wheelbase;
-            float grip=(Handbrake?11.2f:8.45f)/Mathf.Max(1,v);
+            float roadGrip=Mathf.Lerp(RoadGrip,AssistedGrip,assist);
+            float grip=(Handbrake?11.2f:roadGrip)/Mathf.Max(1,v);
             if(model.Tires.Total>0)grip*=1f-.045f*model.Tires.Total;
             float yaw=Mathf.Clamp(demand*(Handbrake?1.39f:1),-grip,grip);
             turnRate=Mathf.Lerp(turnRate,yaw,yawBlend);
@@ -191,7 +206,8 @@ namespace ABQ
             float drift=-lateral*(Handbrake?.41f:.023f);
             slip=Mathf.Lerp(slip,drift,slipBlend);
             if(speed==0)turnRate=slip=0;
-            skid=Mathf.Clamp01(Mathf.Abs(slip)*.34f+Mathf.Max(0,Mathf.Abs(demand)*v-7.5f)*.085f+(Handbrake?.5f:0));
+            float skidThreshold=7.5f+(roadGrip-RoadGrip)*.8f;
+            skid=Mathf.Clamp01(Mathf.Abs(slip)*.34f+Mathf.Max(0,Mathf.Abs(demand)*v-skidThreshold)*.085f+(Handbrake?.5f:0));
             var rotation=model.Root.rotation;
             var next=rotation*Quaternion.AngleAxis(turnRate*h*Mathf.Rad2Deg,Vector3.up);
             var axle=Vector3.forward*(Wheelbase/2);

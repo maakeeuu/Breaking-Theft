@@ -14,6 +14,7 @@ namespace ABQ
             var tumble=walker.Fall;
             GameObject pole=null;
             float normalFixedStep=Time.fixedDeltaTime;
+            bool criticalRecovery=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqCrashRecovery")>=0;
             Vector3 Forward()=>Quaternion.Euler(0,car.Heading,0)*Vector3.forward;
             IEnumerator TapDoor()
             {
@@ -225,9 +226,25 @@ namespace ABQ
 
             IEnumerator CrashOutcome(string label,int cashBefore)
             {
-                float gettingUp=0;bool recoveryLocked=true;
+                float gettingUp=0;bool recoveryLocked=true,criticalPrepared=false;
                 for(float t=0;t<25 && tumble.Active && !health.Dead;t+=Step)
                 {
+                    // This opt-in diagnostic really crashes into the pole first.
+                    // Once the injured body has physical road support, set the
+                    // specific low-HP precondition from the user report, without
+                    // falsely attributing this QA-only dose to the collision.
+                    if(criticalRecovery && !criticalPrepared && !tumble.GettingUp &&
+                        tumble.DamageEvents>0 && tumble.RecoveryRoadSupport && tumble.RecoverySupportSeconds>=.10f)
+                    {
+                        if(health.Hp>8)
+                        {
+                            float hp=health.Fraction*health.Max;
+                            health.VehicleTraumaDose(Mathf.Max(0,hp-7.99f));
+                            Check(health.Hp==8 && !health.Dead,"QA low-HP precondition after genuine pole crash; alive at eight HP");
+                        }
+                        criticalPrepared=health.Hp>0 && health.Hp<=8 && !health.Dead;
+                        Debug.Log($"ABQ EJECTION CRITICAL RECOVERY setup hp={health.Hp} actualCrashDoses={tumble.DamageEvents} support={tumble.RecoverySupportSeconds:F2}");
+                    }
                     if(tumble.GettingUp)
                     {
                         if(gettingUp==0)yield return Shot(label+"GetUp");
@@ -239,6 +256,7 @@ namespace ABQ
                 Check(tumble.HoodPenetration<.16f,"hood clearance maintained across whole crash fall");
                 if(health.Dead)
                 {
+                    Check(!criticalRecovery,"critical survivor regression requires actual crash survival");
                     yield return FatalOutcome(label,cashBefore);
                     yield break;
                 }
@@ -251,7 +269,20 @@ namespace ABQ
                     body.enabled && body.isGrounded && !menu.HandsBusy && recoveryLocked && gettingUp>1.2f &&
                     ledger.Cash==cashBefore && Time.timeScale==1 && Mathf.Approximately(Time.fixedDeltaTime,normalFixedStep),
                     "actual surviving crash: progressive injury, physical settle/get-up, control and physics restored with no death charge");
-                Debug.Log($"ABQ EJECTION CRASH SURVIVOR hp={health.Hp} contacts={tumble.DamageEvents} getUp={gettingUp:F2} hoodDepth={tumble.HoodPenetration:F3}");
+                if(criticalRecovery)
+                {
+                    Check(criticalPrepared && health.Hp>0 && health.Hp<=8 && !health.Dead &&
+                        !tumble.Active && body.enabled && !menu.HandsBusy && ledger.Cash==cashBefore,
+                        "critical injured survivor really gets up alive with controls restored, not treated as dead");
+                    Vector3 before=transform.position;
+                    Vector3 away=Vector3.ProjectOnPlane(transform.position-car.Position,Vector3.up).normalized;
+                    if(away.sqrMagnitude<.1f)away=transform.forward;
+                    yield return Hold(LocalInput(away,transform.eulerAngles.y),.65f);
+                    Check(Vector3.Distance(before,transform.position)>.12f && !health.Dead &&
+                        body.enabled && !menu.HandsBusy,"critical survivor walks under normal player control");
+                    InputVector=Vector2.zero;
+                }
+                Debug.Log($"ABQ EJECTION CRASH SURVIVOR hp={health.Hp} contacts={tumble.DamageEvents} getUp={gettingUp:F2} hoodDepth={tumble.HoodPenetration:F3} critical={criticalPrepared}");
                 yield return Shot(label+"Recovered");
             }
 
