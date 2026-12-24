@@ -510,7 +510,8 @@ namespace ABQ
                     if(mapDragging && Input.GetMouseButton(0))
                     {
                         Vector2 delta=mouse-mapDragLast;
-                        if(lastMapSize>.001f) mapPan += delta/lastMapSize;
+                        if(lastMapSize>.001f)
+                            mapPan=ClampMapPan(mapRect,lastMapSize,mapPan+delta/lastMapSize);
                         mapDragLast=mouse;
                         return;
                     }

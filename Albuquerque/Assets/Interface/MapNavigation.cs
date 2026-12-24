@@ -15,10 +15,38 @@ namespace ABQ
         Vector2 navigationTarget;
         bool navigationHasTarget;
         bool navigationNoPath;
+        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-12450f,MapMaxZ=430f;
+
+        Vector2 ClampMapPan(Rect mapRect,float size,Vector2 pan)
+        {
+            if(size<=.001f)return Vector2.zero;
+            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
+            float halfX=mapRect.width/(2f*size),halfZ=mapRect.height/(2f*size);
+            float spanX=(MapMaxX-MapMinX)*size,spanZ=(MapMaxZ-MapMinZ)*size;
+            if(spanX<=mapRect.width)pan.x=p.x-(MapMinX+MapMaxX)*.5f;
+            else pan.x=Mathf.Clamp(pan.x,p.x-halfX-MapMaxX,p.x+halfX-MapMinX);
+            if(spanZ<=mapRect.height)pan.y=(MapMinZ+MapMaxZ)*.5f-p.z;
+            else pan.y=Mathf.Clamp(pan.y,MapMinZ-p.z+halfZ,MapMaxZ-p.z-halfZ);
+            return pan;
+        }
+
+        const float MapMinX=-12450f, MapMaxX=520f, MapMinZ=-12200f, MapMaxZ=520f;
+
+        void ClampMapPan(Rect mapRect, float mapSize)
+        {
+            if(mapSize<=.001f || player==null)return;
+            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
+            float halfX=mapRect.width/(2f*mapSize), halfZ=mapRect.height/(2f*mapSize);
+            float minX=MapMinX+halfX, maxX=MapMaxX-halfX, minZ=MapMinZ+halfZ, maxZ=MapMaxZ-halfZ;
+            float centerX=p.x-mapPan.x, centerZ=p.z+mapPan.y;
+            if(minX>maxX)centerX=(MapMinX+MapMaxX)*.5f; else centerX=Mathf.Clamp(centerX,minX,maxX);
+            if(minZ>maxZ)centerZ=(MapMinZ+MapMaxZ)*.5f; else centerZ=Mathf.Clamp(centerZ,minZ,maxZ);
+            mapPan.x=p.x-centerX; mapPan.y=centerZ-p.z;
+        }
 
         void ZoomMapAt(Rect mapRect, float delta)
         {
-            float next=Mathf.Clamp(zoom+delta*.22f,.005f,2.4f);
+            float next=Mathf.Clamp(zoom+delta*.22f,.35f,2.4f);
             if(Mathf.Abs(next-zoom)<.00001f){zoom=next;return;}
             Vector3 p=car!=null && car.Occupied?car.Position:player.position;
             Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y);
@@ -31,8 +59,10 @@ namespace ABQ
                 float dx=local.x-centre.x,dy=local.y-centre.y;
                 mapPan.x=p.x+dx/next-world.x;
                 mapPan.y=world.y-p.z+dy/next;
+                mapPan=ClampMapPan(mapRect,next,mapPan);
             }
             zoom=next;
+            ClampMapPan(mapRect,lastMapSize*(next/Mathf.Max(.001f,zoom)));
         }
 
         void EnsureNavigationGraph()
