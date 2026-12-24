@@ -36,6 +36,10 @@ Exact albedo/roughness values remain art-direction approximations until manual i
 - CarWash_RegisterGray and CarWash_HandleWhiteGray: neutral gray registers and centered white-gray cylindrical handles.
 - CarWash_WainscotBrown and CarWash_TrimBeige: dark brown tile/wainscot and beige trim visible in the office.
 - CarWash_MerchPackagingGloss: glossy colored product packaging, not flat red/gray cubes.
+- CarWash_LowerWhiteBand: visible white lower facade strip from the new user reference.
+- CarWash_RedCanopyPaint: red awning/facade paint visible in the new reference; separate from blue-gray canopy trims.
+- CarWash_MetalFrames: neutral dark metal frames around arched glazing.
+- CarWash_ArchedGlass: cool neutral/blue transparent arched glass with high smoothness and dark lower strip handled separately.
 
 ## Integration and licensing
 
