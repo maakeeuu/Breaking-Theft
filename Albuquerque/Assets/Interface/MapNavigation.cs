@@ -41,20 +41,12 @@ namespace ABQ
         {
             float next=Mathf.Clamp(zoom+delta*.22f,.35f,2.4f);
             if(Mathf.Abs(next-zoom)<.00001f){zoom=next;return;}
-            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
-            Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y);
-            Vector2 centre=mapRect.size*.5f;
-            if(lastMapSize>.001f && lastMapLarge && StreetMap)
-            {
-                Vector2 world=new Vector2(
-                    p.x-mapPan.x+(local.x-centre.x)/lastMapSize,
-                    p.z+mapPan.y-(local.y-centre.y)/lastMapSize);
-                float dx=local.x-centre.x,dy=local.y-centre.y;
-                mapPan.x=p.x+dx/next-world.x;
-                mapPan.y=world.y-p.z+dy/next;
-                mapPan=ClampMapPan(mapRect,next,mapPan);
-            }
             zoom=next;
+            // Zoom around the player's green arrow, never around the mouse.
+            // Re-centering also prevents a stale pan from pushing the street
+            // atlas outside the viewport after the scale changes.
+            mapPan=Vector2.zero;
+            mapPan=ClampMapPan(mapRect,Mathf.Min(mapRect.width/101f,mapRect.height/52f)*zoom,mapPan);
         }
 
         void EnsureNavigationGraph()
