@@ -18,6 +18,16 @@ internal static class SwitchFlightContracts
             Check(route.Duration>=1.55 && route.Duration<=4.2 && left.Lift>.98f && right.Lift>.98f,"apex and time budget "+d);
             Check(d>600? (left.Along*d<205 && (1-right.Along)*d<205 && left.Veil>.85 && right.Veil>.85): Math.Abs(left.Along-right.Along)<.002,"matched travel or continuous short path "+d);
         }
+        var distant=new SwitchFlightTiming(11304);
+        Check(distant.Altitude>=60 && distant.Altitude<=85 && distant.Sample(.32f).Along*11304<30 &&
+            (1-distant.Sample(.64f).Along)*11304<34,"distant real landmark shoulders remain readable");
+        Check(distant.Sample(.5f).Veil==1 && distant.Sample(.41f).Veil>.15f && distant.Sample(.7f).Veil==0,
+            "moving dust enters before and clears after the concealed long cut");
+        Check(SwitchFlightTiming.AerialTone(.10f,true)==0 && SwitchFlightTiming.AerialTone(.20f,true)>.90f &&
+            SwitchFlightTiming.AerialTone(.20f,false)>.90f && SwitchFlightTiming.AerialTone(0,false)==0,
+            "exterior grade reaches visible roofs but never alters indoor endpoint");
+        Check(SwitchFlightTiming.AerialExposure(1)<-.8f && SwitchFlightTiming.AerialExposure(0)>1.3f &&
+            Math.Abs(SwitchFlightTiming.AerialExposure(.5f))<.7f,"day/night aerial exposure has correct sign and bounds");
         Check(new SwitchFlightTiming(1).Duration<new SwitchFlightTiming(11000).Duration,"local transfers shorter");
         Check(SwitchFlightTiming.RoofCover(.125f,true,true)>.999f && SwitchFlightTiming.RoofCover(.875f,true,true)>.999f && SwitchFlightTiming.RoofCover(.125f,false,false)==0,"roof cuts covered only indoors");
     }

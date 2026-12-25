@@ -17,6 +17,7 @@ namespace ABQ
         readonly Material atmosphere;
         readonly Texture2D dust;
         Color air;
+        float aerialEV;
         Vector4 passage;
         static readonly int Passage=Shader.PropertyToID("_Passage"), Tint=Shader.PropertyToID("_SkyTint"),
             Aspect=Shader.PropertyToID("_Aspect");
@@ -30,8 +31,9 @@ namespace ABQ
             volume.isGlobal=true;volume.priority=1000;volume.weight=0;volume.sharedProfile=profile;
             blur=profile.Add<MotionBlur>();blur.maximumVelocity.Override(24);blur.minimumVelocity.Override(2);
             blur.cameraMotionBlur.Override(true);blur.intensity.Override(0);
-            grade=profile.Add<ColorAdjustments>();grade.contrast.Override(7);grade.saturation.Override(-8);
-            vignette=profile.Add<Vignette>();vignette.intensity.Override(.255f);vignette.smoothness.Override(.58f);
+            grade=profile.Add<ColorAdjustments>();grade.contrast.Override(0);grade.saturation.Override(-5);
+            grade.postExposure.Override(0);
+            vignette=profile.Add<Vignette>();vignette.intensity.Override(.15f);vignette.smoothness.Override(.68f);
             focus=profile.Add<DepthOfField>();focus.focusMode.Override(DepthOfFieldMode.Manual);
             focus.nearFocusStart.Override(.06f);focus.nearFocusEnd.Override(.40f);
             focus.farFocusStart.Override(42);focus.farFocusEnd.Override(220);
@@ -39,14 +41,15 @@ namespace ABQ
             if(shader && shader.isSupported)
             {
                 atmosphere=new Material(shader){hideFlags=HideFlags.DontSave};
-                const int size=96;
+                const int size=128;
                 dust=new Texture2D(size,size,TextureFormat.RGBA32,false,true){
                     name="Switch air grain",hideFlags=HideFlags.DontSave,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Bilinear};
                 var data=new Color32[size*size];
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                 {
                     float u=x/(float)size,v=y/(float)size;
-                    float a=Noise(u,v,4f)*.65f+Noise(u+.172f,v-.087f,9f)*.27f+Noise(u,v,20f)*.08f;
+                    float a=Noise(u,v,3f)*.55f+Noise(u+.172f,v-.087f,8f)*.25f+
+                        Noise(u,v,17f)*.14f+Noise(u-.071f,v+.181f,31f)*.06f;
                     byte n=(byte)(255*Mathf.Clamp01((a-.5f)*1.5f+.5f));
                     data[y*size+x]=new Color32(n,n,n,255);
                 }
@@ -62,15 +65,19 @@ namespace ABQ
         }
         internal void Begin(bool jesse,float daylight)
         {
-            air=Color.Lerp(new Color(.115f,.15f,.23f),new Color(.65f,.63f,.55f),daylight);
-            grade.colorFilter.Override(jesse?new Color(.93f,.97f,1):new Color(1,.968f,.91f));
+            air=Color.Lerp(new Color(.10f,.14f,.22f),new Color(.63f,.67f,.71f),daylight);
+            aerialEV=SwitchFlightTiming.AerialExposure(daylight);
+            grade.contrast.value=Mathf.Lerp(-8,-3,daylight);
+            grade.colorFilter.Override(jesse?new Color(.95f,.98f,1):new Color(1,.985f,.95f));
+            grade.postExposure.value=0;
             volume.weight=0;rig.SetActive(true);passage=default;
         }
-        internal void Set(float t,float lift,float veil,float cover,float altitude)
+        internal void Set(float t,float lift,float veil,float cover,float altitude,float aerialTone)
         {
             passage=new Vector4(t,lift,veil,cover);
-            volume.weight=lift;
-            blur.intensity.value=.16f+veil*.17f;
+            volume.weight=Mathf.Max(lift,aerialTone);
+            grade.postExposure.value=aerialEV*aerialTone;
+            blur.intensity.value=.10f+lift*.08f+veil*.17f;
             focus.farFocusStart.value=Mathf.Lerp(14,altitude*2.7f+35,lift);
             focus.farFocusEnd.value=focus.farFocusStart.value+95f+lift*320f;
         }
@@ -88,7 +95,7 @@ namespace ABQ
             else
             {
                 Color old=GUI.color;
-                GUI.color=new Color(air.r,air.g,air.b,passage.z*.94f);GUI.DrawTexture(rect,Texture2D.whiteTexture);
+                GUI.color=new Color(air.r,air.g,air.b,passage.z);GUI.DrawTexture(rect,Texture2D.whiteTexture);
                 GUI.color=new Color(.025f,.027f,.03f,passage.w);GUI.DrawTexture(rect,Texture2D.whiteTexture);
                 GUI.color=old;
             }
