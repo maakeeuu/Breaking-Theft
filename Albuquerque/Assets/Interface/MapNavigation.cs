@@ -23,7 +23,7 @@ namespace ABQ
 
         Vector2 ClampMapPan(Rect mapRect,float size,Vector2 pan)
         {
-            if(size<=.001f)return Vector2.zero;
+            if(size<=.001f || !StreetMap)return pan;
             Vector3 p=car!=null && car.Occupied?car.Position:player.position;
             float halfX=mapRect.width/(2f*size),halfZ=mapRect.height/(2f*size);
             float spanX=(MapMaxX-MapMinX)*size,spanZ=(MapMaxZ-MapMinZ)*size;
@@ -41,7 +41,7 @@ namespace ABQ
             Vector3 p=car!=null && car.Occupied?car.Position:player.position;
             Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y);
             Vector2 centre=mapRect.size*.5f;
-            if(lastMapSize>.001f)
+            if(lastMapSize>.001f && lastMapLarge && StreetMap)
             {
                 Vector2 world=new Vector2(
                     p.x-mapPan.x+(local.x-centre.x)/lastMapSize,

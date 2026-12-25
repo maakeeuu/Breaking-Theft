@@ -51,6 +51,7 @@ namespace ABQ
         Vector2 mapDragLast;
         bool mapDragging;
         float lastMapSize;
+        bool lastMapLarge;
         float span => Mathf.Min(1520,sw*.86f);
         float right => left+span;
         Rect TabRect(int i)=>new Rect(left+span*i/4,top+106,span/4-5,58);
@@ -228,7 +229,8 @@ namespace ABQ
         {
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
-            if(value&&!Paused){ tab=0;zoom=1;mapPan=Vector2.zero;mapDragging=false; }
+            if(value&&!Paused){ tab=0;zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; }
+            if(!value && Paused){ zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; navigationHasTarget=false;navigationNoPath=false;navigationRoute=null;navigationProgressValid=false; }
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;
@@ -869,6 +871,7 @@ namespace ABQ
             GUI.color=large?Color.white:Opacity(Color.white,.89f);
             Vector2 point=street?DrawStreet(r,large,out size):HousePlan.Draw(r,player.position,size,scale,map,wing,mapPan);
             lastMapSize=size;
+            lastMapLarge=large;
             DrawNavigationOverlay(r,large,size);
             float px=point.x,py=point.y,s=large?57:37;
             var old=GUI.matrix;
