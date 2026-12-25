@@ -505,7 +505,12 @@ namespace ABQ
                     Rect mapRect=new Rect(left,top+180,span-5,651);
                     // Match the scale used by DrawPlan before processing the
                     // first wheel/drag event after opening the map.
-                    lastMapSize=StreetMap ? mapRect.height/19f : HousePlan.Fit(mapRect,player.position)*zoom;
+                    // StreetMap.DrawStreet uses this exact full-map scale;
+                    // using the HUD height/19 value here corrupts the first
+                    // cursor-anchor calculation and can pan the atlas away.
+                    lastMapSize=StreetMap
+                        ? Mathf.Min(mapRect.width/101f,mapRect.height/52f)*zoom
+                        : HousePlan.Fit(mapRect,player.position)*zoom;
                     if (HandleMapNavigationInput(mapRect.Contains(mouse), submit)) return;
                     if(click && mapRect.Contains(mouse))
                     {
