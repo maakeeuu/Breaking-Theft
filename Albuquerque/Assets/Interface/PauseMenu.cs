@@ -236,7 +236,10 @@ namespace ABQ
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; }
-            if(!value && Paused){ zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; navigationHasTarget=false;navigationNoPath=false;navigationRoute=null;navigationTarget=Vector2.zero;navigationProgressSegment=0;navigationProgressPoint=Vector2.zero;navigationProgressLastPosition=Vector2.zero;navigationProgressValid=false; }
+            // Keep an active road route when the pause map closes. The route
+            // belongs to gameplay HUD guidance; only the full-map viewport
+            // state is reset here. Backspace/Delete on the map cancels it.
+            if(!value && Paused){ zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; }
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;

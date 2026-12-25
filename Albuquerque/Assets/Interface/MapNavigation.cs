@@ -39,7 +39,11 @@ namespace ABQ
 
         void ZoomMapAt(Rect mapRect, float delta)
         {
-            float next=Mathf.Clamp(zoom+delta*.22f,.35f,2.4f);
+            // Allow a genuine district view. 35% was the old hard floor and
+            // made the atlas look "broken" when the user tried to see more
+            // than the immediate block. Keep a safe lower bound so road
+            // strokes and markers remain numerically stable.
+            float next=Mathf.Clamp(zoom+delta*.22f,.10f,2.4f);
             if(Mathf.Abs(next-zoom)<.00001f){zoom=next;return;}
             zoom=next;
             // Zoom around the player's green arrow, never around the mouse.
