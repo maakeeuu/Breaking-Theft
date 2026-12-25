@@ -233,7 +233,8 @@ namespace ABQ
         {
             // Route/cursor are map-screen affordances. Do not leak them into
             // the normal gameplay HUD after the map is closed.
-            if (!large || !StreetMap) return;
+            if (!StreetMap) return;
+            if (!large && !navigationHasTarget) return;
             Vector3 p = car != null && car.Occupied ? car.Position : player.position;
             Vector2 origin = r.size * .5f + new Vector2(-p.x + mapPan.x, p.z + mapPan.y) * size;
             GUI.BeginGroup(Pixels(r));
@@ -276,4 +277,6 @@ namespace ABQ
         }
     }
 }
+
+
 
