@@ -550,7 +550,7 @@ namespace ABQ
                     lastMapSize=StreetMap
                         ? Mathf.Min(mapRect.width/101f,mapRect.height/52f)*zoom
                         : HousePlan.Fit(mapRect,player.position)*zoom;
-                    if (HandleMapNavigationInput(mapRect.Contains(mouse), submit)) return;
+                    if (HandleMapNavigationInput(false, submit)) return;
                     if(click && mapRect.Contains(mouse))
                     {
                         mapDragging=true;
