@@ -67,6 +67,11 @@ namespace ABQ
                 Check(c.Active,"actual selector opened for safe on-foot state");
                 c.Move(jesse?1:-1);
                 c.End(commit);
+                // The live selector now owns an unscaled aerial flight. Never
+                // advance by a guessed number of frames or skip a valid flight.
+                double deadline=Time.realtimeSinceStartupAsDouble+12;
+                while(walker.SwitchFlightRunning && Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+                Check(!walker.SwitchFlightRunning,"actual selector releases cinematic camera before checking checkpoint");
                 yield return Settle();
             }
             bool Denied(bool jesse)

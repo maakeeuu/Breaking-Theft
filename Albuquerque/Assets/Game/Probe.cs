@@ -1014,6 +1014,8 @@ namespace ABQ
                 yield return MapRuntimeOnly();
                 yield break;
             }
+            if(Array.IndexOf(args,"-abqCinematicSwitch")>=0)
+            {yield return CinematicSwitchOnly();yield break;}
             if(Array.IndexOf(args,"-abqHeroSession")>=0)
             {yield return CharacterSessionOnly();yield break;}
             if(Array.IndexOf(args,"-abqElCamino")>=0)
