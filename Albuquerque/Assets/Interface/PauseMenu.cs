@@ -562,12 +562,13 @@ namespace ABQ
                         return;
                     }
                     float changeZoom=Input.mouseScrollDelta.y-v;
-                    if(changeZoom!=0)ZoomMapAt(mapRect,changeZoom);
+                    if(changeZoom!=0 && mapRect.Contains(mouse))ZoomMapAt(mapRect,changeZoom);
                     if(Hit(KeyCode.C)) mapPan=Vector2.zero;
-                    if(submit||click&&mapRect.Contains(mouse))
-                    {
-                        if(!mapDragging) zoom=zoom>.95f ? .35f : 1f;
-                    }
+                    // Enter/Space is reserved for the map navigation action.
+                    // Do not also toggle the map to 35% here: that made a route
+                    // submit (or a click on the map) unexpectedly collapse the
+                    // atlas and exposed large empty areas at the edge.  Zoom is
+                    // controlled exclusively by the wheel (ZoomMapAt).
                 }
                 else if(submit)SetPaused(false);
                 return;
@@ -1013,6 +1014,7 @@ namespace ABQ
         }
     }
 }
+
 
 
 
