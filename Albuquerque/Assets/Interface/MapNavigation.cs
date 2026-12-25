@@ -261,6 +261,9 @@ namespace ABQ
             int progressSegment=navigationProgressSegment;
             DrawMapLine(origin+new Vector2(current.x,-current.y)*size,
                 origin+new Vector2(progressPoint.x,-progressPoint.y)*size,7,new Color32(246,199,99,235));
+            if (progressSegment < navigationRoute.Count - 1)
+                DrawMapLine(origin+new Vector2(progressPoint.x,-progressPoint.y)*size,
+                    origin+new Vector2(navigationRoute[progressSegment+1].x,-navigationRoute[progressSegment+1].y)*size,7,new Color32(246,199,99,235));
             for(int i=progressSegment+1;i<navigationRoute.Count-1;i++)
                 DrawMapLine(origin+new Vector2(navigationRoute[i].x,-navigationRoute[i].y)*size,
                     origin+new Vector2(navigationRoute[i+1].x,-navigationRoute[i+1].y)*size,7,new Color32(246,199,99,235));
