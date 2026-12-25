@@ -80,6 +80,9 @@ public static class JesseHouseBake
             // that colour rather than giving the entire decal white emission.
             if(e.emissionIntensity>0 && !string.IsNullOrEmpty(e.baseMap) && mat.HasProperty("_EmissiveColorMap"))
                 mat.SetTexture("_EmissiveColorMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Src+e.baseMap));
+            // Bathroom mirrors use local satin reflection without temporal SSR streaks.
+            // HDRP validation enables its existing _DISABLE_SSR keyword.
+            if(e.name=="JHP_Mirror" && mat.HasProperty("_ReceivesSSR")) mat.SetFloat("_ReceivesSSR",0);
             HDMaterial.ValidateMaterial(mat);
             if(fresh) AssetDatabase.CreateAsset(mat,file); else EditorUtility.SetDirty(mat);
             lib.Add(e.name,mat);

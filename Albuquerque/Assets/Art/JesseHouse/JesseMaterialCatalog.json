@@ -1056,6 +1056,23 @@
    "emissionIntensity": 0
   },
   {
+   "name": "JHP_Mirror",
+   "baseColor": "#d9dddd",
+   "metallic": 0.6,
+   "smoothness": 0.65,
+   "normalScale": 0.49,
+   "tileX": 1.0,
+   "tileY": 1.0,
+   "baseMap": "",
+   "normalMap": "",
+   "maskMap": "",
+   "surface": "opaque",
+   "alpha": 1.0,
+   "alphaCutoff": 0.32,
+   "emissionColor": "#000000",
+   "emissionIntensity": 0
+  },
+  {
    "name": "JHP_Silver",
    "baseColor": "#a5a9aa",
    "metallic": 0.68,

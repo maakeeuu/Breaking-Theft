@@ -220,6 +220,7 @@ namespace ABQ
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;zoom=1; }
+            if (!value) EndDevelopmentTeleport();
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;
@@ -391,6 +392,7 @@ namespace ABQ
             AdvanceFps(Time.unscaledDeltaTime);
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
+            if(AdvanceDevelopmentTeleport(probeKey))return;
             if(!Paused&&player)
             {
                 string next=Location;
@@ -541,7 +543,8 @@ namespace ABQ
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
-            if (Paused) DrawPause();
+            if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
+            else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
             else if (SleepBusy) DrawSleep();
             else if (WalletOpen) DrawWallet();

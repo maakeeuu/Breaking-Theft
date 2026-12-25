@@ -811,6 +811,11 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTeleport")>=0)
+            {
+                yield return DevelopmentTeleportOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqJesseHouse")>=0)
             {
                 yield return JesseHouseOnly();

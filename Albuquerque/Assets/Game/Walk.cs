@@ -132,9 +132,68 @@ namespace ABQ
             motion.Drive(0,.05f);
         }
 
+        // Development-only relocation. Preserve the active protagonist, health,
+        // inventory and car; never bypass a vehicle/hatch/swimming animation.
+        internal string DevelopmentTeleportRestriction
+        {
+            get
+            {
+                if(Car.Occupied)return "Сначала выйдите из автомобиля.";
+                if(Health.Dead || Fall.Active || Jumping || Pool.Wet || access.Moving || access.Below ||
+                    !body.enabled || !body.isGrounded || menu.SleepBusy || menu.Choosing ||
+                    Keys.Busy || Cash.Busy || Weapon.Reloading || Weapon.Aiming)
+                    return "Телепортация доступна, когда персонаж стоит на ногах.";
+                return null;
+            }
+        }
+
+        internal bool TryDevelopmentTeleport(Vector3 candidate,float heading,out string error)
+        {
+            error=DevelopmentTeleportRestriction;
+            if(error!=null)return false;
+
+            // Limit the downward query to exterior floor height. Never land on
+            // a roof, in the basement, inside a planter or without real support.
+            Physics.SyncTransforms();
+            if(Mathf.Abs(candidate.x)>Street.Limit-.5f || Mathf.Abs(candidate.z)>Street.Limit-.5f ||
+                !Physics.Raycast(candidate+Vector3.up*1.35f,Vector3.down,out var hit,2.1f,World,QueryTriggerInteraction.Ignore) ||
+                hit.normal.y<.85f || Mathf.Abs(hit.point.y-candidate.y)>.45f)
+            {
+                error="Не удалось найти безопасную точку на земле.";
+                return false;
+            }
+            Vector3 feet=new Vector3(candidate.x,hit.point.y+.025f,candidate.z);
+            float r=body.radius+.035f;
+            if(Physics.CheckCapsule(feet+Vector3.up*(r+.035f),feet+Vector3.up*(body.height-r),r,World,QueryTriggerInteraction.Ignore))
+            {
+                error="Точка занята. Телепортация отменена.";
+                return false;
+            }
+
+            body.enabled=false;
+            transform.SetPositionAndRotation(feet,Quaternion.Euler(0,heading,0));
+            body.stepOffset=groundStep;
+            body.enabled=true;
+            Physics.SyncTransforms();
+            velocity=Vector3.zero; vertical=-1.5f; turnRate=impactCooldown=0f;
+            quiet=boardJump=Jumping=menu.HandsBusy=menu.Quiet=false;
+            menu.MovementHint=menu.HatchHint=null;
+            motion.Air=-1;
+            motion.Sneak=motion.Bump=motion.Land=motion.Crouch=0;
+            motion.Injury=Health.Injury;
+            sound.StepVolume=1;
+            SetOrbit(heading,9,1.86f);
+            motion.Drive(0,.05f);
+            HDCamera.GetOrCreate(view).Reset();
+            return true;
+        }
+
         void Update()
         {
             Quality();
+            // The same mouse click that chose a destination must not fire a
+            // weapon or perform any other gameplay action after closing F6.
+            if(menu.DevelopmentTeleportClosedThisFrame)return;
             Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
             if(!menu.Paused && !menu.Choosing)Car.Coast(Time.deltaTime); // align vehicle coast with full PhysX simulation time
             if(Health.Dead)

@@ -174,12 +174,24 @@ def bezier(a,b,c,d,t):
 def path(name,a,b,c,d,width,endz=.045,n=38):
     pts=[bezier(a,b,c,d,i/n) for i in range(n+1)]
     verts=[];left=[];right=[]
+    # The three street walks join the north edge of the sidewalk at y=-10.65.
+    # A skewed endpoint normal used to leave a triangular grass notch and a
+    # concrete spur across the sidewalk. Blend only the first three normals
+    # to the perpendicular, preserving the original centerline, width, and
+    # all later vertices (including every expansion seam and planting mask).
+    street_join=abs(a[1]+10.65)<1e-6
     for i,p in enumerate(pts):
         tangent=(pts[min(n,i+1)]-pts[max(0,i-1)]).normalized();normal=Vector((-tangent.y,tangent.x))
+        if street_join and i<3:
+            normal=Vector((-1.,0.)).lerp(normal,i/3.).normalized()
         l=p+normal*width*.5;r=p-normal*width*.5
-        zz=.039+(endz-.039)*(i/n)
+        zz=.035 if street_join and i==0 else .039+(endz-.039)*(i/n)
         left.append((l.x,l.y,zz));right.append((r.x,r.y,zz));verts.extend((left[-1],right[-1]))
         paths.append((p.x,p.y,width*.5))
+    if street_join:
+        assert all(abs(v[1]-a[1])<1e-6 and abs(v[2]-.035)<1e-6 for v in verts[:2]),name
+        assert all(v[1]>=a[1]-1e-6 for v in verts),name
+        assert abs(verts[1][0]-verts[0][0]-width)<1e-5,name
     # left -> right -> new right -> new left faces upward for walking collision.
     faces=[(2*i,2*i+1,2*i+3,2*i+2) for i in range(n)]
     geom(name,'JHL_Path',verts,faces)
@@ -230,6 +242,20 @@ for i,x in enumerate((9.045,10.555)):
         box('Gate_Stone_Piers_Facing','JH_Brick' if k%4==0 else 'JH_Stone',x+rng.uniform(-.015,.015),gy+.153,z,.31,.045,.165)
 # Individually built radial masonry voussoirs around the traditional arched wrought-iron gate.
 spring=1.62;ri=.58;ro=.79
+# Recessed continuous mortar bed, bonded into the piers. The brick voussoirs
+# remain individually detailed at their original coordinates, but their joints
+# no longer expose the sky. Inner radius stays outside the pedestrian aperture;
+# there are no added collision proxies or coplanar brick-facing surfaces.
+mvs=[];mfs=[]
+for j in range(12):
+    a=j*pi/11
+    for y,r in ((gy-.158,ri+.002),(gy-.158,ro-.001),(gy+.158,ri+.002),(gy+.158,ro-.001)):
+        mvs.append((gx+r*cos(a),y,spring+r*sin(a)))
+for j in range(11):
+    i=4*j;k=i+4
+    mfs.extend(((i,i+1,k+1,k),(i+2,k+2,k+3,i+3),(i,k,k+2,i+2),(i+1,i+3,k+3,k+1)))
+mfs.extend(((0,2,3,1),(44,45,47,46)))
+geom('Gate_Masonry_Mortar','JH_RoofMortar',mvs,mfs)
 for j in range(11):
     t0=j*pi/11+.012;t1=(j+1)*pi/11-.012
     poly=[(gx+r*cos(t),spring+r*sin(t)) for r,t in ((ri,t0),(ro,t0),(ro,t1),(ri,t1))]
@@ -263,6 +289,28 @@ for side in (-1,1):
         pts.append((.56+side*.22+side*rad*cos(t),0,1.32+rad*sin(t)))
     tube(gate_root,'JHL_GateMetal',pts,.012,6,.01)
 gatebox(1.055,-.035,1.02,.08,.08,.065)
+# Physical mounting hardware at the existing gate pivot. The original leaf,
+# frame aperture and 13 narrow moving colliders remain exactly as authored.
+# Preserve RNG so added hardware cannot affect any downstream landscaping.
+saved_gate_rng=rng.getstate()
+for hz in (.38,1.34):
+    wz=pivot[2]+hz
+    # Fixed iron backplate and separated hinge sleeves, on the left stone pier.
+    box('Gate_Masonry_Hardware','JHL_GateMetal',9.215,gy,wz,.018,.082,.140)
+    for dz in (-.048,.048):
+        tube('Gate_Masonry_Hardware','JHL_GateMetal',[(pivot[0],gy,wz+dz-.017),(pivot[0],gy,wz+dz+.017)],.018,12,0.)
+    # Center sleeve is welded to the movable jamb and exactly concentric with hinge.
+    tube(gate_root,'JHL_GateMetal',[(0,0,hz-.027),(0,0,hz+.027)],.018,12,0.)
+    gatebox(.028,0,hz,.037,.026,.046)
+# The latch keeper bridges the closed 45mm stile-to-masonry gap. Its slot
+# is open +Y (the leaf swing direction) instead of becoming an invisible stop.
+lz=pivot[2]+1.02
+box('Gate_Masonry_Hardware','JHL_GateMetal',10.376,gy,lz,.014,.078,.130)
+for dz in (-.028,.028):
+    box('Gate_Masonry_Hardware','JHL_GateMetal',10.3575,gy-.012,lz+dz,.039,.043,.012)
+box('Gate_Masonry_Hardware','JHL_GateMetal',10.3575,gy-.031,lz,.039,.012,.044)
+gatebox(1.115,0,1.02,.054,.024,.021)
+rng.setstate(saved_gate_rng)
 # Static vegetation: carefully grouped around porch and trees, clear of hard paths and garage.
 stage='04_Planting_and_Ivy'
 def soilbed(n,cx,cy,rx,ry,count=20):

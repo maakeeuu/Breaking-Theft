@@ -17,7 +17,8 @@ namespace ABQ
             var args=Environment.GetCommandLineArgs();int o=Array.IndexOf(args,"-jesseOutput");
             if(o>=0&&o+1<args.Length){folder=Path.GetFullPath(args[o+1]);Directory.CreateDirectory(folder);}
             int i=Array.IndexOf(args,"-jessePhase");string phase=i>=0&&i+1<args.Length?args[i+1]:"all";
-            bool Run(string tag)=>phase=="all"||phase==tag;
+            bool polish=phase=="polish"||phase=="polishFix";
+            bool deep=phase=="deep"||polish; bool nookOnly=phase=="polishNook"; bool Run(string tag)=>phase=="all"||(polish&&tag!="visual")||phase==tag;
             var site=GameObject.Find("Jesse Pinkman house site");
             Check(site&&!GameObject.Find("Jesse residence")&&!GameObject.Find("Jesse roof"),"unique authored Jesse house replaces placeholder");
             if(!site){Application.Quit(1);yield break;}
@@ -81,7 +82,7 @@ namespace ABQ
                 bool was=walker.enabled;int layers=cam.cullingMask;float fo=cam.fieldOfView;var pose=new Pose(cam.transform.position,cam.transform.rotation);
                 try
                 {
-                    CapturingHead=true;walker.enabled=false;cam.cullingMask=layers&~(1<<8);
+                    CapturingHead=true;walker.enabled=false;cam.cullingMask=label.StartsWith("Deep_Walk_",StringComparison.Ordinal)?layers:layers&~(1<<8);
                     cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));cam.fieldOfView=fov;HDCamera.GetOrCreate(cam).Reset();
                     const int width=1920,height=1080;
                     var imageRT=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
@@ -99,6 +100,7 @@ namespace ABQ
             IEnumerator V(string label,float x,float y,float z,float tx,float ty,float tz,float fov)=>Capture(label,W(x,y,z),W(tx,ty,tz),fov);
             yield return Stage(W(-9,-.04f,-9));
             var date=walker.menu.Clock.Now.Date;walker.menu.Clock.SkipTo(date.AddHours(14));yield return Hold(Vector2.zero,1.5f);
+            if(deep||nookOnly)yield return JesseHouseDeepOnly(site,Capture,Stage,WalkTo,phase=="polishFix",nookOnly);
             if(Run("visual"))
             {
                 yield return V("01_Front_Road",1,1.82f,-18.7f,1,3.4f,1,66);
@@ -246,10 +248,20 @@ namespace ABQ
                     bool e1=Endpoint(normal,out var a),e2=Endpoint(-normal,out var b);
                     Check(e1&&e2,d.DoorId+" real clear approach from both sides: "+L(a)+" / "+L(b));if(!e1||!e2)continue;
                     yield return Stage(a);yield return Hold(Vector2.zero,1.4f);
+                    if(deep)
+                    {
+                        // Each actual closed leaf, at both sides and at its critical
+                        // head and lower weatherstrip/jamb details. No pretend open.
+                        yield return Capture("Deep_Door_"+d.DoorId+"_ClosedA",a+Vector3.up*1.23f,center+Vector3.up*1.04f,83);
+                        yield return Capture("Deep_Door_"+d.DoorId+"_ClosedB",b+Vector3.up*1.23f,center+Vector3.up*1.04f,83);
+                        yield return Capture("Deep_Door_"+d.DoorId+"_HeadJamb",a+Vector3.up*1.56f,center+along*.18f+Vector3.up*1.99f,70);
+                        yield return Capture("Deep_Door_"+d.DoorId+"_SillJamb",a+Vector3.up*.29f,center-along*.12f+Vector3.up*.11f,70);
+                    }
                     var moving=panes.Where(p=>p.Query.transform.IsChildOf(d.transform)).ToArray();var before=moving.Select(x=>x.AimPoint).ToArray();
                     float peak=0;bool followed=moving.Length==0;Action observe=()=>{peak=Mathf.Max(peak,Mathf.Abs(d.Angle));if(moving.Length>0&&moving.Select((p,n)=>Vector3.Distance(p.AimPoint,before[n])>.15f&&Intact(p)).All(x=>x))followed=true;};
                     yield return WalkTo(b,d.DoorId+" forward actual doorway crossing",observe,.25f,.28f);
                     Check(peak>Mathf.Abs(d.OpenAngle)*.72f,d.DoorId+" opened on normal approach, peak "+peak.ToString("F1"));
+                    if(deep)yield return Capture("Deep_Door_"+d.DoorId+"_AfterForward",b+Vector3.up*1.24f,center+Vector3.up*1.04f,83);
                     if(moving.Length>0)Check(followed,d.DoorId+" independent moving glass follows hinge");
                     yield return WalkTo(a,d.DoorId+" reverse actual doorway crossing",observe,.25f,.28f);
                     // Clear the sweep before expecting return. Stationary visitors
@@ -267,10 +279,18 @@ namespace ABQ
                     Check(gate.Fraction<.02f&&gate.Width>2.45f&&gate.Height>2.15f,gate.DoorId+" starts solid closed");
                     var ray=Physics.RaycastAll(W(x,1.2f,-3.65f),rt.TransformDirection(Vector3.forward),.9f,1,QueryTriggerInteraction.Ignore);
                     Check(ray.Any(h=>h.collider.transform.IsChildOf(gate.transform)),gate.DoorId+" actual closed gate barrier");
+                    if(deep)
+                    {
+                        yield return V("Deep_Garage_"+gate.DoorId+"_ClosedFar",x,1.65f,-7.25f,x,1.22f,-3.10f,71);
+                        yield return V("Deep_Garage_"+gate.DoorId+"_ClosedInside",x,1.40f,-.45f,x,1.25f,-3.10f,78);
+                        yield return V("Deep_Garage_"+gate.DoorId+"_ClosedHead",x+.80f,1.55f,-4.75f,x+.50f,2.25f,-3.10f,67);
+                        yield return V("Deep_Garage_"+gate.DoorId+"_ClosedSill",x-.75f,.30f,-4.65f,x-.60f,.10f,-3.1f,68);
+                    }
                     yield return Stage(W(x,-.04f,-7.1f));
                     float peak=0,other=0;Action sample=()=>{peak=Mathf.Max(peak,gate.Fraction);other=Mathf.Max(other,gates.Where(g=>g!=gate).Max(g=>g.Fraction));};
                     yield return WalkTo(W(x,.055f,.05f),gate.DoorId+" normal walking entry",sample);
                     Check(peak>.95f&&other<.05f,gate.DoorId+" independent automatic lift, other gate stays closed");
+                    if(deep)yield return V("Deep_Garage_"+gate.DoorId+"_OpenClearance",x+.83f,1.22f,.30f,x,2.13f,-3.10f,78);
                     yield return WalkTo(W(x,-.04f,-7.2f),gate.DoorId+" normal walking exit",sample);
                     yield return Hold(Vector2.zero,2.25f);Check(gate.Fraction<.02f,gate.DoorId+" closes when visitor clears");
                 }
