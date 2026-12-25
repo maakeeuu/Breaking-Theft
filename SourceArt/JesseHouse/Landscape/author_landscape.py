@@ -93,7 +93,8 @@ def col(n,c,w,d,h,angle=0):
     geom('COL_'+n,'JHL_Path',oriented_box_verts(c,w,d,h,angle),BOX_F);stage=old
 def topquad(n,mat,x0,x1,y0,y1,zfun,collision=None):
     v=[(x0,y0,zfun(x0,y0)),(x1,y0,zfun(x1,y0)),(x1,y1,zfun(x1,y1)),(x0,y1,zfun(x0,y1))]
-    geom(n,mat,v,[(0,1,2,3)])
+    uv=[((x-XMIN)/(XMAX-XMIN),(y-YMIN)/(YMAX-YMIN)) for x,y,z in v] if n=='Site_Lawn' else None
+    geom(n,mat,v,[(0,1,2,3)],uv)
     if collision:
         global stage
         old=stage;stage='05_Interaction_and_Collision';geom('MCOL_'+collision,mat,v,[(0,1,2),(0,2,3)]);stage=old
@@ -152,14 +153,34 @@ for a,b in zip(xs,xs[1:]):
     for c,d in zip(ys,ys[1:]):
         if ground_allowed((a+b)*.5,(c+d)*.5):
             topquad('Site_Lawn','JHL_Grass',a,b,c,d,z_g,'JesseLawn')
-# Front sidewalk follows road edge, cuts cleanly across level vehicle driveway.
+# S3E2 reverse porch view and S3E6 curbside views show a separate mature
+# street tree rooted in a recess at the sidewalk. Preserve the road edge and
+# all prior path joins; the local sidewalk wraps around a planted pit.
+PIT_X=-2.85; PIT_Y=-11.27; PIT_L=PIT_X-.66; PIT_R=PIT_X+.66
 for a,b in ((XMIN,11.85),(18.45,XMAX)):
     step=1.45; n=max(1,round((b-a)/step))
     for j in range(n):
         l=a+(b-a)*j/n;r=a+(b-a)*(j+1)/n
-        solid_rect('Site_Front_Sidewalk','JHL_Path',l+.003,r-.003,-11.909,-10.65,-.06,.035)
-        col('Sidewalk_%s_%02d'%('L' if a==XMIN else 'R',j),((l+r)*.5,-11.325,-.0125),r-l,1.35,.095)
+        segs=[(l,r)] if r<=PIT_L or l>=PIT_R else [(l,min(r,PIT_L)),(max(l,PIT_R),r)]
+        for k,(xl,xr) in enumerate(segs):
+            if xr-xl<.015:continue
+            solid_rect('Site_Front_Sidewalk','JHL_Path',xl+.003,xr-.003,-11.909,-10.65,-.06,.035)
+            suffix='' if len(segs)==1 else '_'+str(k)
+            col('Sidewalk_%s_%02d'%('L' if a==XMIN else 'R',j)+suffix,((xl+xr)*.5,-11.325,-.0125),xr-xl,1.35,.095)
     solid_rect('Site_Curb','JH_Concrete',a,b,-12,-11.91,-.065,.042)
+topquad('Site_CurbTreePit','JHL_Soil',PIT_L,PIT_R,-11.909,-10.65,lambda x,y:.012,'CurbTreePit')
+# Convex top polygon joins the unchanged sidewalk at its rear edge. The
+# middle walk is 1.20m wide behind the trunk, no overlapping sidewalk slabs.
+bypass=[(PIT_L-1.10,-10.65,.035),(PIT_R+1.10,-10.65,.035),
+        (PIT_R+.55,-9.78,.035),(PIT_R,-9.45,.035),(PIT_L,-9.45,.035),(PIT_L-.55,-9.78,.035)]
+geom('Site_CurbTreeBypass','JHL_Path',bypass,[tuple(range(len(bypass)))])
+for j in range(1,len(bypass)):
+    a,b=bypass[j],bypass[(j+1)%len(bypass)]
+    geom('Site_CurbTreeBypass','JHL_Path',[a,b,(b[0],b[1],-.035),(a[0],a[1],-.035)],[(0,3,2,1)])
+old_stage=stage;stage='05_Interaction_and_Collision'
+geom('MCOL_CurbTreeBypass','JHL_Path',bypass,[(0,j,j+1) for j in range(1,len(bypass)-1)])
+stage=old_stage
+
 # Garage driveway flush with the road and garage floor, subdivided into poured slabs.
 for j in range(3):
     y0=-12+j*(8.8/3);y1=y0+8.8/3
@@ -223,7 +244,14 @@ stage='02_Courtyard_Walls'
 def wallx(n,a,b,y,h=1.64):
     solid_rect(n,'JHL_WallStucco',a,b,y-.115,y+.115,.015,h)
     col(n,((a+b)*.5,y,(h+.015)*.5),b-a,.23,h-.015)
-    solid_rect(n+'_Cap','JH_RoofTile',a-.025,b+.025,y-.145,y+.145,h,h+.085)
+    if n.startswith('Courtyard_Front_'):
+        # S3E2: dark, separately laid brick coping along the cream front wall.
+        a0,b0=a-.025,b+.025;solid_rect(n+'_CapMortar','JH_RoofMortar',a0,b0,y-.135,y+.135,h,h+.060)
+        count=max(1,round((b0-a0)/.215))
+        for i in range(count):
+            l=a0+(b0-a0)*i/count;r=a0+(b0-a0)*(i+1)/count
+            solid_rect(n+'_CapBrick','JH_Brick',l+.003,r-.003,y-.145,y+.145,h+.042,h+.085)
+    else:solid_rect(n+'_Cap','JH_RoofTile',a-.025,b+.025,y-.145,y+.145,h,h+.085)
 def wally(n,a,b,x,h=1.64):
     solid_rect(n,'JHL_WallStucco',x-.115,x+.115,a,b,.015,h)
     col(n,(x,(a+b)*.5,(h+.015)*.5),.23,b-a,h-.015)
@@ -276,9 +304,9 @@ for i,x in enumerate((.025,1.095)):
 for i,z in enumerate((.10,.96)):
     gatebox(.56,0,z,1.11,.055,.045);gatecol('Rail%d'%i,.56,0,z,1.11,.055,.045)
 for i in range(1,10):
-    x=.025+i*.107;top=1.575+sqrt(max(0,.54**2-(x-.56)**2))
+    x=.025+i*.107;top=1.563
     h=top-.115
-    gatebox(x,0,.115+h*.5,.019,.027,h);gatecol('Bar%02d'%i,x,0,.115+h*.5,.019,.027,h)
+    gatebox(x,0,.115+h*.5,.014,.025,h);gatecol('Bar%02d'%i,x,0,.115+h*.5,.014,.025,h)
 # Curved crown bar and two ornamental S-scrolls made from real curved iron stock.
 arc=[(.56+.54*cos(t),0,1.575+.54*sin(t)) for t in [pi-j*pi/24 for j in range(25)]]
 tube(gate_root,'JHL_GateMetal',arc,.025,8,0.)
@@ -311,6 +339,18 @@ for dz in (-.028,.028):
 box('Gate_Masonry_Hardware','JHL_GateMetal',10.3575,gy-.031,lz,.039,.012,.044)
 gatebox(1.115,0,1.02,.054,.024,.021)
 rng.setstate(saved_gate_rng)
+# Thin painted-iron radial fan in the arched crown, as seen in the S3E2
+# courtyard gate. Retain the proven hinge, jamb, latch, gap and all IDs.
+# Each added spoke and spring rail has a tightly fitted moving collider.
+fan_rng=rng.getstate()
+gatebox(.56,0,1.565,1.078,.027,.018);gatecol('FanSpring',.56,0,1.565,1.078,.027,.018)
+for j in range(1,8):
+    a=j*pi/8;start=Vector((.56,0,1.575));end=Vector((.56+.526*cos(a),0,1.575+.526*sin(a)))
+    d=(end-start).normalized();side=Vector((d.z,0,-d.x));depth=Vector((0,1,0));mid=(start+end)*.5
+    tube(gate_root,'JHL_GateMetal',[start,end],.008,8,0.)
+    vv=[tuple(mid+side*i*.008+depth*k*.008+d*l*(end-start).length/2) for l in (-1,1) for k in (-1,1) for i in (-1,1)]
+    geom('COL_DOOR_JESSE_YARDGATE_Fan%02d'%j,'JHL_GateMetal',vv,BOX_F)
+rng.setstate(fan_rng)
 # Static vegetation: carefully grouped around porch and trees, clear of hard paths and garage.
 stage='04_Planting_and_Ivy'
 def soilbed(n,cx,cy,rx,ry,count=20):
@@ -474,6 +514,10 @@ for i in range(1900):
         pz=z+height*rng.uniform(.75,1.2);lean=rng.uniform(.016,.052)
         v=[(x-dy*w,y+dx*w,z-.003),(x+dy*w,y-dx*w,z-.003),(x+dx*lean,y+dy*lean,pz)]
         geom('Lawn_Grass_Tufts',rng.choice(['JHL_GrassBlade','JHL_GrassBlade','JHL_GrassBladeLight']),v,[(0,1,2)],[(0,0),(1,0),(.5,1)])
+# Local, evidence-led replacement of the earlier sparse/generic front plants.
+# It runs after the old parcel generator so all unsupported rear-yard geometry
+# retains its original random stream and the previous safety-pruned tree.
+exec(compile((src/'screen_accuracy_planting.py').read_text(encoding='utf-8-sig'),str(src/'screen_accuracy_planting.py'),'exec'),globals())
 # Finalize mesh packets preserving explicit per-face UVs and render/collision identifiers.
 objects={}
 for (group,name),(v,f,ms,uvs,sms) in geo_data.items():

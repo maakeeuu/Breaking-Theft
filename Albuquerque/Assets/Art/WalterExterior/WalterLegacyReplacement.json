@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "changedMeshRecords": [
+    "Backyard__YGreen",
+    "Backyard__YVine",
+    "Backyard__YLog",
+    "Backyard__YOlive",
+    "Backyard__YBrush",
+    "Backyard__YLime",
+    "Street__FtBark",
+    "Street__FtShade",
+    "Street__FtLeaf1",
+    "Street__FtLeaf2",
+    "Street__FtLeaf3",
+    "Street__FtLeaf4",
+    "Street__FtLeaf0"
+  ],
+  "disableRenderers": [
+    "Street__FtRock0",
+    "Street__FtRock1",
+    "Street__FtRock2",
+    "Street__FtRock3",
+    "Street__FtRock4",
+    "Street__FtTwig"
+  ],
+  "disableColliders": [
+    {
+      "name": "Overhead yard tree",
+      "center": {
+        "x": -0.76,
+        "y": 1.39,
+        "z": -10.56
+      },
+      "size": {
+        "x": 0.57,
+        "y": 2.78,
+        "z": 0.53
+      }
+    },
+    {
+      "name": "Overhead front shrubs",
+      "center": {
+        "x": -2.48,
+        "y": 0.62795,
+        "z": -5.9
+      },
+      "size": {
+        "x": 0.9928,
+        "y": 1.2558,
+        "z": 0.8732
+      }
+    },
+    {
+      "name": "Overhead front shrubs",
+      "center": {
+        "x": 1.97,
+        "y": 0.3913,
+        "z": -5.73
+      },
+      "size": {
+        "x": 1.0074,
+        "y": 0.7826,
+        "z": 0.7252
+      }
+    },
+    {
+      "name": "Overhead front shrubs",
+      "center": {
+        "x": 10.79,
+        "y": 0.7007,
+        "z": -7.47
+      },
+      "size": {
+        "x": 1.0512,
+        "y": 1.4014,
+        "z": 1.0952
+      }
+    },
+    {
+      "name": "Window shrubs",
+      "center": {
+        "x": 6.855,
+        "y": 0.6745,
+        "z": 7.482
+      },
+      "size": {
+        "x": 6.648,
+        "y": 1.349,
+        "z": 0.737
+      }
+    }
+  ]
+}

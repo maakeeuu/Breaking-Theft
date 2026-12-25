@@ -1,0 +1,18 @@
+{
+  "beforeSha256": "e7c8072603969234de340b8b5eeb8f23a4e9e3596f6c57657894f95f4c2fe033",
+  "afterSha256": "74c42407110d9059644f7125a21419575f0c798f583419572c2487d91d871505",
+  "objects": 153,
+  "changedOnlyApprovedLeafMeshes": [
+    "GarageRightTallColumn_WHX_Hedge0",
+    "GarageRightTallColumn_WHX_Hedge1",
+    "GarageRightTallColumn_WHX_Hedge2",
+    "GarageRightTallColumn_WHX_Hedge3",
+    "Leaves_WHX_TreeLeaf0",
+    "Leaves_WHX_TreeLeaf1",
+    "Leaves_WHX_TreeLeaf2",
+    "Leaves_WHX_TreeLeaf3",
+    "Leaves_WHX_TreeLeaf4"
+  ],
+  "unchangedObjects": 144,
+  "positionsTopologyUVMaterialTransformAllOtherObjectsIdentical": true
+}

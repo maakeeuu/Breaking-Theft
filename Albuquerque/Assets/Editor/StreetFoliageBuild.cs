@@ -62,9 +62,13 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             r.additionalVertexStreams || r.enlightenVertexStream || r.HasPropertyBlock() || r.lightProbeProxyVolumeOverride)
             return "renderer has additional behaviour, geometry, overrides or is already batched";
         var m = mf.sharedMesh;
+        // Both layouts are exact audited source revisions. The exterior pass
+        // removed only the two on-plot trees from this shared foliage packet;
+        // neighboring plants/cell boundaries and all previous safeguards stay.
+        bool exteriorRevision=!seats&&m&&m.vertexCount==65684&&m.subMeshCount==1&&m.GetIndexCount(0)==32842*3;
         if (!m || m.name != batch || AssetDatabase.GetAssetPath(m) != Archive || !m.isReadable ||
-            m.vertexCount != (seats ? 76280 : 125184) || m.subMeshCount != 1 ||
-            m.GetIndexCount(0) != (seats ? 140184 : 62592) * 3 ||
+            m.vertexCount != (seats ? 76280 : exteriorRevision ? 65684 : 125184) || m.subMeshCount != 1 ||
+            m.GetIndexCount(0) != (seats ? 140184 : exteriorRevision ? 32842 : 62592) * 3 ||
             m.GetTopology(0) != MeshTopology.Triangles || m.lodCount > 1 || m.blendShapeCount != 0 ||
             r.localBounds != m.bounds || !ExpectedLayout(m)) return "mesh differs from audited layout";
         var mats = r.sharedMaterials;
@@ -87,7 +91,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             !SupportedPipeline())
             return "baked visibility, light/probe or GPU culling configuration is not the audited one";
 
-        var chunks = Split(m,seats,batch);
+        var chunks = Split(m,seats,batch,exteriorRevision);
         if (chunks == null) return "geometry or copied attributes do not match the audited groups";
         var oldCentre = r.bounds.center;
         // Clone before changing the first part (and before adding its probe-anchor child).
@@ -175,7 +179,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 
     static int Cell(float x) => x < -16f ? 0 : x < 6.8f ? 1 : x < 20f ? 2 : 3;
 
-    static Mesh[] Split(Mesh src, bool seats, string batch)
+    static Mesh[] Split(Mesh src, bool seats, string batch,bool exteriorRevision)
     {
         var p = src.vertices;
         var n = src.normals;
@@ -184,7 +188,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var indices = src.GetTriangles(0);
         var cells = new int[p.Length];
         var local = new int[p.Length];
-        int[] expected = seats ? new[] { 48524, 91660 } : new[] { 3936, 42464, 7622, 8570 };
+        int[] expected = seats ? new[] { 48524, 91660 } : exteriorRevision ? new[] { 3936, 14340, 5996, 8570 } : new[] { 3936, 42464, 7622, 8570 };
         var counts = new int[expected.Length];
         var faces = new List<int>[expected.Length];
         for (int j = 0; j < expected.Length; ++j) faces[j] = new List<int>();

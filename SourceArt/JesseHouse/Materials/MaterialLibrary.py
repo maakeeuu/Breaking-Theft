@@ -134,14 +134,14 @@ def architecture_records():
     ]
 def landscape_records():
     return[
-      rec('JHL_Grass','7d9255',.88,0,'Grass',.68),
-      rec('JHL_GrassBlade','77914e',.82,0,'GrassBlade',.33),
-      rec('JHL_GrassBladeLight','a0a462',.83,0,'GrassBlade',.32),
+      rec('JHL_Grass','ffffff',.90,0,'ScreenTurf',.56),
+      rec('JHL_GrassBlade','667c43',.85,0,'GrassBlade',.33),
+      rec('JHL_GrassBladeLight','929457',.87,0,'GrassBlade',.32),
       rec('JHL_Soil','8a765a',.90,0,'Soil',.86),
       rec('JHL_Path','b3a797',.85,0,'Concrete',.68),
       rec('JHL_Driveway','aaa79c',.85,0,'Concrete',.64),
-      rec('JHL_Bark','897d6a',.88,0,'Bark',.88),
-      rec('JHL_LeafCluster','ffffff',.72,0,surface='cutout',img='JHS_LeafAtlas.png'),
+      rec('JHL_Bark','ffffff',.90,0,'ScreenCottonwood',.91),
+      rec('JHL_LeafCluster','d5dfc2',.78,0,surface='cutout',img='JHS_LeafAtlas.png'),
       rec('JHL_IvyLeaf','51743a',.74,0,'Leaf',.31),
       rec('JHL_IvyLight','6a8a43',.70,0,'Leaf',.3),
       rec('JHL_IvyDark','3f622f',.78,0,'Leaf',.32),
@@ -151,8 +151,9 @@ def landscape_records():
       rec('JHL_RubbleA','aa8972',.86,0,'Stone',.68),
       rec('JHL_RubbleB','937f72',.85,0,'Stone',.67),
       rec('JHL_RubbleC','b59583',.85,0,'Stone',.67),
-      rec('JHL_GateMetal','343733',.49,.48,'Metal',.3),
-      rec('JHL_WallStucco','ded4bd',.85,0,'Stucco',.78)
+      rec('JHL_GateMetal','ffffff',.67,.10,'ScreenGatePaint',.30),
+      rec('JHL_WallStucco','ccc1ac',.85,0,'Stucco',.78),
+      rec('JHL_ConiferLeaf','344b2e',.85,0,'Leaf',.25)
     ]
 def props_records(pal):
     table={'PlasterCream':'Stucco','PlasterIvory':'Stucco','WoodFloor':'Hardwood','DarkBeam':'Woodgrain','DoorOak':'Woodgrain','WoodTrim':'Woodgrain','BrickHearth':'BrickGrain','Mortar':'Mortar','WroughtIron':'Metal','Brass':'Metal','Marble':'Marble','TileCream':'Ceramic','TileGreen':'Ceramic','Linoleum':'Coat','Carpet':'Fabric','Rug':'Fabric','SofaBrown':'Fabric','Cushion':'Fabric','ChairRose':'Fabric','Leather':'Leather','FabricWhite':'Fabric','FabricBlue':'Fabric','WallPaper':'Wallpaper','BlackPlastic':'Coat','Silver':'Metal','Steel':'Metal','Ceramic':'Ceramic','Concrete':'Concrete','PaintBlue':'Coat','PaintGreen':'Coat'}

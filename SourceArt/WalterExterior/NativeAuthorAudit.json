@@ -1,0 +1,753 @@
+{
+  "objects": 149,
+  "visibleTriangles": 312558,
+  "collisionProxies": 11,
+  "newMeshes": [
+    {
+      "name": "Ground_0_WHX_RiverStone",
+      "triangles": 2,
+      "vertices": 4
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble7",
+      "triangles": 2160,
+      "vertices": 1188
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble2",
+      "triangles": 2560,
+      "vertices": 1408
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble6",
+      "triangles": 2080,
+      "vertices": 1144
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble0",
+      "triangles": 2040,
+      "vertices": 1122
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble5",
+      "triangles": 2280,
+      "vertices": 1254
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble3",
+      "triangles": 2440,
+      "vertices": 1342
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble4",
+      "triangles": 2400,
+      "vertices": 1320
+    },
+    {
+      "name": "DETAIL_StoneField_0_WHX_Pebble1",
+      "triangles": 2560,
+      "vertices": 1408
+    },
+    {
+      "name": "Ground_1_WHX_RiverStone",
+      "triangles": 2,
+      "vertices": 4
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble7",
+      "triangles": 200,
+      "vertices": 110
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble6",
+      "triangles": 200,
+      "vertices": 110
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble0",
+      "triangles": 440,
+      "vertices": 242
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble5",
+      "triangles": 360,
+      "vertices": 198
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble2",
+      "triangles": 160,
+      "vertices": 88
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble4",
+      "triangles": 280,
+      "vertices": 154
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble3",
+      "triangles": 240,
+      "vertices": 132
+    },
+    {
+      "name": "DETAIL_StoneField_1_WHX_Pebble1",
+      "triangles": 280,
+      "vertices": 154
+    },
+    {
+      "name": "Ground_2_WHX_RiverStone",
+      "triangles": 2,
+      "vertices": 4
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble2",
+      "triangles": 3800,
+      "vertices": 2090
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble4",
+      "triangles": 3160,
+      "vertices": 1738
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble0",
+      "triangles": 3760,
+      "vertices": 2068
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble6",
+      "triangles": 3560,
+      "vertices": 1958
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble7",
+      "triangles": 3280,
+      "vertices": 1804
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble1",
+      "triangles": 3040,
+      "vertices": 1672
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble5",
+      "triangles": 4120,
+      "vertices": 2266
+    },
+    {
+      "name": "DETAIL_StoneField_2_WHX_Pebble3",
+      "triangles": 3520,
+      "vertices": 1936
+    },
+    {
+      "name": "Raised_RiverStone_WHX_RiverStone",
+      "triangles": 2,
+      "vertices": 4
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble2",
+      "triangles": 1240,
+      "vertices": 682
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble5",
+      "triangles": 1280,
+      "vertices": 704
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble3",
+      "triangles": 1600,
+      "vertices": 880
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble0",
+      "triangles": 1480,
+      "vertices": 814
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble7",
+      "triangles": 1400,
+      "vertices": 770
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble4",
+      "triangles": 1600,
+      "vertices": 880
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble6",
+      "triangles": 1040,
+      "vertices": 572
+    },
+    {
+      "name": "DETAIL_Raised_RoundedStones_WHX_Pebble1",
+      "triangles": 1360,
+      "vertices": 748
+    },
+    {
+      "name": "Main_TaperedTrunk_WHX_Bark1",
+      "triangles": 150,
+      "vertices": 77
+    },
+    {
+      "name": "AnchoredRootFlare_WHX_Bark0",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "AnchoredRootFlare_WHX_Bark1",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "AnchoredRootFlare_WHX_Bark2",
+      "triangles": 32,
+      "vertices": 18
+    },
+    {
+      "name": "PrimaryLimbs_WHX_Bark0",
+      "triangles": 132,
+      "vertices": 72
+    },
+    {
+      "name": "SecondaryTwigs_WHX_Bark2",
+      "triangles": 1040,
+      "vertices": 600
+    },
+    {
+      "name": "TertiaryTwigs_WHX_Bark2",
+      "triangles": 1920,
+      "vertices": 1200
+    },
+    {
+      "name": "Leaves_WHX_TreeLeaf0",
+      "triangles": 19368,
+      "vertices": 21789
+    },
+    {
+      "name": "Leaves_WHX_TreeLeaf3",
+      "triangles": 19384,
+      "vertices": 21807
+    },
+    {
+      "name": "Leaves_WHX_TreeLeaf1",
+      "triangles": 19024,
+      "vertices": 21402
+    },
+    {
+      "name": "Leaves_WHX_TreeLeaf4",
+      "triangles": 19336,
+      "vertices": 21753
+    },
+    {
+      "name": "Leaves_WHX_TreeLeaf2",
+      "triangles": 19848,
+      "vertices": 22329
+    },
+    {
+      "name": "PrimaryLimbs_WHX_Bark1",
+      "triangles": 132,
+      "vertices": 72
+    },
+    {
+      "name": "PrimaryLimbs_WHX_Bark2",
+      "triangles": 88,
+      "vertices": 48
+    },
+    {
+      "name": "COL_FrontTreeTrunk",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "HorizontalWeatheredSleeper_WHX_WeatheredSleeper",
+      "triangles": 924,
+      "vertices": 528
+    },
+    {
+      "name": "WeatheredRoundedPost_WHX_WeatheredSleeper",
+      "triangles": 616,
+      "vertices": 330
+    },
+    {
+      "name": "RearWindowClipped_0_stems_WHX_Bark0",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_0_stems_WHX_Bark1",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_0_stems_WHX_Bark2",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_0_WHX_Hedge0",
+      "triangles": 872,
+      "vertices": 981
+    },
+    {
+      "name": "RearWindowClipped_0_WHX_Hedge4",
+      "triangles": 1008,
+      "vertices": 1134
+    },
+    {
+      "name": "RearWindowClipped_0_WHX_Hedge2",
+      "triangles": 944,
+      "vertices": 1062
+    },
+    {
+      "name": "RearWindowClipped_0_WHX_Hedge1",
+      "triangles": 888,
+      "vertices": 999
+    },
+    {
+      "name": "RearWindowClipped_0_WHX_Hedge3",
+      "triangles": 768,
+      "vertices": 864
+    },
+    {
+      "name": "COL_RearWindowClipped_0",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "RearWindowClipped_1_stems_WHX_Bark1",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_1_stems_WHX_Bark2",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_1_stems_WHX_Bark0",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_1_WHX_Hedge2",
+      "triangles": 856,
+      "vertices": 963
+    },
+    {
+      "name": "RearWindowClipped_1_WHX_Hedge1",
+      "triangles": 872,
+      "vertices": 981
+    },
+    {
+      "name": "RearWindowClipped_1_WHX_Hedge4",
+      "triangles": 952,
+      "vertices": 1071
+    },
+    {
+      "name": "RearWindowClipped_1_WHX_Hedge0",
+      "triangles": 928,
+      "vertices": 1044
+    },
+    {
+      "name": "RearWindowClipped_1_WHX_Hedge3",
+      "triangles": 872,
+      "vertices": 981
+    },
+    {
+      "name": "COL_RearWindowClipped_1",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "RearWindowClipped_2_stems_WHX_Bark2",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_2_stems_WHX_Bark0",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_2_stems_WHX_Bark1",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_2_WHX_Hedge0",
+      "triangles": 784,
+      "vertices": 882
+    },
+    {
+      "name": "RearWindowClipped_2_WHX_Hedge2",
+      "triangles": 960,
+      "vertices": 1080
+    },
+    {
+      "name": "RearWindowClipped_2_WHX_Hedge4",
+      "triangles": 1040,
+      "vertices": 1170
+    },
+    {
+      "name": "RearWindowClipped_2_WHX_Hedge1",
+      "triangles": 792,
+      "vertices": 891
+    },
+    {
+      "name": "RearWindowClipped_2_WHX_Hedge3",
+      "triangles": 904,
+      "vertices": 1017
+    },
+    {
+      "name": "COL_RearWindowClipped_2",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "RearWindowClipped_3_stems_WHX_Bark0",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_3_stems_WHX_Bark1",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_3_stems_WHX_Bark2",
+      "triangles": 64,
+      "vertices": 36
+    },
+    {
+      "name": "RearWindowClipped_3_WHX_Hedge3",
+      "triangles": 896,
+      "vertices": 1008
+    },
+    {
+      "name": "RearWindowClipped_3_WHX_Hedge4",
+      "triangles": 912,
+      "vertices": 1026
+    },
+    {
+      "name": "RearWindowClipped_3_WHX_Hedge0",
+      "triangles": 904,
+      "vertices": 1017
+    },
+    {
+      "name": "RearWindowClipped_3_WHX_Hedge2",
+      "triangles": 888,
+      "vertices": 999
+    },
+    {
+      "name": "RearWindowClipped_3_WHX_Hedge1",
+      "triangles": 880,
+      "vertices": 990
+    },
+    {
+      "name": "COL_RearWindowClipped_3",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "TreeRing_WHX_Pebble7",
+      "triangles": 80,
+      "vertices": 44
+    },
+    {
+      "name": "TreeRing_WHX_Pebble6",
+      "triangles": 80,
+      "vertices": 44
+    },
+    {
+      "name": "TreeRing_WHX_Pebble4",
+      "triangles": 160,
+      "vertices": 88
+    },
+    {
+      "name": "TreeRing_WHX_Pebble2",
+      "triangles": 120,
+      "vertices": 66
+    },
+    {
+      "name": "TreeRing_WHX_Pebble5",
+      "triangles": 160,
+      "vertices": 88
+    },
+    {
+      "name": "TreeRing_WHX_Pebble1",
+      "triangles": 240,
+      "vertices": 132
+    },
+    {
+      "name": "TreeRing_WHX_Pebble0",
+      "triangles": 80,
+      "vertices": 44
+    },
+    {
+      "name": "TreeRing_WHX_Pebble3",
+      "triangles": 40,
+      "vertices": 22
+    },
+    {
+      "name": "UnderWindowLowHedge_WHX_Hedge3",
+      "triangles": 2464,
+      "vertices": 2772
+    },
+    {
+      "name": "UnderWindowLowHedge_WHX_Hedge4",
+      "triangles": 2456,
+      "vertices": 2763
+    },
+    {
+      "name": "UnderWindowLowHedge_WHX_Hedge1",
+      "triangles": 2448,
+      "vertices": 2754
+    },
+    {
+      "name": "UnderWindowLowHedge_WHX_Hedge2",
+      "triangles": 2648,
+      "vertices": 2979
+    },
+    {
+      "name": "UnderWindowLowHedge_WHX_Hedge0",
+      "triangles": 2304,
+      "vertices": 2592
+    },
+    {
+      "name": "UnderWindowLowHedge_stems_WHX_Bark2",
+      "triangles": 192,
+      "vertices": 108
+    },
+    {
+      "name": "COL_UnderWindowLowHedge",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "EntryLeftClippedHedge_WHX_Hedge0",
+      "triangles": 6224,
+      "vertices": 7002
+    },
+    {
+      "name": "EntryLeftClippedHedge_WHX_Hedge1",
+      "triangles": 6320,
+      "vertices": 7110
+    },
+    {
+      "name": "EntryLeftClippedHedge_WHX_Hedge4",
+      "triangles": 5736,
+      "vertices": 6453
+    },
+    {
+      "name": "EntryLeftClippedHedge_WHX_Hedge2",
+      "triangles": 5904,
+      "vertices": 6642
+    },
+    {
+      "name": "EntryLeftClippedHedge_WHX_Hedge3",
+      "triangles": 5736,
+      "vertices": 6453
+    },
+    {
+      "name": "EntryLeftClippedHedge_stems_WHX_Bark2",
+      "triangles": 192,
+      "vertices": 108
+    },
+    {
+      "name": "COL_EntryLeftClippedHedge",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "EntryRightClippedHedge_WHX_Hedge3",
+      "triangles": 3184,
+      "vertices": 3582
+    },
+    {
+      "name": "EntryRightClippedHedge_WHX_Hedge2",
+      "triangles": 3424,
+      "vertices": 3852
+    },
+    {
+      "name": "EntryRightClippedHedge_WHX_Hedge4",
+      "triangles": 3120,
+      "vertices": 3510
+    },
+    {
+      "name": "EntryRightClippedHedge_WHX_Hedge0",
+      "triangles": 3408,
+      "vertices": 3834
+    },
+    {
+      "name": "EntryRightClippedHedge_WHX_Hedge1",
+      "triangles": 3408,
+      "vertices": 3834
+    },
+    {
+      "name": "EntryRightClippedHedge_stems_WHX_Bark2",
+      "triangles": 192,
+      "vertices": 108
+    },
+    {
+      "name": "COL_EntryRightClippedHedge",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "GarageRightTallColumn_WHX_Hedge2",
+      "triangles": 15176,
+      "vertices": 17073
+    },
+    {
+      "name": "GarageRightTallColumn_WHX_Hedge4",
+      "triangles": 6416,
+      "vertices": 7218
+    },
+    {
+      "name": "GarageRightTallColumn_WHX_Hedge3",
+      "triangles": 15808,
+      "vertices": 17784
+    },
+    {
+      "name": "GarageRightTallColumn_WHX_Hedge0",
+      "triangles": 15208,
+      "vertices": 17109
+    },
+    {
+      "name": "GarageRightTallColumn_WHX_Hedge1",
+      "triangles": 15744,
+      "vertices": 17712
+    },
+    {
+      "name": "GarageRightTallColumn_stems_WHX_Bark2",
+      "triangles": 352,
+      "vertices": 198
+    },
+    {
+      "name": "COL_GarageRightTallColumn",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "EntryRedEdging_WHX_WalkEdging0",
+      "triangles": 36,
+      "vertices": 24
+    },
+    {
+      "name": "EntryRedEdging_WHX_WalkEdging1",
+      "triangles": 48,
+      "vertices": 32
+    },
+    {
+      "name": "EntryRedEdging_WHX_WalkEdging2",
+      "triangles": 36,
+      "vertices": 24
+    },
+    {
+      "name": "EntranceMat_WHX_PorchMat",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "FrontHoseHook_WHX_MailboxPaint",
+      "triangles": 38,
+      "vertices": 21
+    },
+    {
+      "name": "FrontCoiledHose_WHX_GardenHose",
+      "triangles": 1728,
+      "vertices": 864
+    },
+    {
+      "name": "FrontHoseLooseEnd_WHX_GardenHose",
+      "triangles": 60,
+      "vertices": 32
+    },
+    {
+      "name": "HoseCoupler_WHX_HoseCoupler",
+      "triangles": 32,
+      "vertices": 18
+    },
+    {
+      "name": "FrontWaterSpigot_WHX_BrassSpigot",
+      "triangles": 50,
+      "vertices": 27
+    },
+    {
+      "name": "SpigotT_WHX_BrassSpigot",
+      "triangles": 24,
+      "vertices": 14
+    },
+    {
+      "name": "MailboxPost_WHX_MailboxWood0",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "MailboxPostGrain_WHX_MailboxWood1",
+      "triangles": 24,
+      "vertices": 16
+    },
+    {
+      "name": "MailboxPostGrain_WHX_MailboxWood2",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "MailboxMountBoard_WHX_MailboxWood2",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "MailboxRoundedShell_WHX_MailboxPaint",
+      "triangles": 48,
+      "vertices": 26
+    },
+    {
+      "name": "MailboxDoorRim_WHX_MailboxEdge",
+      "triangles": 260,
+      "vertices": 156
+    },
+    {
+      "name": "MailboxPull_WHX_MailboxEdge",
+      "triangles": 44,
+      "vertices": 24
+    },
+    {
+      "name": "MailboxFlag_WHX_Flag",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "MailboxFlagHinge_WHX_MailboxEdge",
+      "triangles": 28,
+      "vertices": 16
+    },
+    {
+      "name": "MailboxRedRockBase_WHX_RedStone0",
+      "triangles": 40,
+      "vertices": 22
+    },
+    {
+      "name": "MailboxRedRockBase_WHX_RedStone1",
+      "triangles": 200,
+      "vertices": 110
+    },
+    {
+      "name": "MailboxRedRockBase_WHX_RedStone2",
+      "triangles": 40,
+      "vertices": 22
+    },
+    {
+      "name": "COL_MailboxPost",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "name": "COL_MailboxBody",
+      "triangles": 12,
+      "vertices": 8
+    }
+  ],
+  "anchors": 4
+}

@@ -16,7 +16,7 @@ sc.unit_settings.system='METRIC';sc.unit_settings.scale_length=1
 bpy.context.preferences.filepaths.save_version=0
 random.seed(29485)
 # sRGB swatches; HDRP companion catalog provides authored PBR surface detail.
-palette={'Asphalt':('55545a',.91,0),'Patch':('49484d',.94,0),'Tar':('3a3938',.72,0),'Concrete':('aca99d',.88,0),'Curb':('b5ada0',.87,0),'CurbYellow':('b99a45',.78,0),'Stripe':('e0d9c8',.85,0),'ADA':('4b7088',.83,0),'Iron':('393b3e',.57,.35),'Steel':('a5a9ac',.36,.63),'Cabinet':('a4a59e',.64,.15),'Rubber':('252728',.86,0),'Dust':('aa9070',.94,0),'Bush':('707052',.89,0),'Sage':('8a8864',.90,0),'CanopyBlue':('28647b',.58,.22),'WetConcrete':('777d7c',.48,0),'WetPatch':('475457',.27,0),'EquipmentBlue':('284d96',.48,.13),'EquipmentGreen':('52736f',.55,.18),'BrushBlue':('345e80',.86,0),'BrushRed':('943e43',.84,0),'BrushIvory':('d9d4c3',.84,0),'HoseBlack':('2d3034',.7,0),'IvoryPlaster':('c3c0ac',.83,0),'WoodPanel':('59483c',.57,0),'CeramicCream':('c4b498',.61,0),'CeramicTan':('897c69',.55,0),'LeatherBlack':('40393a',.7,0),'Paper':('dedbd2',.88,0),'Glass':('c0d0cb',.21,.04),'Glow':('ebf1dd',.35,0),'SodaRed':('b73e37',.52,0),'BottleAmber':('c5a45c',.55,0),'BottleGreen':('5d866b',.55,0),'BottleBlue':('578ca3',.53,0),'Mud':('80705b',.88,0),'Brass':('aa8f50',.39,.53)}
+palette={'Asphalt':('55545a',.91,0),'Patch':('49484d',.94,0),'Tar':('3a3938',.72,0),'Concrete':('aca99d',.88,0),'Curb':('b5ada0',.87,0),'CurbYellow':('b99a45',.78,0),'Stripe':('e0d9c8',.85,0),'ADA':('4b7088',.83,0),'Iron':('393b3e',.57,.35),'Steel':('a5a9ac',.36,.63),'Cabinet':('a4a59e',.64,.15),'Rubber':('252728',.86,0),'Dust':('aa9070',.94,0),'Bush':('707052',.89,0),'Sage':('8a8864',.90,0),'CanopyBlue':('28647b',.58,.22),'WetConcrete':('777d7c',.48,0),'WetPatch':('475457',.27,0),'EquipmentBlue':('284d96',.48,.13),'EquipmentGreen':('52736f',.55,.18),'BrushBlue':('345e80',.86,0),'BrushRed':('943e43',.84,0),'BrushIvory':('d9d4c3',.84,0),'HoseBlack':('2d3034',.7,0),'IvoryPlaster':('c3c0ac',.83,0),'WoodPanel':('59483c',.57,0),'CeramicCream':('c4b498',.61,0),'CeramicTan':('897c69',.55,0),'LeatherBlack':('40393a',.7,0),'Paper':('dedbd2',.88,0),'Glass':('c0d0cb',.21,.04),'Glow':('ebf1dd',.35,0),'SodaRed':('b73e37',.52,0),'BottleAmber':('c5a45c',.55,0),'BottleGreen':('5d866b',.55,0),'BottleBlue':('578ca3',.53,0),'Mud':('80705b',.88,0),'Brass':('aa8f50',.39,.53),'ShelterCanvas':('8e8970',.91,0),'DryStraw':('b3a075',.92,0),'VergeGravel':('93816c',.94,0)}
 palette.update({'LobbyTile':('89776b',.64,0),'LobbySlate':('494543',.70,0),'BlueCounter':('3856ad',.48,.05),'MerchPrint':('ece4d0',.63,0)})
 palette.update({'EnergyDisplayPrint':('e6ad58',.58,0),'GreetingPrint':('e4d8c3',.64,0)})
 mats={}
@@ -117,8 +117,26 @@ grp('Surf_A1A_Pavement')
 for tag,x0,x1,y0,y1 in [('West',-38,-24.5,-19,19),('East',24.5,38,-19,19),
                          ('South',-24.5,24.5,-19,-6.14),('North',-24.5,24.5,6.14,19)]:
     xx=(x0+x1)/2;yy=(y0+y1)/2;w=x1-x0;d=y1-y0
-    box('Asphalt',xx,yy,-.093,w,d,.106)
-    collider('A1A_LotSlab_'+tag,xx,yy,-.093,w,d,.106)
+    # S4E07 and Feb 2013 period views show concrete beneath detailing covers.
+    # Split the VISIBLE surface, keep the EXACT existing bearing slab/collision.
+    # No concrete-on-asphalt coplanar overlay. Sawcut joints are recessed 4mm.
+    apron={'West':(-32.30,-24.5,-6.67,6.67),'East':(25.,31.,-14.04,-7.40),
+           'North':(-21.0,18.5,7.60,13.50)}.get(tag)
+    if apron:
+        ax,bx,ay,by=apron
+        nx=max(1,math.ceil((bx-ax)/3.2));ny=max(1,math.ceil((by-ay)/3.2))
+        xs=sorted(set([x0,x1]+[ax+(bx-ax)*i/nx for i in range(nx+1)]))
+        ys=sorted(set([y0,y1]+[ay+(by-ay)*j/ny for j in range(ny+1)]))
+        for a,b in zip(xs[:-1],xs[1:]):
+            for c,d in zip(ys[:-1],ys[1:]):
+                concrete=ax-.001<=a and b<=bx+.001 and ay-.001<=c and d<=by+.001
+                if concrete:
+                    # Gray sealant in 12mm joints; no doubled top planes.
+                    box('Tar',(a+b)/2,(c+d)/2,-.101,b-a,d-c,.114)
+                    box('Concrete',(a+b)/2,(c+d)/2,-.042,b-a-.012,d-c-.012,.004)
+                else:box('Asphalt',(a+b)/2,(c+d)/2,-.093,b-a,d-c,.106)
+    else:box('Asphalt',xx,yy,-.093,w,d,.106)
+    collider('A1A_LotSlab_'+tag,xx,yy,-.093,x1-x0,y1-y0,.106)
 # Asphalt wear is primarily baked PBR. A few dark repaired seams outside marked stalls
 # are actual thin strips, not stacked coplanar patches.
 grp('Detail_AsphaltWear')
@@ -133,7 +151,9 @@ def curbline(tag,a,b):
     grp('Lot_Curbs')
     for j in range(n):
         xx=x+(j+.5)*dx;yy=y+(j+.5)*dy
-        move(xx,yy,0,a=math.atan2(vy,vx));box('CurbYellow',0,0,.026,ell/n-.012,.205,.132,.023);move()
+        # Paint only lane/driveway ends; S4E03 curb shows alternating worn concrete/yellow.
+        color='CurbYellow' if tag in ('S0','S2','W0','W1','W2') or (tag=='S1' and (j<3 or j>=n-3)) or (tag=='N0' and j%8 in (2,3)) else 'Curb'
+        move(xx,yy,0,a=math.atan2(vy,vx));box(color,0,0,.026,ell/n-.012,.205,.132,.023);move()
     # Long oriented collider with same actual dimensions, one per run not a collider per paving block.
     move(x+vx/2,y+vy/2,0,a=math.atan2(vy,vx));collider('Curb_'+tag,0,0,.026,ell,.205,.132);move()
 # South roadside curb openings: west public driveway and eastern exit X+34.
@@ -196,16 +216,120 @@ for j in range(14):
     x=-24.3+(j+.5)*2.85
     box('Curb',x,-18.19,.035,1.55,.22,.15,.025)
     collider('ParkingStop%02d'%j,x,-18.19,.035,1.55,.22,.15)
-# Small repeated drought-resistant verge pockets at north boundary, out of all vehicle paths.
-def shrub(x,y,z,sz,seed):
+# S4E03 Open House: dry, irregular weed/gravel verge beyond the north curb.
+# Remove six repeated decorative xeric planters; none on the direct period view.
+# Existing Street.Desert height -.05. Roots/pebbles are seated at terrain height.
+grp('Surf_NorthGravelVerge')
+rng=random.Random(3107)
+edge=[(-37.45,19.03),(-30.,19.03),(-24.,19.03),(-18.,19.03),(-12.,19.03),(-6.,19.03),
+      (0.,19.03),(6.,19.03),(12.,19.03),(18.,19.03),(24.,19.03),(30.,19.03),(37.45,19.03)]
+outer=[(x,20.2+rng.uniform(.15,.83)) for x,y in edge]
+# One low shallow polygon strip on terrain, never extending into road/lot.
+for j in range(len(edge)-1):
+    surface('VergeGravel',[edge[j],edge[j+1],outer[j+1],outer[j]],-.045)
+grp('Detail_NorthDryWeeds')
+# Irregular confirmed broad verge only; individual clumps vary in height and silhouette.
+def drytuft(x,y,h,seed):
     r=random.Random(seed)
-    for i in range(18):
-        a=i*2.4;rad=sz*sqrt((i+.5)/18);xx=x+rad*cos(a);yy=y+rad*sin(a);ht=sz*(.30+.68*r.random())
-        tube('WoodPanel',[(x,y,z),(x+(xx-x)*.55,y+(yy-y)*.55,z+ht*.56),(xx,yy,z+ht)],[.009,.008,.004],5)
-        bulb('Bush' if i%3 else 'Sage',xx,yy,z+ht,.14*sz,.16*sz,.15*sz,7,5)
-grp('Detail_XericVerge')
-for i,x in enumerate((-33,-22,-9,4,17,30)):
-    box('Dust',x,17.60,.013,2.85,1.23,.104,.04);shrub(x-.65,17.6,.067,.60,i+19);shrub(x+.66,17.55,.067,.53,i+33)
+    for i in range(r.randrange(9,17)):
+        a=r.uniform(0,2*pi);vx,vy=cos(a),sin(a);tx,ty=-vy,vx
+        base_r=r.uniform(.015,.072);bx=x+vx*base_r;by=y+vy*base_r
+        ht=h*r.uniform(.65,1.30);lean=ht*r.uniform(.32,.90);ww=r.uniform(.007,.015)
+        p0=(bx-tx*ww*.5,by-ty*ww*.5,-.047);p1=(bx+tx*ww*.5,by+ty*ww*.5,-.047)
+        p2=(bx+vx*lean*.32+tx*ww*.32,by+vy*lean*.32+ty*ww*.32,-.047+ht*.63)
+        p3=(bx+vx*lean*.32-tx*ww*.32,by+vy*lean*.32-ty*ww*.32,-.047+ht*.63)
+        tip=(bx+vx*lean,by+vy*lean,-.047+ht)
+        # Thin folded wedge: same blade read from both sides, no coincident faces.
+        fold=(bx+vx*lean*.32+vx*.002,by+vy*lean*.32+vy*.002,-.047+ht*.63)
+        mat='DryStraw' if i%5!=0 else 'Sage'
+        geo(mat,[p0,p1,p2,tip,p3,fold],[(0,1,5),(1,2,5),(2,3,5),(3,4,5),(4,0,5),(0,4,3,2,1)])
+for k,(x,y,count,rx,ry) in enumerate([(-34.2,19.68,19,2.4,.48),(-27.9,19.90,30,3.8,.46),
+    (-17.9,19.65,13,2.2,.46),(-11.2,19.82,32,3.5,.52),(-1.6,19.73,15,2.7,.45),
+    (7.4,19.73,31,3.4,.49),(18.1,19.82,26,3.1,.50),(29.2,19.80,24,3.9,.45),
+    (35.2,19.70,13,1.7,.45)]):
+    for i in range(count):
+        xx=x+rng.uniform(-rx,rx); yy=y+rng.uniform(-ry,ry)
+        drytuft(xx,yy,rng.uniform(.07,.22),32000+k*100+i)
+grp('Detail_NorthGravel')
+for i in range(220):
+    xx=rng.uniform(-37.2,37.2);yy=rng.uniform(19.08,20.38)
+    rr=rng.uniform(.014,.047);hh=rng.uniform(.008,.025)
+    lathe('VergeGravel' if i%3 else 'Dust',xx,yy,[(-.048,rr*.67,rr*.55),(-.038,rr,rr*.77),(-.048+hh,rr*.45,rr*.36)],5,False)
+
+# S4E10 Salud: black/white ONE WAY, slender Galvanized post near the south-west corner.
+# Direct sign is one-sided to approach; rear has steel plate and fasteners.
+grp('Detail_OneWaySign')
+sx,sy=-36.05,-17.95
+lathe('Concrete',sx,sy,[(-.04,.16,.16),(.025,.16,.16),(.045,.13,.13)],12)
+tube('Steel',[(sx,sy,.04),(sx,sy,2.68)],.032,12)
+move(sx,sy-.035,2.55)  # Board assembly ahead of the support shaft; rear remains embedded.
+box('Steel',0,0,0,.92,.035,.28,.009)
+box('Iron',0,-.021,0,.894,.007,.255,.003)
+# White arrow points screen-left when approached from the road.
+ap=[(-.411,0),(-.262,.093),(-.262,.037),(-.128,.037),(-.128,-.037),(-.262,-.037),(-.262,-.093)]
+geo('Stripe',[(px,-.026,pz) for px,pz in ap],[tuple(range(len(ap)))])
+label('ONE WAY',(.126,-.026,-.012),.117,'Stripe',.47)
+for x in (-.033,.033):box('Steel',x,.029,0,.016,.018,.016,.002)
+move()
+collider('OneWaySign',sx,sy,1.30,.07,.07,2.68)
+
+# Real service areas have wet concrete and dark recessed mat/drain (S4E07).
+# Thin planes above the actual apron, not solid obstacles; no material change to tunnel.
+grp('Detail_ServiceWetAprons')
+for i,(x,y,rx,ry) in enumerate([(-28.5,-3.3,1.9,1.2),(-27.0,4.35,1.35,.72),
+                              (-17.4,10.48,2.25,1.24),(-4.4,11.38,1.55,1.0),
+                              (9.5,10.1,2.1,1.2),(27.3,-10.65,1.27,1.45)]):
+    pavement_patch(x,y,rx,ry,-.037,'WetPatch',245+i)
+grp('Detail_ServiceDrainMats')
+# Flush rolled rubber mats with shallow slot ribs, outside tunnel and lobby access.
+for i,(x,y,w,d) in enumerate([(-29.15,-3.20,3.25,.78),(-17.25,10.30,3.3,.80),
+                               (-4.2,11.28,3.0,.76),(9.65,10.02,3.4,.76),(27.2,-11.,2.8,.74)]):
+    box('Rubber',x,y,-.031,w,d,.005,.0015)
+    for k in range(int(w/.105)):
+        xx=x-w/2+.065+.105*k
+        box('Iron',xx,y,-.027,.023,d-.08,.003)
+# S4E03 period frame: beige hip-covered temporary service shelter near right
+# gable as viewed from north, local west side. It is not a public gate.
+grp('Detail_PeriodCanvasShelter')
+cx,cy=-25.70,11.80;hw,hd=2.15,1.83; eave=2.15;peak=3.12
+ends=[(cx-hw,cy-hd,eave),(cx+hw,cy-hd,eave),(cx+hw,cy+hd,eave),(cx-hw,cy+hd,eave)]
+roofverts=ends+[(cx-.82,cy,peak),(cx+.82,cy,peak)]
+rooffaces=[(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)]
+geo('ShelterCanvas',roofverts+[(x,y,z-.025) for x,y,z in roofverts],rooffaces+
+    [tuple(j+6 for j in reversed(f)) for f in rooffaces]+[(i,(i+1)%4,(i+1)%4+6,i+6) for i in range(4)])
+for j,(x,y,_) in enumerate(ends):
+    tube('Steel',[(x,y,-.04),(x,y,eave)],.035,9)
+    box('Steel',x,y,-.017,.14,.14,.045,.009)
+    collider('PeriodShelterPost'+str(j),x,y,1.055,.085,.085,2.19)
+for i in range(4):
+    a,b=ends[i],ends[(i+1)%4]
+    tube('Steel',[a,b],.025,8)
+# The visible north/end canvas sides are closed; south edge remains the work entrance.
+for side,(p,q) in enumerate([(ends[1],ends[2]),(ends[2],ends[3]),(ends[3],ends[0])]):
+    vec=Vector(q)-Vector(p); n=Vector((vec.y,-vec.x,0)).normalized()
+    m=7;v=[]
+    for j in range(m+1):
+        p0=Vector(p)+vec*j/m;bulge=n*(.014 if j%2 else -.009)
+        v.extend([tuple(p0+bulge+Vector((0,0,-2.14))),tuple(p0+bulge)])
+    vv=v+[tuple(Vector(a)+n*.012) for a in v];N=len(v)
+    ff=[(2*j,2*j+2,2*j+3,2*j+1) for j in range(m)]
+    geo('ShelterCanvas',vv,ff+[tuple(N+i for i in reversed(f)) for f in ff]+
+        [(0,1,N+1,N),(2*m,2*m+1,N+2*m+1,N+2*m)]+
+        [(2*j,2*j+2,N+2*j+2,N+2*j) for j in range(m)]+
+        [(2*j+1,2*j+3,N+2*j+3,N+2*j+1) for j in range(m)])
+    mx,my=(p[0]+q[0])/2,(p[1]+q[1])/2
+    collider('PeriodShelterSide'+str(side),mx,my,1.08,abs(p[0]-q[0]) or .065,abs(p[1]-q[1]) or .065,2.16)
+# Two bins of distinct construction and colours are seen near the shelter; no generic vacuums.
+grp('Detail_PeriodServiceBins')
+for tag,x,y,mat,wide in [('Red',-29.1,13.3,'SodaRed',.59),('Blue',-22.7,14.4,'EquipmentBlue',.49)]:
+    box(mat,x,y,.37,wide,wide*.81,.82,.055)
+    box('Iron',x,y,.80,wide+.055,wide*.81+.047,.10,.018)
+    box(mat,x,y,.865,wide*.88,wide*.71,.045,.012)
+    box('Iron',x,y-.08,.893,.18,.042,.030,.004)
+    for dx in (-wide*.34,wide*.34):
+        box('Iron',x+dx,y+.12,-.008,.07,.15,.064)
+    collider('PeriodBin_'+tag,x,y,.415,wide+.055,wide*.81+.047,.91)
+
 # REAL PERIOD CANOPY: flat west end structure with ribbed blue fascia and columns.
 def post(tag,x,y,z):
     grp('Canopy_Columns')
@@ -327,7 +451,7 @@ def roadside_flag(z0,kind):
         t,u=i/W,(i+1)/W
         for v in (0.,1.):
             geo('BrushIvory',[point(t,v,-1),point(u,v,-1),point(u,v,1),point(t,v,1)],[(0,1,2,3)])
-roadside_flag(7.64,0);roadside_flag(6.51,1)
+roadside_flag(7.64,0) # 2013 period flagpole; unsupported plain lower flag omitted
 
 
 # WASH TUNNEL inside architecture-owned structural floor/walls; visual dry/wet operation only.
@@ -869,6 +993,11 @@ def instantiate():
         try:
             bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.000003)
             bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
+            # Normal recalculation may choose the back of this isolated planar road sign arrow.
+            if nam=='Detail_OneWaySign':
+                arrow_faces=[f for f in bm.faces if f.material_index==idx['Stripe'] and all(abs(v.co.y+18.011)<.001 and -36.462<=v.co.x<=-36.177 and 2.456<=v.co.z<=2.644 for v in f.verts)]
+                assert len(arrow_faces)==1, "Expected one isolated roadward arrow face"
+                if arrow_faces[0].normal.y>0:arrow_faces[0].normal_flip()
             bm.to_mesh(mesh)
         finally:bm.free()
         mesh.update();uv=mesh.uv_layers.new(name='Surface_metres_div2')
@@ -923,11 +1052,14 @@ for i,x in enumerate((-21,-15,-9,-3,3,9,15,21)):lamp('Tunnel spill '+str(i),(x,3
 for i,x in enumerate((-22,-18.6,-15.4,-13.1)):lamp('Lobby fluorescent '+str(i),(x,-3.1,2.96),125,(1,.95,.83),1.4,(x,-3.1,.4))
 sc.world=bpy.data.worlds.new('New Mexico sky review');sc.world.use_nodes=True;sc.world.node_tree.nodes.get('Background').inputs[0].default_value=(.51,.59,.70,1);sc.world.node_tree.nodes.get('Background').inputs[1].default_value=.60
 cams += [camera('Customer counter close',(-19.4,-1.64,1.72),(-16.7,-3.57,1.34),29),camera('Employee register view',(-18.30,-4.78,1.68),(-16.90,-3.65,1.30),27),camera('Staff plaque close',(-13.34,-4.83,1.65),(-12.0,-4.83,1.32),49)]
+cams += [camera('S4E03 north dry verge',(-36.5,29.3,1.2),(-1.,5.,4.9),32),
+         camera('S4E07 apron surface',(-30.8,-7.8,1.6),(-27.,-2.1,.0),24),
+         camera('S4E10 signed approach',(-41.5,-23.7,1.4),(-26.,-8.,3.0),32)]
 sc.camera=cams[0];sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_denoising=True
 sc.render.resolution_x=960;sc.render.resolution_y=540;sc.render.resolution_percentage=100
 sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast'
 bpy.ops.object.select_all(action='DESELECT')
-for kind in ['Environment','Interior']:
+for kind in (['Environment'] if os.getenv('A1A_EXPORT_ENV_ONLY')=='1' else ['Environment','Interior']):
     for o in list(cols[kind].objects)+list(cols['Collision_'+kind].objects):o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=str(art/(kind+'.fbx')),use_selection=True,object_types={'MESH','EMPTY'},use_mesh_modifiers=True,
         global_scale=1,apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',axis_forward='-Z',axis_up='Y',use_space_transform=True,bake_space_transform=False,add_leaf_bones=False,mesh_smooth_type='FACE',bake_anim=False,path_mode='AUTO',use_custom_props=False)
@@ -948,6 +1080,6 @@ if os.getenv('A1A_PROP_PREVIEW')=='1':
             if o.name.startswith('COL_'):o.hide_render=True
     for i,cam in enumerate(cams):
         if os.getenv('A1A_FIX_CASHIER_ONLY')=='1' and i not in (2,4,5,6):continue
-        sc.camera=cam;sc.render.filepath=str(dest/(['a1a-forecourt','a1a-tunnel','a1a-lobby','a1a-rear-canopy','a1a-checkout-customer','a1a-checkout-operator','a1a-staff-door'][i]+'.png'));bpy.ops.render.render(write_still=True)
+        sc.camera=cam;sc.render.filepath=str(dest/(['a1a-forecourt','a1a-tunnel','a1a-lobby','a1a-rear-canopy','a1a-checkout-customer','a1a-checkout-operator','a1a-staff-door','a1a-s4e03-north-verge','a1a-s4e07-apron','a1a-s4e10-one-way'][i]+'.png'));bpy.ops.render.render(write_still=True)
 print('A1A_PROPS_FINISHED')
 

@@ -816,6 +816,11 @@ namespace ABQ
                 yield return DevelopmentTeleportOnly();
                 yield break;
             }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqExteriorPass")>=0)
+            {
+                yield return ExteriorPassOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqJesseHouse")>=0)
             {
                 yield return JesseHouseOnly();

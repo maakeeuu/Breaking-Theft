@@ -145,7 +145,7 @@ def props_records(palette):
            'WetConcrete':'WetConcrete','WetPatch':'WetConcrete','Rubber':'Rubber','HoseBlack':'Rubber',
            'EquipmentBlue':'Coat','EquipmentGreen':'Coat','BrushBlue':'Fabric','BrushRed':'Fabric','BrushIvory':'Fabric',
            'IvoryPlaster':'Plaster','WoodPanel':'Woodgrain','CeramicCream':'Ceramic','CeramicTan':'Ceramic','LeatherBlack':'Rubber',
-           'Paper':None,'SodaRed':'Coat','Glass':None,'Glow':None}
+           'Paper':None,'SodaRed':'Coat','Glass':None,'Glow':None,'ShelterCanvas':'Fabric','DryStraw':None,'VergeGravel':'Asphalt'}
     result=[]
     for tag,swatch in palette.items():
         c,rough,metal=swatch
