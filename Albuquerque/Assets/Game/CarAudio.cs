@@ -9,6 +9,7 @@ namespace ABQ
         const int Rate = 24000;
         readonly AudioSource motor, intake, road, tyres, horn, effects, starter;
         readonly AudioClip opening, shutting, locking, unlocking, start, relayOn, relayOff;
+        readonly System.Collections.Generic.List<AudioClip> ownedClips = new();
         float revs = 780, throttle, cabin;
         bool relay, disposed;
         bool loopsSilent = true; // The four private drive loops start stopped at zero gain.
@@ -28,6 +29,7 @@ namespace ABQ
                 s.maxDistance = 28;
                 if (loop)
                 {
+                    ownedClips.Add(loop);
                     s.clip = loop;
                     s.loop = true;
                     s.volume = 0;
@@ -55,6 +57,7 @@ namespace ABQ
             relayOn = Switch(1);
             relayOff = Switch(.79);
             start = Ignition();
+            ownedClips.AddRange(new[] { opening, shutting, locking, unlocking, start, relayOn, relayOff });
         }
 
         void Play(AudioClip clip, float gain)
@@ -270,11 +273,13 @@ namespace ABQ
             {
                 if (!s) continue;
                 s.Stop();
-                if (s.clip) Object.Destroy(s.clip);
                 Object.Destroy(s);
             }
-            foreach (var clip in new[] { opening, shutting, locking, unlocking, start, relayOn, relayOff })
-                Object.Destroy(clip);
+            // Scene unload may destroy the host before Walk is destroyed. Native
+            // runtime clips belong to this mixer, not to the AudioSource lifetime.
+            foreach (var clip in ownedClips)
+                if (clip) Object.Destroy(clip);
+            ownedClips.Clear();
         }
     }
 }

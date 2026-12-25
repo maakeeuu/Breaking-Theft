@@ -87,12 +87,12 @@ namespace ABQ
                 for (int i = 0; i < 2; i++)
                 {
                     budget[i] += dt * rate * (i == 0 ? .98f : 1.02f);
-                    while (budget[i] >= 1f)
+                    while (budget[i] >= 1f && count < Capacity)
                     {
                         budget[i] -= 1f;
                         Emit(i, speed, revs);
-                        if (count == Capacity) break;
                     }
+                    if (count == Capacity) budget[i] = Mathf.Repeat(budget[i], 1f);
                 }
             }
             else
@@ -186,7 +186,6 @@ namespace ABQ
             mesh.SetColors(colors);
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(indices, 0, true);
-            mesh.RecalculateBounds();
             renderer.enabled = true;
         }
 

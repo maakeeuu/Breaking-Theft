@@ -123,20 +123,20 @@ namespace ABQ
             {
                 var p=b.Model.position;
                 float distance=(p-actorPosition).sqrMagnitude;
-                // Once pickup wins, a farther marker cannot affect the displayed selection.
-                if(distance>=closest || (nearby!=null && distance>=best))continue;
-                if(distance>=best || distance>2.5f || !walk.Keys.Reachable(p))
+                // Pickup and the distant visual marker have independent minima.
+                // A visible but unreachable bundle must not hide a reachable one.
+                if(distance<best && distance<=2.5f && walk.Keys.Reachable(p))
                 {
-                    if(!Physics.Linecast(eye.position,p+Vector3.up*.03f,1<<Revolver.TargetLayer,
-                        QueryTriggerInteraction.Ignore))
-                    {
-                        marked=b;
-                        closest=distance;
-                    }
+                    best=distance;
+                    nearby=b;
                     continue;
                 }
-                best=distance;
-                nearby=b;
+                if(distance<closest && !Physics.Linecast(eye.position,p+Vector3.up*.03f,1<<Revolver.TargetLayer,
+                    QueryTriggerInteraction.Ignore))
+                {
+                    marked=b;
+                    closest=distance;
+                }
             }
             if(nearby!=null)marked=nearby;
         }
@@ -185,9 +185,14 @@ namespace ABQ
             falling=null;
         }
 
-        internal void Advance(float dt,bool free)
+        // Once released, the bundle belongs to the world, not the walking state.
+        internal void AdvanceWorld(float dt)
         {
-            if(falling!=null)Fall(dt);
+            if(dt>0 && falling!=null)Fall(dt);
+        }
+
+        internal void Advance(float dt,bool free,bool edges=true)
+        {
             if(!Busy)
             {
                 nearby=marked=null;
@@ -196,7 +201,7 @@ namespace ABQ
                 if(!free || falling!=null)return;
                 if(InHand)CanPlace=FindSurface(false);
                 else LookForBundle();
-                if(Probe.Active)return;
+                if(Probe.Active || !edges)return;
                 if(Input.GetKeyDown(KeyCode.F))Interact();
                 else if(Input.GetKeyDown(KeyCode.G))Drop();
                 else if(Input.GetKeyDown(KeyCode.R))Pocket();

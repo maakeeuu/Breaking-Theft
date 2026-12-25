@@ -20,6 +20,7 @@ namespace ABQ
             Check(site && !GameObject.Find("A1A building") && !GameObject.Find("A1A glass front") &&
                 !GameObject.Find("A1A canopy"),"unique authored A1A replaces primitive placeholder");
             if(!site){Application.Quit(1);yield break;}
+            if(Array.IndexOf(args,"-a1aReload")>=0){yield return A1AReloadOnly(site);yield break;}
             if(Array.IndexOf(args,"-a1aCashier")>=0){yield return A1ACashierOnly(site);yield break;}
             if(Array.IndexOf(args,"-a1aFixes")>=0){yield return A1ACarWashFixes(site);yield break;}
             var centre=site.transform.position;
@@ -93,8 +94,10 @@ namespace ABQ
             var post=FirstSite(W(-33.05f,1.25f,-6.30f),Vector3.right,1.7f);
             Check(post && post.name.IndexOf("CanopyPost",StringComparison.OrdinalIgnoreCase)>=0,
                 "actual visible canopy column blocks movement: "+(post?post.name:"none"));
-            Check(!FirstSite(W(-21.65f,1.15f,-6.85f),Vector3.forward,1.65f),
-                "open public entry is not sealed by invisible door/window collider");
+            var entry=site.GetComponentsInChildren<SaulOfficeDoor>().SingleOrDefault(d=>d.DoorId=="A1A_PUBLIC_ENTRY");
+            var entryHit=FirstSite(W(-21.65f,1.15f,-6.85f),Vector3.forward,1.65f);
+            Check(entry&&entryHit&&entryHit.transform.IsChildOf(entry.transform)&&Mathf.Abs(entry.Angle)<.15f,
+                "closed public entrance is blocked only by its actual movable door leaf");
             var glazing=FirstSite(W(-27,5.1f,0),Vector3.right,3.1f);
             Check(glazing,"upper end glazing/window plane is physical: "+(glazing?glazing.name:"none"));
             var tunnelWall=FirstSite(W(0,1.35f,3.3f),Vector3.forward,4f);
@@ -165,7 +168,7 @@ namespace ABQ
                 yield return Place(centre.x-21.65f,centre.z-12f,0,-.04f);
                 walker.SetOrbit(0,8,2.1f);
                 yield return Capture("05_Character_Entrance",W(-21.65f,1.67f,-10.2f),W(-21.65f,1.44f,-6.05f),70);
-                yield return Place(centre.x-16.5f,centre.z-3f,0,.055f);
+                yield return Place(centre.x-17.25f,centre.z-2.20f,0,.055f);
                 yield return Hold(Vector2.zero,.4f);
                 yield return Capture("17_Customer_Lobby",W(-20.3f,1.65f,-3.3f),W(-14.6f,1.42f,-2.95f),75);
                 yield return Place(centre.x,centre.z-15f,0,-.04f);
@@ -178,12 +181,13 @@ namespace ABQ
             }
             // Actual character movement from the forecourt through the open glazed
             // leaf to customer area and back, never setting the pose across the threshold.
+            float entryPeak=0;
             IEnumerator WalkTo(Vector3 goal)
             {
                 var target=new Vector2(goal.x,goal.z);
                 for(float timeout=3+Vector2.Distance(target,Position)*1.6f;
                     timeout>0 && Vector2.Distance(target,Position)>.13f;timeout-=Step)
-                { InputVector=(target-Position).normalized;yield return null; }
+                { InputVector=(target-Position).normalized;yield return null;if(entry)entryPeak=Mathf.Max(entryPeak,Mathf.Abs(entry.Angle)); }
                 yield return Hold(Vector2.zero,.16f);
                 Check(Vector2.Distance(target,Position)<=.20f,$"actual visitor reached ({goal.x:F2},{goal.z:F2}) at {Position}");
             }
@@ -194,11 +198,24 @@ namespace ABQ
             yield return WalkTo(W(-21.65f,0,-3.7f));
             Check(transform.position.z>centre.z-4.0f && GetComponent<CharacterController>().isGrounded,
                 "actual visitor crossed glass entrance and stands on lobby floor");
-            yield return WalkTo(W(-16.5f,0,-3f));
-            Check(transform.position.x>centre.x-16.8f,"actual visitor reaches customer/cashier area");
+            Check(entry&&entryPeak>=Mathf.Abs(entry.OpenAngle)*.82f,"actual public door opened while the visitor crossed from outside");
+            // Revised U-return counter blocks the old direct diagonal at x=-19.42.
+            // Walk around it along the clear authored customer aisle.
+            yield return WalkTo(W(-21.65f,0,-2.20f));
+            yield return WalkTo(W(-17.25f,0,-2.20f));
+            var till=FirstSite(transform.position+Vector3.up*.70f,Vector3.back,1.3f);
+            Check(till&&till.name.EndsWith("LobbyCashierCounter",StringComparison.Ordinal)&&GetComponent<CharacterController>().isGrounded,
+                "actual counter is reachable and physical from the clear customer aisle");
+            yield return Hold(Vector2.zero,2f);
+            Check(entry&&Mathf.Abs(entry.Angle)<.15f,"actual public door returns closed after visitor enters");
             yield return Capture("17_Customer_Lobby",W(-20.3f,1.65f,-3.3f),W(-14.6f,1.42f,-2.95f),75);
+            entryPeak=0;
+            yield return WalkTo(W(-21.65f,0,-2.20f));
             yield return WalkTo(W(-21.65f,0,-3.7f));
             yield return WalkTo(W(-21.65f,0,-12.0f));
+            Check(entry&&entryPeak>=Mathf.Abs(entry.OpenAngle)*.82f,"actual public door opens for the exiting visitor");
+            yield return Hold(Vector2.zero,2f);
+            Check(entry&&Mathf.Abs(entry.Angle)<.15f,"actual public door returns closed after exit");
             Check(transform.position.z<centre.z-11.8f && GetComponent<CharacterController>().isGrounded,
                 "actual visitor left lobby freely toward parking");
 
@@ -629,6 +646,40 @@ namespace ABQ
             }
             finally { walker.TestAim=walker.TestFire=walker.TestReload=false;walker.TestLook=InputVector=Vector2.zero;wheel.FreeHand(); }
             Debug.Log($"A1A CAR WASH FIXES complete. Passed = {!failed}; evidence={folder}");
+            Application.Quit(failed?1:0);
+        }
+
+        // Explicit same-process scene rebuild, no captured frames or persisted state.
+        static int a1aReloadPhase;
+        static EntityId a1aReloadPreviousId;
+        static GameObject a1aReloadPrevious;
+        IEnumerator A1AReloadOnly(GameObject site)
+        {
+            var sites=FindObjectsByType<Transform>().Count(t=>t.name=="A1A Car Wash site");
+            var doors=site.GetComponentsInChildren<SaulOfficeDoor>();
+            int panes=site.GetComponentsInChildren<SaulOfficePane>().Length;
+            Check(sites==1&&!GameObject.Find("A1A canopy")&&doors.Length==2&&
+                doors.Count(d=>d.DoorId=="A1A_PUBLIC_ENTRY")==1&&
+                doors.Count(d=>d.DoorId=="A1A_STAFF")==1&&panes==160,
+                $"one authored A1A site and exactly two doors/160 glazing panes at phase {a1aReloadPhase}");
+            if(a1aReloadPhase==0)
+            {
+                if(failed){Application.Quit(1);yield break;}
+                a1aReloadPrevious=site;a1aReloadPreviousId=site.GetEntityId();a1aReloadPhase=1;
+                int scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+                Check(scene>=0,"real built scene is available for reload");
+                if(failed){Application.Quit(1);yield break;}
+                Debug.Log($"ABQ A1A RELOAD before instance={a1aReloadPreviousId} scene={scene}");
+                var op=UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene,UnityEngine.SceneManagement.LoadSceneMode.Single);
+                Check(op!=null,"actual scene reload requested once");
+                if(failed){Application.Quit(1);yield break;}
+                yield return op;
+                yield break; // old scene's Probe is destroyed; new Probe enters phase 1.
+            }
+            Check(a1aReloadPhase==1&&!a1aReloadPrevious&&!site.GetEntityId().Equals(a1aReloadPreviousId),
+                "old site destroyed and a different authored instance exists after real scene reload");
+            a1aReloadPhase=2;
+            Debug.Log($"A1A CAR WASH RELOAD complete. Passed = {!failed}; instance={site.GetEntityId()}; previous={a1aReloadPreviousId}");
             Application.Quit(failed?1:0);
         }
 

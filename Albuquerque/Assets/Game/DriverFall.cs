@@ -723,8 +723,29 @@ namespace ABQ
             if(!GettingUp)foreach(var b in initialPose)b.Bone.SetLocalPositionAndRotation(b.Position,b.Rotation);
             if(Probe.Active && !StartedInSeat)
                 Debug.Log($"ABQ EJECTION COAST car={walk.Car.Position} pelvis={Focus} carSpeed={walk.Car.Speed:F2} initialLead={StartCarLead:F2} groundedMaxLead={GroundedCarLead:F2} speedGap={GroundedSpeedGap:F2} firstGround={FirstGroundAge:F3}s groundTravel={FirstGroundTravel:F2} maxCOMHeight={MaxRoadRebound:F2} peakPelvisSpin={MaxGroundedSpin:F2} mass={BodyMass:F1}");
-            Object.Destroy(root);root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();lastLoadedContact.Clear();GettingUp=false;pendingCrash=traumaReserve=0;
+            ReleaseResources();
+        }
+
+        void ReleaseResources()
+        {
+            if(root)Object.Destroy(root);
+            root=null;parts.Clear();fallenPose.Clear();initialPose.Clear();lastLoadedContact.Clear();GettingUp=false;pendingCrash=traumaReserve=0;
             if(roadContact)Object.Destroy(roadContact);roadContact=null;
+        }
+
+        // Walk teardown may run after scene-owned camera/bones have been
+        // destroyed. Restore global timing/volume state and release only the
+        // owned resources, not the pose intended for an in-world recovery.
+        internal void Dispose()
+        {
+            if(crashSlow)
+            {
+                crashSlow=false;crashRead=0;Time.fixedDeltaTime=savedFixed;
+                if(Time.timeScale>0f && Time.timeScale<1f)Time.timeScale=1f;
+            }
+            RestoreBlur();
+            if(root)root.SetActive(false);
+            ReleaseResources();
         }
     }
 }

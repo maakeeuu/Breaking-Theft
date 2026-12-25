@@ -6,6 +6,9 @@ using UnityEngine;
 internal sealed class SaulOfficeImporter : AssetPostprocessor
 {
     const string Root = "Assets/Art/SaulOffice/";
+    // ArtDefaults removes alpha from ordinary art textures. Run this local
+    // policy afterwards so the authored cutout lettering keeps its real alpha.
+    public override int GetPostprocessOrder() => 10;
     void OnPreprocessModel()
     {
         if (!assetPath.StartsWith(Root, StringComparison.Ordinal) || !assetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) return;
@@ -25,9 +28,12 @@ internal sealed class SaulOfficeImporter : AssetPostprocessor
         var tex = (TextureImporter)assetImporter;
         bool nrm = assetPath.EndsWith("_Normal.png", StringComparison.OrdinalIgnoreCase);
         bool mask = assetPath.EndsWith("_Mask.png", StringComparison.OrdinalIgnoreCase);
-        bool sign = System.IO.Path.GetFileName(assetPath).StartsWith("SG_", StringComparison.Ordinal);
+        string filename = System.IO.Path.GetFileName(assetPath);
+        bool sign = filename.StartsWith("SG_", StringComparison.Ordinal);
+        bool windowPrint = filename is "SG_WindowLettering.png" or "SG_WindowOpen.png" or "SG_WindowDoorLettering.png";
         tex.textureType = nrm ? TextureImporterType.NormalMap : TextureImporterType.Default;
         tex.sRGBTexture = !(nrm || mask);
+        if (windowPrint) tex.alphaSource = TextureImporterAlphaSource.FromInput;
         tex.alphaIsTransparency = sign && assetPath.Contains("Window");
         tex.wrapMode = sign ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         tex.mipmapEnabled = true; tex.isReadable = false; tex.anisoLevel = sign ? 8 : 4;

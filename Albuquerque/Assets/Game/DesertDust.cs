@@ -86,16 +86,21 @@ namespace ABQ
                 Vector3 point = actor.TransformPoint(local);
                 bool dirt = Street.IsDustSurface(point);
                 float target = dirt ? rate * (i < 2 ? .90f : 1.15f) : 0f;
-                wheelBudget[i] = Mathf.MoveTowards(wheelBudget[i], target, dt * 30f);
-                if (!dirt || wheelBudget[i] <= 0f) continue;
-                // Fractional budgets prevent frame-rate dependent bursts.
-                wheelBudget[i] += 0f;
-                while (wheelBudget[i] >= 1f)
+                if(!dirt || target<=0f)
+                {
+                    wheelBudget[i]=0f;
+                    continue;
+                }
+                // The rate is particles/second, not a target particle budget.
+                // Keep only the fractional remainder and never accumulate a
+                // backlog while the bounded pool is already full.
+                wheelBudget[i] += dt * target;
+                while (wheelBudget[i] >= 1f && count < Capacity)
                 {
                     wheelBudget[i] -= 1f;
                     EmitWheel(point, speed, slip, stress);
-                    if (count == Capacity) break;
                 }
+                if(count==Capacity)wheelBudget[i]=Mathf.Repeat(wheelBudget[i],1f);
             }
             Advance(dt);
         }
@@ -197,7 +202,6 @@ namespace ABQ
             mesh.SetColors(colors);
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(indices, 0, true);
-            mesh.RecalculateBounds();
             renderer.enabled = true;
         }
 

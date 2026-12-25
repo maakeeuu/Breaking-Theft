@@ -33,6 +33,7 @@ namespace ABQ
         internal Car Car { get; private set; }
         internal DesertDust dust;
         internal DayNight Sky { get; private set; }
+        internal WorldInterior Interior { get; private set; }
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
@@ -63,6 +64,7 @@ namespace ABQ
             Sky=new DayNight(this);
             Fall=new DriverFall(this);
             Car=new Car(this,motion,body);
+            Interior=new WorldInterior();
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
@@ -70,7 +72,8 @@ namespace ABQ
 
         void OnDestroy()
         {
-            Fall?.Clear();
+            Fall?.Dispose();
+            if(motion && sound)motion.OnStep-=sound.Step;
             if(dust!=null)
             {
                 motion.OnStep-=dust.Step;
@@ -135,8 +138,27 @@ namespace ABQ
         void Update()
         {
             Quality();
-            Weapon.AdvanceDrop(menu.Paused || menu.Choosing ? 0f : Time.deltaTime);
-            if(!menu.Paused && !menu.Choosing)Car.Coast(Time.deltaTime); // align vehicle coast with full PhysX simulation time
+            float elapsed=Time.deltaTime;
+            bool active=!menu.Paused && !menu.Choosing && elapsed>0;
+            Weapon.AdvanceDrop(active?elapsed:0f);
+            if(active)
+            {
+                Car.Coast(elapsed);
+                Cash.AdvanceWorld(elapsed);
+                Keys.AdvanceWorld(elapsed);
+            }
+            try
+            {
+                SimulateFrame(elapsed);
+            }
+            finally
+            {
+                if(active)Car.WorldFeedback(elapsed);
+            }
+        }
+
+        void SimulateFrame(float elapsed)
+        {
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -144,16 +166,15 @@ namespace ABQ
                 else if(!Fall.Active)
                 {
                     if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
-                    motion.Drive(0,Time.deltaTime);
+                    motion.Drive(0,elapsed);
                 }
                 return;
             }
-            float dt=Mathf.Min(.05f,Time.deltaTime);
-            if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,dt);
+            if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,elapsed);
             if(Fall.Active)
             {
-                if(!menu.Paused && !menu.Choosing && dt>0)Health.Advance(Time.deltaTime,false);
-                if(!menu.Paused && !menu.Choosing && dt>0 && Fall.Step(Time.deltaTime,out var feet))
+                if(!menu.Paused && !menu.Choosing && elapsed>0)Health.Advance(elapsed,false);
+                if(!menu.Paused && !menu.Choosing && elapsed>0 && Fall.Step(elapsed,out var feet))
                 {
                     Fall.Clear();
                     transform.position=feet;
@@ -162,7 +183,7 @@ namespace ABQ
                     motion.Injury=Health.Injury;motion.Crouch=motion.Sneak=motion.Land=0;
                     body.enabled=true;
                     SetOrbit(transform.eulerAngles.y,10,2.1f);
-                    motion.Drive(0,dt);
+                    motion.Drive(0,elapsed);
                 }
                 return;
             }
@@ -173,15 +194,16 @@ namespace ABQ
                 if(menu.Paused || menu.SleepPicking)return;
                 menu.Quiet=quiet=false;
                 motion.Sneak=motion.Bump=0;
-                if(menu.LyingDown)motion.Recline(menu.OnSofa,dt);
-                else motion.Drive(0,dt);
+                if(menu.LyingDown)motion.Recline(menu.OnSofa,elapsed);
+                else motion.Drive(0,elapsed);
                 return;
             }
             if(Car.Occupied)
             {
-                if(menu.Paused || menu.Choosing || dt<=0)return;
-                Health.Advance(Time.deltaTime,false);
-                Car.Advance(dt,Time.deltaTime);
+                if(menu.Paused || menu.Choosing || elapsed<=0)return;
+                Health.Advance(elapsed,false);
+                // CarDynamics already subdivides its own physics at 120 Hz.
+                Car.Advance(elapsed,elapsed);
                 return;
             }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
@@ -194,36 +216,53 @@ namespace ABQ
                 turnRate = 0;
                 return;
             }
-            if(menu.Paused||dt<=0)return;
-            Health.Advance(Time.deltaTime,body.enabled && body.isGrounded && !Jumping && !access.Moving &&
+            if(menu.Paused||elapsed<=0)return;
+            // Keep the old collision/stability step limit without discarding time.
+            // Button edges and mouse deltas belong to the rendered frame exactly
+            // once; continuous input, movement and timers consume every substep.
+            int steps=Mathf.CeilToInt(elapsed/.05f);
+            float dt=elapsed/steps;
+            for(int i=0;i<steps;i++)
+            {
+                if(Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active)break;
+                StepWalking(dt,i==0,elapsed);
+            }
+        }
+
+        void StepWalking(float dt,bool edges,float elapsed)
+        {
+            Health.Advance(dt,body.enabled && body.isGrounded && !Jumping && !access.Moving &&
                 !Keys.Busy && !Cash.Busy && velocity.sqrMagnitude<.001f && !Weapon.Aiming && !Weapon.Reloading);
             if(Health.Dead)return;
             motion.Injury=Health.Injury;
             var position=transform.position;
             bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
-            Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below);
-            Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake);
+            Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
+            Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
             // F/G already belong to cash or keys when one of those controls is active.
-            Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && body.isGrounded &&
-                !Keys.Busy && !Keys.InHand && !Cash.Busy && !Cash.InHand,
-                Probe.Active ? TestDropWeapon : Input.GetKeyDown(KeyCode.G),
-                Probe.Active ? TestTakeWeapon : Input.GetKeyDown(KeyCode.F));
-            TestDropWeapon = TestTakeWeapon = false;
+            if(edges)
+            {
+                Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && body.isGrounded &&
+                    !Keys.Busy && !Keys.InHand && !Cash.Busy && !Cash.InHand,
+                    Probe.Active ? TestDropWeapon : Input.GetKeyDown(KeyCode.G),
+                    Probe.Active ? TestTakeWeapon : Input.GetKeyDown(KeyCode.F));
+                TestDropWeapon = TestTakeWeapon = false;
+            }
             if (Keys.Busy || Cash.Busy)
             {
                 velocity = Vector3.zero;
                 turnRate = 0;
-                Weapon.Advance(Time.deltaTime,pitch,false,false,false);
+                if(edges)Weapon.Advance(elapsed,pitch,false,false,false);
                 Doors.Tick(velocity,dt);
                 motion.Drive(0,dt);
                 Keys.AfterPose();
                 Cash.AfterPose();
                 return;
             }
-            bool use=Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
+            bool use=edges && (Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E));
             if (use && menu.HatchHint != null) Keys.Pocket();
-            bool jump=Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space);
-            bool toggle=Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl);
+            bool jump=edges && (Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space));
+            bool toggle=edges && (Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl));
             menu.MovementHint=null;
             Pool.Flex(dt,body.enabled && body.isGrounded);
             if(!Pool.Wet && access.Tick(dt,use))
@@ -231,7 +270,7 @@ namespace ABQ
                 Keys.Pocket();
                 Cash.Pocket();
                 Weapon.Show(false);
-                Weapon.Advance(Time.deltaTime,pitch,false,false,false);
+                if(edges)Weapon.Advance(elapsed,pitch,false,false,false);
                 menu.UsingHatch=access.Moving;
                 menu.Quiet=quiet=false;
                 motion.Sneak=vertical=turnRate=0;
@@ -240,7 +279,7 @@ namespace ABQ
                 return;
             }
             bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
-            if(Car.Approach(canEnter,dt))
+            if(Car.Approach(canEnter,dt,edges))
             {
                 velocity=Vector3.zero;
                 motion.Sneak=motion.Land=motion.Bump=vertical=turnRate=0;
@@ -263,24 +302,29 @@ namespace ABQ
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             bool aimHeld=Probe.Active ? TestAim : Input.GetMouseButton(1);
-            if(!Probe.Active || TestLook!=Vector2.zero)
+            if(!Probe.Active || (edges && TestLook!=Vector2.zero))
             {
-                Vector2 look=Probe.Active ? TestLook : new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"));
-                TestLook=Vector2.zero;
+                Vector2 look=edges ? (Probe.Active ? TestLook :
+                    new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))) : Vector2.zero;
+                if(edges)TestLook=Vector2.zero;
                 float sensitivity=menu.Sensitivity*Mathf.Lerp(1,.58f,Weapon.Raised);
                 yaw+=look.x*2.35f*sensitivity;
                 // At normal pickup reach the shoulder camera needs ~66 degrees
                 // to centre the low coffee table. Retain the walking limit.
                 float maxDown=Weapon.Drawn && aimHeld ? 77f : Mathf.MoveTowards(Mathf.Max(54f,pitch),54f,dt*96f);
                 pitch=Mathf.Clamp(pitch-look.y*1.93f*sensitivity,-25,maxDown);
-                if(!Probe.Active)distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
+                if(edges && !Probe.Active)distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
             }
             if(Probe.Active)input=Probe.InputVector;
-            // The movement cap protects collision steps. Weapon timers follow scaled game time.
-            Weapon.Advance(Time.deltaTime,pitch,aimHeld,
-                Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
-                Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
-            TestFire = TestReload = false;
+            // Keep the original frame-level item timers and input edges; only
+            // the continuous locomotion below is subdivided.
+            if(edges)
+            {
+                Weapon.Advance(elapsed,pitch,aimHeld,
+                    Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
+                    Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
+                TestFire = TestReload = false;
+            }
             Vector3 desired=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
             if (Weapon.Aiming || Weapon.Raised > 0)
             {
@@ -309,7 +353,7 @@ namespace ABQ
 
             // Only a supported outdoor stance can initiate a jump. Preserve
             // momentum in flight, with limited steering and no second takeoff.
-            if(jump && HousePlan.Outside(position.x,position.z) && !access.Below && !Jumping && body.isGrounded)
+            if(jump && Interior.At(position)==InteriorKind.Outside && !access.Below && !Jumping && body.isGrounded)
             {
                 Keys.Pocket();
                 Cash.Pocket();
@@ -389,12 +433,12 @@ namespace ABQ
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing)return;
-            dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
+            dust?.Tick(Time.deltaTime);
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
             if(Health.Dead)return;
             if(Car.Occupied)
             {
-                Car.View(Mathf.Min(.05f,Time.deltaTime));
+                Car.View(Time.deltaTime);
                 return;
             }
             if(menu.LyingDown)

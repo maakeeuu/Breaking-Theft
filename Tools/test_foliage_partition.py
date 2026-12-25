@@ -1,4 +1,4 @@
-"""Offline regression for the *single* build-only street foliage partition. No Unity dependencies."""
+"""Offline geometry preflights for audited build-only street foliage partitions. No Unity dependencies."""
 import gzip
 import math
 from pathlib import Path
@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Albuquerque/Assets"
 TARGET = "Street__FtLeaf2"
 
-def load_batch():
+def load_batch(target=TARGET):
     def read_exact(f, n):
         b = f.read(n)
         if len(b) != n:
@@ -21,7 +21,7 @@ def load_batch():
         for _ in range(uint()):
             key = read_exact(f, uint()).decode()
             nv, ni = uint(), uint()
-            if key != TARGET:
+            if key != target:
                 f.seek(nv * 32 + ni * 4, 1)
                 continue
             raw = read_exact(f, nv * 32)
@@ -106,6 +106,75 @@ class StreetFoliage(unittest.TestCase):
                 witness = next((n,d) for n,d in frustum if not eligible(bb, [(n,d)]))
                 n,d = witness
                 self.assertLess(max(sum(x*y for x,y in zip(n,self.points[i]))+d for i in ids), 0)
+
+    def test_additional_audited_geometry_preserved(self):
+        # The four audited materials span the whole street; new native groups must
+        # preserve every index and corner instead of lowering foliage density.
+        # These counts are independent, computed from the exact 8258692 archive.
+        specs = {
+            "Street__FtLeaf0": (-16, (1786,13630,2380,2706)),
+            "Street__FtLeaf1": (-15.995, (4124,41564,7132,8158)),
+            "Street__FtLeaf3": (-16, (1678,21834,3814,4256)),
+            "Street__FtLeaf4": (-16, (268,6242,1454,542)),
+        }
+        src=(ASSETS/"Editor/StreetFoliageBuild.cs").read_text()
+        for name,(first,expected) in specs.items():
+            with self.subTest(name=name):
+                self.assertIn(f'Partition(scene, false, "{name}")',src,
+                              "new audited batch is never partitioned by a player build")
+                raw, points, faces=load_batch(name)
+                assignments=[0 if x<first else 1 if x<6.8 else 2 if x<20 else 3
+                             for x,_,_ in points]
+                groups=[[] for _ in range(4)]
+                local={}
+                for vertex,g in enumerate(assignments):
+                    local[vertex]=len(groups[g])
+                    groups[g].append(vertex)
+                copied=[b"".join(raw[i*32:(i+1)*32] for i in ids) for ids in groups]
+                counts=[0]*4
+                for a,b,c in faces:
+                    g=assignments[a]
+                    self.assertEqual(assignments[b],g)
+                    self.assertEqual(assignments[c],g)
+                    counts[g]+=1
+                    for i in (a,b,c):
+                        j=local[i]
+                        self.assertEqual(copied[g][j*32:(j+1)*32],raw[i*32:(i+1)*32])
+                self.assertEqual(tuple(counts),expected)
+                self.assertCountEqual([i for g in groups for i in g],range(len(points)))
+                self.assertIn(str(len(points)),src)
+                self.assertIn(str(len(faces)),src)
+                self.assertIn(",".join(map(str,expected)).replace(",", ", "), src)
+        self.assertIn("-15.995f",src)
+
+    def test_additional_upholstery_piping_is_lossless(self):
+        src=(ASSETS/"Editor/StreetFoliageBuild.cs").read_text()
+        self.assertIn('Partition(scene, true, "LnPiping")',src)
+        raw,points,faces=load_batch("LnPiping")
+        groups=[[i for i,(x,_,_) in enumerate(points) if (x>=.07)==side]
+                for side in (False,True)]
+        self.assertEqual(list(map(len,groups)),[10776,19576])
+        which={i:(g,j) for g,ids in enumerate(groups) for j,i in enumerate(ids)}
+        copy=[b"".join(raw[i*32:(i+1)*32] for i in ids) for ids in groups]
+        counts=[0,0]
+        for face in faces:
+            g=which[face[0]][0]
+            self.assertTrue(all(which[i][0]==g for i in face))
+            counts[g]+=1
+            for i in face:
+                _,j=which[i]
+                self.assertEqual(copy[g][j*32:(j+1)*32],raw[i*32:(i+1)*32])
+        self.assertEqual(counts,[12672,23040])
+        self.assertCountEqual([i for group in groups for i in group],range(len(points)))
+        self.assertIn("new[] { 12672, 23040 }",src)
+
+    def test_editor_ab_flags_and_incremental_invalidation(self):
+        src=(ASSETS/"Editor/StreetFoliageBuild.cs").read_text()
+        for arg in ("-abqOriginalExtraLeafBatch","-abqOriginalExtraInteriorBatch"):
+            self.assertIn(arg,src)
+        self.assertIn("Environment.GetCommandLineArgs()",src)
+        self.assertIn("[BuildCallbackVersion(4)]",src,
+                      "Unity must invalidate cached scene import for changed callback")
 
     def test_guardrails_and_native_culling(self):
         src = (ASSETS/"Editor/StreetFoliageBuild.cs").read_text()

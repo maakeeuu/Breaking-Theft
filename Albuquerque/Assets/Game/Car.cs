@@ -108,19 +108,14 @@ namespace ABQ
             message=text;
         }
 
-        internal bool Approach(bool available,float dt)
+        internal bool Approach(bool available,float dt,bool edges=true)
         {
-            if(flash>0 || Rpm>0 || notice>0)
-            {
-                Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
-                Feedback(dt);
-            }
             if(!available || unattended)return false;
             Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
             if(local.sqrMagnitude>100)return false;
             bool keys=walk.Keys.Owned;
             bool canBoard=keys || (!locked && walk.Keys.InIgnition);
-            if(Down(KeyCode.U))
+            if(edges && Down(KeyCode.U))
             {
                 if(keys)Lock(!locked);
                 Tell(!keys?"Нужна связка ключей":locked?"Машина заперта":"Машина открыта");
@@ -129,7 +124,7 @@ namespace ABQ
             if(notice>0)walk.menu.MovementHint=message;
             else if(byDoor)walk.menu.MovementHint=!canBoard?"Нужны ключи со столика":
                 locked?"E   Отпереть и сесть":"E   Сесть за руль";
-            if(!byDoor || !canBoard || !Use)return false;
+            if(!byDoor || !canBoard || !edges || !Use)return false;
             if(locked)Lock(false);
             walk.Keys.Pocket();
             walk.Cash.Pocket();
@@ -245,7 +240,6 @@ namespace ABQ
             if(dt<=0)return;
             if(model.Tires.Mask!=0 && model.Tires.Advance(dt) && !Occupied && !unattended)
                 model.Axles(steer,wheelAngle,speed,turnRate,Rpm,0);
-            hoodSteam?.TickHood(dt,model.Root.forward*speed);
             if(releasedDoor>0)
             {
                 releasedDoor=Mathf.MoveTowards(releasedDoor,0,dt*1.45f);
@@ -255,7 +249,6 @@ namespace ABQ
             if(!unattended)return;
             Dynamics(Vector2.zero,false,dt);
             if(Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
-            Feedback(dt);
         }
 
         static float Ease(float a,float b,float value)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
@@ -351,7 +344,6 @@ namespace ABQ
                 {
                     Eject(crashVelocity,crashClosing);
                     crashClosing=0;
-                    Feedback(dt);
                     return;
                 }
                 if(signal!=0)
@@ -364,6 +356,17 @@ namespace ABQ
                 pose.Motorist(1,steer,gas-brake,dt);
                 if(notice>0)walk.menu.MovementHint=message;
             }
+        }
+
+        // One authoritative tick per active world frame, after movement. This
+        // also ages detached VFX and audio fades while the player is falling,
+        // driving, sleeping or walking away from the parked car.
+        internal void WorldFeedback(float dt)
+        {
+            if(dt<=0)return;
+            if(!Occupied && !unattended && Rpm>0)
+                Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
+            hoodSteam?.TickHood(dt,model.Root.forward*speed);
             Feedback(dt);
         }
 
@@ -386,7 +389,7 @@ namespace ABQ
 
         // A modest continuous driver-side bias only when a real solid obstacle
         // lies in a high-closing-speed forward path. Avoid hidden camera cuts.
-        void ApproachImpactView()
+        void ApproachImpactView(float dt)
         {
             float wanted=0;
             if(Seated && !Inside && lookDelay<=0 && speed>=EjectClosing)
@@ -399,7 +402,7 @@ namespace ABQ
                     Mathf.Abs(hit.normal.y)<.55f && -Vector3.Dot(root.forward*speed,hit.normal)>=EjectClosing)
                     wanted=100f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(range,range*.36f,hit.distance));
             }
-            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,Mathf.Min(Time.unscaledDeltaTime,.08f)*140f);
+            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,dt*140f);
         }
 
         internal void View(float dt)
@@ -437,7 +440,7 @@ namespace ABQ
             float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
             followYaw=Mathf.LerpAngle(followYaw,Heading,1-Mathf.Exp(-6.8f*dt));
             // Look over the open door during the transfer, then settle behind the axle.
-            ApproachImpactView();
+            ApproachImpactView(dt);
             float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
             var pivot=Position+Vector3.up*.92f;
             float yaw=followYaw+orbit+side;

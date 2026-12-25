@@ -12,6 +12,7 @@ namespace ABQ
         readonly AudioClip[] passes = new AudioClip[2];
         readonly AudioClip[] birds = new AudioClip[3];
         readonly AudioSource[] shoes = new AudioSource[2];
+        readonly System.Collections.Generic.List<(AudioSource source, float gain)> localAmbience = new();
         readonly System.Random random = new System.Random();
         GameObject emitters;
         AudioSource clock, traffic, finches;
@@ -21,6 +22,7 @@ namespace ABQ
         int nextFoot, beat, lastStep = -1, lastBird = -1;
         float tickCountdown = .85f, birdCountdown = 3.3f, carCountdown = 7.5f;
         float travel, travelTime, direction;
+        bool localAudible = true;
 
         static AudioClip Clip(string name) => Resources.Load<AudioClip>("Sandia/" + name);
         static void LoadGroup(AudioClip[] bank, string prefix)
@@ -38,7 +40,7 @@ namespace ABQ
             return i;
         }
 
-        AudioSource Source(string name, Vector3 position, float gain, float spatial, AudioClip bed = null)
+        AudioSource Source(string name, Vector3 position, float gain, float spatial, AudioClip bed = null, bool local = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(emitters.transform, false);
@@ -51,6 +53,7 @@ namespace ABQ
             s.minDistance = 2.4f;
             s.maxDistance = 17f;
             s.volume = gain;
+            if (local) localAmbience.Add((s, gain));
             if (bed)
             {
                 s.clip = bed;
@@ -69,11 +72,11 @@ namespace ABQ
             LoadGroup(passes, "Pass");
             LoadGroup(birds, "Finch");
             var window = new Vector3(0, 1.64f, -4.95f);
-            Source("Room tone", new Vector3(-2.6f, 1.75f, 2.5f), .38f, .32f, Clip("Courtyard"));
-            Source("Street", window, .29f, .74f, Clip("Road"));
-            traffic = Source("Passing car", window, .62f, .85f);
-            clock = Source("Mantel clock", new Vector3(-2.56f, 1.48f, -.66f), .16f, .86f);
-            finches = Source("Finches", window, .29f, .81f);
+            Source("Room tone", new Vector3(-2.6f, 1.75f, 2.5f), .38f, .32f, Clip("Courtyard"), local: true);
+            Source("Street", window, .29f, .74f, Clip("Road"), local: true);
+            traffic = Source("Passing car", window, .62f, .85f, local: true);
+            clock = Source("Mantel clock", new Vector3(-2.56f, 1.48f, -.66f), .16f, .86f, local: true);
+            finches = Source("Finches", window, .29f, .81f, local: true);
             shoes[0] = Source("Left shoe", Vector3.zero, .96f, .40f);
             shoes[1] = Source("Right shoe", Vector3.zero, .96f, .40f);
             water = Source("Water", Vector3.zero, .89f, .66f);
@@ -83,6 +86,7 @@ namespace ABQ
             spring = ImpactClip("Springboard", .62f, 92, .48f);
             landing = ImpactClip("Footfall", .30f, 68, .25f);
             brush = ImpactClip("Shoulder", .22f, 126, .09f);
+            RefreshLocalAmbience();
         }
 
         public void Step()
@@ -193,14 +197,38 @@ namespace ABQ
             nextBump = Time.time + .4f;
         }
 
+        bool RefreshLocalAmbience()
+        {
+            // Partial spatialBlend leaves a non-spatial component audible even
+            // beyond maxDistance. Preserve the existing mix near the residence,
+            // fade it out past the whole lot, and suspend inaudible loop playback.
+            float distance = player ? player.position.magnitude : 0f;
+            float weight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(30f, 50f, distance));
+            bool audible = weight > 0f;
+            foreach (var (source, gain) in localAmbience)
+            {
+                source.volume = gain * weight;
+                if (audible == localAudible) continue;
+                if (source.loop)
+                {
+                    if (audible) source.UnPause();
+                    else source.Pause();
+                }
+                else if (!audible) source.Stop();
+            }
+            localAudible = audible;
+            return audible;
+        }
+
         void Update()
         {
             if (AudioListener.pause || Time.deltaTime <= 0) return;
+            bool audible = RefreshLocalAmbience();
             float dt = Time.deltaTime;
             tickCountdown -= dt;
             if (tickCountdown <= 0)
             {
-                clock.PlayOneShot(ticks[beat]);
+                if (audible) clock.PlayOneShot(ticks[beat]);
                 beat ^= 1;
                 tickCountdown += 1f;
             }
@@ -210,7 +238,9 @@ namespace ABQ
                 var outside = new Vector3(Range(-2.2f, 2.2f), Range(1.7f, 3.2f), random.Next(2) == 0 ? -5.6f : 5.6f);
                 finches.transform.position = outside;
                 finches.pitch = Range(.84f, 1.13f);
-                finches.PlayOneShot(birds[Draw(birds.Length, ref lastBird)], Range(.60f, 1f));
+                var bird = birds[Draw(birds.Length, ref lastBird)];
+                float gain = Range(.60f, 1f);
+                if (audible) finches.PlayOneShot(bird, gain);
                 birdCountdown = Range(10.2f, 26f);
             }
             carCountdown -= dt;
@@ -221,7 +251,7 @@ namespace ABQ
                 travelTime = traffic.clip.length / traffic.pitch;
                 travel = 0f;
                 direction = random.Next(2) == 0 ? 1f : -1f;
-                traffic.Play();
+                if (audible) traffic.Play();
                 carCountdown = Range(22f, 53f);
             }
             if (travel < travelTime)
@@ -242,6 +272,8 @@ namespace ABQ
             emitters.SetActive(true);
             foreach (var s in emitters.GetComponentsInChildren<AudioSource>())
                 if (s.loop) s.Play();
+            localAudible = true;
+            RefreshLocalAmbience();
         }
         void OnDestroy()
         {

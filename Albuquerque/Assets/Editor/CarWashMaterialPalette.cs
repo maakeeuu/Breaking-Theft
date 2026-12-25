@@ -106,10 +106,19 @@ namespace ABQ
                         Mathf.Clamp01(baseColor.b * shade), 1f);
                 }
             }
-            image.SetPixels32(pixels);
-            image.Apply(true, true);
-            File.WriteAllBytes(path, image.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(image);
+            try
+            {
+                image.SetPixels32(pixels);
+                // EncodeToPNG reads CPU pixels; retain them until the PNG is written.
+                image.Apply(true, false);
+                var png = image.EncodeToPNG();
+                if (png == null || png.Length == 0) throw new InvalidDataException("Car wash texture encoding failed: " + name);
+                File.WriteAllBytes(path, png);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(image);
+            }
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer != null)

@@ -57,6 +57,51 @@ public static class Production
     [MenuItem("ABQ/Build for Windows")]
     public static void Build()
     {
+        EnsureSkyDefault();
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqCleanProduction")>=0)
+            Run(MainScene,"../Windows/Breaking Theft.exe",BuildOptions.CleanBuildCache);
+        else Run(MainScene,"../Windows/Breaking Theft.exe");
+    }
+
+    // Separate QA identity and output directory, so even Unity's own Windows
+    // resolution/PlayerPrefs writes cannot target the user's actual game.
+    public static void BuildQA()
+    {
+        var args=System.Environment.GetCommandLineArgs();
+        int i=System.Array.IndexOf(args,"-abqQaRunId");
+        if(i<0 || i+1>=args.Length ||
+            !System.Text.RegularExpressions.Regex.IsMatch(args[i+1],@"\A[A-Za-z0-9][A-Za-z0-9_-]{0,62}\z"))
+            throw new System.ArgumentException("BuildQA requires a unique safe -abqQaRunId");
+        string id=args[i+1];
+        string folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../BuildQA",id));
+        if(Directory.Exists(folder)) throw new IOException("QA build folder already exists: "+folder);
+        Directory.CreateDirectory(folder);
+        string company=PlayerSettings.companyName, product=PlayerSettings.productName;
+        bool timing=PlayerSettings.enableFrameTimingStats;
+        try
+        {
+            PlayerSettings.companyName="ABQ QA";
+            PlayerSettings.productName="Breaking Theft QA "+id;
+            PlayerSettings.enableFrameTimingStats=timing ||
+                System.Array.IndexOf(args,"-abqFrameMetrics")>=0;
+            EnsureSkyDefault();
+            Debug.Log("ABQ QA BUILD identity="+PlayerSettings.companyName+"/"+PlayerSettings.productName+
+                " output="+folder+" frameTiming="+PlayerSettings.enableFrameTimingStats);
+            // The scene processor's optional control flags must not reuse a
+            // previously processed scene or static batches.
+            Run(MainScene,Path.Combine(folder,"Breaking Theft QA.exe"),BuildOptions.CleanBuildCache);
+        }
+        finally
+        {
+            PlayerSettings.companyName=company;
+            PlayerSettings.productName=product;
+            PlayerSettings.enableFrameTimingStats=timing;
+            AssetDatabase.SaveAssets();
+        }
+    }
+
+    static void EnsureSkyDefault()
+    {
         // Unlike the editor, a player discovers volume types from the global
         // default profile. Keep the sky registered even after HDRP regenerates it.
         var defaults=GraphicsSettings.GetRenderPipelineSettings<HDRPDefaultVolumeProfileSettings>().volumeProfile;
@@ -68,11 +113,10 @@ public static class Production
             EditorUtility.SetDirty(defaults);
             AssetDatabase.SaveAssetIfDirty(defaults);
         }
-        Run(MainScene,"../Windows/Breaking Theft.exe");
     }
-    static void Run(string path,string target)
+    static void Run(string path,string target,BuildOptions options=BuildOptions.None)
     {
-        var result=BuildPipeline.BuildPlayer(new[]{path},Path.GetFullPath(target),BuildTarget.StandaloneWindows64,BuildOptions.None);
+        var result=BuildPipeline.BuildPlayer(new[]{path},Path.GetFullPath(target),BuildTarget.StandaloneWindows64,options);
         Debug.Log("PLAYER BUILD: "+result.summary.result+" errors: "+result.summary.totalErrors);
         if (result.summary.result!=BuildResult.Succeeded) throw new System.Exception("Player build failed");
     }

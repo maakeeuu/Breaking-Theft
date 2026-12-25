@@ -27,9 +27,10 @@ namespace ABQ
             if(dt<=0 || !body || (leakTime<=0 && count==0))return;
             if(leakTime>0f)
             {
+                float activeElapsed=Mathf.Min(dt,leakTime);
                 leakTime=Mathf.Max(0,leakTime-dt);
-                leakBudget+=Mathf.Min(dt,.2f)*Mathf.Lerp(.55f,2.4f,Mathf.Clamp01(leakTime/12f));
-                if(leakBudget>=1f && count<Capacity)
+                leakBudget+=activeElapsed*Mathf.Lerp(.55f,2.4f,Mathf.Clamp01(leakTime/12f));
+                while(leakBudget>=1f && count<Capacity)
                 {
                     leakBudget-=1f;
                     Vector3 local=new(leakSide*.75f,1.015f,1.70f+Roll(random,-.04f,.04f));
@@ -41,6 +42,7 @@ namespace ABQ
                         angle=Roll(random,-Mathf.PI,Mathf.PI),angular=Roll(random,-.6f,.6f)
                     };
                 }
+                if(count==Capacity)leakBudget=Mathf.Repeat(leakBudget,1f);
             }
             Advance(dt);
         }

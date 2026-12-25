@@ -30,15 +30,20 @@ def cube(cx, cy, cz, key, mins, maxs):
         x0,y0,z0=lo; x1,y1,z1=hi
         pos=[(x0,y0,z0),(x1,y0,z0),(x1,y1,z0),(x0,y1,z0),
              (x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)]
-        faces=[((0,1,2,3),(0,0,-1)),((4,7,6,5),(0,0,1)),
-               ((0,4,5,1),(-1,0,0)),((3,2,6,7),(1,0,0)),
-               ((0,3,7,4),(0,-1,0)),((1,5,6,2),(0,1,0))]
+        # Match the original ABQ archive: triangle cross products point
+        # along each outward normal. Keep the same cuboid corners/diagonals.
+        faces=[((0,3,2,1),(0,0,-1)),((4,5,6,7),(0,0,1)),
+               ((0,1,5,4),(0,-1,0)),((3,7,6,2),(0,1,0)),
+               ((0,4,7,3),(-1,0,0)),((1,2,6,5),(1,0,0))]
         verts=[]; tris=[]
         for corners,normal in faces:
             base=len(verts)
+            # Project UV0 onto the two axes of this face, including side walls.
+            axes=[k for k in range(3) if normal[k]==0]
             for i in corners:
                 v=pos[i]
-                verts.append((*v,*normal,(v[0]-x0)/(x1-x0 if x1!=x0 else 1.0),(v[1]-y0)/(y1-y0 if y1!=y0 else 1.0)))
+                uv=tuple((v[k]-lo[k])/(hi[k]-lo[k]) for k in axes)
+                verts.append((*v,*normal,*uv))
             tris.extend(((base,base+1,base+2),(base,base+2,base+3)))
         data=struct.pack('<II',len(verts),len(tris)*3)
         data+=b''.join(struct.pack('<8f',*v) for v in verts)

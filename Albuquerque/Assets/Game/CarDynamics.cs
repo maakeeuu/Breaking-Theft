@@ -124,7 +124,14 @@ namespace ABQ
                 float yawBlend=1-Mathf.Exp(-h*(hand?6:14));
                 float slipBlend=1-Mathf.Exp(-h*(hand?4.8f:9.6f));
                 float rpmBlend=1-Mathf.Exp(-11*h);
-                for(int i=0;i<steps;i++)Integrate(input,h,i==steps-1,yawBlend,slipBlend,rpmBlend);
+                for(int i=0;i<steps;i++)
+                {
+                    Integrate(input,h,i==steps-1,yawBlend,slipBlend,rpmBlend);
+                    // An ejection transfers the driver to the physics rig at the
+                    // first qualifying contact. A long render frame must not let
+                    // the stopped car accelerate again before that transfer.
+                    if(crashClosing>0)break;
+                }
             }
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
         }
@@ -222,7 +229,7 @@ namespace ABQ
                 next=rotation;
             }
             float accel=Mathf.Clamp((speed-before)/h,-10,10);
-            Suspend(point,next,accel,lateral,h,finalStep);
+            Suspend(point,next,accel,lateral,h,finalStep||crashClosing>0);
             float rpm=Mathf.Abs(speed)*83.5f*(direction<0?2.38f:Ratios[gear]);
             if(shiftWait<=0 && direction>0)
             {
