@@ -230,7 +230,7 @@ namespace ABQ
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; }
-            if(!value && Paused){ zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; navigationHasTarget=false;navigationNoPath=false;navigationRoute=null;navigationProgressValid=false; }
+            if(!value && Paused){ zoom=1;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false; navigationHasTarget=false;navigationNoPath=false;navigationRoute=null;navigationTarget=Vector2.zero;navigationProgressSegment=0;navigationProgressPoint=Vector2.zero;navigationProgressLastPosition=Vector2.zero;navigationProgressValid=false; }
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;
@@ -503,7 +503,10 @@ namespace ABQ
                 if(tab==0)
                 {
                     Rect mapRect=new Rect(left,top+180,span-5,651);
-                    if (HandleMapNavigationInput(false, submit)) return;
+                    // Match the scale used by DrawPlan before processing the
+                    // first wheel/drag event after opening the map.
+                    lastMapSize=StreetMap ? mapRect.height/19f : HousePlan.Fit(mapRect,player.position)*zoom;
+                    if (HandleMapNavigationInput(mapRect.Contains(mouse), submit)) return;
                     if(click && mapRect.Contains(mouse))
                     {
                         mapDragging=true;

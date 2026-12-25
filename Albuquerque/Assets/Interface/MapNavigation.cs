@@ -19,7 +19,10 @@ namespace ABQ
         Vector2 navigationProgressPoint;
         Vector2 navigationProgressLastPosition;
         bool navigationProgressValid;
-        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-12200f,MapMaxZ=430f;
+        // Extents of the projected RoadNetwork/CityBuildings atlas. The old
+        // -12200 value was an X coordinate from a horizontal road, exposing
+        // a large empty southern strip while zooming or dragging.
+        const float MapMinX=-12450f,MapMaxX=520f,MapMinZ=-11150f,MapMaxZ=520f;
 
         Vector2 ClampMapPan(Rect mapRect,float size,Vector2 pan)
         {
@@ -236,8 +239,9 @@ namespace ABQ
         }
         void DrawNavigationOverlay(Rect r, bool large, float size)
         {
-            if (!StreetMap) return;
-            if (!large && !navigationHasTarget) return;
+            // Route/cursor are map-screen affordances. Do not leak them into
+            // the normal gameplay HUD after the map is closed.
+            if (!large || !StreetMap) return;
             Vector3 p = car != null && car.Occupied ? car.Position : player.position;
             Vector2 origin = r.size * .5f + new Vector2(-p.x + mapPan.x, p.z + mapPan.y) * size;
             GUI.BeginGroup(Pixels(r));
