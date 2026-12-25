@@ -252,7 +252,7 @@ namespace ABQ
         bool HandleMapNavigationInput(bool mapRectContains, bool submit)
         {
             if (tab != 0 || !StreetMap) return false;
-            if (Hit(KeyCode.Backspace) || Hit(KeyCode.Delete)) { navigationHasTarget = false; navigationNoPath = false; navigationRoute = null; navigationProgressValid = false; navigationProgressDistance = 0f; cues.Back(); return true; }
+            if (Hit(KeyCode.Backspace) || Hit(KeyCode.Delete)) { navigationHasTarget = false; navigationNoPath = false; navigationRoute = null; navigationRawTarget = Vector2.zero; navigationProgressValid = false; navigationProgressDistance = 0f; cues.Back(); return true; }
             if (!submit) return false;
             Vector3 p = car != null && car.Occupied ? car.Position : player.position;
             Vector2 cursorWorld = MapWorldAtMouse(new Rect(left,top+180,span-5,651),mapRectContains);
@@ -317,7 +317,11 @@ namespace ABQ
             Vector2 progressPoint=navigationProgressPoint;
             int progressSegment=navigationProgressSegment;
 
-            Vector2 target = origin + new Vector2(navigationTarget.x, -navigationTarget.y) * size;
+            // Keep the user's actual destination marker where they placed it;
+            // the route itself still ends at the snapped road point.
+            Vector2 markerWorld = navigationRawTarget;
+            if (markerWorld == Vector2.zero) markerWorld = navigationTarget;
+            Vector2 target = origin + new Vector2(markerWorld.x, -markerWorld.y) * size;
             Box(new Rect(target.x - 9, target.y - 9, 18, 18), new Color32(246, 199, 99, 255));
             Box(new Rect(target.x - 5, target.y - 5, 10, 10), Ink);
             GUI.EndGroup();
@@ -345,11 +349,37 @@ namespace ABQ
             navigationLineMaterial.SetPass(0);
             GL.PushMatrix();
             GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
-            GL.Begin(GL.LINE_STRIP);
+            GL.Begin(GL.LINES);
             GL.Color(new Color32(246, 199, 99, 235));
-            for (int i = 0; i < navigationScreenPointCount; i++) GL.Vertex(navigationScreenPoints[i]);
+            Rect clip = new Rect(r.x * scale, r.y * scale, r.width * scale, r.height * scale);
+            for (int i = 1; i < navigationScreenPointCount; i++)
+            {
+                Vector2 a = navigationScreenPoints[i - 1], b = navigationScreenPoints[i];
+                if (!ClipSegment(a, b, clip, out Vector2 ca, out Vector2 cb)) continue;
+                GL.Vertex(ca); GL.Vertex(cb);
+            }
             GL.End();
             GL.PopMatrix();
+        }
+
+        static bool ClipSegment(Vector2 a, Vector2 b, Rect rect, out Vector2 ca, out Vector2 cb)
+        {
+            ca = a; cb = b;
+            float dx = b.x - a.x, dy = b.y - a.y;
+            float t0 = 0f, t1 = 1f;
+            bool Clip(float p, float q)
+            {
+                if (Mathf.Abs(p) < .00001f) return q >= 0f;
+                float t = q / p;
+                if (p < 0f) { if (t > t1) return false; if (t > t0) t0 = t; }
+                else { if (t < t0) return false; if (t < t1) t1 = t; }
+                return true;
+            }
+            if (!Clip(-dx, a.x - rect.xMin) || !Clip(dx, rect.xMax - a.x) ||
+                !Clip(-dy, a.y - rect.yMin) || !Clip(dy, rect.yMax - a.y)) return false;
+            ca = new Vector2(a.x + t0 * dx, a.y + t0 * dy);
+            cb = new Vector2(a.x + t1 * dx, a.y + t1 * dy);
+            return true;
         }
 
         void AddNavigationScreenPoint(Rect r, Vector2 origin, float size, Vector2 world)
