@@ -73,17 +73,17 @@ namespace ABQ
         static readonly Color Muted = new Color32(189, 202, 189, 255);
         static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
-        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, Antialias, Anisotropy, Play, Quit }
+        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Antialias, Anisotropy, Play, Quit }
         static readonly string[] Labels = {
             "Громкость звука", "Чувствительность мыши", "Качество графики", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
-            "Полный экран", "Мини-карта", "Счётчик FPS", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
+            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
             "Все звуки комнаты и шаги", "Скорость поворота камеры", "Тени, отражения и освещение",
             "Исходное разрешение или доступное масштабирование FSR / DLSS", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
-            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра",
+            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Высокий ФПС: обратимо сокращает дальность теней и LOD",
             "Сглаживание краёв объектов", "Чёткость текстур под углом"
         };
         static readonly Row[] ActionRows = { Row.Play, Row.Quit };
@@ -91,7 +91,9 @@ namespace ABQ
         Font sans, display;
         Texture2D shade, pointer;
         GUIStyle style;
-        bool vsync, full, rayTracing, exitPrompt, confirm, dirty, fpsVisible, upscalerUnavailable;
+        bool vsync, full, rayTracing, exitPrompt, confirm, dirty, fpsVisible, highFps, upscalerUnavailable;
+        bool highFpsSnapshot;
+        float originalShadowDistance, originalLodBias;
         UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData samplingCamera;
         int volume, sensitivity, resolution;
         UpscalerBackend upscalerPreference, unavailableUpscaler;
@@ -128,6 +130,9 @@ namespace ABQ
             rayTracing = Get("rt", 0, 0, 1) != 0;
             HudVisible = Get("hud", 1, 0, 1) != 0;
             fpsVisible = Get("fps", 0, 0, 1) != 0;
+            highFps = Get("highfps", 0, 0, 1) != 0;
+            CaptureHighFpsBaseline();
+            ApplyHighFps();
             GraphicsSampling.Load(Prefix, !Probe.Active, GraphicsLevel);
             upscalerPreference = (UpscalerBackend)Get("upscaler", (int)UpscalerBackend.NativeFullResolution, 0, (int)UpscalerBackend.FSR1);
             full = Get("full", Screen.fullScreen ? 1 : 0, 0, 1) != 0;
@@ -217,6 +222,7 @@ namespace ABQ
             PlayerPrefs.SetInt(Prefix + "rt", rayTracing ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "hud", HudVisible ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "fps", fpsVisible ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "highfps", highFps ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "upscaler", (int)Upscaler.ActiveBackend);
             PlayerPrefs.SetInt(Prefix + "full", full ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "x", modes[resolution].x);
@@ -258,6 +264,11 @@ namespace ABQ
             Save();
             Time.timeScale = 1;
             AudioListener.pause = false;
+            if (highFpsSnapshot)
+            {
+                QualitySettings.shadowDistance = originalShadowDistance;
+                QualitySettings.lodBias = originalLodBias;
+            }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -311,6 +322,30 @@ namespace ABQ
             while (!Here(focus)|| !Visible(focus) || Disabled(focus)); cues.Tick();
         }
 
+        void CaptureHighFpsBaseline()
+        {
+            if (highFpsSnapshot) return;
+            originalShadowDistance = QualitySettings.shadowDistance;
+            originalLodBias = QualitySettings.lodBias;
+            highFpsSnapshot = true;
+        }
+
+        void ApplyHighFps()
+        {
+            CaptureHighFpsBaseline();
+            if (!highFps)
+            {
+                QualitySettings.shadowDistance = originalShadowDistance;
+                QualitySettings.lodBias = originalLodBias;
+                return;
+            }
+            // Experimental, reversible compromise: do not touch textures,
+            // resolution, HDRP preset, materials, meshes, or characters.
+            // Only distant shadow/LOD work is reduced while this toggle is on.
+            QualitySettings.shadowDistance = Mathf.Min(originalShadowDistance, 50f);
+            QualitySettings.lodBias = Mathf.Min(originalLodBias, .75f);
+        }
+
         void Adjust(Row row, int dir)
         {
             if (!Visible(row) || Disabled(row)) return;
@@ -342,6 +377,7 @@ namespace ABQ
                     QualitySettings.vSyncCount = vsync ? 1 : 0; break;
                 case Row.Hud: HudVisible = !HudVisible; break;
                 case Row.Fps: fpsVisible = !fpsVisible; break;
+                case Row.HighFps: highFps = !highFps; ApplyHighFps(); break;
                 case Row.Resolution:
                     resolution = (resolution + modes.Count + dir) % modes.Count;
                     ApplyDisplay(); break;
@@ -822,6 +858,7 @@ namespace ABQ
                     return upscalerUnavailable ? active + " • " + GraphicsUpscaler.Name(unavailableUpscaler) + " недоступен" : active;
                 }
                 case Row.Fps: return OnOff(fpsVisible);
+                case Row.HighFps: return OnOff(highFps);
                 case Row.Antialias: return Upscaler.OwnsAntialiasing ? "В масштабировании" : GraphicsSampling.AaLabel;
                 case Row.Anisotropy: return GraphicsSampling.AfLabel;
                 case Row.Trace: return OnOff(RayTracing);
