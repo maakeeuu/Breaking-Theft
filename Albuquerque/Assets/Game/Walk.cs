@@ -17,6 +17,16 @@ namespace ABQ
         internal VitalSigns Health { get; private set; }
         Pose spawn;
         readonly HeroSession heroSession=new();
+        SwitchFlight flight;
+        int flightReleaseFrame=-1;
+        internal bool SwitchFlightRunning=>flight?.Running==true;
+        internal bool SwitchInputLocked=>SwitchFlightRunning || flightReleaseFrame==Time.frameCount;
+        internal float SwitchFlightProgress=>flight?.Progress??0f;
+        internal string SwitchFlightPhase=>flight?.Phase??"Idle";
+        internal bool BeginSwitchFlight(bool jesse)=>flight!=null && flight.Begin(jesse);
+        internal void SkipSwitchFlight(){if(SwitchFlightRunning){flight.Stop(true);flightReleaseFrame=Time.frameCount;}}
+        internal void AbortSwitchFlight(){if(SwitchFlightRunning){flight.Stop(false);flightReleaseFrame=Time.frameCount;}}
+        internal void DrawSwitchFlight()=>flight?.Draw();
         internal CashCarry Cash { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
@@ -38,7 +48,7 @@ namespace ABQ
         internal Car JesseCar { get; private set; }
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
-        internal bool CanSwitchHero => body && body.enabled && (driver==null || !driver.Occupied) &&
+        internal bool CanSwitchHero => !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
             Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
             !menu.Paused && !menu.SleepBusy && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
             !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
@@ -91,13 +101,17 @@ namespace ABQ
                 Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
             vehicles=new[]{MesaCar,JesseCar};
             Interior=new WorldInterior();
+            flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
         }
 
+        void OnDisable()=>AbortSwitchFlight();
+
         void OnDestroy()
         {
+            flight?.Dispose();
             Fall?.Dispose();
             if(motion && sound)motion.OnStep-=sound.Step;
             if(dust!=null)
@@ -202,16 +216,25 @@ namespace ABQ
             return true;
         }
 
-        internal void CompleteHeroSwitch(HeroCheckpoint incoming)
+        internal bool RevalidateFlight(bool jesse,ref HeroCheckpoint target)
+        {
+            Physics.SyncTransforms();
+            if(SupportedCheckpoint(target))return true;
+            var fallback=FindHome(jesse);
+            if(!fallback.HasValue)return false;
+            target=fallback.Value;return true;
+        }
+
+        internal void CompleteHeroSwitch(HeroCheckpoint incoming,bool resetHistory=true)
         {
             driver=null;
-            Relocate(incoming);
+            Relocate(incoming,resetHistory);
             Health.HeroRelocated();
             menu.Phone.SyncOwner();
             menu.HeroMapRelocated(actorCast.IsJesse,true);
         }
 
-        void Relocate(HeroCheckpoint checkpoint)
+        void Relocate(HeroCheckpoint checkpoint,bool resetHistory=true)
         {
             Pool.Reset();
             body.enabled=false;
@@ -237,7 +260,7 @@ namespace ABQ
             motion.Drive(0,.05f);
             Sky.Advance(menu.SkyMinutes,checkpoint.Position,1f);
             DisplayOrbit(0f);
-            HDCamera.GetOrCreate(view).Reset();
+            if(resetHistory)HDCamera.GetOrCreate(view).Reset();
         }
 
         void Revive()
@@ -274,6 +297,7 @@ namespace ABQ
         void Update()
         {
             Quality();
+            if(SwitchInputLocked)return;
             // ReleaseDriver sets Parked before starting the fall; retain that
             // one driver reference until the next complete on-foot frame.
             if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
@@ -574,6 +598,12 @@ namespace ABQ
 
         void LateUpdate()
         {
+            if(SwitchFlightRunning)
+            {
+                flight.Advance(Time.unscaledDeltaTime);
+                if(!flight.Running)flightReleaseFrame=Time.frameCount;
+                return;
+            }
             if(menu.Paused || menu.Choosing)return;
             dust?.Tick(Time.deltaTime);
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}

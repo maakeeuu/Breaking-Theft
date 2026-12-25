@@ -64,7 +64,11 @@ namespace ABQ
             Active = false;
             Time.timeScale = previousSpeed;
             focus.End();
-            if (commit && SelectedJesse != cast.IsJesse) commit=cast.SwitchTo(SelectedJesse);
+            if (commit && SelectedJesse != cast.IsJesse)
+            {
+                commit=menu.BeginSwitchFlight(SelectedJesse);
+                if(commit)focus.ClearImage();
+            }
             if (commit) cues.Close();
             else cues.Back();
         }

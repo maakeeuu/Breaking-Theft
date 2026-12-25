@@ -40,7 +40,8 @@ namespace ABQ
         internal CastSelector Selector { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal InventoryWheel Wheel { get; private set; }
-        internal bool Choosing => Selector?.Choosing == true || Wheel?.Choosing == true;
+        internal bool Choosing => Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
+        internal bool BeginSwitchFlight(bool jesse)=>walker && walker.BeginSwitchFlight(jesse);
         MenuAudio cues;
         internal GameClock Clock { get; } = new GameClock();
         internal Handset Phone { get; private set; }
@@ -261,7 +262,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
-            if (value) { Wheel?.Cancel(); Selector?.Cancel(); }
+            if (value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
             // Keep an active road route when the pause map closes. The route
@@ -283,13 +284,14 @@ namespace ABQ
         void OnApplicationFocus(bool value)
         {
             if (Probe.Active) return;
-            if (!value) { Wheel?.Cancel(); Selector?.Cancel(); }
+            if (!value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
         }
 
         void OnDisable()
         {
+            if(walker)walker.AbortSwitchFlight();
             Wheel?.Cancel();
             Selector?.Cancel();
             Save();
@@ -439,11 +441,21 @@ namespace ABQ
             else SetPaused(!Paused);
         }
 
+        bool HandleSwitchInput(KeyCode probeKey)
+        {
+            if(!walker || !walker.SwitchInputLocked)return false;
+            if(Health.Dead)walker.AbortSwitchFlight();
+            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && (Hit(KeyCode.Escape)||Hit(KeyCode.JoystickButton7))))SetPaused(true);
+            else if(!Paused && (probeKey==KeyCode.Space || !Probe.Active && (Hit(KeyCode.Space)||Hit(KeyCode.JoystickButton0))))walker.SkipSwitchFlight();
+            return true;
+        }
+
         void Update()
         {
             AdvanceFps(Time.unscaledDeltaTime);
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
+            if(HandleSwitchInput(probeKey))return;
             if(!Paused&&player)
             {
                 string next=Location;
@@ -599,6 +611,7 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
+            if(!Paused && walker && walker.SwitchFlightRunning){walker.DrawSwitchFlight();return;}
             if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };

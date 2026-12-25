@@ -96,17 +96,22 @@ namespace ABQ
         {
             if(IsJesse==jesse || !CanSwitch || !TryGetComponent<Walk>(out var walk))return false;
             if(!walk.PrepareHeroSwitch(out var destination))return false;
+            ApplyPrepared(walk,jesse,destination);
+            return true;
+        }
+
+        internal void ApplyPrepared(Walk walk,bool jesse,HeroCheckpoint destination,bool cinematic=false)
+        {
             foreach (var surface in walter) surface.enabled = !jesse;
             foreach (var surface in this.jesse) surface.enabled = jesse;
             IsJesse = jesse;
-            walk.CompleteHeroSwitch(destination);
-            if (!jesse) return true;
+            walk.CompleteHeroSwitch(destination,!cinematic);
+            if (!jesse) return;
             elapsed = gaze = target = attention = 0;
             PoseFace(0, 0);
             nextBlink = Range(1.7f, 4.1f);
             nextLook = Range(.5f, 1.4f);
             PoseEyes(0, 0);
-            return true;
         }
 
         float Range(float min, float max) => Mathf.Lerp(min, max, (float)rhythm.NextDouble());
