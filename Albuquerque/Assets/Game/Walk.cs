@@ -593,7 +593,7 @@ namespace ABQ
             float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
             var rot=Quaternion.Euler(elevation,yaw,0);
             Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
-            pivot.y-=motion.Sneak*.14f+motion.Land*.067f;
+            pivot.y-=motion.Sneak*.14f+motion.VisualLandingImpact*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);

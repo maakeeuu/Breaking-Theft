@@ -28,13 +28,28 @@ namespace ABQ
             }
             internal float ContactError(Vector3 point)
                 => Vector3.Distance(hand.Position+(point-arm.Position).normalized*.078f,point);
-            internal void DeviceContact(WalterMotion actor,Vector3 centre,Quaternion orientation)
+            internal void DeviceContact(WalterMotion actor,Vector3 centre,Quaternion orientation,float acquire)
             {
                 var joint=centre+orientation*Wrist;
-                Solve(arm,elbow,bicep,forearm,armLength,forearmLength,joint,
-                    new Vector3(Side*.57f,-.79f,-.43f),1);
-                hand.Rotate(orientation*Grip);
-                actor.Handset.SetLocalPositionAndRotation(hand.Position-orientation*Wrist,orientation);
+                // Solve a single downward/outward elbow branch throughout
+                // reading, the call arc and putting the device away. No
+                // accumulation/multiplication of unwrap turns in an elbow.
+                Solve(arm,elbow,bicep,forearm,armLength,forearmLength,joint,PhoneContactMath.Pole(Side),acquire);
+                hand.Mix(orientation*Grip,acquire);
+                var actual=hand.Delta*Quaternion.Inverse(Grip);
+                actor.Handset.SetLocalPositionAndRotation(hand.Position-actual*Wrist,actual);
+            }
+            internal void CallArc(WalterMotion actor,Vector3 earCentre,Quaternion earAngle,float amount,float tap,float acquire)
+            {
+                var screenAngle=actor.Handset.localRotation*Quaternion.Euler(-2.6f*tap,0,0);
+                var screen=actor.Handset.localPosition+screenAngle*Wrist-Vector3.up*(tap*.002f);
+                var ear=earCentre+earAngle*Wrist;
+                // Descending from the ear while closing the phone must
+                // preserve the shoulder-to-hand span. Rotating a linear
+                // phone-centre path used to bend through the shoulder.
+                var wrist=PhoneContactMath.Wrist(arm.Position,screen,ear,amount,Side,armLength,forearmLength);
+                var orientation=Quaternion.Slerp(screenAngle,earAngle,amount);
+                DeviceContact(actor,wrist-orientation*Wrist,orientation,acquire);
             }
             internal Vector3 ShoulderPosition=>arm.Position;
             // The old 'palm' was a point extrapolated 78mm along a downwards
@@ -266,24 +281,27 @@ namespace ABQ
         void FinishInteractionPose(bool seated)
         {
             if(!seated && cast && Reach>.001f)cast.SetAnatomyGrip(ReachSide<0,SlidingPalm?AnatomyGrip.Support:AnatomyGrip.Door,Reach);
-            if(first==null || second==null || !Handset || !Handset.gameObject.activeSelf || PhonePose<=.2f)return;
+            // The visual device becomes hidden near the pocket; the elbow
+            // still completes its actual return to the ordinary FK arm.
+            if(first==null || second==null || !Handset || PhonePose<=.001f)return;
             if(cast)cast.SetAnatomyGrip(false,AnatomyGrip.Phone,Ease(PhonePose));
-            float ear=Ease(CallToEar)*Ease((PhonePose-.24f)/.62f);
+            float ear=Ease(CallToEar)*Ease((PhonePose-.15f)/.20f);
             float tap=HandsetTap*(1-ear)*Ease((PhonePose-.35f)/.55f);
-            if(ear+tap<=.0001f)return;
+            float acquire=SmoothBand(.09f,.64f,PhonePose);
             Limb hand=first.Side>0?first:second;
-            var old=Handset.localRotation;
             // Keep the receiver toward the ear and glass away from the cheek.
             // Both current models are rigid slab phones; neither has a flip hinge.
-            Quaternion toward=Quaternion.Euler(-6f,88f,-9f);
-            Quaternion angle=Quaternion.Slerp(old*Quaternion.Euler(-2.6f*tap,0,0),toward,ear);
+            // Tilt the mouthpiece ahead of the chin in its screen plane.
+            // Keep the receiver's centre and screen normal at the ear; the
+            // wrist then stays on the anatomically reachable front branch.
+            Quaternion toward=Quaternion.Euler(4f,88f,-48f);
             neck.Mix(Quaternion.Euler(seated?9f:1f,5f,4f),ear*.64f);
             head.Mix(Quaternion.Euler(seated?1f:-1f,7f,6f),ear*.85f);
-            Vector3 earCentre=head.Position+new Vector3(.105f,-.005f,.016f);
-            var centre=Vector3.Lerp(Handset.localPosition+Vector3.down*(tap*.002f),earCentre,ear);
-            // Small outside arc, not a straight line through the face or wheel.
-            centre+=Vector3.right*(.05f*Mathf.Sin(ear*Mathf.PI));
-            hand.DeviceContact(this,centre,angle);
+            // Use the rotated anatomical head frame. A handset pinned to an
+            // unrotated actor-space ear would slide against the cheek as
+            // the neck listens or the seated torso reacts to the vehicle.
+            Vector3 earCentre=head.Offset(new Vector3(.105f,-.005f,.016f));
+            hand.CallArc(this,earCentre,toward,ear,tap,acquire);
         }
 
         static float SmoothBand(float a,float b,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,x));

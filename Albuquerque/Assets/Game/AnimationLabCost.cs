@@ -10,7 +10,7 @@ namespace ABQ
     {
         internal static readonly bool Enabled=Probe.Active && Array.IndexOf(Environment.GetCommandLineArgs(),"-abqAnimationLab")>=0;
         struct Slot{internal int Frame,N;internal long Start,Baseline,Ticks,Bytes;}
-        static readonly Slot[] slots=Enabled?new Slot[2]:null;
+        static readonly Slot[] slots=Enabled?new Slot[6]:null;
         static readonly bool hasGc=Enabled&&GcAvailable();
         static bool GcAvailable(){try {return GC.GetAllocatedBytesForCurrentThread()>=0;}
             catch(NotImplementedException){return false;}catch(PlatformNotSupportedException){return false;}}

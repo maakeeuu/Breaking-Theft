@@ -93,7 +93,7 @@ namespace ABQ
             if(!OwnFloor(heelCentre-seatAcross*.15f-fwd*.018f,out seatSoleLeft) ||
                !OwnFloor(heelCentre+seatAcross*.15f+fwd*.018f,out seatSoleRight))return false;
             seatFurniture=selected;seatSurface=at;seatForward=fwd;seatStance=stand;seatDepth=chosenDepth;
-            WorldSeatActive=true;rising=false;seatRiseMix=seatClock=seatFrame=0;
+            WorldSeatActive=true;rising=false;seatRiseMix=seatClock=seatFrame=0;motion.BeginFurnitureContact();
             velocity=Vector3.zero;vertical=-1.5f;turnRate=0;menu.HandsBusy=true;
             ground.Reset();motion.ResetFootContacts();
             return true;
@@ -144,9 +144,13 @@ namespace ABQ
 
     public sealed partial class WalterMotion
     {
+        bool hasSeatEntry;
+        internal void BeginFurnitureContact()=>hasSeatEntry=false;
+        Vector3 seatEntryLeft,seatEntryRight;
         sealed partial class Limb
         {
-            internal void SitSupported(WalterMotion actor,Vector3 pelvis,Vector3 sole,float p,float up,
+            internal Vector3 SeatAnkle=>foot.Position;
+            internal void SitSupported(WalterMotion actor,Vector3 pelvis,Vector3 sole,Vector3 fromFloor,float p,float up,
                 float brace,bool phone)
             {
                 // Step the feet back separately BEFORE loading the chair; the
@@ -155,7 +159,11 @@ namespace ABQ
                 float from=1-SmoothBand(Side<0?.76f:.65f,Side<0?1:.91f,1-p);
                 float q=Mathf.Lerp(to,from,up);
                 var finish=actor.transform.InverseTransformPoint(sole)+Vector3.up*.103f;
-                var shoe=Vector3.Lerp(foot.Rest,finish,q);
+                // Start from the last actual aligned ankle, not bind pose on
+                // the frame the chair takes ownership. On exit it hands back
+                // to the current standing pose instead of an old world point.
+                var initial=Vector3.Lerp(actor.transform.InverseTransformPoint(fromFloor),foot.Rest,up);
+                var shoe=Vector3.Lerp(initial,finish,q);
                 float swing=.047f*4f*q*(1-q);
                 shoe.y+=swing;
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,shoe,new Vector3(Side*.17f,.22f,1),1);
@@ -177,7 +185,12 @@ namespace ABQ
             float p,float rising,float alignmentSpeed,float dt)
         {
             Drive(p<=.001f?alignmentSpeed:0,dt);
-            if(!firstBound() || p<=.0001f)return;
+            if(!firstBound())return;
+            if(p<=.0001f || !hasSeatEntry){
+                seatEntryLeft=transform.TransformPoint((first.Side<0?first:second).SeatAnkle);
+                seatEntryRight=transform.TransformPoint((first.Side>0?first:second).SeatAnkle);
+                hasSeatEntry=true;if(p<=.0001f)return;
+            }
             var pad=transform.InverseTransformPoint(cushion)+Vector3.up*.105f;
             float up=1-p;
             float entryBack=SmoothBand(.10f,.93f,p),entryDrop=SmoothBand(.24f,.89f,p);
@@ -205,15 +218,15 @@ namespace ABQ
             if(rising<.999f)ApplyActionStudy(StudyAction.Sit,p,.48f*(1-rising)*SmoothBand(0,.15f,p));
             if(rising>.001f)ApplyActionStudy(StudyAction.Rise,up,.46f*rising*(1-SmoothBand(.86f,1,up)));
             bool usingPhone=PhonePose>.001f;
-            first.SitSupported(this,at,first.Side<0?soleLeft:soleRight,p,rising,brace,usingPhone&&first.Side>0);
-            second.SitSupported(this,at,second.Side<0?soleLeft:soleRight,p,rising,brace,usingPhone&&second.Side>0);
+            first.SitSupported(this,at,first.Side<0?soleLeft:soleRight,first.Side<0?seatEntryLeft:seatEntryRight,p,rising,brace,usingPhone&&first.Side>0);
+            second.SitSupported(this,at,second.Side<0?soleLeft:soleRight,second.Side<0?seatEntryLeft:seatEntryRight,p,rising,brace,usingPhone&&second.Side>0);
             if(Handset && usingPhone)
             {
                 float held=Ease(PhonePose);
                 var right=first.Side>0?first:second;
                 Quaternion r=Handset.localRotation;
                 Vector3 target=Vector3.Lerp(Handset.localPosition,at+new Vector3(.20f,.30f,.29f),held*drop);
-                right.DeviceContact(this,target,r);FinishInteractionPose(false);
+                right.DeviceContact(this,target,r,held*drop);FinishInteractionPose(false);
             }
         }
         bool firstBound()=>hips!=null && first!=null && second!=null;

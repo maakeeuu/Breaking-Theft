@@ -1,6 +1,12 @@
 using UnityEngine;
 namespace ABQ {
     public sealed partial class WalterMotion {
+        internal float StudyPhase => phaseII.SamplePhase;
+        internal float StudyBlend => phaseII.BlendFraction;
+        internal float StudyResidual => phaseII.ResidualDegrees;
+        internal float StudyVelocityResidual => phaseII.ResidualSpeed;
+        internal float StudyShotWeight => phaseII.ShotWeight;
+        internal int StudyHandoffs => phaseII.TransitionCount;
         // Called after the base context pose and before the constraint/contact pass.
         // Do not move pelvis or shoes here - those are already serving physical supports.
         internal void ApplyActionStudy(StudyAction action,float progress,float envelope){

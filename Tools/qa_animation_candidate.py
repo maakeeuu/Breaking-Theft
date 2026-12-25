@@ -10,8 +10,8 @@ def sha(p):
             h.update(chunk)
     return h.hexdigest()
 def main():
-    q=argparse.ArgumentParser();q.add_argument('label');a=q.parse_args()
-    base=Path(__file__).resolve().parents[2];root=base/'Source';qa=base/'QA'/'AnimationPhaseII'
+    q=argparse.ArgumentParser();q.add_argument('label');q.add_argument('--phase3',action='store_true');a=q.parse_args()
+    base=Path(__file__).resolve().parents[2];root=base/'Source';qa=base/'QA'/('AnimationPhaseIII' if a.phase3 else 'AnimationPhaseII')
     if not(a.label.isalnum() and len(a.label)<24):raise ValueError('simple label required')
     log=qa/f'build-{a.label}.log';dst=qa/'Packages'/a.label
     if log.exists() or dst.exists():raise FileExistsError('Refusing to overwrite previous build or log.')

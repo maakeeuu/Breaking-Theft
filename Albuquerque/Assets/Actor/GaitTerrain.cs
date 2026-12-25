@@ -169,7 +169,25 @@ namespace ABQ
                         b=lower;half=Extent(lower,along);depth=half*2;
                     }
                     if(depth<.12f || depth>.52f)return default;
-                    var start=b.transform.TransformPoint(b.center)-along*half;
+                    // A single real ledge (e.g. the 208 mm patio sill) is not
+                    // a flight. Require two successive same-sense rises on three
+                    // different walkable solids. Keep the centreline at the
+                    // actor's lateral position, not the midpoint of a wide box.
+                    var boxCentre=b.transform.TransformPoint(b.center);
+                    var on=b==top.collider?top:h;
+                    var basePoint=on.position+along*Vector3.Dot(boxCentre-on.position,along);
+                    float r=Mathf.Abs(rise);
+                    bool Next(Point from, int sign, out Point to)
+                    {
+                        to=Sample(from.position+along*(sign*depth),from.position.y);
+                        return to.Valid && to.collider!=from.collider && to.normal.y>.98f &&
+                            GaitContactMath.MatchingRiser(sign*(to.position.y-from.position.y),r);
+                    }
+                    var mid=Sample(basePoint,on.position.y);
+                    if(!mid.Valid || mid.collider!=b)return default;
+                    bool higher=Next(mid,1,out var hi),hasLower=Next(mid,-1,out var lo);
+                    if(!(higher && hasLower) && !(higher && Next(hi,1,out _)) && !(hasLower && Next(lo,-1,out _)))return default;
+                    var start=boxCentre-along*half;
                     var profile=new GaitStairInfo{Valid=true,Depth=depth,Rise=Mathf.Abs(rise),Uphill=along,
                         Start=start,Run=float.PositiveInfinity,Count=0,Collider=b};
                     if(previous.Valid&&!previous.Mapped &&

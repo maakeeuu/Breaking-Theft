@@ -35,6 +35,33 @@ namespace ABQ
             float x=System.Math.Max(0,time)/System.Math.Max(.035f,peak);
             return x*(float)System.Math.Exp(1f-x);
         }
+        // Use the time represented by this exact pair, not a fictional 125-Hz maximum.
+        // Paused, invalid or discontinuously long spans carry no trustworthy limb derivative.
+        internal static float SampleRate(float seconds)=>seconds>=.0001f && seconds<=.125f?1f/seconds:0f;
+        // 0 prone, 1 supine, 2/3 lateral, 4 seated, 5 curled. Inputs are
+        // anatomical orientation/flexion in the settled pose, not impact direction.
+        internal static int RecoveryPose(float chestUp,float anteriorUp,float lateralUp,float folded,float knee,float thighVertical)
+        {
+            if(chestUp>.52f && knee>44f && System.Math.Abs(thighVertical)<.48f)return 4;
+            if(System.Math.Abs(lateralUp)>.51f)return lateralUp>0?2:3;
+            if(anteriorUp<.40f && folded>.30f && knee>78f)return 5;
+            return anteriorUp>0?1:0;
+        }
+        // Positive-time ballistic approach to a measured supporting plane. This predicts
+        // urgency only; it is not an authoritative contact or a ballistic reassignment.
+        internal static float TimeToSupport(float clearance,float toward,float gravity)
+        {
+            if(clearance<=0)return 0;
+            float g=System.Math.Max(.1f,gravity);
+            return (float)((System.Math.Sqrt(toward*toward+2*g*clearance)-toward)/g);
+        }
+        // Compliant normal contact between otherwise non-colliding nonadjacent limb volumes.
+        internal static float FleshContact(float depth,float closing,float mass,float omega,float dt){
+            if(depth<=.016f || mass<=0f)return 0;
+            float force=mass*((depth-.016f)*omega*omega+closing*1.65f*omega)*DriveScale(omega,dt);
+            return System.Math.Min(170f,System.Math.Max(0f,force));
+        }
+        internal static bool EnoughRoadSupport(int loadBearingCoreParts,int loadBearingParts)=>loadBearingCoreParts>0 || loadBearingParts>=2;
         // Relative rotation at a joint is the sum of child and parent inverse inertia.
         internal static float AxisMass(float inverseBody,float inverseParent)=>
             1f/System.Math.Max(.000001f,inverseBody+inverseParent);

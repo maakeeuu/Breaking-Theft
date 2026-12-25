@@ -60,6 +60,50 @@ namespace ABQ
         }
     }
 
+    // One ordinary landing is a pressure impulse, not a held crouch pose. Keep its
+    // motor severity untouched: the visual pelvis/upper-body layer has finite attack
+    // and release while the collider, damage, braking and sound react immediately.
+    internal struct LandingVisualEnvelope
+    {
+        float priorRaw, age, origin, originRate, peak, attack, release, rate;
+        bool airborneBefore, active;
+        internal float Value { get; private set; }
+        internal void Reset(){this=default;}
+        static float Unit(float x)=>Math.Max(0,Math.Min(1,x));
+        static float Smooth(float x){x=Unit(x);return x*x*(3-2*x);}
+        internal float Advance(float raw,bool airborne,float dt)
+        {
+            raw=Unit(raw);dt=Math.Max(0,Math.Min(.15f,dt));
+            bool impact=!airborne && raw>.015f && (raw>priorRaw+.001f || airborneBefore);
+            airborneBefore=airborne;priorRaw=raw;
+            if(impact){
+                origin=Value; originRate=rate;
+                // The authored landing clip also contributes trunk and pelvic
+                // compression. This layer supplies most of the pressure, not a
+                // second full-strength squat on top of that authored action.
+                attack=.105f+.045f*raw; release=.150f+.065f*raw;
+                peak=Math.Min(.74f,Math.Max(raw*.74f,origin+Math.Max(0,rate)*attack*.25f));
+                originRate=Math.Max(-3*origin/attack,Math.Min(3*(peak-origin)/attack,originRate));
+                // Collision is observed at the end of the simulation interval.
+                // Approximate the impulse onset midway inside that one interval.
+                age=dt*.5f;active=true;
+            }
+            else if(active)age+=dt;
+            if(!active)return Value=0;
+            if(age<attack){
+                float p=age/attack,p2=p*p,p3=p2*p;
+                Value=origin+(peak-origin)*Smooth(p)+originRate*attack*(p3-2*p2+p);
+                rate=(peak-origin)*6*p*(1-p)/attack+originRate*(3*p2-4*p+1);
+            }
+            else if(age<attack+release){
+                float p=(age-attack)/release;
+                Value=peak*(1-Smooth(p));rate=-peak*6*p*(1-p)/release;
+            }
+            else {Value=rate=0;active=false;}
+            return Value=Unit(Value);
+        }
+    }
+
     internal sealed class GroundLocomotion
     {
         float ax,az;

@@ -38,7 +38,10 @@ namespace ABQ
         readonly int[] gripFrame={-1,-1};
         readonly float[] gripWeight=new float[2];
         readonly AnatomyGrip[] grip=new AnatomyGrip[2];
-        readonly Quaternion[] stableRot;
+        readonly float[] lastSentCurl;
+        internal AnatomyValidation Validation{get;}
+        readonly float[] twistAngle;
+        readonly bool[] hasTwist;
         readonly bool[] hasDriver;
         readonly string[] kinds;
         bool jesse;
@@ -47,7 +50,7 @@ namespace ABQ
             foreach(var pair in joints)nodes.Add(pair.Key,pair.Value);
             int k=d.bones.Length;bone=new Transform[k];parent=new Transform[k];driver=new Transform[k];
             parentBind=new Quaternion[k];driverBind=new Quaternion[k];restQ=new Quaternion[k];localP=new Vector3[2,k];localQ=new Quaternion[k];
-            stableRot=new Quaternion[k];hasDriver=new bool[k];kinds=new string[k];
+            lastSentCurl=new float[k];twistAngle=new float[k];hasTwist=new bool[k];hasDriver=new bool[k];kinds=new string[k];
             handSide=new int[k];segment=new int[k];digit=new int[k];curl=new float[k];low=new float[k];
             var bindWorld=Quaternion.LookRotation(meshFrame.TransformDirection(Vector3.down),meshFrame.TransformDirection(Vector3.forward));
             for(int i=0;i<k;i++) {
@@ -73,10 +76,11 @@ namespace ABQ
                 bone[i].position=meshFrame.TransformPoint(new Vector3(-p[0],p[1],p[2]));
                 localP[a,i]=bone[i].localPosition;
             }
+            Validation=new AnatomyValidation(root,nodes);
             Select(false);
         }
         public void Select(bool isJesse) {
-            jesse=isJesse;
+            jesse=isJesse;Validation.Reset();Array.Clear(hasTwist,0,hasTwist.Length);Array.Clear(lastSentCurl,0,lastSentCurl.Length);
             for(int i=0;i<bone.Length;i++){bone[i].localPosition=localP[isJesse?1:0,i];bone[i].localRotation=localQ[i];curl[i]=0;low[i]=0;}
         }
         internal void Grip(bool left,AnatomyGrip kind,float weight){
@@ -86,6 +90,7 @@ namespace ABQ
             // No array allocations or mesh reads in the pose loop. The constrained
             // helper field interpolates independent WORLD pose deltas; inherited
             // second solvers would create double transforms on the serial physical rig.
+            Validation.Repair();
             var rw=root.rotation;var inv=Quaternion.Inverse(rw);
             float alpha=dt>0?1f-Mathf.Exp(-16f*Mathf.Min(dt,.1f)):0f;
             for(int i=0;i<bone.Length;i++){
@@ -105,7 +110,7 @@ namespace ABQ
                     curl[i]=Mathf.Lerp(curl[i],a,alpha);
                     var axis=d==0?new Vector3(s==0?.68f:-.68f,.19f,s==0?.71f:-.71f):
                                   new Vector3(.06f,0,s==0?1:-1);
-                    bone[i].localRotation=localQ[i]*Quaternion.AngleAxis(curl[i],axis);
+                    if(Mathf.Abs(lastSentCurl[i]-curl[i])>.006f){bone[i].localRotation=localQ[i]*Quaternion.AngleAxis(curl[i],axis);lastSentCurl[i]=curl[i];}
                 }
                 else if(kind=="jaw"){
                     low[i]=Mathf.Lerp(low[i],Mathf.Clamp(jawAct,0,1)*2.1f,alpha);
@@ -124,15 +129,21 @@ namespace ABQ
                     var blend=Quaternion.SlerpUnclamped(p,q,f);
                     if(kind=="twist"){
                         var axis=(driver[i].position-parent[i].position).normalized; axis=Quaternion.Inverse(rw*p)*axis;
-                        var rel=Quaternion.Inverse(p)*q;var v=new Vector3(rel.x,rel.y,rel.z);
-                        v=axis*Vector3.Dot(v,axis);
-                        var twist=new Quaternion(v.x,v.y,v.z,rel.w);
-                        if(Quaternion.Dot(twist,twist)>1e-8f)blend=p*Quaternion.SlerpUnclamped(Quaternion.identity,twist.normalized,f);
+                        var rel=AnatomicalChain.Inv(p)*q;
+                        float next=twistAngle[i]; // undefined twist at half swing: retain last forearm roll, NEVER introduce swing
+                        if(AnatomicalChain.Twist(rel,axis,out float raw)){
+                            if(hasTwist[i])raw=twistAngle[i]+Mathf.DeltaAngle(twistAngle[i],raw);
+                            next=AnatomicalChain.SoftLimit(raw,78f,109f);
+                        }
+                        if(hasTwist[i])next=Mathf.MoveTowards(twistAngle[i],next,680f*Mathf.Min(dt,.12f));
+                        twistAngle[i]=next;hasTwist[i]=true;
+                        blend=p*AnatomicalChain.Around(f*next,axis);
                     }
                     bone[i].rotation=rw*blend*restQ[i];
                 }
             }
         }
+        internal void ValidateFinal(float dt)=>Validation.Sample(dt);
         // Unpacked scene/prefabs keep the old serialized bone reference arrays.
         public void BindSkin(string actor,SkinnedMeshRenderer s) {
             if(!s.sharedMesh)return;

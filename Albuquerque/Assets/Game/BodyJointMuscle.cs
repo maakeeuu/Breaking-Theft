@@ -16,7 +16,7 @@ namespace ABQ
         }
 
         internal static void Pull(Rigidbody body,Rigidbody parent,Quaternion localGoal,
-            Vector3 localGoalRate,float frequency,float maxTorque,float weight)
+            Vector3 localGoalRate,float frequency,float maxTorque,float weight,bool predictGoal=false)
         {
             if(weight<.001f || !body || !parent || body.isKinematic)return;
             Quaternion worldGoal=parent.rotation*localGoal;
@@ -25,7 +25,8 @@ namespace ABQ
             // Implicit damping correction keeps identical goals playable at a longer fixed
             // timestep without increasing peak torque or inventing a world anchor.
             Vector3 acceleration=(error*(omega*omega)+
-                (parent.rotation*localGoalRate-(body.angularVelocity-parent.angularVelocity))*(1.85f*omega))*
+                (parent.rotation*localGoalRate-(body.angularVelocity-parent.angularVelocity))*
+                (1.85f*omega+(predictGoal?omega*omega*Time.fixedDeltaTime:0f)))*
                 BodyImpactMath.DriveScale(omega,Time.fixedDeltaTime);
             float mag=acceleration.magnitude;
             if(mag<1e-5f)return;

@@ -145,10 +145,9 @@ namespace ABQ
             if(PhaseIIFilm.Active){observer=walker.view.gameObject.AddComponent<PhaseIIReviewCamera>();observer.subject=transform;observer.cam=walker.view;observer.yaw=80;observer.distance=4.4f;observer.lens=40;observer.bone=transform.Find("Walter").GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="WW_Hips");observer.raise=.03f;}
             try
             {
-                yield return Traverse("Vault",-15,.23f,false,false);
-                yield return Traverse("Mantle",-11,1.5f,true,false);
+                // Phase III omits all traversal testing and capture by explicit scope.
+                // The archived test and production implementation remain in source.
                 if(observer){observer.follow=false;walker.view.fieldOfView=oldFov;}
-                yield return Traverse("BlockedVault",-7,.23f,false,true);
 
                 var site=GameObject.Find("Jesse Pinkman house site");
                 Check(site!=null,"real Jesse landmark loaded");

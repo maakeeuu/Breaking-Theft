@@ -264,7 +264,7 @@ namespace ABQ
             reading=Mathf.MoveTowards(reading,(Comms.InApp || Alarm.Editing) && Open?1:0,dt*6);
             actor.PhonePose = Mathf.MoveTowards(actor.PhonePose, Open ? 1f : 0f, dt / (Open ? .58f : .45f));
             bool call=Open && (Comms.State==Mobile.Line.Talking || Comms.State==Mobile.Line.Dialing);
-            actor.CallToEar=Mathf.MoveTowards(actor.CallToEar,call?1:0,dt/(call?.39f:.28f));
+            actor.CallToEar=Mathf.MoveTowards(actor.CallToEar,call?1:0,dt/(call?.39f:.43f));
             pressAge=Mathf.Min(1,pressAge+dt);
             actor.HandsetTap=Open && !call && pressAge<.16f?Mathf.Sin(Mathf.PI*pressAge/.16f):0;
             bool inHand = actor.PhonePose >= .22f;

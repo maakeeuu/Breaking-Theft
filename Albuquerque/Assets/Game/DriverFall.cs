@@ -24,7 +24,10 @@ namespace ABQ
         int damageEvents;float peakContactSpeed;
         int mask=(1<<0)|(1<<9);
         Vector3 cameraBack,lastSafe,oldHead,standFeet;
-        readonly List<BoneSnapshot> fallenPose=new(),initialPose=new();
+        readonly List<BoneSnapshot> fallenPose=new(32),initialPose=new(32);
+        readonly Dictionary<string,Transform> bones=new(32);
+        readonly List<Transform> rigOrder=new(32);
+        WalterMotion recoveryMotion;
         readonly List<Part> parts=new();
         readonly Collider[] recoveryContacts=new Collider[8];
         float wedgedStill,shiftStrength=.70f;
@@ -97,9 +100,11 @@ namespace ABQ
         {
             internal Transform Bone;
             internal Rigidbody Body;
+            internal Transform DisplayTransform;
             internal CapsuleCollider Shape;
             internal Vector3 LocalPos;
             internal Quaternion LocalRot,Offset,Target,Guard,GuardWorld;
+            internal Vector3 ParentForward;
             internal int Parent=-1;
             internal float Muscle,Frequency;
         }
@@ -112,8 +117,37 @@ namespace ABQ
         }
 
         bool footFall;
-        int recoverySide;
-        struct PalmSupport{internal Transform Surface;internal Vector3 Local,Normal;internal float Time;internal bool Planted;}
+        GroundMuscleClock groundClock;
+        internal bool MayRefineImpact=>footFall && Active && !StartedInSeat && !GettingUp && walk && walk.isActiveAndEnabled && !walk.Health.Dead && !walk.menu.Paused && !walk.menu.Choosing;
+        internal bool ImpactLoadSettled{
+            get{
+                if(FirstGroundAge<0 || (firstHandLoad<0 && FirstCoreGroundAge<0) ||
+                   Time.fixedTime-lastRoadFixed>.055f || Mathf.Abs(BodyVelocity().y)>1.65f)return false;
+                // Genuine loaded support must persist; compare observed velocities in the world
+                // frame, not commanded pose targets. Arms may keep reaching after leg settlement.
+                for(int i=0;i<parts.Count;i++){
+                    var p=parts[i];if(i<4){if(p.Body.angularVelocity.sqrMagnitude>36f)return false;}
+                    else if(i==6||i==7||i==10||i==11||i==15||i==16){
+                        if((p.Body.angularVelocity-parts[p.Parent].Body.angularVelocity).sqrMagnitude>64f)return false;
+                    }
+                }
+                return true;
+            }
+        }
+        internal FootFallFrameAudit FootFrameAudit{get;private set;}
+        double lastFootSupportTick=double.NegativeInfinity;
+        bool cachedFootSupport;
+        float anatomicalSign=1,firstHandLoad=-1;
+        Vector3 bracePoint,braceNormal,braceLocal,braceLocalNormal,lastDefence,lastAcross;
+        Rigidbody braceSurface;
+        float lastBraceWeight,lastBraceTime;
+        internal float FirstHandLoadAge=>firstHandLoad;
+        internal float PeakChestTiltAtBrace{get;private set;}
+        internal float PeakBodyOverlap{get;private set;}
+        internal int SelfSupportTicks{get;private set;}
+        int recoverySide,recoveryPose;
+        internal int MatchedRecoveryPose=>GettingUp?recoveryPose:-1;
+        struct PalmSupport{internal Transform Surface;internal Vector3 Local,Normal,Pole;internal float Time;internal bool Planted;}
         readonly PalmSupport[] palmSupport=new PalmSupport[2];
         internal int RecoveryPalmMask{get;private set;}
         internal float PeakPalmCorrection{get;private set;}
@@ -133,17 +167,22 @@ namespace ABQ
         void Begin(Vector3 launch,float closing,Vector3 safe,bool pedestrian,Vector3 angular,BodyDynamics samples)
         {
             if(Active)return;
-            footFall=pedestrian;DrivenTicks=0;recoverySide=0;HandoffVelocityError=ProtectiveExcursion=PeakPalmCorrection=0;RecoveryPalmMask=0;palmSupport[0]=palmSupport[1]=default;
-            var bones=new Dictionary<string,Transform>();
+            footFall=pedestrian;firstHandLoad=-1;PeakChestTiltAtBrace=PeakBodyOverlap=0;SelfSupportTicks=0;braceNormal=Vector3.zero;braceSurface=null;lastBraceWeight=0;lastFootSupportTick=double.NegativeInfinity;cachedFootSupport=false;DrivenTicks=0;recoverySide=0;HandoffVelocityError=ProtectiveExcursion=PeakPalmCorrection=0;RecoveryPalmMask=0;palmSupport[0]=palmSupport[1]=default;
+            FootFrameAudit=footFall && Probe.Active && FootFallConstraintLab.Requested?new FootFallFrameAudit():null;
             initialPose.Clear();lastLoadedContact.Clear();
-            foreach(var b in walk.transform.Find("Walter").GetComponentsInChildren<Transform>(true))
-                if(b.name.StartsWith("WW_"))
-                {
-                    bones[b.name.Substring(3)]=b;
-                    initialPose.Add(new BoneSnapshot{Bone=b,Position=b.localPosition,Rotation=b.localRotation});
-                }
+            // Cast shares the same WW simulation rig. Bind once, use the same parent-first
+            // order at handoff and recovery; never scan all FBX children during a fall.
+            if(rigOrder.Count==0){
+                recoveryMotion=walk.GetComponent<WalterMotion>();
+                foreach(var b in walk.transform.Find("Walter").GetComponentsInChildren<Transform>(true))
+                    if(b.name.StartsWith("WW_",System.StringComparison.Ordinal)){bones[b.name.Substring(3)]=b;rigOrder.Add(b);}
+            }
+            foreach(var b in rigOrder){
+                b.GetLocalPositionAndRotation(out var pos,out var rot);
+                initialPose.Add(new BoneSnapshot{Bone=b,Position=pos,Rotation=rot});
+            }
             root=new GameObject(footFall?"Pedestrian fall":"Driver tumble");
-            if(footFall)root.AddComponent<GroundMuscleClock>().Fall=this;
+            if(footFall){groundClock=root.AddComponent<GroundMuscleClock>();groundClock.Fall=this;}
             LastLaunch=launch; lastSafe=safe; age=settled=nextImpact=contactPeak=riseTime=0; grounded=false;
             GettingUp=CrossedWindshield=false;
             StartedInSeat=closing>0;pendingCrash=closing;
@@ -213,7 +252,7 @@ namespace ABQ
                 if(footFall)capsule.excludeLayers=~mask;
                 if(roadContact)capsule.material=roadContact;
                 if(parent>=0 && footFall && name!="Head")
-                    GroundJoint(name,obj.GetComponent<Rigidbody>(),parts[parent].Body,bone,tip==null?null:bones[tip],parts[parent].Bone);
+                    GroundJoint(name,body,parts[parent].Body,bone,tip==null?null:bones[tip],parts[parent].Bone);
                 if(parent>=0 && !footFall)
                 {
                     var joint=obj.AddComponent<CharacterJoint>();
@@ -226,8 +265,9 @@ namespace ABQ
                     joint.swing1Limit=new SoftJointLimit{limit=jointSwing};
                     joint.swing2Limit=new SoftJointLimit{limit=Mathf.Min(jointSwing*.55f,18f)};
                 }
-                obj.AddComponent<DriverFallContact>().Owner=this;
-                parts.Add(new Part{Bone=bone,Body=body,Shape=capsule,LocalPos=bone.localPosition,LocalRot=bone.localRotation,
+                if(FootFrameAudit!=null && (name.StartsWith("Thigh") || name.StartsWith("Knee") || name.StartsWith("Foot")))FootFrameAudit.SetSource(name,body,parts[parent].Body,capsule,bone.position,segment,radius,mass*massScale);
+                var contacts=obj.AddComponent<DriverFallContact>();contacts.Owner=this;contacts.Limb=body;contacts.Shape=capsule;
+                parts.Add(new Part{Bone=bone,Body=body,DisplayTransform=obj.transform,Shape=capsule,LocalPos=bone.localPosition,LocalRot=bone.localRotation,
                     Parent=parent, Target=parent>=0?Quaternion.Inverse(parts[parent].Body.rotation)*body.rotation:Quaternion.identity,
                     Muscle=name.StartsWith("Thigh")?34f:name=="Chest" || name=="Spine"?33f:name.StartsWith("Knee")?23f:
                       name.StartsWith("Arm")?14f:name.StartsWith("Elbow")?8f:name=="Neck" || name=="Head"?6f:4f,
@@ -264,7 +304,7 @@ namespace ABQ
             string lowest=null;
             foreach(var part in parts)
             {
-                var bounds=part.Body.GetComponent<CapsuleCollider>().bounds;
+                var bounds=part.Shape.bounds;
                 float surface=Street.Height(bounds.center);
                 if(Physics.Raycast(bounds.center+Vector3.up*.4f,Vector3.down,out var ground,2.7f,1,QueryTriggerInteraction.Ignore))
                     surface=ground.point.y;
@@ -302,6 +342,11 @@ namespace ABQ
                 foreach(var p in parts)p.Body.linearVelocity-=drift;
                 HandoffVelocityError=(BodyVelocity()-launch).magnitude;
                 PrepareGroundGuard(launch);
+                if(FootFrameAudit!=null){
+                    FootFrameAudit.TakeSnapshot();
+                    foreach(var p in parts)FootFrameAudit.Lab.Add(p.Bone.name,p.Body,p.Shape,p.Parent);
+                    FootFrameAudit.Lab.Seal();
+                }
             }
             if(!StartedInSeat && !footFall)
             {
@@ -319,6 +364,7 @@ namespace ABQ
             if(Probe.Active && !StartedInSeat && !footFall)
                 Debug.Log($"ABQ EJECTION RELEASE car={walk.Car.Position} pelvis={StartFocus} carSpeed={walk.Car.ReleaseSpeed:F2} pelvisSpeed={InitialForwardVelocity:F2} initialLead={StartCarLead:F2}");
             oldHead=parts[3].Body.transform.position;
+            if(footFall)groundClock.TryEnter(); // final operation; all native shapes, masses and velocities exist
         }
 
         void GroundJoint(string id,Rigidbody body,Rigidbody parent,Transform bone,Transform tip,Transform prev)
@@ -353,13 +399,18 @@ namespace ABQ
             var lateral=Vector3.ProjectOnPlane(launch,down);
             var torso=parts[2].Body.position-parts[0].Body.position;
             var across=(parts[8].Body.position-parts[4].Body.position).normalized;
-            var facing=Vector3.ProjectOnPlane(Vector3.Cross(across,torso),down).normalized;
+            // Source FBX side suffixes are not a world facing convention. Calibrate at
+            // the actual animation-to-physics pose and retain for off-axis recovery.
+            anatomicalSign=Vector3.Dot(Vector3.Cross(across,torso),walk.transform.forward)<0?-1f:1f;
+            var facing=Vector3.ProjectOnPlane(Vector3.Cross(across,torso)*anatomicalSign,down).normalized;
             if(facing.sqrMagnitude<.25f)facing=Vector3.ProjectOnPlane(walk.transform.forward,down).normalized;
             var travel=lateral.sqrMagnitude>.16f?lateral.normalized:facing;
             // Protecting the chest/head with elbows soft, not locking straight arms into the ground.
             // A fall toward the back takes a side brace instead of hyperextending the shoulders.
             var reach=Vector3.Dot(travel,facing)<-.36f?facing*.30f:Vector3.Slerp(facing,travel,.65f);
-            for(int i=0;i<parts.Count;i++){parts[i].Guard=parts[i].Target;parts[i].GuardWorld=parts[i].Body.rotation;}
+            for(int i=0;i<parts.Count;i++){var part=parts[i];part.Guard=part.Target;part.GuardWorld=part.Body.rotation;
+                if(part.Parent>=0)part.ParentForward=Quaternion.Inverse(parts[part.Parent].Body.rotation)*facing;
+            }
             void Aim(int id,Vector3 desired,float max)
             {
                 var p=parts[id];var parent=parts[p.Parent];
@@ -384,6 +435,7 @@ namespace ABQ
         {
             if(!footFall || !Active || GettingUp || walk.Health.Dead || walk.menu.Paused || walk.menu.Choosing)return;
             float t=Time.fixedTime-launchFixed;
+            if(t<=2.10f && FootFrameAudit!=null){if(t<=.171f)FootFrameAudit.ObserveFixed(t);FootFrameAudit.Lab.BeforeCommands(t);}
             float tone=(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.82f)))*.80f;
             // Reaction latency >0: launch starts in the actual game pose. Muscle targets
             // evolve only briefly; grounded joints yield after first real load. Never anchor to world.
@@ -391,8 +443,52 @@ namespace ABQ
             float release=FirstCoreGroundAge>=0?Mathf.SmoothStep(0,1,Mathf.Clamp01((t-FirstCoreGroundAge)/.41f)):0;
             guard*=1f-release*.60f;
             DrivenTicks++;
-            if(tone>.001f)foreach(var p in parts)if(p.Parent>=0){
+            // C04: a foot could load at 0.04 s, then the head at 0.62 s while the
+            // arms still held the initial, upright launch goal. Use the actual support
+            // and approaching head velocity to redirect the EXISTING arm torques.
+            // No animation/IK writes, rooting, extra impulse, hard reach or solver-rate change.
+            float braceWeight=0;Vector3 defence=default,across=default;
+            if(FirstGroundAge>=0 && braceNormal.sqrMagnitude>.8f && firstHandLoad<0 && FirstCoreGroundAge<0){
+                if(braceSurface){
+                    bracePoint=braceSurface.position+braceSurface.rotation*braceLocal;
+                    braceNormal=braceSurface.rotation*braceLocalNormal;
+                }
+                var hip=parts[0].Body;var chest=parts[2].Body;var head=parts[3].Body;
+                Vector3 n=braceNormal;var torso=(chest.position-hip.position).normalized;
+                across=(parts[8].Body.position-parts[4].Body.position).normalized;
+                float height=Vector3.Dot(head.position-bracePoint,n);
+                float sink=-Vector3.Dot(head.linearVelocity-(braceSurface?braceSurface.GetPointVelocity(bracePoint):Vector3.zero),n);
+                float tilt=Vector3.Angle(torso,n);
+                float timeToFloor=BodyImpactMath.TimeToSupport(height-.12f,sink,Mathf.Max(.1f,-Vector3.Dot(Physics.gravity,n)));
+                var facing=Vector3.Cross(across,torso)*anatomicalSign;
+                var travel=Vector3.ProjectOnPlane(head.linearVelocity-hip.linearVelocity*.45f,n);
+                var dir=travel.sqrMagnitude>.08f?travel.normalized:Vector3.ProjectOnPlane(facing,n).normalized;
+                if(Vector3.Dot(dir,facing)<-.22f)dir=Vector3.ProjectOnPlane(facing,n).normalized*.20f; // no palm behind shoulder
+                braceWeight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.50f,.14f,timeToFloor))*
+                    Mathf.SmoothStep(0,1,Mathf.InverseLerp(6f,37f,tilt))*
+                    Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,t-FirstGroundAge));
+                defence=(dir*.73f-n*.65f).normalized;
+                if(braceWeight>.1f)PeakChestTiltAtBrace=Mathf.Max(PeakChestTiltAtBrace,tilt);
+                lastDefence=defence;lastAcross=across;lastBraceWeight=braceWeight;lastBraceTime=t;
+            }
+            else if(lastBraceWeight>0){
+                // Even when the hand/core actually lands, release a muscle target over
+                // real time instead of switching its desired angle on the contact tick.
+                braceWeight=lastBraceWeight*(1f-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-lastBraceTime)/.13f)));
+                defence=lastDefence;across=lastAcross;
+            }
+            if(tone>.001f)for(int i=1;i<parts.Count;i++){
+                var p=parts[i];if(p.Parent<0)continue;
                 var goal=Quaternion.Slerp(p.Target,p.Guard,guard);
+                bool shoulder=i==4 || i==8, elbow=i==5 || i==9;
+                if(braceWeight>.001f && (shoulder||elbow)){
+                    var outwards=(i==4||i==5?-1f:1f)*across;
+                    var aim=(defence+outwards*(shoulder?.40f:.14f)+(elbow?braceNormal*.12f:Vector3.zero)).normalized;
+                    var current=p.Body.rotation;
+                    var target=Quaternion.Inverse(parts[p.Parent].Body.rotation)*
+                        Quaternion.FromToRotation(current*Vector3.up,aim)*current;
+                    goal=Quaternion.Slerp(goal,Quaternion.RotateTowards(p.Target,target,shoulder?57f:35f),braceWeight*.77f);
+                }
                 ProtectiveExcursion=Mathf.Max(ProtectiveExcursion,Quaternion.Angle(p.Target,goal));
                 BodyJointMuscle.Pull(p.Body,parts[p.Parent].Body,goal,Vector3.zero,p.Frequency,p.Muscle,tone);
             }
@@ -402,6 +498,18 @@ namespace ABQ
             // righting force; the environment still decides where each leg can move.
             if(FirstGroundAge<0)return;
             float loaded=t-FirstGroundAge;
+            float supported=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.020f,.13f,loaded))*
+                (1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.05f,1.72f,loaded)));
+            if(supported>.001f){
+                // Local relative swing, not an upright world pose: still free to tumble and roll.
+                ResistAxialFold(1,14f,10f,32f,supported);ResistAxialFold(2,18f,11f,34f,supported);
+                ResistAxialFold(12,26f,17f,6f,supported);
+                // Detached bodies exclude each other so that adjacent joints do not chatter.
+                // Four genuinely NON-adjacent pairs can otherwise pass through each other.
+                bool load=YieldingContact(2,6,supported);load|=YieldingContact(2,10,supported);
+                load|=YieldingContact(1,7,supported);load|=YieldingContact(1,11,supported);
+                if(load)SelfSupportTicks++;
+            }
             float uncurl=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.10f,.32f,loaded))*
                 (1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.78f,1.26f,loaded)));
             if(uncurl<.001f)return;
@@ -410,6 +518,39 @@ namespace ABQ
                 LimitLoadedFlexion(i,down,79f,20f,uncurl*.72f);
                 LimitLoadedFlexion(i+1,parts[i].Body.rotation*Vector3.up,102f,18f,uncurl);
             }
+        }
+
+        void ResistAxialFold(int index,float flex,float extend,float maxTorque,float weight)
+        {
+            var p=parts[index];var parent=parts[p.Parent].Body;
+            Quaternion frame=parent.rotation,q=p.Body.rotation;
+            Vector3 neutral=frame*(p.Target*Vector3.up),now=q*Vector3.up;
+            var forward=Vector3.ProjectOnPlane(frame*p.ParentForward,neutral);
+            float limit=Vector3.Dot(now,forward)<0?extend:flex;
+            float excess=Vector3.Angle(now,neutral)-limit;if(excess<=0)return;
+            var correct=Quaternion.RotateTowards(Quaternion.identity,Quaternion.FromToRotation(now,neutral),excess);
+            var target=Quaternion.Inverse(frame)*correct*q; // preserve twist, dissipate only out-of-cone swing
+            BodyJointMuscle.Pull(p.Body,parent,target,Vector3.zero,2.9f,maxTorque,
+                weight*Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,12f,excess)),true);
+        }
+
+        bool YieldingContact(int i,int j,float weight)
+        {
+            var a=parts[i];var b=parts[j];
+            if(!Physics.ComputePenetration(a.Shape,a.Body.position,a.Body.rotation,
+                    b.Shape,b.Body.position,b.Body.rotation,out var n,out float depth) || depth<=.016f)return false;
+            PeakBodyOverlap=Mathf.Max(PeakBodyOverlap,depth);
+            Vector3 ca=a.Body.worldCenterOfMass,cb=b.Body.worldCenterOfMass;
+            // Common line of action: equal/opposite forces inject no whole-body impulse or torque.
+            // Skin/flesh may compress 16 mm. Force is capped and never attractive.
+            var at=(a.Shape.ClosestPoint(cb)+b.Shape.ClosestPoint(ca))*.5f;
+            float closing=-Vector3.Dot(a.Body.GetPointVelocity(at)-b.Body.GetPointVelocity(at),n);
+            const float omega=18f;
+            float mass=1f/(1f/a.Body.mass+1f/b.Body.mass);
+            float push=BodyImpactMath.FleshContact(depth,closing,mass,omega,Time.fixedDeltaTime)*weight;
+            if(push<.05f)return false;
+            a.Body.AddForceAtPosition(n*push,at);b.Body.AddForceAtPosition(-n*push,at);
+            return true;
         }
 
         void LimitLoadedFlexion(int index,Vector3 reference,float comfortable,float maxTorque,float weight)
@@ -486,9 +627,10 @@ namespace ABQ
             stepPeak=stepSlide=0;
         }
 
-        internal void Contact(Collision hit,bool entered,Rigidbody limb)
+        internal void Contact(Collision hit,bool entered,Rigidbody limb,CapsuleCollider capsule)
         {
             if(!Active || GettingUp || hit.contactCount==0 || !limb)return;
+            if(FootFrameAudit!=null && Time.fixedTime-launchFixed<=.171f)FootFrameAudit.Lab.OnContact(Time.fixedTime-launchFixed,limb,hit);
             // Exactly one peak for all limbs per solver step; rolling abrasion is
             // measured via actual tangential impulse x slip, not an HP timer.
             if(lastFixed!=Time.fixedTime)
@@ -501,7 +643,6 @@ namespace ABQ
             float normalSpeed=0,tangentSpeed=0,frictionImpulse=0,strongestNormalImpulse=0;bool onGround=false,realRoad=false;
             float roadSeparation=float.PositiveInfinity,roadGap=float.PositiveInfinity,normalImpulse=0;
             bool world=hit.collider && (hit.collider.gameObject.layer==0 || footFall && hit.collider.gameObject.layer==9);
-            var capsule=limb.GetComponent<CapsuleCollider>();
             float speed=hit.relativeVelocity.magnitude;
             for(int i=0;i<hit.contactCount;i++)
             {
@@ -526,7 +667,13 @@ namespace ABQ
                         roadSeparation=Mathf.Min(roadSeparation,c.separation);roadGap=Mathf.Min(roadGap,gap);
                         normalImpulse=Mathf.Max(normalImpulse,impulse);
                         float skin=Mathf.Max(.004f,Physics.defaultContactOffset);
-                        if(c.separation<=skin*1.25f && impulse>=limb.mass*.015f)realRoad=true;
+                        if(c.separation<=skin*1.25f && impulse>=limb.mass*.015f){
+                            realRoad=true;
+                            if(footFall && (braceNormal.sqrMagnitude<.8f || FirstGroundAge<0)){
+                                bracePoint=c.point;braceNormal=c.normal.normalized;braceSurface=hit.rigidbody;
+                                if(braceSurface){var inv=Quaternion.Inverse(braceSurface.rotation);braceLocal=inv*(bracePoint-braceSurface.position);braceLocalNormal=inv*braceNormal;}
+                            }
+                        }
                     }
                 }
             }
@@ -539,6 +686,8 @@ namespace ABQ
             if(realRoad)
             {
                 lastRoadFixed=Time.fixedTime;
+                if(footFall && firstHandLoad<0 && (limb==parts[13].Body || limb==parts[14].Body))
+                    firstHandLoad=Mathf.Max(0,Time.fixedTime-launchFixed);
                 bool core=limb==parts[0].Body || limb==parts[1].Body || limb==parts[2].Body || limb==parts[3].Body;
                 if(FirstGroundAge<0)
                 {
@@ -597,36 +746,50 @@ namespace ABQ
         // an arbitrary tall ray under the player's nominal controller root.
         bool RestingSupport(out bool hoodOnly)
         {
+            // The on-foot mask excludes hood layer 29, and the 17-body physical configuration
+            // does not change between solver steps. Do not redo up to 51 identical ground
+            // raycasts on the additional render frames at 90/120 Hz. Slow renders use the latest tick.
+            if(footFall && lastFootSupportTick==Time.fixedTimeAsDouble){
+                hoodOnly=false;RecoveryRoadSupport=cachedFootSupport;return cachedFootSupport;
+            }
             bool hood=false,coreHood=false;
             int roadCount=0,coreCount=0;
             int layers=footFall?mask:StartedInSeat?1|(1<<MesaHood.Layer):1;
             for(int i=0;i<parts.Count;i++)
             {
-                var capsule=parts[i].Body.GetComponent<CapsuleCollider>();
+                var part=parts[i];var capsule=part.Shape;
+                var physPosition=footFall?part.Body.position:default;
+                var physRotation=footFall?part.Body.rotation:default;
                 // A rotated capsule may be supported only at its downhill
                 // end. Its centre ray can miss actual load-bearing ground.
                 float half=Mathf.Max(0,capsule.height*.5f-capsule.radius);
                 bool partRoad=false,partHood=false;
                 for(int sample=-1;sample<=1;sample++)
                 {
-                    var sphere=capsule.transform.TransformPoint(capsule.center+Vector3.up*(sample*half));
+                    var offset=capsule.center+Vector3.up*(sample*half);
+                    // The detached pedestrian body has unit scale. Physical closest-point
+                    // and ray origins must use the same fixed pose, not delayed visual interpolation.
+                    var sphere=footFall?physPosition+physRotation*offset:capsule.transform.TransformPoint(offset);
                     var from=sphere+Vector3.up*.07f;
                     if(!Physics.Raycast(from,Vector3.down,out var surface,capsule.radius+.17f,
                         layers,QueryTriggerInteraction.Ignore) || surface.normal.y<.43f ||
                         Vector3.Distance(capsule.ClosestPoint(surface.point),surface.point)>.06f)continue;
                     bool onHood=surface.collider.gameObject.layer==MesaHood.Layer;
                     partHood|=onHood;partRoad|=!onHood;
+                    if(footFall && partRoad)break;
                 }
                 hood|=partHood;coreHood|=partHood && i<4;
                 if(partRoad){roadCount++;if(i<4)coreCount++;}
+                if(footFall && BodyImpactMath.EnoughRoadSupport(coreCount,roadCount))break; // enough real witnesses; no vehicle support can be hidden
             }
             // One supported torso capsule or two real limb supports are enough
             // when the body has actually settled. A braced injured person need
             // not have his chest pressed flat against the asphalt.
-            bool supported=roadCount>=2 || coreCount>=1;
+            bool supported=BodyImpactMath.EnoughRoadSupport(coreCount,roadCount);
             grounded|=supported;
             hoodOnly=hood && (!supported || coreHood && roadCount<2);
             RecoveryRoadSupport=supported && !hoodOnly;
+            if(footFall){lastFootSupportTick=Time.fixedTimeAsDouble;cachedFootSupport=supported;}
             if((supported || hood) && !supportLogged)
             {
                 supportLogged=true;
@@ -640,7 +803,7 @@ namespace ABQ
             int layers=footFall?mask:StartedInSeat?1|(1<<MesaHood.Layer):1;
             foreach(var p in parts)
             {
-                var cap=p.Body.GetComponent<CapsuleCollider>();
+                var cap=p.Shape;
                 float half=Mathf.Max(0,cap.height*.5f-cap.radius);
                 var a=cap.transform.TransformPoint(cap.center-Vector3.up*half);
                 var b=cap.transform.TransformPoint(cap.center+Vector3.up*half);
@@ -785,6 +948,7 @@ namespace ABQ
 
         void BeginRecovery(Vector3 feet)
         {
+            if(groundClock)groundClock.Release("recovery");
             // Synchronize the final physical pose before choosing the orientation on
             // the ground. Keep all bones, including hands and heels, in world space.
             SyncBones();
@@ -792,14 +956,27 @@ namespace ABQ
             Vector3 across=parts[8].Bone.position-parts[4].Bone.position;
             faceUp=Vector3.Dot(Vector3.Cross(across,trunk),Vector3.up)>0;
             float side=Vector3.Dot(across.normalized,Vector3.up);
-            recoverySide=footFall && Mathf.Abs(side)>.51f?(side>0?-1:1):0;
-            Vector3 forward=Vector3.ProjectOnPlane(faceUp?-trunk:trunk,Vector3.up).normalized;
+            var anterior=Vector3.Cross(across,trunk).normalized*(footFall?anatomicalSign:1f);
+            if(footFall)faceUp=anterior.y>0;
+            recoveryPose=faceUp?1:0;
+            if(footFall && parts.Count==17){
+                var torso=trunk.normalized;
+                Vector3 l=parts[7].Bone.position-parts[6].Bone.position,r=parts[11].Bone.position-parts[10].Bone.position;
+                float knee=.5f*(Vector3.Angle(l,parts[15].Bone.position-parts[7].Bone.position)+Vector3.Angle(r,parts[16].Bone.position-parts[11].Bone.position));
+                float curl=.5f*(Vector3.Dot(l.normalized,torso)+Vector3.Dot(r.normalized,torso));
+                recoveryPose=BodyImpactMath.RecoveryPose(torso.y,anterior.y,side,curl,knee,.5f*(l.normalized.y+r.normalized.y));
+                if(recoveryPose==4)faceUp=true;       // already seated: shift forward, don't roll onto hands and knees
+                else if(recoveryPose==5)faceUp=false; // safely folded: free the knees through a supported low kneel
+            }
+            recoverySide=recoveryPose==2?-1:recoveryPose==3?1:0;
+            Vector3 forward=Vector3.ProjectOnPlane(recoveryPose==4?anterior:faceUp?-trunk:trunk,Vector3.up).normalized;
             if(forward.sqrMagnitude<.1f)forward=walk.transform.forward;
             // Seek the floor after the physical pose has begun to roll toward its rise.
             fallenPose.Clear();
-            foreach(var bone in walk.transform.Find("Walter").GetComponentsInChildren<Transform>(true))
-                if(bone.name.StartsWith("WW_"))
-                    fallenPose.Add(new BoneSnapshot{Bone=bone,Position=bone.position,Rotation=bone.rotation});
+            foreach(var bone in rigOrder){
+                bone.GetPositionAndRotation(out var p,out var q);
+                fallenPose.Add(new BoneSnapshot{Bone=bone,Position=p,Rotation=q});
+            }
             root.SetActive(false);
             if(!footFall)walk.Car.DisableHoodContact();
             if(Probe.Active)Debug.Log($"ABQ EJECTION GETUP BEGIN hp={walk.Health.Hp} t={age:F2} settled={settled:F2} feet={feet} pelvis={Focus}");
@@ -874,7 +1051,12 @@ namespace ABQ
             if(dist<.01f || dist>l1+l2-.004f || dist<Mathf.Abs(l1-l2)+.004f)return;
             var dir=ray/dist;
             Vector3 pole=Vector3.ProjectOnPlane(mid.position-at,dir);
+            // Near a straight arm the elbow plane is numerically undefined. Preserve
+            // the same anatomical side using the last reachable, projected bend plane.
+            var prior=Vector3.ProjectOnPlane(walk.transform.TransformDirection(anchor.Pole),dir);
+            if(pole.sqrMagnitude<.0004f && prior.sqrMagnitude>.0001f)pole=prior;
             if(pole.sqrMagnitude<.000025f)pole=Vector3.ProjectOnPlane(walk.transform.right*(i==0?-1f:1f),dir);
+            if(pole.sqrMagnitude>.00001f){anchor.Pole=walk.transform.InverseTransformDirection(pole.normalized);palmSupport[i]=anchor;}
             if(pole.sqrMagnitude<.00001f)return;
             float along=(l1*l1-l2*l2+dist*dist)/(2f*dist);
             var elbow=at+dir*along+pole.normalized*Mathf.Sqrt(Mathf.Max(0,l1*l1-along*along));
@@ -892,9 +1074,14 @@ namespace ABQ
         }
         void Rise(float dt)
         {
-            var pose=walk.GetComponent<WalterMotion>();
             foreach(var b in initialPose)b.Bone.SetLocalPositionAndRotation(b.Position,b.Rotation);
-            pose.RiseFromFall(Mathf.Clamp01(riseTime/1.8f),faceUp,dt);
+            float progress=Mathf.Clamp01(riseTime/1.8f);
+            // Keep the existing 1.8 s player's handoff. A seated actor already completed
+            // the supine→sit phase; a curled pose spends a little longer safely unfolding.
+            // Reparameterize by seconds with continuous endpoints, not an abrupt clip jump.
+            if(recoveryPose==4)progress+=.16f*(1-progress)*(1-progress);
+            if(recoveryPose==5)progress-=.10f*progress*(1-progress)*4f;
+            recoveryMotion.RiseFromFall(progress,faceUp,dt);
             if(recoverySide!=0)
             {
                 // Starting on a flank needs a small roll onto the supporting forearm
@@ -906,7 +1093,7 @@ namespace ABQ
             }
             // The first part blends out of the exact settled pose, without stretching
             // the bone hierarchy through unrelated world-space target positions.
-            float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(riseTime/.58f));
+            float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(riseTime/(recoveryPose==5?.70f:recoveryPose==4?.48f:.58f)));
             foreach(var b in fallenPose)
             {
                 b.Bone.localPosition=Vector3.Lerp(b.Position,b.Bone.localPosition,blend);
@@ -922,18 +1109,28 @@ namespace ABQ
 
         void SyncBones()
         {
-            walk.transform.position=parts[0].Body.transform.position-Vector3.up*.8f;
+            using var profile=AnimationLabCost.Open(3);
+            walk.transform.position=parts[0].DisplayTransform.position-Vector3.up*.8f;
             if(footFall && parts.Count==17)
             {
                 // Neck is appended to preserve the stable vehicle rig indices. Apply its
                 // parent pose first, then the head. Nothing alters the detached bodies.
-                for(int i=0;i<3;i++){var p=parts[i];p.Bone.SetPositionAndRotation(p.Body.position,p.Body.rotation*p.Offset);}
-                var neck=parts[12];neck.Bone.SetPositionAndRotation(neck.Body.position,neck.Body.rotation*neck.Offset);
-                for(int i=3;i<parts.Count;i++)if(i!=12){var p=parts[i];p.Bone.SetPositionAndRotation(p.Body.position,p.Body.rotation*p.Offset);}
+                // Rigidbody already interpolates: read its presentation Transform just like the
+                // camera. Reading Rigidbody.position/rotation here stepped all bones at 50 Hz.
+                // Parent first, one world sample and one write; bones never feed the simulation.
+                for(int i=0;i<3;i++)PresentGroundPart(parts[i]);
+                PresentGroundPart(parts[12]);
+                for(int i=3;i<parts.Count;i++)if(i!=12)PresentGroundPart(parts[i]);
                 return;
             }
             foreach(var p in parts)
                 p.Bone.SetPositionAndRotation(p.Body.transform.position,p.Body.transform.rotation*p.Offset);
+        }
+
+        static void PresentGroundPart(Part p)
+        {
+            p.DisplayTransform.GetPositionAndRotation(out var position,out var rotation);
+            p.Bone.SetPositionAndRotation(position,rotation*p.Offset);
         }
 
         void RestoreBlur()
@@ -1017,6 +1214,7 @@ namespace ABQ
 
         internal void Clear()
         {
+            if(groundClock){groundClock.Release("clear");groundClock=null;}
             if(!Active)return;
             root.SetActive(false);
             EndCrashView();RestoreBlur();if(!footFall)walk.Car.DisableHoodContact();

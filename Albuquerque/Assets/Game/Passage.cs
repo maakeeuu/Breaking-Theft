@@ -15,7 +15,8 @@ namespace ABQ
 
         const float Travel=1.59f;
         float progress, holdSlide, slideTime, handOffset, handSign, approach;
-        float bumpRate;
+        float bumpRate,reachRate;
+        Vector3 heldLocal;
         Transform previousLeaf;
         Vector3 previousHandle;
         readonly PalmIntent latch=new();
@@ -73,6 +74,23 @@ namespace ABQ
             motion.SlidingPalm=palm;previousLeaf=leaf;previousHandle=handle;
         }
 
+        void EaseReach(float goal,float dt)
+        {
+            // Finite acquisition/release; do not jump to a new opposite
+            // wrist while the old hand still bears against a moving leaf.
+            motion.Reach=Mathf.SmoothDamp(motion.Reach,goal,ref reachRate,
+                goal>motion.Reach?.054f:.084f,14f,dt);
+            if(goal<.0001f && motion.Reach<.001f){motion.Reach=0;reachRate=0;}
+        }
+        void ReleaseHandle(float dt)
+        {
+            EaseReach(0,dt);
+            if(previousLeaf && motion.Reach>.001f){
+                var actual=previousLeaf.TransformPoint(heldLocal);
+                motion.ReachTarget=actual;
+                HandleLoad(previousLeaf,actual,motion.HandleEffort,motion.SlidingPalm,dt);
+            }else HandleLoad(null,Vector3.zero,0,false,dt);
+        }
         internal float FrontAngle => front.Angle;
         internal float GarageAngle => garage.Angle;
         internal float UtilityAngle => utility.Angle;
@@ -242,25 +260,26 @@ namespace ABQ
             if(!reaching && PullContact(velocity))
             {
                 // Fade the old hand before transferring ownership to the opposite one.
-                if(motion.Reach>.16f && motion.ReachSide!=latch.Side)
+                if(motion.Reach>.10f && (motion.ReachSide!=latch.Side || previousLeaf && previousLeaf!=latch.Leaf))
                 {
-                    motion.Reach=Mathf.MoveTowards(motion.Reach,0,dt*11);
+                    ReleaseHandle(dt);
                     return Slide!=before;
                 }
                 HandleLoad(latch.Leaf,latch.Contact,latch.Effort,false,dt);
                 motion.ReachTarget=latch.Contact;motion.ReachSide=latch.Side;
-                motion.Reach=Mathf.MoveTowards(motion.Reach,latch.Weight,dt*13);
+                heldLocal=latch.Leaf.InverseTransformPoint(latch.Contact);
+                EaseReach(latch.Weight,dt);
                 return Slide!=before;
             }
-            motion.Reach=Mathf.MoveTowards(motion.Reach,weight,dt*(reaching?11:8));
             if(reaching)
             {
                 motion.ReachSide=handSign;
                 motion.ReachTarget=slider.position+new Vector3(handOffset,
                     handOffset>.75f?1.15f:1.32f,-approach*(handOffset>.75f?.08f:.015f));
-                HandleLoad(slider,motion.ReachTarget,.52f,handOffset<=.75f,dt);
+                heldLocal=slider.InverseTransformPoint(motion.ReachTarget);
+                HandleLoad(slider,motion.ReachTarget,.52f,handOffset<=.75f,dt);EaseReach(weight,dt);
             }
-            else HandleLoad(null,Vector3.zero,0,false,dt);
+            else ReleaseHandle(dt);
             return Slide!=before;
         }
 

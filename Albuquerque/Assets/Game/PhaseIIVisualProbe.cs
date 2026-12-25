@@ -52,6 +52,7 @@ namespace ABQ
         IEnumerator PhaseIIVisualOnly()
         {
             var args=Environment.GetCommandLineArgs();
+            if(Array.IndexOf(args,"-phaseIIIReview")>=0){yield return PhaseIIIReviewOnly();yield break;}
             bool walkAudit=Array.IndexOf(args,"-phaseWalkAudit")>=0;
             int idx=Array.IndexOf(args,"-phaseOutput");
             string evidence=idx>=0 && idx+1<args.Length?Path.GetFullPath(args[idx+1]):Path.Combine(folder,"Visual-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff"));
@@ -156,6 +157,9 @@ namespace ABQ
                     yield return Stage(0,-12);cam.follow=true;cam.yaw=49;cam.distance=3.75f;folder=evidence;
                     overlay.TestKey=KeyCode.F7;yield return null;yield return null;
                     yield return Hold(Vector2.up,.8f);Check(overlay.Visible,"F7 opens and displays measured anatomy during movement");yield return Snap("Animation_Debug_F7_PhaseII");
+                    overlay.TestKey=KeyCode.F12;yield return null;yield return null;yield return Hold(Vector2.up,1.05f);
+                    yield return Snap("Animation_Debug_F7_F12_PhaseIII");
+                    overlay.TestKey=KeyCode.F12;yield return null;yield return null;
                     overlay.TestKey=KeyCode.F11;yield return null;yield return null;
                     yield return Snap("Animation_Debug_F7_NoSkeleton");overlay.TestKey=KeyCode.F11;yield return null;yield return null;
                     overlay.TestKey=KeyCode.F8;yield return null;yield return null;Check(overlay.ClockMode=="slow","F8 slows animation clock");

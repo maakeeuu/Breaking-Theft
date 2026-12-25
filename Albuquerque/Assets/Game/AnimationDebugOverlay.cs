@@ -11,7 +11,8 @@ namespace ABQ
         readonly AnimationDebugClock clock=new AnimationDebugClock();
         Walk walk; WalterMotion motion; CharacterController body;
         Transform[] bones;
-        AnimationPoseMetrics metrics; int sampledFrame=-1;
+        AnimationPoseMetrics metrics; AnimationContinuityDiagnostics continuity; int sampledFrame=-1;
+        bool history=true;
         GUIStyle text,header;
         bool skeleton=true;
         internal KeyCode TestKey;
@@ -32,8 +33,9 @@ namespace ABQ
             float next=clock.Tick(Time.frameCount,actual,blocked,paused,toggle,
                 Hit(KeyCode.F8,probe),Hit(KeyCode.F9,probe),Hit(KeyCode.F10,probe));
             if(!Mathf.Approximately(next,actual))Time.timeScale=next;
-            if(!clock.Visible){metrics?.Reset();sampledFrame=-1;return;}
+            if(!clock.Visible){metrics?.Reset();continuity?.Reset();sampledFrame=-1;return;}
             if(Hit(KeyCode.F11,probe))skeleton=!skeleton;
+            if(Hit(KeyCode.F12,probe))history=!history;
             if(bones==null || bones.Length==0)
             {
                 var original=transform.Find("Walter");
@@ -42,7 +44,7 @@ namespace ABQ
         }
         void OnDisable()
         {
-            if(!clock.Visible){metrics?.Reset();sampledFrame=-1;return;}
+            if(!clock.Visible){metrics?.Reset();continuity?.Reset();sampledFrame=-1;return;}
             bool paused=walk && walk.menu!=null && walk.menu.Paused;
             float next=clock.Close(Time.timeScale,paused);
             if(!Mathf.Approximately(next,Time.timeScale))Time.timeScale=next;
@@ -58,12 +60,13 @@ namespace ABQ
             if(!clock.Visible || Blocked || Event.current.type!=EventType.Repaint || !motion || !body)return;
             InitStyles();
             if(metrics==null)metrics=new AnimationPoseMetrics(transform,motion);
-            if(sampledFrame!=Time.frameCount){metrics.Sample(walk.Dynamics);sampledFrame=Time.frameCount;}
+            if(continuity==null)continuity=new AnimationContinuityDiagnostics(transform);
+            if(sampledFrame!=Time.frameCount){var sample=metrics.Sample(walk.Dynamics);continuity.Record(sample);sampledFrame=Time.frameCount;}
             var measured=metrics.Value;
             var dyn=walk.Dynamics;var support=motion.FootSupport;
-            if(skeleton && walk.view){DrawSkeleton(walk.view);DrawContacts(walk.view,support,dyn);}
+            if(skeleton && walk.view){DrawSkeleton(walk.view);DrawContacts(walk.view,support,dyn);DrawPoles(walk.view);}
             float left=Mathf.Max(16f,UnityEngine.Screen.width-459f);var prior=GUI.color;GUI.color=new Color(.025f,.045f,.052f,.97f);
-            GUI.DrawTexture(new Rect(left,16,443,469),Texture2D.whiteTexture);GUI.color=Accent;
+            GUI.DrawTexture(new Rect(left,16,443,590),Texture2D.whiteTexture);GUI.color=Accent;
             GUI.DrawTexture(new Rect(left,16,443,3),Texture2D.whiteTexture);GUI.color=Color.white;
             float x=left+12,y=24;GUI.Label(new Rect(x,y,420,23),"ANIMATION DEBUG                                      F7",header);y+=26;
             string row=walk.Fall.Active?"PHYSICAL":walk.Car.Occupied?"VEHICLE":walk.WorldSeatActive?"SEAT":walk.WorldTraversalActive?"TRAVERSAL":motion.Swim>0?"SWIM":walk.Jumping?"AIR":body.isGrounded?"GROUND":"UNSUPPORTED";
@@ -72,14 +75,18 @@ namespace ABQ
             Row(x,ref y,$"{(row=="GROUND"?"Speed":"Last ground")} actual {walk.GroundActualVelocity.magnitude:F2} m/s  target {walk.GroundTargetVelocity.magnitude:F2}");
             Row(x,ref y,$"Accel {walk.GroundAcceleration:F2} m/s² | phase {motion.GaitPhase:F2} | stride {motion.GaitStride:F2} m");
             Row(x,ref y,$"Duty {motion.GroundDuty:F2} | turn {motion.GaitTurn:F2} | exertion {walk.GaitExertion:F2}");
+            Row(x,ref y,$"Study phase {motion.StudyPhase:F2} | blend {motion.StudyBlend:F2} | shot {motion.StudyShotWeight:F2}");
+            Row(x,ref y,$"Inertia {motion.StudyResidual:F1}deg / {motion.StudyVelocityResidual:F1}deg/s | handoffs {motion.StudyHandoffs}");
             if(support.Active)
             {
                 Row(x,ref y,$"Foot L {support.Left.Phase} {(support.Left.Locked?"LOCK":"FREE")}  slip {100*support.Left.Slip:F1} cm");
                 Row(x,ref y,$"Foot R {support.Right.Phase} {(support.Right.Locked?"LOCK":"FREE")}  slip {100*support.Right.Slip:F1} cm");
                 Row(x,ref y,$"Contact L/R {100*support.Left.Clearance:F1}/{100*support.Right.Clearance:F1} cm | pelvis {support.PelvisOffset:F3}m");
                 Row(x,ref y,$"Target error L/R {100*support.Left.TargetError:F1}/{100*support.Right.TargetError:F1} cm | rays {support.Rays}");
+                Row(x,ref y,$"IK L/R {support.Left.IKWeight:F2}/{support.Right.IKWeight:F2} | support {support.Left.SupportLoad:F2}/{support.Right.SupportLoad:F2}");
+                Row(x,ref y,$"Reach drop required/applied {100*support.RequiredReachDrop:F1}/{100*support.AppliedReachDrop:F1} cm");
             }
-            else {Row(x,ref y,"Foot/contact solver inactive for this state");y+=57;}
+            else {Row(x,ref y,"Foot/contact solver inactive for this state");y+=95;}
             if(dyn!=null)
             {
                 Row(x,ref y,$"Physics {dyn.Mode} | bodies {dyn.PhysicalParts} | impulse {dyn.LastImpulse:F1} N·s");
@@ -100,8 +107,75 @@ namespace ABQ
                 Row(x,ref y,$"COM {massLocal.x:F2}/{massLocal.y:F2}/{massLocal.z:F2}m | supports {measured.MeasuredSupports} margin {Fmt(measured.SupportMargin*100f)}cm");
             }
             else Row(x,ref y,"Independent anatomical bone readback unavailable");
+            var validation=cast?cast.Anatomy?.Validation:null;
+            if(validation!=null)
+            {
+                var a=validation.Last;
+                Row(x,ref y,$"Anatomy events {validation.EventCount} | {validation.LastBoneName} | issue {(int)a.Issues}");
+                Row(x,ref y,$"Twist {a.MaxAxialTwist:F1}deg | stretch {a.PeakStretch:F3} | reversal {a.KneeReversal:F2}deg");
+            }
+            else {Row(x,ref y,"Anatomical validator unavailable");y+=19;}
             Row(x,ref y,$"Player full detail | frame {Time.unscaledDeltaTime*1000f:F1} ms | time {Time.timeScale:F2} ({clock.Mode})");
-            GUI.Label(new Rect(x,y+3,420,20),"F8 slow   F9 freeze   F10 step   F11 skeleton",text);GUI.color=prior;
+            GUI.Label(new Rect(x,y+3,420,20),"F8 slow  F9 freeze  F10 step  F11 bones  F12 history",text);GUI.color=prior;
+            if(history && UnityEngine.Screen.width>=900 && UnityEngine.Screen.height>=650)DrawContinuity(walk.view);
+        }
+        enum PlotValue : byte { KneeL,KneeR,Hip,AngleRate,AngularAccel,RootJerk,FrameTime }
+        static float Plot(AnimationContinuityDiagnostics.Sample a,PlotValue v)
+        {
+            switch(v)
+            {
+                case PlotValue.KneeL:return a.KneeL;case PlotValue.KneeR:return a.KneeR;
+                case PlotValue.Hip:return a.HipY;
+                case PlotValue.AngleRate:return a.Derivatives?a.PeakAngular:float.NaN;
+                case PlotValue.AngularAccel:return a.Acceleration?a.PeakAngularAccel:float.NaN;
+                case PlotValue.FrameTime:return a.FrameMs;
+                default:return a.JerkValid?a.RootJerk:float.NaN;
+            }
+        }
+        void Trace(Rect r,PlotValue which,Color color,float min,float max)
+        {
+            int n=continuity.Count;if(n<2||max<=min)return;
+            var first=continuity.At(0);var last=continuity.At(n-1);
+            float span=last.Time-first.Time;if(span<=.0001f)return;
+            Vector2 previous=default;bool have=false;int step=Mathf.Max(1,n/72);
+            for(int i=0;i<n;i+=step)
+            {
+                var a=continuity.At(i);float v=Plot(a,which);
+                if(float.IsNaN(v)||float.IsInfinity(v)){have=false;continue;}
+                var at=new Vector2(r.x+r.width*(a.Time-first.Time)/span,r.y+r.height*(1-Mathf.Clamp01((v-min)/(max-min))));
+                if(have)Line(previous,at,color,1.3f);previous=at;have=true;
+            }
+        }
+        void PlotBox(Rect r,string label,PlotValue a,Color c,float min,float max,bool second=false,PlotValue b=PlotValue.KneeR)
+        {
+            var old=GUI.color;GUI.color=new Color(.065f,.09f,.10f,.98f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;
+            for(int i=1;i<4;i++){float y=r.y+r.height*i/4f;Line(new Vector2(r.x,y),new Vector2(r.xMax,y),new Color(.31f,.36f,.38f,.55f),1);}
+            Trace(r,a,c,min,max);if(second)Trace(r,b,Contact,min,max);
+            GUI.Label(new Rect(r.x,r.y-18,r.width,20),label,text);
+        }
+        void DrawContinuity(Camera cam)
+        {
+            var last=continuity.Last;var old=GUI.color;
+            float x=15,y=15,w=425,h=617;
+            GUI.color=new Color(.025f,.045f,.052f,.94f);GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
+            GUI.Label(new Rect(x+10,y+6,w-20,25),"PHASE III | MEASURED MOTION HISTORY  F12",header);y+=32;x+=10;
+            Row(x,ref y,$"Peak linear {Fmt(last.Derivatives?last.PeakLinear:float.NaN)} m/s ({continuity.Bone(last.LinearBone)})");
+            Row(x,ref y,$"Peak angular {Fmt(last.Derivatives?last.PeakAngular:float.NaN)} deg/s ({continuity.Bone(last.AngularBone)})");
+            Row(x,ref y,$"Angular accel {Fmt(last.Acceleration?last.PeakAngularAccel:float.NaN)} deg/s2 ({continuity.Bone(last.AccelBone)})");
+            Row(x,ref y,$"Peak jerk {Fmt(last.JerkValid?last.PeakJerk:float.NaN)} m/s3 ({continuity.Bone(last.JerkBone)})");
+            float gw=w-20;var range=continuity.Count>1?continuity.Last.Time-continuity.At(0).Time:0;
+            PlotBox(new Rect(x,y+20,gw,59),$"Knees L/R 0-160 deg | {range:F2}s",PlotValue.KneeL,Accent,0,160,true);y+=88;
+            PlotBox(new Rect(x,y+16,gw,54),"Hip height 0.3-1.1m above root",PlotValue.Hip,Contact,.3f,1.1f);y+=79;
+            PlotBox(new Rect(x,y+16,gw,54),"Peak joint angular speed 0-1500 deg/s",PlotValue.AngleRate,Warning,0,1500);y+=79;
+            PlotBox(new Rect(x,y+16,gw,54),"Peak angular acceleration 0-30000 deg/s2",PlotValue.AngularAccel,Warning,0,30000);y+=79;
+            PlotBox(new Rect(x,y+16,gw,54),"Root jerk 0-1500 m/s3",PlotValue.RootJerk,Accent,0,1500);y+=79;
+            PlotBox(new Rect(x,y+16,gw,54),"Actual render interval 0-100 ms",PlotValue.FrameTime,Contact,0,100);
+            GUI.color=old;
+            if(!skeleton || !cam)return;
+            // Plot world-space COM history and measured knee bend plane normals.
+            for(int i=4;i<continuity.Count;i+=4)WorldLine(cam,continuity.At(i-4).Centre,continuity.At(i).Centre,Contact,1.2f);
+            for(int i=0;i<2;i++)if(continuity.TryKneePlane(i==0,out var p,out var n))
+                WorldLine(cam,p,p+n*.20f,Warning,2);
         }
         static string Fmt(float value)=>(float.IsNaN(value)||float.IsInfinity(value))?"n/a":value.ToString("F1");
         void Row(float x,ref float y,string value){GUI.Label(new Rect(x,y,423,20),value,text);y+=19;}
@@ -142,6 +216,23 @@ namespace ABQ
             if(!f.Supported)return;var color=f.Locked?Contact:Warning;
             Point(cam,f.Target,color);WorldLine(cam,f.Actual,f.Target,color,2);
             Point(cam,f.SolePoint,color);WorldLine(cam,f.SolePoint,f.SolePoint+f.SurfaceNormal*.22f,color,2);
+        }
+        void DrawPoles(Camera cam)
+        {
+            if(bones==null)return;
+            for(int i=0;i<4;i++)
+            {
+                bool left=(i&1)==0,leg=i<2;
+                if(!motion.TryAnatomicalSolve(left,leg,out var sample))continue;
+                string name=leg?(left?"WW_ThighL":"WW_ThighR"):(left?"WW_ArmL":"WW_ArmR");
+                Transform start=null;foreach(var b in bones)if(b && b.name==name){start=b;break;}
+                if(!start)continue;
+                var target=transform.TransformPoint(sample.Target);
+                var color=sample.Singularity>.5f?Warning:Contact;
+                WorldLine(cam,start.position,target,color,1.3f);Point(cam,target,color,5);
+                WorldLine(cam,start.position,start.position+transform.TransformDirection(sample.Pole)*.24f,Warning,1.6f);
+                WorldLine(cam,start.position,start.position+transform.TransformDirection(sample.Axis)*.18f,Ink,1.0f);
+            }
         }
         void DrawContacts(Camera cam,MotionSupportReadout s,BodyDynamics dyn)
         {

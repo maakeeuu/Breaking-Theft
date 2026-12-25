@@ -45,8 +45,11 @@ namespace ABQ
         static bool SameHeight(Vector3 sample,float height,out RaycastHit hit)
             =>SurfaceAt(sample,.32f,out hit) && Mathf.Abs(hit.point.y-height)<.09f;
 
+        // Phase III prioritizes locomotion: keep the complete implementation dormant.
+        internal static bool ParkourEnabled=>false;
         internal bool TryBeginWorldTraversal(Vector3 desired,float dt)
         {
+            if(!ParkourEnabled)return false;
             if(WorldTraversalActive || Jumping || Pool.Wet || Pool.OnBoard || access.Moving || access.Below
                 || !body.enabled || !body.isGrounded || dt<=0 || menu.HandsBusy || menu.Phone.Visible
                 || Weapon.Aiming || Weapon.Reloading || Weapon.Drawn || Keys.InHand || Cash.InHand

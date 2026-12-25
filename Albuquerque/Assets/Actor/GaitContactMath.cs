@@ -18,6 +18,125 @@ namespace ABQ
         internal static bool PendingDescent(float distance, float actualRise,float rise)
           => distance>0 && distance<=.47f && rise>=.075f &&
              actualRise>=rise*.66f && actualRise<=rise*1.35f;
+        // Maximum lateral/fore-aft displacement of a NEW shoe measured
+        // from the live thigh. A small, speed-dependent yielding budget
+        // anticipates compression; a long reach cannot dictate a deep squat.
+        internal static float PlacementRadius(float leg,float height,float speed){
+            float yield=.030f+.042f*Blend(1.3f,4.8f,speed);
+            float h=Math.Max(0,height-yield),r=Math.Max(.05f,leg-.004f);
+            return (float)Math.Sqrt(Math.Max(.0225f,r*r-h*h));
+        }
+        // Prospective receiving support starts in mid swing, where a
+        // verified level plane exists farther ahead. By the time the visible
+        // free shoe reaches its terminal horizontal extension, the body has
+        // already prepared its geometric reach, not suddenly folded down.
+        internal static float LandingWeight(float progress,float speed)
+          => Blend(.25f,.82f,progress)*Blend(2.15f,3.8f,speed);
+        // Fallback when no verified forward support exists: only the actual
+        // local sole patch may anticipate contact. No floor beyond an edge.
+        internal static float LateLandingWeight(float progress,float speed)
+          => Blend(.56f,.92f,progress)*Blend(2.15f,3.8f,speed);
+        internal static float ReceivingLiveBlend(float progress)
+          => Blend(.68f,.95f,progress);
+        internal static float StairLandingWeight(float progress)
+          => Blend(.12f,.78f,progress);
+        internal static float UnevenLandingWeight(float progress,float speed)
+          => Blend(.20f,.83f,progress)*Blend(.22f,.65f,speed);
+        // Nonstandard dual-free reposition (not a normal flight phase).
+        internal static float InterruptedFlatLandingWeight(float progress)
+          => Blend(.28f,.83f,progress);
+        // Only a genuinely nearly grounded resting shoe may be recaptured
+        // beneath itself, after its current complete sole patch is checked.
+        internal static bool CloseIdleSole(float high,float distance)
+          => high>=-.005f && high<=.028f && distance<=.043f;
+        internal static bool QuietPlantPending(float high,float across,float extra)
+          => high>.0055f || across>.013f || extra>.014f && high>.002f;
+        // The inverse of the actual native two-segment hinge distances.
+        // Zero flex is the sum of the measured thigh and shank lengths.
+        internal static float FlexAtReach(float upper,float lower,float span){
+            if(upper<=0||lower<=0)return 0;
+            double cosine=((double)span*span-(double)upper*upper-(double)lower*lower)/(2.0*upper*lower);
+            return (float)(Math.Acos(Math.Max(-1,Math.Min(1,cosine)))*(180.0/Math.PI));
+        }
+        internal static float ReachAtFlex(float upper,float lower,float flex)
+          => (float)Math.Sqrt(Math.Max(0,(double)upper*upper+(double)lower*lower+
+             2.0*upper*lower*Math.Cos(flex*Math.PI/180.0)));
+        // A quiet free receiving shoe close to extension may still travel
+        // the next small reachable arc. The contact remains pending only
+        // while the actual sole is clear; this is never an angle clamp on
+        // a genuinely seated or already locked leg.
+        internal static float ReceivingExtensionFloor(float prior,float target,float high,float dt,float speed){
+            if(prior<=3f||prior>35f||target>=prior||speed>=.75f||high<=.0015f||dt<=0)return 0;
+            float next=Math.Max(0,prior-160f*Math.Min(.10f,dt));
+            return target+.60f<next?next:0;
+        }
+        // Physically plausible new-contact approach. The previous actual
+        // rendered foot velocity informs how far it could travel THIS
+        // measured frame; cap high observed spikes so they cannot authorize
+        // yet another instantaneous relocation. Existing locked shoes are
+        // outside this contract, as is a genuinely already seated sole.
+        internal static float FreeApproachSpeed(float speed)
+          => 2.6f+2.7f*Blend(1.6f,4.6f,speed);
+        internal static float FreeDescentSpeed(float speed)
+          => 1.35f+2.0f*Blend(1.6f,4.6f,speed);
+        internal static bool PhysicalPlantPending(float high,float across,float extra,float dt,float speed,
+            float downVelocity,float planarVelocity)
+        {
+            float fast=Blend(1.6f,4.6f,speed),t=Math.Max(0,Math.Min(.10f,dt));
+            float vertical=.0055f+t*Math.Max(.70f,Math.Min(1.45f+2.05f*fast,downVelocity+1.0f));
+            float horizontal=.008f+t*Math.Max(1f,Math.Min(FreeApproachSpeed(speed),planarVelocity+1.3f));
+            float reach=.012f+t*(.85f+.85f*fast);
+            return high>vertical || across>horizontal || extra>reach&&(high>.004f||across>.010f);
+        }
+        internal static float PhysicalReceivingWeight(float progress)
+          => Blend(.30f,.87f,progress);
+        internal static float ReleaseArc(float progress)=>1f-Blend(0,1,progress);
+        // Real descent readiness: a newly commanded plant is not a stance
+        // while its visible sole remains well above the measured receiving
+        // surface or its horizontal location. Small final rollover settles
+        // normally, without adding a delay to an established true contact.
+        internal static bool AwaitingPhysicalPlant(float high,float across,float extra,bool waiting)
+          => high>(waiting?.014f:.025f) || across>(waiting?.026f:.043f) ||
+             extra>(waiting?.015f:.025f) && high>.008f;
+        internal static float BoundedPreview(float previous,float aim,ref float rate,float dt,bool stair)
+        {
+            if(dt<=0)return previous;
+            if(aim<=previous){rate=0;return aim;}
+            float speed=stair?1.25f:1.75f,accel=stair?12f:16f;
+            rate=Math.Min(Math.Min(speed,rate+accel*dt),(aim-previous)/dt);
+            return Math.Min(aim,previous+rate*dt);
+        }
+        // Temporary visual continuity only, while a genuine former contact
+        // is independently verified on the same solid. Not a motor grounding.
+        internal static bool UnevenContactBridge(float age,float drop,float travel,float speed)
+          => age>0 && age<=.075f && drop>=-.012f && drop<=.11f &&
+             travel<=Math.Max(.12f,Math.Min(.23f,speed*.075f+.025f));
+        internal static float SwingSurfaceWeight(float progress,float speed,bool stair,float confidence)
+        {
+            float free=Blend(.10f,.40f,progress)*(1-Blend(.62f,.91f,progress));
+            float mobility=Blend(.15f,3.8f,speed);
+            float floor=(stair?.83f:.57f)-.15f*mobility;
+            floor*=.76f+.24f*Math.Max(0,Math.Min(1,confidence));
+            return 1f-free*(1f-floor);
+        }
+        internal static bool MatchingRiser(float actual,float reference)
+          => reference>=.075f && reference<=.245f && actual>=.075f && actual<=.245f &&
+             Math.Abs(actual-reference)<=Math.Max(.021f,.20f*reference);
+        // Geometric constraint is hard on acquisition: never float a loaded shoe.
+        // On RELEASE the COM accelerates and extends, instead of teleporting to
+        // bind height on the frame that the trailing anchor becomes free.
+        internal static float ReleaseReach(float previous,float required,ref float rate,float dt)
+        {
+            if(required>=previous){rate=0;return required;}
+            if(dt<=0)return previous;
+            const float omega=25f;
+            float y=previous-required,v=Math.Min(0,rate),c=v+omega*y;
+            float exp=(float)Math.Exp(-omega*dt);
+            float next=required+(y+c*dt)*exp;
+            rate=(v-omega*c*dt)*exp;
+            if(next<=required){rate=0;return required;}
+            return Math.Min(previous,next);
+        }
         internal static float StairCorrectionLimit(bool genericRunout,float depth)
           => genericRunout?Math.Max(.24f,Math.Min(.37f,depth*.94f)):.24f;
         internal static bool CompletedRunout(bool held,int current,int expected,float dwell)
@@ -45,6 +164,20 @@ namespace ABQ
         {
             float t=Math.Max(0,Math.Min(1,(x-a)/(b-a)));return t*t*(3-2*t);
         }
+        // The small quiet reposition is a real separate step: clearance
+        // grows for ~0.1s, then the shoe translates while explicitly free,
+        // and settles onto the same measured surface. R05's first 19% lift
+        // accumulated nearly 50mm across a single 11ms rendered frame.
+        internal static float QuietRecoveryLift(float progress)
+          => .052f*Blend(0,.37f,progress)*(1f-Blend(.70f,1f,progress));
+        internal static float QuietRecoveryTravel(float progress)
+          => Blend(.23f,.84f,progress);
+        internal static float QuietRecoveryOrigin(float progress)
+          => 1f-Blend(.10f,.55f,progress);
+        // Only the initial genuine takeoff from a rendered supported pose
+        // carries a short local anatomical residual. No airborne anchors.
+        internal static float TakeoffCarry(float seconds)
+          => 1f-Blend(0,.135f,seconds);
         // Compliance along the fixed two-link reach, in metres. Loading permits a
         // little shortening before extension in single support; late ankle roll
         // opens a yielding knee again. Never directly impose a knee angle.

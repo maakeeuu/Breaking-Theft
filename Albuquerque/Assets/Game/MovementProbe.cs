@@ -54,6 +54,7 @@ namespace ABQ
             float view=sign>0?-16:166;
             walker.SetOrbit(view,12,1.81f);
             var dir=LocalInput(Vector2.up*sign,view);
+            PhaseIIFilm.Mark(33,true,"threshold "+sign+" quiet="+quiet);
             InputVector=dir;
             float peak=0,minSpeed=9;
             bool shot=false;
@@ -70,6 +71,7 @@ namespace ABQ
                     yield return Shot(quiet?"SliderQuiet":sign>0?"SliderPush":"SliderReturn");
                 }
             }
+            PhaseIIFilm.Mark(33,false);
             Check(peak>.62f && walker.Doors.Slide>1.4f && minSpeed>(quiet?.58f:1.06f) && minSpeed<8 &&
                 (transform.position.z-6.126f)*sign>.36f,$"slide {sign} quiet={quiet} reach={peak:F2} speed={minSpeed:F2}");
             if(quiet)

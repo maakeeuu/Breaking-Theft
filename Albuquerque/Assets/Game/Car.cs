@@ -279,7 +279,7 @@ namespace ABQ
             var rotation=Quaternion.Slerp(start.rotation,root.rotation*Quaternion.Euler(0,90,0),align);
             walk.transform.SetPositionAndRotation(Vector3.Lerp(point,root.position,seat),Quaternion.Slerp(rotation,root.rotation,seat));
             pose.DriverLoad=Vector2.zero;
-            pose.Motorist(seat,0,0,dt);
+            pose.Motorist(seat,0,0,dt,parkedTransfer:enter?1:-1);
             float outside=Ease(.01f,.145f,progress)*(1-Ease(.24f,.37f,progress));
             float inside=Ease(.56f,.71f,progress)*(1-Ease(.85f,.97f,progress));
             if(Mathf.Max(outside,inside)>.001f)

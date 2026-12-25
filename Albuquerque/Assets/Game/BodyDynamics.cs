@@ -19,7 +19,11 @@ namespace ABQ
         // These are gameplay mass fractions, not diagnostic anthropometry. Scale cancels in COM.
         static readonly float[] segmentMass={12f,10f,13.6f,5f,3f,1.52f,8f,3.05f,3f,1.52f,8f,3.05f,.48f,.48f,.95f,.95f,1.4f};
         static readonly int[] segmentDistal={1,2,16,-1,5,12,7,14,9,13,11,15,-1,-1,-1,-1,3};
-        readonly Vector3[] segmentPivot=new Vector3[17];
+        // Double-buffer finished poses once per render. Only a genuine physics handoff needs
+        // angular/linear derivatives. No 17 inverse quaternions + atan2 calls per walking frame.
+        Vector3[] segmentPivot=new Vector3[17],priorPivot=new Vector3[17];
+        Quaternion[] segmentRotation=new Quaternion[17],priorRotation=new Quaternion[17];
+        float derivativeInverse;
         Vector3 comRelative,previousCom,comVelocity,impactAxis,posturalAxis;
         float hitHeight,catchSpan,catchStrength;int reactionSide;
         bool massReady,lastCastJesse,followAvailable;
@@ -28,7 +32,7 @@ namespace ABQ
         internal int MeasuredSupports{get;private set;}
         internal Vector3 CentreVelocity=>walk.Fall.Active?walk.Fall.MassVelocity:comVelocity;
         internal Vector3 PredictedCentre{get;private set;}
-        Transform[] tracked;Vector3[] prePos,limbVelocity,limbSpin;Quaternion[] preRot;
+        readonly Transform[] tracked;
         Vector3 input,normal,point,catchDirection,localReaction,queryRoot;
         float mid,closing,lastSupport,cooldown,catchTime,energy,age,period,lastSeen;
         Collider candidate,previous;
@@ -75,16 +79,19 @@ namespace ABQ
             lf=byName["FootL"];rf=byName["FootR"];
             for(int i=0;i<2;i++){var s=i==0?"L":"R";upper[i]=byName["Arm"+s];lower[i]=byName["Elbow"+s];hand[i]=byName["Hand"+s];}
             var names=new[]{"Hips","Spine","Chest","Head","ArmL","ElbowL","ThighL","KneeL","ArmR","ElbowR","ThighR","KneeR","HandL","HandR","FootL","FootR","Neck"};
-            tracked=new Transform[names.Length];prePos=new Vector3[names.Length];preRot=new Quaternion[names.Length];
-            limbVelocity=new Vector3[names.Length];limbSpin=new Vector3[names.Length];
+            tracked=new Transform[names.Length];
             for(int i=0;i<names.Length;i++){tracked[i]=byName[names[i]];samples[tracked[i]]=i;}
-            SampleCentre(false);
+            SampleCentre(false,0);
         }
 
-        void SampleCentre(bool continuous)
+        void SampleCentre(bool continuous,float elapsed)
         {
-            var position=root.position;
-            for(int i=0;i<tracked.Length;i++)segmentPivot[i]=tracked[i].position-position;
+            var position=root.position;var forward=root.forward;
+            var oldP=priorPivot;priorPivot=segmentPivot;segmentPivot=oldP;
+            var oldQ=priorRotation;priorRotation=segmentRotation;segmentRotation=oldQ;
+            for(int i=0;i<tracked.Length;i++){
+                tracked[i].GetPositionAndRotation(out var world,out segmentRotation[i]);segmentPivot[i]=world-position;
+            }
             Vector3 sum=Vector3.zero;float total=0;
             for(int i=0;i<tracked.Length;i++)
             {
@@ -93,12 +100,13 @@ namespace ABQ
                 if(tip>=0)centre=(a+segmentPivot[tip])*.5f;
                 else if(i==3)centre=a+(a-segmentPivot[16]).normalized*.075f;
                 else if(i==12 || i==13)centre=a+(a-segmentPivot[i==12?5:9]).normalized*.0575f;
-                else centre=a+root.forward*.0825f;
+                else centre=a+forward*.0825f;
                 sum+=segmentMass[i]*centre;total+=segmentMass[i];
             }
-            comRelative=sum/total;var next=root.position+comRelative;
+            comRelative=sum/total;var next=position+comRelative;
             bool valid=continuous && massReady && lastCastJesse==cast.IsJesse && (next-previousCom).sqrMagnitude<.85f*.85f;
-            float elapsed=Mathf.Max(.006f,Time.deltaTime);
+            derivativeInverse=valid?BodyImpactMath.SampleRate(elapsed):0;
+            valid=derivativeInverse>0;
             comVelocity=valid?Vector3.Lerp(comVelocity,Vector3.ClampMagnitude((next-previousCom)/elapsed,11f),1f-Mathf.Exp(-elapsed*18f)):
                 Vector3.zero;
             previousCom=next;massReady=true;lastCastJesse=cast.IsJesse;
@@ -337,8 +345,11 @@ namespace ABQ
         }
         internal void SegmentMotion(Transform bone,out Vector3 v,out Vector3 spin)
         {
-            if(Time.frameCount-previousSample<=1 && samples.TryGetValue(bone,out int i))
-            {v=limbVelocity[i];spin=limbSpin[i];return;}
+            if(Time.frameCount-previousSample<=1 && derivativeInverse>0 && samples.TryGetValue(bone,out int i)){
+                v=Vector3.ClampMagnitude((segmentPivot[i]-priorPivot[i])*derivativeInverse,3f);
+                spin=Vector3.ClampMagnitude(BodyJointMuscle.AngularDelta(priorRotation[i],segmentRotation[i])*derivativeInverse,7f);
+                return;
+            }
             v=spin=Vector3.zero;
         }
         internal void Pose(float dt)
@@ -354,17 +365,21 @@ namespace ABQ
                 float early=BodyImpactMath.RecoilEnvelope(age,.078f)*gate;
                 float late=BodyImpactMath.RecoilEnvelope(Mathf.Max(0,age-.025f),.15f)*gate;
                 Vector3 recoil=impactAxis*early,brace=posturalAxis*late;
+                // Trunk responds first at the contact lever; gaze stabilization and the far
+                // arm follow. Clock in seconds, not one-frame impulses dependent on render FPS.
+                float headLag=BodyImpactMath.RecoilEnvelope(Mathf.Max(0,age-.025f),.105f)*gate;
+                float armLag=BodyImpactMath.RecoilEnvelope(Mathf.Max(0,age-.042f),.165f)*gate;
                 bool handsFree=!motion.RightHandBusy && !walk.Weapon.Aiming && !walk.Weapon.Reloading;
                 float blend=handsFree?1f:.32f;
                 ApplyAxisDegrees(spine,root.TransformDirection(recoil*.33f+brace*.34f)*blend);
                 ApplyAxisDegrees(chest,root.TransformDirection(recoil*(.26f+.18f*hitHeight)+brace*.32f)*blend);
-                ApplyAxisDegrees(head,root.TransformDirection(-recoil*.35f-brace*.40f)*blend);
+                ApplyAxisDegrees(head,root.TransformDirection(-impactAxis*(.35f*headLag)-brace*.40f)*blend);
                 if(handsFree){
                     int free=1-reactionSide;
                     Vector3 counter=-localReaction*.56f+Vector3.right*(free==0?-.44f:.44f)+Vector3.up*.23f;
                     Vector3 limb=lower[free].position-upper[free].position;
                     Vector3 raiseAxis=Vector3.Cross(limb.normalized,root.TransformDirection(counter.normalized));
-                    ApplyAxisDegrees(upper[free],raiseAxis*((mode==BodyMode.ActiveBalance?24f:11f)*late*energy));
+                    ApplyAxisDegrees(upper[free],raiseAxis*((mode==BodyMode.ActiveBalance?24f:11f)*armLag*energy));
                 }
                 if(arm)
                 {
@@ -383,8 +398,8 @@ namespace ABQ
             if(dt<=0 || walk.Fall.Active || walk.Health.Dead || walk.Pool.Wet || walk.Car.Occupied)return;
             bool walking=previousMove==Time.frameCount && !window;
             if(!walking && !walk.WorldSeatActive)return;
-            float inv=1/Mathf.Max(.008f,Time.deltaTime);bool valid=previousSample==Time.frameCount-1;
-            SampleCentre(valid);
+            using var profile=AnimationLabCost.Open(2);
+            SampleCentre(previousSample==Time.frameCount-1,dt);
             if(walking){
                 footSupport=motion.FootSupport;footSampleFrame=Time.frameCount;MeasureSupport();
             }else if(walk.SeatSupportData(out var l,out var r,out var seat,out var facing,out float depth)){
@@ -403,13 +418,6 @@ namespace ABQ
                 var com=Centre;CentreSupportMargin=-balancePatch.SignedDistance(com.x,com.z);
                 PredictedCentre=com+Vector3.ProjectOnPlane(comVelocity,Vector3.up)*BodyImpactMath.CaptureOffset(1f,com.y-(l.y+r.y)*.5f);
             }
-            for(int i=0;i<tracked.Length;i++)
-            {
-                var t=tracked[i];Vector3 p=segmentPivot[i];
-                limbVelocity[i]=valid?Vector3.ClampMagnitude((p-prePos[i])*inv,3f):Vector3.zero;
-                limbSpin[i]=valid?Vector3.ClampMagnitude(BodyJointMuscle.AngularDelta(preRot[i],t.rotation)*inv,7f):Vector3.zero;
-                prePos[i]=p;preRot[i]=t.rotation;
-            }
             previousSample=Time.frameCount;
         }
         static void ApplyAxisDegrees(Transform joint,Vector3 axisDegrees)
@@ -419,7 +427,7 @@ namespace ABQ
         }
         void CountSolver(int ticks){LocalSolverTicks+=ticks;}
         void ReleaseArm(){if(!arm)return;arm.Sleep();arm=null;}
-        internal void Reset(){ReleaseArm();mode=BodyMode.Animated;energy=age=period=catchTime=cooldown=0;window=false;previous=null;previousMove=previousSample=footSampleFrame=-2;footSupport=default;catchDirection=Vector3.zero;catchSpan=catchStrength=0;followAvailable=false;lastSupport=-10f;massReady=false;comVelocity=Vector3.zero;MeasuredSupports=0;CentreSupportMargin=float.NegativeInfinity;}
+        internal void Reset(){ReleaseArm();mode=BodyMode.Animated;energy=age=period=catchTime=cooldown=0;window=false;previous=null;previousMove=previousSample=footSampleFrame=-2;footSupport=default;catchDirection=Vector3.zero;catchSpan=catchStrength=0;followAvailable=false;lastSupport=-10f;massReady=false;derivativeInverse=0;comVelocity=Vector3.zero;MeasuredSupports=0;CentreSupportMargin=float.NegativeInfinity;}
         internal void Dispose()=>Reset();
     }
 }

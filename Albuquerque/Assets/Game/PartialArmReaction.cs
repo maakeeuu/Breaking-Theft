@@ -79,13 +79,19 @@ namespace ABQ
         {
             if(!arm || age>=duration)return false;
             Target(dt);
-            float attack=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.09f));
-            float release=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(duration-.26f,duration,age));
+            // Bound render time to the last completed fixed step plus the render remainder.
+            // PhysX still owns age, targeting, impulses and torque. Only visual envelopes use it.
+            float renderAge=age+Mathf.Clamp((float)(Time.timeAsDouble-Time.fixedTimeAsDouble),0f,Time.fixedDeltaTime);
+            float attack=Mathf.SmoothStep(0,1,Mathf.Clamp01(renderAge/.09f));
+            float release=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(duration-.26f,duration,renderAge));
             blend=attack*release*.77f;
             Quaternion aTarget=upper.rotation,bTarget=lower.rotation;
-            Deflection=Mathf.Max(Quaternion.Angle(aTarget,arm.rotation),Quaternion.Angle(bTarget,forearm.rotation));
-            upper.rotation=Quaternion.Slerp(aTarget,Quaternion.RotateTowards(aTarget,arm.rotation,43),blend);
-            lower.rotation=Quaternion.Slerp(bTarget,Quaternion.RotateTowards(bTarget,forearm.rotation,54),blend);
+            // Rigidbody.rotation is the latest solver tick, not its interpolated presentation.
+            // Never feed these interpolated values back into the PD targets.
+            var shownArm=arm.transform.rotation;var shownFore=forearm.transform.rotation;
+            Deflection=Mathf.Max(Quaternion.Angle(aTarget,shownArm),Quaternion.Angle(bTarget,shownFore));
+            upper.rotation=Quaternion.Slerp(aTarget,Quaternion.RotateTowards(aTarget,shownArm,43),blend);
+            lower.rotation=Quaternion.Slerp(bTarget,Quaternion.RotateTowards(bTarget,shownFore,54),blend);
             AppliedDeflection=Mathf.Max(Quaternion.Angle(aTarget,upper.rotation),Quaternion.Angle(bTarget,lower.rotation));
             return true;
         }
