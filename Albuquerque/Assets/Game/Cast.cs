@@ -93,9 +93,11 @@ namespace ABQ
         internal void SwitchTo(bool jesse)
         {
             if (IsJesse == jesse || this.jesse == null) return;
+            if(TryGetComponent<Walk>(out var walk) && !walk.CanSwitchHero)return;
             foreach (var surface in walter) surface.enabled = !jesse;
             foreach (var surface in this.jesse) surface.enabled = jesse;
             IsJesse = jesse;
+            if(walk)walk.HeroVehicleChanged();
             if (!jesse) return;
             elapsed = gaze = target = attention = 0;
             PoseFace(0, 0);

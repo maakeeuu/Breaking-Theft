@@ -10,6 +10,7 @@ namespace ABQ
     public sealed partial class PauseMenu
     {
         Transform player = null;
+        Cast cast = new();
         float zoom = 1, scale = 1, sw = 1920, sh = 1080, left = 200, top = 74, span = 1520, lastMapSize;
         Vector2 mapPan, mouse, mapDragLast;
         bool mapDragging,lastMapLarge;
@@ -34,11 +35,13 @@ namespace ABQ
         internal List<Vector2> ContractActiveRoute=>navigationRoute;
         internal bool ContractHasTarget=>navigationHasTarget;
     }
+    sealed class Walk {internal Car Car; internal IReadOnlyList<Car> Vehicles;}
+    sealed class Cast {internal bool IsJesse;}
     sealed class MenuAudio {internal void Back(){} internal void Tick(){}}
     sealed class HandsetStub {internal bool Open,Visible;}
     sealed class Car
     {
-        internal bool Occupied,Handbrake,Running,Lights,LeftBlink,RightBlink,Cranking;
+        internal bool Occupied,Handbrake,Running,Lights,LeftBlink,RightBlink,Cranking,IsJesse;
         internal Vector3 Position; internal float Heading,Speed,Rpm; internal string Gear="N";
     }
     static class MapContracts
@@ -374,9 +377,30 @@ namespace ABQ
             }
             Check(all==17262 && candidates==13 && visible==11,$"fixed benchmark geometry: full {all}, candidates {candidates}, pixel-visible {visible}");
         }
+        static void VehicleWorldSelection()
+        {
+            var type=typeof(PauseMenu).Assembly.GetType("ABQ.VehicleWorldPolicy");
+            Check(type!=null,"missing independent two-car world policy");
+            object Call(string name,params object[] args)=>type.GetMethod(name,BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).Invoke(null,args);
+            int Pick(float mesa,float jesse,bool hero)=>(int)Call("PickApproach",mesa,jesse,hero);
+            Check(Pick(1,5,false)==0 && Pick(5,1,false)==1,"only closest approach receives input");
+            Check(Pick(2,2,true)==1 && Pick(2,2,false)==0,"equal approach prioritizes current hero's vehicle");
+            Check(Pick(float.PositiveInfinity,float.PositiveInfinity,false)==-1 && Pick(float.NaN,3,true)==1,"no approach or invalid candidate must not consume input");
+            var mesa=((float halfWidth,float halfLength))Call("ExtendEnvelope",.94f,2.30f,Vector3.zero,new Vector3(1.86f,.91f,4.52f));
+            Near(mesa.halfWidth,.94f);Near(mesa.halfLength,2.30f);
+            var longBody=((float halfWidth,float halfLength))Call("ExtendEnvelope",.94f,2.30f,new Vector3(.10f,.5f,.25f),new Vector3(2,.9f,5.2f));
+            Near(longBody.halfWidth,1.10f);Near(longBody.halfLength,2.85f);
+            Vector3 park=(Vector3)type.GetProperty("JesseParking",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).GetValue(null);
+            Vector3 revive=(Vector3)type.GetProperty("JesseRespawn",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).GetValue(null);
+            Rect parcel=Rect.MinMaxRect(JesseHouseSite.Centre.x-23.5f,JesseHouseSite.Centre.z-15f,JesseHouseSite.Centre.x+13.5f,JesseHouseSite.Centre.z+12f);
+            Rect footprint=new Rect(park.x-1.10f,park.z-2.85f,2.20f,5.70f);
+            Check(!parcel.Overlaps(footprint),"Jesse parking must avoid the authored parcel, sidewalk and driveway");
+            Check(footprint.yMax<-3862f && Vector3.Distance(park,JesseHouseSite.Centre)<30f,"park beside residence, clear of the actual major road");
+            Check(JesseHouseSite.AuthoredParcel(revive)&&!JesseHouseSite.BelowGradeOpening(revive),"Jesse respawn is on the home frontage, not excavation or car");
+        }
         public static int Main(string[] args)
         {
-            var checks=new Dictionary<string,Action>{{"culling",Culling},{"first-route",FirstRoute},{"shortest",ShortestRoutes},{"home-street",HomeStreet},{"backtrack",Backtrack},{"arrival",Arrival},{"off-route",OffRoute},{"teleport",Teleport},{"offroad-arrival-teleport",OffRoadArrivalTeleport},{"route-matrix",RouteMatrix},{"map-classification",MapClassification},{"locations",Locations},{"map-pan-bounds",MapPanBounds},{"controller-pan",ControllerPan},{"overview-scale",OverviewAndScale},{"street-cursor-edges",StreetCursorEdges},{"marker-edges",MarkerEdges},{"overview-margins",OverviewMargins},{"landmark-label-fit",LandmarkLabelFit},{"location-splash",LocationSplash},{"map-dash-control",MapDashControl},{"map-perf-fixed-geometry",MapPerfFixedGeometry}};
+            var checks=new Dictionary<string,Action>{{"culling",Culling},{"first-route",FirstRoute},{"shortest",ShortestRoutes},{"home-street",HomeStreet},{"backtrack",Backtrack},{"arrival",Arrival},{"off-route",OffRoute},{"teleport",Teleport},{"offroad-arrival-teleport",OffRoadArrivalTeleport},{"route-matrix",RouteMatrix},{"map-classification",MapClassification},{"locations",Locations},{"map-pan-bounds",MapPanBounds},{"controller-pan",ControllerPan},{"overview-scale",OverviewAndScale},{"street-cursor-edges",StreetCursorEdges},{"marker-edges",MarkerEdges},{"overview-margins",OverviewMargins},{"landmark-label-fit",LandmarkLabelFit},{"location-splash",LocationSplash},{"map-dash-control",MapDashControl},{"map-perf-fixed-geometry",MapPerfFixedGeometry},{"vehicle-world-selection",VehicleWorldSelection}};
             int failures=0;
             foreach(var pair in checks){if(args.Length>0&&Array.IndexOf(args,pair.Key)<0)continue;try{pair.Value();Console.WriteLine("PASS "+pair.Key);}catch(Exception e){Console.WriteLine("FAIL "+pair.Key+": "+e.ToString());failures++;}}
             return failures==0?0:1;

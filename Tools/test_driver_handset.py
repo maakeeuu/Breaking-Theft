@@ -43,7 +43,7 @@ class DriverPhone(unittest.TestCase):
         self.assertIn('hand.Position-rotation*Wrist',actor)
         car=(ASSETS/'Game/Car.cs').read_text()
         self.assertIn('new Vector3(-.39f,1.425f,.155f)',car)
-        self.assertIn('Inside?.225f:walkNear',car)
+        self.assertIn('Inside?(IsJesse?.05f:.225f):walkNear',car)
         eye=(-.39,1.425,.155); wheel=(-.39,1.043,.61); centre=(-.175,1.235,.555)
         rim=max(math.hypot(*v) for name,vs in meshes(ASSETS/'Interface/Resources/NM/Mesa.abq')
                 if name.startswith('Steering__') for v in vs)
@@ -91,7 +91,7 @@ class DriverPhone(unittest.TestCase):
         self.assertIn('if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();',controls)
         self.assertIn('if(Mathf.Abs(speed)>WalkOffLimit)',src.split('void Leave()',1)[1])
         self.assertIn('Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);',controls)
-        self.assertIn('pose.Motorist(1,steer,gas-brake,dt);',controls)
+        self.assertIn('pose.Motorist(1,steer,gas-brake,dt,model.SeatRig);',controls)
         self.assertNotIn('Phone.',controls.split('if(!Seated)Board(dt);',1)[1])
         boarding=src.split('if(!byDoor || !canBoard || !edges || !Use)return false;',1)[1].split('void Leave()',1)[0]
         self.assertIn('walk.Weapon.Show(false);',boarding)

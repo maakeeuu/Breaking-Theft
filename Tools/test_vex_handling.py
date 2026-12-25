@@ -123,7 +123,7 @@ class Handling(unittest.TestCase):
             'if(bias!=0)wheelAngle+=bias*lockAngle*Mathf.Deg2Rad;',
             'turnRate=Mathf.Lerp(turnRate,yaw,yawBlend);','Mathf.Exp(-h*(hand?6:14))',
             'speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));',
-            'street.BlocksCar(Position,rotation,point,next,out var hitPoint,out var hitNormal)'):
+            'street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle)'):
             self.assertIn(required,DYN)
         for prohibited in ('SetPositionAndRotation(','.Speed=','.Heading=','Impact(','TryDetachPart('):
             self.assertNotIn(prohibited,PROBE.replace('==','Eq'))

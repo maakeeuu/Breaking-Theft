@@ -17,7 +17,7 @@ namespace ABQ
         static readonly bool VerifyTerrainGeometry=Probe.Active &&
             System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqVerifyTerrainGeometry")>=0;
         readonly GameObject ground=new("Open world ground"), obstacles=new("Open world solids");
-        readonly BoxCollider[] hulls;
+        readonly List<BoxCollider[]> vehicleHulls=new();
         readonly Collider[] candidates=new Collider[48];
         readonly List<Collider> disabled=new();
         readonly List<(BoxCollider box,Vector3 centre,Vector3 size)> floors=new();
@@ -135,7 +135,7 @@ namespace ABQ
 
         internal Street(Transform vehicle)
         {
-            hulls=vehicle.GetComponents<BoxCollider>();
+            RegisterVehicle(vehicle);
             // Only these three invisible limits from the old test lot are obsolete. Keep house and garden walls.
             foreach(var name in new[]{"Overhead Plot front","Overhead Plot west","Overhead Plot east"})
             {
@@ -283,26 +283,35 @@ namespace ABQ
             Solid(new Vector3(0,3, Limit+.5f),new Vector3(2*Limit+2,8,1));
         }
 
+        internal void RegisterVehicle(Transform vehicle)
+        {
+            var hulls=vehicle.GetComponents<BoxCollider>();
+            if(hulls.Length>0)vehicleHulls.Add(hulls);
+        }
+
         internal static bool CanStand(Vector3 p)
         {
             if(!In(p.x,-Limit+.36f,Limit-.36f)||!In(p.z,-Limit+.36f,Limit-.36f))return false;
-            return !Physics.CheckCapsule(p+Vector3.up*.39f,p+Vector3.up*1.52f,.275f,1,QueryTriggerInteraction.Ignore);
+            Physics.SyncTransforms();
+            return !Physics.CheckCapsule(p+Vector3.up*.39f,p+Vector3.up*1.52f,.275f,1|(1<<9),QueryTriggerInteraction.Ignore);
         }
 
         // Candidate pose each short vehicle substep. Keep both real chassis hulls (wheel clearance
         // and orientation), ignore the vehicle/player's own layers, and report a real obstacle contact.
         // No nonzero contact normal is invented for the world perimeter or unsupported water.
-        internal bool BlocksCar(Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
-                                out Vector3 hitPoint,out Vector3 hitNormal)
+        internal bool BlocksCar(BoxCollider[] hulls,float wheelbase,float halfTrack,Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
+                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle)
         {
-            hitPoint=to;hitNormal=Vector3.zero;
-            Vector3 side=next*Vector3.right*.94f, nose=next*Vector3.forward*2.30f;
+            hitPoint=to;hitNormal=Vector3.zero;hitVehicle=null;
+            float halfWidth=.94f,halfLength=2.30f;
+            foreach(var hull in hulls)(halfWidth,halfLength)=VehicleWorldPolicy.ExtendEnvelope(halfWidth,halfLength,hull.center,hull.size);
+            Vector3 side=next*Vector3.right*halfWidth, nose=next*Vector3.forward*halfLength;
             if(Mathf.Abs(to.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
                Mathf.Abs(to.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
             if(In(to.x,0,18) && In(to.z,4,22))
             {
                 // The pool is an actual hole in the deck, never an invisible drivable plane.
-                Vector3 axle=next*Vector3.forward*1.375f,track=next*Vector3.right*.794f;
+                Vector3 axle=next*Vector3.forward*(wheelbase*.5f),track=next*Vector3.right*halfTrack;
                 for(int i=0;i<4;i++)
                 {
                     var wheel=to+(i%2==0?track:-track)+(i<2?axle:-axle);
@@ -313,9 +322,9 @@ namespace ABQ
             // Radius encloses both shapes even while turning. A full buffer retries unbounded so
             // dense clusters never randomly lose the collider in front of the player.
             var centre=to+Vector3.up*.91f;
-            var extent=new Vector3(2.55f,.84f,2.55f);
+            float radius=Mathf.Max(2.55f,Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength)+.05f);
+            var extent=new Vector3(radius,.84f,radius);
             int count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore);
-            if(count==0)return false;
             var list=candidates;
             if(count==list.Length){list=Physics.OverlapBox(centre,extent,Quaternion.identity,1,QueryTriggerInteraction.Ignore);count=list.Length;}
             for(int i=0;i<count;i++)
@@ -331,6 +340,28 @@ namespace ABQ
                     hitPoint=other.ClosestPoint(to+next*hull.center);
                     hitNormal=normal;
                     return true;
+                }
+            }
+            // Registered vehicle roots are kinematic. Compare their current
+            // transforms directly rather than rely on a stale physics broadphase.
+            foreach(var otherVehicle in vehicleHulls)
+            {
+                if(otherVehicle.Length==0 || !otherVehicle[0] || otherVehicle[0].transform==hulls[0].transform)continue;
+                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+4f)*(radius+4f))continue;
+                foreach(var other in otherVehicle)
+                {
+                    if(!other || !other.enabled)continue;
+                    other.transform.GetPositionAndRotation(out var pos,out var rot);
+                    foreach(var hull in hulls)
+                    {
+                        if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
+                        if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth) && depth<=oldDepth)continue;
+                        Vector3 local=other.transform.InverseTransformPoint(to+next*hull.center)-other.center;
+                        Vector3 half=other.size*.5f;
+                        local=new Vector3(Mathf.Clamp(local.x,-half.x,half.x),Mathf.Clamp(local.y,-half.y,half.y),Mathf.Clamp(local.z,-half.z,half.z));
+                        hitPoint=other.transform.TransformPoint(other.center+local);hitNormal=normal;hitVehicle=other.transform;
+                        return true;
+                    }
                 }
             }
             return false;

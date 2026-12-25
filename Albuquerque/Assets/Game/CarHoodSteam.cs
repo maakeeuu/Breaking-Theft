@@ -13,7 +13,7 @@ namespace ABQ
         {
             if(!isHoodPool)
             {
-                const string label="Mesa hood steam";
+                string label=vehicleLabel+" hood steam";
                 root.name=label;mesh.name=label+" billboards";
                 if(material)material.name=label;
                 isHoodPool=true;
@@ -33,7 +33,8 @@ namespace ABQ
                 while(leakBudget>=1f && count<Capacity)
                 {
                     leakBudget-=1f;
-                    Vector3 local=new(leakSide*.75f,1.015f,1.70f+Roll(random,-.04f,.04f));
+                    Vector3 local=hoodOutlets==null?new Vector3(leakSide*.75f,1.015f,1.70f+Roll(random,-.04f,.04f)):
+                        hoodOutlets[leakSide<0?0:1]+Vector3.forward*Roll(random,-.04f,.04f);
                     puffs[count++]=new Puff {
                         point=body.TransformPoint(local),
                         velocity=carVelocity*.55f+body.up*Roll(random,.31f,.52f)+body.right*Roll(random,-.07f,.07f),

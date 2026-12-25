@@ -1003,6 +1003,10 @@ namespace ABQ
                 yield return MapRuntimeOnly();
                 yield break;
             }
+            if(Array.IndexOf(args,"-abqElCamino")>=0)
+            {yield return ElCaminoVehicleTest();yield break;}
+            if(Array.IndexOf(args,"-abqElCaminoVisual")>=0)
+            {yield return ElCaminoVisualTest();yield break;}
             if(Array.IndexOf(args,"-abqGameplayRegression")>=0)
             {
                 yield return GameplayRegressionTest();

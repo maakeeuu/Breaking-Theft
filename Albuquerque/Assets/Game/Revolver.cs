@@ -137,6 +137,7 @@ namespace ABQ
         {
             internal RaycastHit house;
             internal MesaSurface car;
+            internal Car vehicleOwner;
             internal bool vehicle;
             internal Vector3 Point => vehicle ? car.Point : house.point;
             internal Vector3 Normal => vehicle ? car.Normal : house.normal;
@@ -151,12 +152,12 @@ namespace ABQ
             if(reach<=0f)return false;
             bool house=Physics.Raycast(ray,out hit.house,reach,Mask) && windows.ThroughSheer(ray,reach,ref hit.house);
             float limit=house?hit.house.distance:reach;
-            if(walk.Car!=null && walk.Car.TryRaySurface(ray,limit,out var vehicle) &&
-                (!house || vehicle.Distance<limit))
+            foreach(var candidate in walk.Vehicles)
             {
-                hit.car=vehicle; hit.vehicle=true; return true;
+                if(!candidate.TryRaySurface(ray,limit,out var vehicle) || ((house || hit.vehicle) && vehicle.Distance>=limit))continue;
+                limit=vehicle.Distance;hit.car=vehicle;hit.vehicle=true;hit.vehicleOwner=candidate;
             }
-            return house;
+            return house || hit.vehicle;
         }
 
         internal string ProbeSurface(Ray ray,float reach) =>
@@ -236,7 +237,7 @@ namespace ABQ
                 if(hit.vehicle)
                 {
                     LastSurface=hit.car.Name;
-                    walk.Car.StrikeSurface(hit.car,blocked?arm.normalized:path.direction);
+                    hit.vehicleOwner.StrikeSurface(hit.car,blocked?arm.normalized:path.direction);
                     vehicleHits++;
                 }
                 else

@@ -148,7 +148,7 @@ class BreakableHouseWindows(unittest.TestCase):
 
     def test_live_dispatch(self):
         gun = (ART.parent/'Game/Revolver.cs').read_text(encoding='utf-8-sig')
-        for required in ('windows.TryBreak(hit.house', 'glass.TryBreak(hit.house)', 'walk.Car.StrikeSurface(hit.car'):
+        for required in ('windows.TryBreak(hit.house', 'glass.TryBreak(hit.house)', 'hit.vehicleOwner.StrikeSurface(hit.car'):
             self.assertIn(required, gun)
 
     def test_player_probe_targets_a_real_quarter_not_a_removed_whole_pane(self):

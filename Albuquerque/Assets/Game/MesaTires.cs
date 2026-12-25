@@ -9,6 +9,8 @@ namespace ABQ
     {
         internal const float EmptySeconds=3.2f, RadiusLoss=.072f;
         readonly Transform root;
+        readonly float radius,wheelbase,halfTrack;
+        readonly bool authored;
         readonly Transform[] axles;
         readonly Transform[] flatten=new Transform[4], spin=new Transform[4];
         readonly List<Transform>[] rubber=new List<Transform>[4];
@@ -20,15 +22,18 @@ namespace ABQ
         internal float Pull {get; private set;}
         internal float Shake {get; private set;}
 
-        internal MesaTires(Transform root,Transform[] axles)
+        internal MesaTires(Transform root,Transform[] axles,float radius=.355f,float wheelbase=2.75f,bool authored=false,float halfTrack=.794f)
         {
-            this.root=root; this.axles=axles;
+            this.root=root; this.axles=axles;this.radius=radius;this.wheelbase=wheelbase;this.authored=authored;this.halfTrack=halfTrack;
             for(int i=0;i<4;i++)
             {
                 rubber[i]=new List<Transform>(2);
                 foreach(var r in axles[i].GetComponentsInChildren<MeshRenderer>())
                 {
-                    if(r.name is not ("Wheel__Rubber" or "Wheel__Tread" or "Spare__Rubber" or "Spare__Tread"))continue;
+                    bool rubberMesh=authored ? r.name.EndsWith("_Tire",System.StringComparison.Ordinal) ||
+                        r.name.EndsWith("_Tread",System.StringComparison.Ordinal) :
+                        r.name is "Wheel__Rubber" or "Wheel__Tread" or "Spare__Rubber" or "Spare__Tread";
+                    if(!rubberMesh)continue;
                     targets.Add(r.transform,i);rubber[i].Add(r.transform);
                 }
             }
@@ -47,7 +52,7 @@ namespace ABQ
             f.SetParent(root,false);f.localPosition=axle.localPosition;
             var s=spin[i]=new GameObject("Rubber rotation").transform;s.SetParent(f,false);
             s.localRotation=axle.localRotation;
-            foreach(var t in rubber[i])t.SetParent(s,false);
+            foreach(var t in rubber[i])t.SetParent(s,authored);
             return true;
         }
 
@@ -71,7 +76,7 @@ namespace ABQ
             if(!flatten[i])return;
             var yaw=Quaternion.Euler(0,toe*Mathf.Rad2Deg,0);
             flatten[i].SetLocalPositionAndRotation(hub,yaw);
-            flatten[i].localScale=new Vector3(1+.045f*flat[i],1-RadiusLoss/.355f*flat[i],1);
+            flatten[i].localScale=new Vector3(1+.045f*flat[i],1-RadiusLoss/radius*flat[i],1);
             spin[i].localRotation=Quaternion.Inverse(yaw)*axleAngle;
         }
 
@@ -79,8 +84,8 @@ namespace ABQ
         {
             if(Mask==0)return;
             y-=RadiusLoss*Total*.25f;
-            pitch+=RadiusLoss*(flat[0]+flat[1]-flat[2]-flat[3])*Mathf.Rad2Deg/(2*2.75f);
-            roll+=RadiusLoss*(flat[0]+flat[2]-flat[1]-flat[3])*Mathf.Rad2Deg/(4*.794f);
+            pitch+=RadiusLoss*(flat[0]+flat[1]-flat[2]-flat[3])*Mathf.Rad2Deg/(2*wheelbase);
+            roll+=RadiusLoss*(flat[0]+flat[2]-flat[1]-flat[3])*Mathf.Rad2Deg/(4*halfTrack);
             // A few millimetres of wheel-period vibration, only at speed. Never
             // shake the camera directly or add an impulse to the car/player.
             float wave=0;

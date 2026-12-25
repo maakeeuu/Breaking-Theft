@@ -20,7 +20,7 @@ def main(cases=None):
     if not sdks:raise SystemExit('No .NET SDK installed.')
     sdk_major=max(int(line.split('.')[0]) for line in sdks if line and line[0].isdigit())
     managed=find_managed(); modules=['UnityEngine.CoreModule','UnityEngine.ManagedKernelModule','UnityEngine.IMGUIModule','UnityEngine.PhysicsModule','UnityEngine.InputLegacyModule','UnityEngine.TextRenderingModule']
-    files=['Albuquerque/Assets/Interface/MapNavigation.cs','Albuquerque/Assets/Interface/CarView.cs','Albuquerque/Assets/Interface/HousePlan.cs','Albuquerque/Assets/Game/RoadNetwork.cs','Albuquerque/Assets/Game/CityBuildings.cs','Tools/MapContracts.cs']
+    files=['Albuquerque/Assets/Interface/MapNavigation.cs','Albuquerque/Assets/Interface/CarView.cs','Albuquerque/Assets/Interface/HousePlan.cs','Albuquerque/Assets/Game/RoadNetwork.cs','Albuquerque/Assets/Game/CityBuildings.cs','Albuquerque/Assets/Game/VehicleWorldPolicy.cs','Tools/MapContracts.cs']
     # Disable default compile items; compile tracked sources directly, never copies of the implementation.
     with tempfile.TemporaryDirectory(prefix='abq-map-contracts-') as tmp:
         project=Path(tmp)/'MapContracts.csproj';refs=''.join(f'<Reference Include="{m}"><HintPath>{escape(str(managed/(m+".dll")))}</HintPath></Reference>' for m in modules if (managed/(m+'.dll')).exists())

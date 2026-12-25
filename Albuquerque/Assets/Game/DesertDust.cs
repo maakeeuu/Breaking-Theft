@@ -15,6 +15,7 @@ namespace ABQ
         const int Capacity = 160;
         const float WheelTrack = .794f, WheelBaseHalf = 1.375f;
         readonly Transform actor, view;
+        readonly float wheelTrack,wheelBaseHalf;
         readonly GameObject root;
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
@@ -38,10 +39,11 @@ namespace ABQ
         static float Roll(System.Random random, float low, float high)
             => Mathf.Lerp(low, high, (float)random.NextDouble());
 
-        internal DesertDust(Transform actor, Transform view)
+        internal DesertDust(Transform actor, Transform view,float wheelTrack=WheelTrack,float wheelBaseHalf=WheelBaseHalf)
         {
             this.actor = actor;
             this.view = view;
+            this.wheelTrack=wheelTrack;this.wheelBaseHalf=wheelBaseHalf;
             root = new GameObject("Desert dust", typeof(MeshFilter), typeof(MeshRenderer));
             mesh = new Mesh { name = "Desert dust billboards" };
             mesh.MarkDynamic();
@@ -81,8 +83,8 @@ namespace ABQ
             float rate = motion * (4.8f + 16.0f * stress + 8.2f * motion);
             for (int i = 0; i < 4; i++)
             {
-                Vector3 local = new(i % 2 == 0 ? -WheelTrack : WheelTrack, .018f,
-                    i < 2 ? WheelBaseHalf : -WheelBaseHalf);
+                Vector3 local = new(i % 2 == 0 ? -wheelTrack : wheelTrack, .018f,
+                    i < 2 ? wheelBaseHalf : -wheelBaseHalf);
                 Vector3 point = actor.TransformPoint(local);
                 bool dirt = Street.IsDustSurface(point);
                 float target = dirt ? rate * (i < 2 ? .90f : 1.15f) : 0f;

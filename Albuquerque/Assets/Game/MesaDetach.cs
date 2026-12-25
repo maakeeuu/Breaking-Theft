@@ -65,10 +65,11 @@ namespace ABQ
             new(3,"Body__Black",620,2,0x04f43486),new(3,"Body__Reflect",256,1,0x9c83cfa6)
         };
         bool[] ready=new bool[4];
-        internal static MesaDetach Bind(Transform car,MesaDents dents,MesaWindows windows)
+        internal static MesaDetach Bind(Transform car,MesaDents dents,MesaWindows windows,bool authored=false)
         {
             var d=car.gameObject.AddComponent<MesaDetach>();
             d.dents=dents;d.windows=windows;d.enabled=false;
+            if(authored){d.BindAuthored(car);return d;}
             var views=car.GetComponentsInChildren<MeshRenderer>();
             var counts=new int[4];
             foreach(var r in views)
@@ -91,6 +92,44 @@ namespace ABQ
                 if(n!=1)d.ready[spec.Part]=false;
             }
             return d;
+        }
+
+        // The El Camino asset has four intentionally separated assemblies. Use
+        // every live child mesh of each exact named assembly, not a guessed
+        // spatial cut or Mesa topology signature. The existing private mesh
+        // swap, vertex-stream copy and debris cleanup are identical afterward.
+        void BindAuthored(Transform car)
+        {
+            string[] groups={"SM_EC_Bumper_Front","SM_EC_Bumper_Rear","SM_EC_Mirror_L","SM_EC_Mirror_R"};
+            var all=car.GetComponentsInChildren<Transform>();
+            for(int id=0;id<groups.Length;id++)
+            {
+                Transform assembly=null;int found=0;
+                foreach(var t in all)if(t.name==groups[id]){assembly=t;found++;}
+                if(found!=1)throw new InvalidOperationException("Missing/duplicate El Camino detachable assembly: "+groups[id]);
+                var views=assembly.GetComponentsInChildren<MeshRenderer>();
+                foreach(var r in views)
+                {
+                    if(!r.enabled)continue;
+                    if(!r.TryGetComponent<MeshFilter>(out var f) || !f.sharedMesh || !f.sharedMesh.isReadable ||
+                        f.sharedMesh.subMeshCount!=1 || f.sharedMesh.GetTopology(0)!=MeshTopology.Triangles ||
+                        r.sharedMaterials.Length!=1 || !r.sharedMaterial ||
+                        (r.transform.lossyScale-Vector3.one).sqrMagnitude>.000001f)
+                        throw new InvalidOperationException("Invalid readable single-material El Camino fitting: "+r.name);
+                    var m=f.sharedMesh;var t=m.triangles;
+                    if(t.Length==0)continue;
+                    var used=new SortedSet<int>(t);var old=new int[used.Count];used.CopyTo(old);
+                    var remap=new Dictionary<int,int>(old.Length);
+                    for(int i=0;i<old.Length;i++)remap.Add(old[i],i);
+                    var compact=new int[t.Length];for(int i=0;i<t.Length;i++)compact[i]=remap[t[i]];
+                    int count=t.Length/3;var faces=new int[count];var map=new sbyte[count];
+                    for(int i=0;i<count;i++){faces[i]=i;map[i]=(sbyte)id;}
+                    var p=new Part{View=r,Filter=f,Source=m,All=t,FacePiece=map};
+                    p.Slices[id]=new Slice{RestBounds=m.bounds,Faces=faces,Used=old,Compact=compact};
+                    parts.Add(p);ready[id]=true;
+                }
+                if(!ready[id])throw new InvalidOperationException("Empty El Camino detachable assembly: "+groups[id]);
+            }
         }
 
         static int Match(string k,Bounds b)

@@ -5,7 +5,8 @@ namespace ABQ
 {
     public sealed partial class PauseMenu
     {
-        Car car;
+        Walk walker;
+        Car car=>walker?.Car;
         // Explicit QA comparator only, never a setting or normal player path.
         static readonly bool mapOriginalDashes=HasMapQaFlag("-abqOriginalMapDashes");
         static bool HasMapQaFlag(string flag)
@@ -122,12 +123,12 @@ namespace ABQ
             ("Телефон", "P / ↑")
         };
 
-        void DrawCarControls(float x,float y,float width)
+        void DrawCarControls(float x,float y,float width,Car vehicle)
         {
             Box(x,y,width,658,Black);
             Box(x,y,width,5,Lime);
-            Text(x+20,y+12,width-40,53,"Cernado Mesa",28,Ivory,true);
-            Text(x+20,y+64,width-40,38,"Для поездки нужна связка ключей",19,Muted);
+            Text(x+20,y+12,width-40,53,vehicle.IsJesse?"El Camino":"Cernado Mesa",28,Ivory,true);
+            Text(x+20,y+64,width-40,38,vehicle.IsJesse?"Ключ El Camino у Джесси":"Для поездки нужна связка ключей",19,Muted);
             for(int i=0;i<CarControls.Length;i++)
             {
                 var (action,key)=CarControls[i];
@@ -250,14 +251,18 @@ namespace ABQ
                 for(int i=-42;i<50;i+=6)
                     Box(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
             }
-            Vector2 projectedPark=origin+new Vector2(car.Position.x,-car.Position.z)*size;
             float u=large?1.45f:1;
-            if(!car.Occupied && TryMapMarkerAnchor(viewport,projectedPark,28f*u,car.Heading,scale,out Vector2 park))
+            for(int i=0;i<walker.Vehicles.Count;i++)
             {
+                // Paint the current owner's marker last when two parked cars overlap.
+                Car vehicle=walker.Vehicles[cast.IsJesse?i:1-i];
+                if(vehicle.Occupied)continue;
+                Vector2 projectedPark=origin+new Vector2(vehicle.Position.x,-vehicle.Position.z)*size;
+                if(!TryMapMarkerAnchor(viewport,projectedPark,28f*u,vehicle.Heading,scale,out Vector2 park))continue;
                 var saved=GUI.matrix;
-                GUIUtility.RotateAroundPivot(car.Heading,park*scale);
+                GUIUtility.RotateAroundPivot(vehicle.Heading,park*scale);
                 Box(park.x-8*u,park.y-14*u,16*u,28*u,Ink);
-                Box(park.x-6*u,park.y-12*u,12*u,24*u,Gold);
+                Box(park.x-6*u,park.y-12*u,12*u,24*u,vehicle.IsJesse==cast.IsJesse?Gold:Muted);
                 Box(park.x-5*u,park.y-6*u,10*u,5*u,Ink);
                 Box(park.x-5*u,park.y+6*u,10*u,3*u,Ink);
                 GUI.matrix=saved;

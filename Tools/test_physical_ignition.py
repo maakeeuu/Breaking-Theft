@@ -22,7 +22,7 @@ class PhysicalIgnition(unittest.TestCase):
         self.assertIn("if(spinUp==0)Running=true",dyn)
         self.assertIn("if(!Running)input.y=0",dyn)
         self.assertNotIn("if(input.y!=0 && !Running)Power(true);",car)
-        self.assertIn("keys || (!locked && walk.Keys.InIgnition)",car)
+        self.assertIn("OwnsActor && (keys || (!locked && HasIgnitionKey))",car)
     def test_crank_clock_uses_full_frame_not_bounded_drive_substep(self):
         walk=src("Game/Walk.cs"); car=src("Game/Car.cs"); dyn=src("Game/CarDynamics.cs")
         self.assertIn("float elapsed=Time.deltaTime;",walk)

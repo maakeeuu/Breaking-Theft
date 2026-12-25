@@ -147,8 +147,7 @@ namespace ABQ
         {
             cast = player.GetComponent<Cast>();
             Selector = new CastSelector(this, cast, cues);
-            var walker = player.GetComponent<Walk>();
-            car = walker.Car;
+            walker = player.GetComponent<Walk>();
             Health = walker.Health;
             Keys = walker.Keys;
             Cash = walker.Cash;
@@ -793,8 +792,8 @@ namespace ABQ
                 if(tab==3)
                     foreach(Row row in ActionRows)ActionButton(Slot(row),Labels[(int)row],focus==row);
                 float rx=x+W+16,rw=span-W-21;
-                bool drivingHelp=tab==2 && (car.Occupied || (player.position-car.Position).sqrMagnitude<25);
-                if(drivingHelp)DrawCarControls(rx,y,rw);
+                Car helpVehicle=tab==2?(car.Occupied?car:walker.NearbyVehicle(5f)):null;
+                if(helpVehicle!=null)DrawCarControls(rx,y,rw,helpVehicle);
                 else
                 {
                     Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
@@ -802,7 +801,7 @@ namespace ABQ
                     Text(rx+20,y+65,rw-30,42,tab==1?SettingInfo[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
                     Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":"Альбукерке",19,Gold);
                 }
-                if (tab == 2 && !drivingHelp)
+                if (tab == 2 && helpVehicle==null)
                 {
                     Box(rx,y+163,rw,151,Black);
                     Text(rx+20,y+171,rw-36,53,"Смена персонажа",28,Ivory,true);

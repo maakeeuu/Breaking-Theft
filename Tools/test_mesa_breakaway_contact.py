@@ -9,7 +9,7 @@ import unittest
 
 GAME = Path(__file__).resolve().parents[1] / "Albuquerque/Assets/Game"
 SOURCE = (GAME / "CarDynamics.cs").read_text(encoding="utf-8-sig")
-IMPACT = SOURCE.split("void Impact(", 1)[1].split("void Power(", 1)[0]
+IMPACT = SOURCE.split("void Impact(", 1)[1].split("void ReceiveVehicleContact(", 1)[0]
 LIMIT = float(re.search(r"BreakawayClosing=([.\d]+)f", SOURCE)[1])
 
 
@@ -26,16 +26,17 @@ def closing(previous, trial, normal, dt):
 class BreakawayContact(unittest.TestCase):
     def test_only_real_hull_contacts_reach_one_shot_hook(self):
         clean = re.sub(r"//[^\n]*|\s+", "", SOURCE)
-        self.assertIn("street.BlocksCar(Position,rotation,point,next,outvarhitPoint,outvarhitNormal))"
-                      "{Impact(Position,rotation,point,next,hitPoint,hitNormal,h);", clean)
-        self.assertEqual(SOURCE.count("model.TryDetachPart("), 1)
+        self.assertIn("street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,outvarhitPoint,outvarhitNormal,outvarhitVehicle))"
+                      "{varother=OtherVehicle(hitVehicle);Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);", clean)
+        self.assertEqual(IMPACT.count("model.TryDetachPart("), 1)
+        self.assertIn("other.ReceiveVehicleContact",IMPACT)
         self.assertIn("impactCooldown>0 || normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0", IMPACT)
         self.assertIn("if(closing<=2.4f)return;", IMPACT)
         self.assertIn("impactCooldown=.42f;", IMPACT)
         self.assertIn("Condition=Mathf.Max(0,Condition-.32f*strength);", IMPACT)
         self.assertLess(IMPACT.index("model.Dent("), IMPACT.index("model.TryDetachPart("))
         self.assertNotIn("Tell(", IMPACT)
-        self.assertIn("if(closing>=BreakawayClosing)model.TryDetachPart(previousPoint,surfaceNormal,motion/h);", clean)
+        self.assertIn("if(closing>=BreakawayClosing)model.TryDetachPart(previousPoint,surfaceNormal,relativeVelocity);", clean)
 
     def test_release_uses_actual_contact_not_dent_clamp_or_root_speed(self):
         self.assertIn("var toLocal=Quaternion.Inverse(next);", IMPACT)
@@ -43,7 +44,8 @@ class BreakawayContact(unittest.TestCase):
         self.assertIn("Vector3 previousPoint=from+rotation*local;", IMPACT)
         self.assertLess(IMPACT.index("previousPoint=from"), IMPACT.index("local.x=Mathf.Clamp"))
         self.assertIn("Vector3 motion=point-previousPoint;", IMPACT)
-        self.assertIn("closing=-Vector3.Dot(motion,normal)/h;", IMPACT)
+        self.assertIn("closing=other==null?-Vector3.Dot(motion,normal)/h:", IMPACT)
+        self.assertIn("relativeVelocity=other==null?motion/h:", IMPACT)
         self.assertIn("surfaceNormal=rotation*(toLocal*normal);", IMPACT)
         self.assertTrue(2.4 < LIMIT < 7.8, "hard reverse, but not a parking nudge, can release a part")
 

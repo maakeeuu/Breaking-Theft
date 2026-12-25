@@ -30,7 +30,29 @@ namespace ABQ
         bool quiet, boardJump;
         float groundStep;
         internal DriverFall Fall {get;private set;}
-        internal Car Car { get; private set; }
+        Cast actorCast;
+        Car driver;
+        Car[] vehicles;
+        internal Car MesaCar { get; private set; }
+        internal Car JesseCar { get; private set; }
+        internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
+        internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
+        internal bool CanSwitchHero => (driver==null || !driver.Occupied) && (Fall==null || !Fall.Active);
+        internal void HeroVehicleChanged()
+        {
+            if(driver!=null && !driver.Occupied && (Fall==null || !Fall.Active))driver=null;
+        }
+        internal Car NearbyVehicle(float range)
+        {
+            Car closest=null;float best=range*range;
+            if(vehicles==null)return null;
+            foreach(var vehicle in vehicles)
+            {
+                float d=(vehicle.Position-transform.position).sqrMagnitude;
+                if(d<best){best=d;closest=vehicle;}
+            }
+            return closest;
+        }
         internal DesertDust dust;
         internal DayNight Sky { get; private set; }
         internal WorldInterior Interior { get; private set; }
@@ -43,7 +65,7 @@ namespace ABQ
 
         void Awake()
         {
-            if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
+            if (!TryGetComponent<Cast>(out actorCast)) actorCast=gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
             Weapon = new Revolver(this,motion);
             Keys = new HouseKeys(this,motion);
@@ -63,7 +85,10 @@ namespace ABQ
             groundStep=body.stepOffset;
             Sky=new DayNight(this);
             Fall=new DriverFall(this);
-            Car=new Car(this,motion,body);
+            MesaCar=new Car(this,motion,body);
+            JesseCar=new Car(this,motion,body,MesaCar.World,VehicleWorldPolicy.JesseParking,
+                Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
+            vehicles=new[]{MesaCar,JesseCar};
             Interior=new WorldInterior();
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
@@ -79,7 +104,9 @@ namespace ABQ
                 motion.OnStep-=dust.Step;
                 dust.Dispose();
             }
-            Car?.Dispose();
+            JesseCar?.Dispose();
+            MesaCar?.Dispose();
+            MesaCar?.World?.Dispose();
             Sky?.Dispose();
             Health?.Dispose();
             Cash?.Dispose();
@@ -119,9 +146,26 @@ namespace ABQ
         void Revive()
         {
             Fall?.Clear();
+            if(driver!=null){driver.AbortForRespawn();driver=null;}
             Pool.Reset();
             body.enabled=false;
-            transform.SetPositionAndRotation(spawn.position,spawn.rotation);
+            if(actorCast.IsJesse)
+            {
+                Vector3 safe=VehicleWorldPolicy.JesseRespawn;
+                // The parked vehicles may have changed since scene startup.
+                // Choose another piece of that same sidewalk if occupied.
+                if(!Street.CanStand(safe))
+                {
+                    for(int i=1;i<=10;i++)
+                    {
+                        float offset=((i+1)/2)*1.5f*(i%2==0?1:-1);
+                        Vector3 candidate=VehicleWorldPolicy.JesseRespawn+Vector3.right*offset;
+                        if(Street.CanStand(candidate)){safe=candidate;break;}
+                    }
+                }
+                transform.SetPositionAndRotation(safe,Quaternion.Euler(0,VehicleWorldPolicy.JesseRespawnHeading,0));
+            }
+            else transform.SetPositionAndRotation(spawn.position,spawn.rotation);
             body.stepOffset=groundStep;
             body.enabled=true;
             velocity=Vector3.zero;
@@ -138,12 +182,15 @@ namespace ABQ
         void Update()
         {
             Quality();
+            // ReleaseDriver sets Parked before starting the fall; retain that
+            // one driver reference until the next complete on-foot frame.
+            if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
             float elapsed=Time.deltaTime;
             bool active=!menu.Paused && !menu.Choosing && elapsed>0;
             Weapon.AdvanceDrop(active?elapsed:0f);
             if(active)
             {
-                Car.Coast(elapsed);
+                foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
                 Cash.AdvanceWorld(elapsed);
                 Keys.AdvanceWorld(elapsed);
             }
@@ -153,7 +200,7 @@ namespace ABQ
             }
             finally
             {
-                if(active)Car.WorldFeedback(elapsed);
+                if(active)foreach(var vehicle in vehicles)vehicle.WorldFeedback(elapsed);
             }
         }
 
@@ -279,8 +326,11 @@ namespace ABQ
                 return;
             }
             bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
-            if(Car.Approach(canEnter,dt,edges))
+            int approach=canEnter?VehicleWorldPolicy.PickApproach(MesaCar.ApproachPriority(position),
+                JesseCar.ApproachPriority(position),actorCast.IsJesse):-1;
+            if(approach>=0 && vehicles[approach].Approach(canEnter,dt,edges))
             {
+                driver=vehicles[approach];
                 velocity=Vector3.zero;
                 motion.Sneak=motion.Land=motion.Bump=vertical=turnRate=0;
                 menu.Quiet=quiet=false;

@@ -43,7 +43,9 @@ class GameplayStateRegressions(unittest.TestCase):
         self.assertIn("Vector2 look=edges ? (Probe.Active ? TestLook :", step)
         self.assertIn("Cash.Advance(dt,", step)
         self.assertIn("Keys.Advance(dt,", step)
-        self.assertIn("Car.Approach(canEnter,dt,edges)", step)
+        self.assertIn("VehicleWorldPolicy.PickApproach", step)
+        self.assertEqual(step.count("vehicles[approach].Approach(canEnter,dt,edges)"), 1)
+        self.assertIn("driver=vehicles[approach]", step)
         self.assertIn("Health.Advance(dt,", step)
         for fps in (10, 15, 20, 30, 60, 144):
             elapsed = 1/fps
@@ -95,7 +97,10 @@ class GameplayStateRegressions(unittest.TestCase):
 
     def test_car_feedback_ticks_once_even_without_the_driver(self):
         update = body(source("Walk"), "void Update()")
-        self.assertEqual(update.count("Car.WorldFeedback(elapsed)"), 1)
+        self.assertEqual(update.count("vehicle.WorldFeedback(elapsed)"), 1)
+        self.assertEqual(update.count("vehicle.Coast(elapsed)"), 1)
+        self.assertIn("foreach(var vehicle in vehicles)vehicle.WorldFeedback(elapsed)", update)
+        self.assertIn("foreach(var vehicle in vehicles)vehicle.Coast(elapsed)", update)
         self.assertIn("finally", update)
         car = source("Car")
         for method in ("internal bool Approach(", "internal void Coast(", "internal void Advance("):

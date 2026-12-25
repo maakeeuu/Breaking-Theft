@@ -37,7 +37,7 @@ class DriverEjection(unittest.TestCase):
     def test_moving_exit_and_standup_delay_controls(self):
         car=(GAME/'Car.cs').read_text()
         self.assertIn('state=State.MovingLeaving',car)
-        self.assertIn('pose.Bailout(phase,dt)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
+        self.assertIn('pose.Bailout(phase,dt,model.SeatRig)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
         rig=(GAME/'DriverFall.cs').read_text()
         self.assertIn('BeginRecovery(',rig)
         self.assertIn('GettingUp',rig)
@@ -77,7 +77,7 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('speed*.94f',car)
         walk=(GAME/'Walk.cs').read_text()
         self.assertIn('float elapsed=Time.deltaTime;',walk)
-        self.assertIn('Car.Coast(elapsed)',walk)
+        self.assertIn('foreach(var vehicle in vehicles)vehicle.Coast(elapsed)',walk)
         self.assertIn('PhysicsMaterialCombine.Maximum',(GAME/'DriverFall.cs').read_text())
     def test_airborne_impulse_and_heavy_contact_are_separate(self):
         car=(GAME/'Car.cs').read_text()
