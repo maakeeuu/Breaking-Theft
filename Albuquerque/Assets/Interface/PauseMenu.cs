@@ -287,6 +287,7 @@ namespace ABQ
             Destroy(wing);
             HousePlan.Release();
             Destroy(shade);
+            if (navigationLineMaterial) Destroy(navigationLineMaterial);
             Upscaler.Dispose();
         }
 
