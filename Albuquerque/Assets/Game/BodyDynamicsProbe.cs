@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 namespace ABQ
@@ -8,8 +9,11 @@ namespace ABQ
         // no calls to Observe, StartGround, Grade, Damage, or synthetic "passed" states.
         IEnumerator BodyDynamicsOnly()
         {
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-phaseJesse")>=0){var cast=GetComponent<Cast>();cast.SwitchTo(true);yield return null;Check(cast.IsJesse,"Jesse actual mesh bound for physical response");}
             var c=GetComponent<CharacterController>();var d=walker.Dynamics;
             var centre=new Vector3(75,38,78);
+            float oldViewFov=walker.view.fieldOfView;PhaseIIReviewCamera filmCamera=null;
+            if(PhaseIIFilm.Active){filmCamera=walker.view.gameObject.AddComponent<PhaseIIReviewCamera>();filmCamera.cam=walker.view;filmCamera.subject=transform;filmCamera.yaw=65;filmCamera.distance=3.72f;foreach(var b in transform.Find("Walter").GetComponentsInChildren<Transform>(true))if(b.name=="WW_Hips"){filmCamera.bone=b;break;}}
             var shader=Shader.Find("HDRP/Lit");
             if(!shader){Check(false,"body QA material shader missing");Application.Quit(1);yield break;}
             Material Paint(string label,Color c)
@@ -126,6 +130,7 @@ namespace ABQ
                             "body: real capture step used the colliding motor, no root override");
                 }
             }
+            PhaseIIFilm.Mark(17,true);
             yield return MovingFixture(1.95f,false);
             // The former 3.55 m/s walking fixture spanned both sides of the actual
             // capture boundary (.088 m and .123 m) as gait phase varied. Use the
@@ -135,13 +140,15 @@ namespace ABQ
             // below the unconditional full-ragdoll threshold of 6.8 m/s.
             yield return MovingFixture(4.40f,true);
             yield return MovingFixture(3.55f,true,true);
+            PhaseIIFilm.Mark(17,false);PhaseIIFilm.Mark(18,true);
             Place(new Vector3(0,3.0f,0));InputVector=Vector2.zero;walker.SetOrbit(52f,15f,3.2f);
             int falls=d.FullCount;bool saw=false,rise=false,regained=false;float mass=0;int ticksFull=0,parts=0;
-            bool fallFrame=false,riseFrame=false;
+            bool fallFrame=false,riseFrame=false;float handoff=0,protection=0,palm=0;int palmMask=0;
             for(float t=0;t<10f;t+=Step)
             {
                 if(walker.Fall.OnFootFall)
                 {
+                    handoff=Mathf.Max(handoff,walker.Fall.HandoffVelocityError);protection=Mathf.Max(protection,walker.Fall.ProtectiveExcursion);palm=Mathf.Max(palm,walker.Fall.PeakPalmCorrection);palmMask|=walker.Fall.RecoveryPalmMask;
                     saw=true;rise|=walker.Fall.GettingUp;mass=walker.Fall.BodyMass;
                     ticksFull=Mathf.Max(ticksFull,walker.Fall.DrivenTicks);parts=walker.Fall.PartCount;
                     if(c.enabled)Check(false,"body: capsule stayed disabled while full rig owned root");
@@ -157,6 +164,9 @@ namespace ABQ
                 $"body: unsupported hard landing created one 17-segment muscle-driven rig (parts={parts}, mass={mass:F2}, ticks={ticksFull})");
             Check(!walker.Health.Dead && rise && regained,"body: authentic contact, settle, local clearance, rise, then capsule reacquired");
             yield return Hold(Vector2.up,.60f);Check(c.enabled && c.isGrounded,"body: walking works after get-up");
+            Debug.Log(FormattableString.Invariant($"PHASEII_BODY handoffVelocityErrorMps={handoff:F4} protectiveTargetDeg={protection:F3} recoveryPalmMask={palmMask} peakPalmCorrectionM={palm:F4}"));
+            if(filmCamera){filmCamera.enabled=false;Destroy(filmCamera);walker.view.fieldOfView=oldViewFov;}
+            PhaseIIFilm.Mark(18,false);
             InputVector=Vector2.zero;floor.SetActive(false);Destroy(floor);Destroy(concrete);Destroy(padding);
             Debug.Log($"ABQ BODY DYNAMICS complete. Passed = {!failed}");
             Application.Quit(failed?1:0);

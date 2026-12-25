@@ -48,6 +48,24 @@ public static class GaitMathChecks {
        Check(ABQ.GaitContactMath.Loaded(.2f,.62f,false),"walking stance");
        Check(!ABQ.GaitContactMath.Loaded(.42f,.32f,false),"running flight");
        Check(ABQ.GaitContactMath.Loaded(.84f,.62f,true),"stationary double support");
+       Check(ABQ.GaitContactMath.ContactLoad(.26f,.62f,true,false)>.97f,"midstance carries body");
+       Check(ABQ.GaitContactMath.ContactLoad(.04f,.62f,true,false)<.6f,"new shoe does not instantly carry full body");
+       Check(ABQ.GaitContactMath.ContactLoad(.61f,.62f,true,false)<.35f,"toe-off unloads before lift");
+       Check(ABQ.GaitContactMath.ContactLoad(.73f,.62f,false,false)==0f,"free shoe cannot lower all hips");
+       Check(ABQ.GaitContactMath.ContactLoad(.73f,.62f,true,true)==1f,"stationary support remains real");
+       Check(ABQ.GaitContactMath.StanceReserve(.14f,.62f,1.39f,false)>.012f,"loaded leg yields on weight transfer");
+       Check(ABQ.GaitContactMath.StanceReserve(.29f,.62f,1.39f,false)<.004f,"extends through midstance");
+       Check(ABQ.GaitContactMath.StanceReserve(.59f,.62f,1.39f,false)>.007f,"pre-swing unlocks rather than a straight peg");
+       Check(ABQ.GaitContactMath.StanceReserve(.29f,.62f,0,false)<.005f,"standing not a permanent squat");
+       Check(ABQ.GaitContactMath.StanceReserve(.14f,.62f,.35f,true)==.0035f,"physical stair constraints unchanged");
+       Check(ABQ.GaitContactMath.NativeAnchorUpper(0,17,.2047f,1,0,false)<-.025f,"entire forward shoe remains before next real nose");
+       Check(ABQ.GaitContactMath.NativeAnchorUpper(0,17,.2047f,-1,0,false)>.07f,"downhill toe overhang is permitted");
+       Check(float.IsPositiveInfinity(ABQ.GaitContactMath.NativeAnchorUpper(16,17,.2047f,1,0,false)),"top landing does not invent an extra riser");
+       Check(ABQ.GaitContactMath.TreadInward(.002f,.24f)>.012f,"sole edge arrives inside actual tread nose");
+       Check(ABQ.GaitContactMath.TreadInward(.238f,.24f)<-.012f,"sole edge clears uphill riser");
+       Check(ABQ.GaitContactMath.TreadInward(.12f,.24f)==0,"existing interior anchor not dragged");
+       Check(ABQ.GaitContactMath.SwingLift(.84f,.47f,.88f)>.08f,"free toe lifts rather than pulling torso into squat");
+       Check(ABQ.GaitContactMath.SwingLift(.65f,.4f,.88f)==0f,"reachable swing is unchanged");
        Check(ABQ.GaitContactMath.ReachDrop(.95f,.6f,.2f,.9f)>.30f,"deep support reach correction");
        Check(ABQ.GaitContactMath.ReachDrop(.7f,.1f,.1f,.9f)==0f,"flexed knee no correction");
     }

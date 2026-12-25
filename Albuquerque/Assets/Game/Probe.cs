@@ -811,6 +811,7 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-abqPhaseIIVisual")>=0){yield return PhaseIIVisualOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqBodyDynamics")>=0)
             {
                 yield return BodyDynamicsOnly();

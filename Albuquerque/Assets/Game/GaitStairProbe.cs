@@ -58,13 +58,16 @@ namespace ABQ
             {
                 internal SkinnedMeshRenderer skin;
                 internal Mesh mesh;
-                internal int[] ids;
+                internal int[] ids; internal bool[] left;
                 internal readonly List<Vector3> verts=new List<Vector3>();
             }
             readonly List<Part> parts=new List<Part>();
-            internal int Count=>parts.Count;
+            internal int Count=>parts.Count; internal int LeftVertices,RightVertices,Excluded; internal Vector3 gapPointL,gapPointR; internal float gapFloorL,gapFloorR;
             internal Shoes(Walk walker)
             {
+                Transform ankleL=null,ankleR=null;
+                foreach(var bone in walker.transform.Find("Walter").GetComponentsInChildren<Transform>(true)){if(bone.name=="WW_FootL")ankleL=bone;else if(bone.name=="WW_FootR")ankleR=bone;}
+                if(!ankleL||!ankleR)return;
                 foreach(var s in walker.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
                     if(!s.enabled||!s.gameObject.activeInHierarchy||!s.sharedMesh)continue;
@@ -77,8 +80,22 @@ namespace ABQ
                             name.IndexOf("JPJeansTread",StringComparison.OrdinalIgnoreCase)<0)continue;
                         var m=new Mesh();s.BakeMesh(m);
                         if(i>=m.subMeshCount){UnityEngine.Object.Destroy(m);continue;}
-                        var indices=new HashSet<int>(m.GetIndices(i));var distinct=new int[indices.Count];indices.CopyTo(distinct);
-                        parts.Add(new Part{skin=s,mesh=m,ids=distinct});
+                        // Classify once in a quiet calibrated stance. Belt details can share sole
+                        // material. An advancing shoe must not acquire its neighbour's identity.
+                        var ids=new List<int>();var sides=new List<bool>();var neutral=m.vertices;
+                        var bones=s.bones;var wb=s.sharedMesh.isReadable?s.sharedMesh.boneWeights:null;
+                        bool Named(int j,string side){if(j<0||j>=bones.Length||!bones[j])return false;string n=bones[j].name;return n=="WW_Foot"+side||n=="DEF_Toe"+side||n=="DEF_Ball"+side;}
+                        foreach(var idx in new HashSet<int>(m.GetIndices(i))){
+                            var wp=s.transform.TransformPoint(neutral[idx]);float dl=(wp-ankleL.position).sqrMagnitude,dr=(wp-ankleR.position).sqrMagnitude;
+                            if(Mathf.Min(dl,dr)>.38f*.38f || wp.y>Mathf.Max(ankleL.position.y,ankleR.position.y)+.20f){Excluded++;continue;}
+                            bool isLeft=dl<dr;
+                            if(wb!=null && idx<wb.Length){var bw=wb[idx];
+                                float Sum(string side)=>(Named(bw.boneIndex0,side)?bw.weight0:0)+(Named(bw.boneIndex1,side)?bw.weight1:0)+(Named(bw.boneIndex2,side)?bw.weight2:0)+(Named(bw.boneIndex3,side)?bw.weight3:0);
+                                float l=Sum("L"),r=Sum("R");if(l+r>.15f)isLeft=l>r;
+                            }
+                            ids.Add(idx);sides.Add(isLeft);if(isLeft)LeftVertices++;else RightVertices++;
+                        }
+                        parts.Add(new Part{skin=s,mesh=m,ids=ids.ToArray(),left=sides.ToArray()});
                     }
                 }
             }
@@ -92,14 +109,14 @@ namespace ABQ
                 foreach(var p in parts)
                 {
                     p.skin.BakeMesh(p.mesh);p.verts.Clear();p.mesh.GetVertices(p.verts);
-                    foreach(int i in p.ids)
+                    for(int j=0;j<p.ids.Length;j++)
                     {
-                        var v=p.skin.transform.TransformPoint(p.verts[i]);
-                        bool l=(v-left.Actual).sqrMagnitude<(v-right.Actual).sqrMagnitude;
+                        int i=p.ids[j];var v=p.skin.transform.TransformPoint(p.verts[i]);
+                        bool l=p.left[j];
                         var f=l?left:right;
                         if(!f.Locked||!f.Tread||!floor.At(v,f.Actual.y-.10f,out float y))continue;
                                                 float gap=v.y-y;
-                        if(l)gl=Mathf.Min(gl,gap);else gr=Mathf.Min(gr,gap);
+                        if(l && gap<gl){gl=gap;gapPointL=v;gapFloorL=y;}else if(!l&&gap<gr){gr=gap;gapPointR=v;gapFloorR=y;}
                         if(Mathf.Abs(gap)<=.025f)
                         {
                             var q=rt.InverseTransformPoint(v);
@@ -178,12 +195,19 @@ namespace ABQ
                 var cast=walker.GetComponent<Cast>();cast.SwitchTo(true);
                 check(cast.IsJesse,"GAIT Jesse skin active for sole sampling");yield return null;
             }
+            float oldFov=walker.view.fieldOfView;PhaseIIReviewCamera watch=null;
+            if(PhaseIIFilm.Active){watch=walker.view.gameObject.AddComponent<PhaseIIReviewCamera>();watch.cam=walker.view;watch.subject=walker.transform;watch.distance=3.68f;watch.lens=47;watch.elevation=10;watch.clearSight=true;foreach(var bone in walker.transform.Find("Walter").GetComponentsInChildren<Transform>(true))if(bone.name=="WW_Hips"){watch.bone=bone;break;}}
+            // Same two-foot neutral calibration for skin membership on both actors.
+            var neutral=rt.TransformPoint(new Vector3(-.40f,.32f,.92f));
+            yield return place(neutral.x,neutral.z,0,neutral.y);Probe.InputVector=Vector2.zero;
+            for(float quiet=0;quiet<.42f;quiet+=Mathf.Min(Time.deltaTime,.05f))yield return null;
             using(var shoes=new Shoes(walker))
             using(var log=new StreamWriter(Path.Combine(folder,"gait-stairs-foot.csv"),false))
             {
-                check(shoes.Count>0,"GAIT actual enabled skinned shoe sole meshes="+shoes.Count);
-                log.WriteLine("flight,direction,frame,side,phase,actualX,actualY,actualZ,lockDriftM,soleVertexMinGapM,supportVsRenderedTreadM,renderedSoleTread,newPlant");
+                check(shoes.Count>0 && shoes.LeftVertices>=3 && shoes.RightVertices>=3,$"GAIT fixed anatomical sole membership meshes={shoes.Count}, left={shoes.LeftVertices}, right={shoes.RightVertices}, excluded nonshoe={shoes.Excluded}");
+                log.WriteLine("flight,direction,frame,side,phase,actualX,actualY,actualZ,lockDriftM,soleVertexMinGapM,supportVsRenderedTreadM,renderedSoleTread,newPlant,worstVertexX,worstVertexY,worstVertexZ,visibleFloorAtWorstY");
                 var sampler=new GaitTerrain();
+
                 foreach(var flight in flights)
                 {
                     var (name,low,high,steps,x,from,to)=flight;
@@ -193,12 +217,14 @@ namespace ABQ
                         float t=(j+.5f)/steps;var p=low;if(x)p.x=Mathf.Lerp(from,to,t);else p.z=Mathf.Lerp(from,to,t);
                         p.y=Mathf.Lerp(low.y,high.y,t);p=rt.TransformPoint(p);
                         var h=sampler.Sample(p,p.y);
-                        if(h.Valid && h.kind==FootSurfaceKind.Tread && floor.At(p,p.y,out float meshY) && Mathf.Abs(meshY-h.position.y)<.005f)good++;
+                        if(h.Valid && h.kind==FootSurfaceKind.Tread && h.stair.Discrete && h.engineNormal.y>.99f && h.collider && h.collider.GetComponent<JesseTreadSupport>() && floor.At(p,p.y,out float meshY) && Mathf.Abs(meshY-h.position.y)<.005f)good++;
                     }
-                    check(good==steps,$"GAIT {name} visible triangle heights vs ramp mapping {good}/{steps}");
+                    check(good==steps,$"GAIT {name} physical flat individual tread boxes vs visible triangle heights {good}/{steps}");
                     var a=rt.TransformPoint(low);var b=rt.TransformPoint(high);
                     yield return place(a.x,a.z,0,a.y);
                     walker.SetOrbit(0,8,2.1f);
+                    if(watch){var dir=b-a;watch.yaw=Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg+151;}
+                    PhaseIIFilm.Mark(10,true,name);
                     for(int leg=0;leg<2;leg++)
                     {
                         var dest=leg==0?b:a;int samples=0,skinSamples=0;
@@ -236,7 +262,7 @@ namespace ABQ
                                 }
                                 lastIndex=index;
                                 log.WriteLine(string.Join(",",name,leg==0?"up":"down",Time.frameCount,side,f.Phase,
-                                    Num(f.Actual.x),Num(f.Actual.y),Num(f.Actual.z),Num(f.Slip),Num(gap),Num(error),index,newPlant?1:0));
+                                    Num(f.Actual.x),Num(f.Actual.y),Num(f.Actual.z),Num(f.Slip),Num(gap),Num(error),index,newPlant?1:0,Num((side=="L"?shoes.gapPointL:shoes.gapPointR).x),Num((side=="L"?shoes.gapPointL:shoes.gapPointR).y),Num((side=="L"?shoes.gapPointL:shoes.gapPointR).z),Num(side=="L"?shoes.gapFloorL:shoes.gapFloorR)));
                             }
                             Record(state.Left,"L",gl,li,ref lastLeft);Record(state.Right,"R",gr,ri,ref lastRight);
                         }
@@ -255,7 +281,32 @@ namespace ABQ
                             " fresh="+fresh+" >one tread forward jumps="+skips+" missing="+string.Join(";",missed));
                         log.Flush();
                     }
+                    PhaseIIFilm.Mark(10,false,name);
                 }
+            }
+            if(watch){watch.enabled=false;UnityEngine.Object.Destroy(watch);walker.view.fieldOfView=oldFov;}
+            if(PhaseIIFilm.Active && Array.IndexOf(args,"-gaitStairJesse")>=0){
+                // Beyond the four separately repeatable physical flights, record a connected
+                // real route from the porch through the door, living room and raised hallway.
+                // No transform assignment between these destinations. Ordinary game camera.
+                var start=rt.TransformPoint(new Vector3(-4.87f,.32f,-1.785f));
+                var axis=rt.TransformDirection(Vector3.forward);float viewYaw=Mathf.Atan2(axis.x,axis.z)*Mathf.Rad2Deg;
+                yield return place(start.x,start.z,viewYaw,start.y);walker.SetOrbit(viewYaw,9,2.25f);Probe.InputVector=Vector2.zero;
+                for(float quiet=0;quiet<.4f;quiet+=Mathf.Min(Time.deltaTime,.05f))yield return null;
+                PhaseIIFilm.Mark(10,true,"connected porch living hall");
+                var onward=new[]{new Vector3(-4.87f,.32f,.55f),new Vector3(-.40f,.32f,.55f),new Vector3(-.40f,.32f,.92f),new Vector3(1.64f,.77f,.92f),new Vector3(1.74f,.77f,3.54f)};
+                int reached=0;
+                foreach(var local in onward){
+                    var dest=rt.TransformPoint(local);double limit=Time.realtimeSinceStartupAsDouble+9;
+                    while(Time.realtimeSinceStartupAsDouble<limit){
+                        var d=dest-walker.transform.position;d.y=0;var length=d.magnitude;if(length<.20f){reached++;break;}
+                        var want=Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg;viewYaw=Mathf.MoveTowardsAngle(viewYaw,want,130f*Mathf.Min(Time.deltaTime,.05f));
+                        walker.SetOrbit(viewYaw,9,2.25f);d=Quaternion.Euler(0,-viewYaw,0)*d.normalized;
+                        Probe.InputVector=new Vector2(d.x,d.z)*Mathf.Clamp(length*2.7f,.28f,1);yield return null;
+                    }
+                }
+                Probe.InputVector=Vector2.zero;for(float quiet=0;quiet<.42f;quiet+=Mathf.Min(Time.deltaTime,.05f))yield return null;
+                PhaseIIFilm.Mark(10,false,"connected porch living hall");check(reached==onward.Length,$"GAIT connected native real house: porch-door-living-hall-upper entrance, {reached}/{onward.Length} points, no intermediate placement.");
             }
             Debug.Log("GAIT STAIRS RUN END evidence="+folder);
         }

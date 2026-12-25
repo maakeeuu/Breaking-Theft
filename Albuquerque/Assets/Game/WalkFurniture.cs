@@ -11,8 +11,8 @@ namespace ABQ
     {
         readonly Collider[] seatHits=new Collider[32];
         BoxCollider seatFurniture;
-        Vector3 seatSurface,seatForward,seatStance;
-        float seatClock,seatFrame,seatQuery,seatDepth;
+        Vector3 seatSurface,seatForward,seatStance,seatSoleLeft,seatSoleRight;
+        float seatClock,seatFrame,seatQuery,seatDepth,seatRiseMix;
         bool rising;
         internal bool WorldSeatActive { get; private set; }
 
@@ -79,8 +79,21 @@ namespace ABQ
             if(!selected)return false;
             menu.MovementHint="E   Сесть";
             if(!use)return false;
+            var seatAcross=Vector3.Cross(Vector3.up,fwd);
+            var heelCentre=at+fwd*Mathf.Max(.40f,chosenDepth*.5f+.105f);
+            // Real (independent) sole contacts; a cushion must not conjure a floor
+            // under the feet. Slight stagger helps shift onto the standing leg.
+            bool OwnFloor(Vector3 x,out Vector3 hit)
+            {
+                hit=default;x.y=stand.y+.21f;
+                if(!SurfaceAt(x,.52f,out var floor)||floor.collider==selected||
+                    Mathf.Abs(floor.point.y-stand.y)>.16f)return false;
+                hit=floor.point;return true;
+            }
+            if(!OwnFloor(heelCentre-seatAcross*.15f-fwd*.018f,out seatSoleLeft) ||
+               !OwnFloor(heelCentre+seatAcross*.15f+fwd*.018f,out seatSoleRight))return false;
             seatFurniture=selected;seatSurface=at;seatForward=fwd;seatStance=stand;seatDepth=chosenDepth;
-            WorldSeatActive=true;rising=false;seatClock=seatFrame=0;
+            WorldSeatActive=true;rising=false;seatRiseMix=seatClock=seatFrame=0;
             velocity=Vector3.zero;vertical=-1.5f;turnRate=0;menu.HandsBusy=true;
             ground.Reset();motion.ResetFootContacts();
             return true;
@@ -97,6 +110,7 @@ namespace ABQ
                 Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Space)||
                 Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.D);
             if(!phone && exit && seatClock>.12f)rising=true;
+            var priorRoot=transform.position;
             if(!rising)
             {
                 Vector3 next=Vector3.MoveTowards(transform.position,seatStance,dt*1.65f);
@@ -110,9 +124,11 @@ namespace ABQ
             var facing=Quaternion.LookRotation(seatForward);
             transform.rotation=Quaternion.RotateTowards(transform.rotation,facing,dt*260f);
             if(rising || (transform.position-seatStance).sqrMagnitude<.034f && Quaternion.Angle(transform.rotation,facing)<14)
-                seatFrame=Mathf.MoveTowards(seatFrame,rising?0:1,dt/(rising?.56f:.67f));
+                seatFrame=Mathf.MoveTowards(seatFrame,rising?0:1,dt/(rising?.74f:.91f));
             menu.FurniturePhoneAllowed=seatFrame>=.99f && !rising && body.isGrounded;
-            motion.FurniturePose(seatSurface,seatDepth,seatFrame,dt);
+            seatRiseMix=Mathf.MoveTowards(seatRiseMix,rising?1:0,dt*6.2f);
+            float align=Vector3.ProjectOnPlane(transform.position-priorRoot,Vector3.up).magnitude/dt;
+            motion.FurniturePose(seatSurface,seatSoleLeft,seatSoleRight,seatDepth,seatFrame,seatRiseMix,align,dt);
             menu.MovementHint=phone?null:"E   Встать";
             if(rising && seatFrame<=0)FinishSeat();
             return true;
@@ -130,45 +146,74 @@ namespace ABQ
     {
         sealed partial class Limb
         {
-            internal void Sit(Vector3 pelvis,float w,float ahead,bool phone)
+            internal void SitSupported(WalterMotion actor,Vector3 pelvis,Vector3 sole,float p,float up,
+                float brace,bool phone)
             {
-                var shoe=pelvis+new Vector3(Side*.152f,-pelvis.y+.103f,ahead);
-                Solve(thigh,shin,upper,lower,upperLength,lowerLength,shoe,new Vector3(Side*.18f,.31f,1),w);
-                foot.Mix(Quaternion.identity,w);
+                // Step the feet back separately BEFORE loading the chair; the
+                // result remains anchored while the pelvis moves and rises.
+                float to=SmoothBand(Side<0?.0f:.12f,Side<0?.25f:.37f,p);
+                float from=1-SmoothBand(Side<0?.76f:.65f,Side<0?1:.91f,1-p);
+                float q=Mathf.Lerp(to,from,up);
+                var finish=actor.transform.InverseTransformPoint(sole)+Vector3.up*.103f;
+                var shoe=Vector3.Lerp(foot.Rest,finish,q);
+                float swing=.047f*4f*q*(1-q);
+                shoe.y+=swing;
+                Solve(thigh,shin,upper,lower,upperLength,lowerLength,shoe,new Vector3(Side*.17f,.22f,1),1);
+                foot.Rotate(Quaternion.Euler(-6f*4*q*(1-q),0,0));
                 if(!phone)
                 {
-                    // Rest the palm on the bent thigh rather than letting it
-                    // descend into the upholstered arm/base of the actual seat.
-                    var palm=pelvis+new Vector3(Side*.135f,.015f,.22f);
-                    ReachPalm(palm,Vector3.down,w);
+                    var knee=shin.Position;
+                    // During forward transfer a real thigh acts as a brace;
+                    // at rest the palms sit over the lap, not inside armrests.
+                    var palm=Vector3.Lerp(pelvis+new Vector3(Side*.135f,.015f,.22f),
+                        knee+new Vector3(-Side*.018f,.063f,-.044f),brace);
+                    float grip=SmoothBand(.13f,.61f,p);
+                    ReachPalm(palm,Vector3.down,grip);
+                    if(actor.cast)actor.cast.SetAnatomyGrip(Side<0,AnatomyGrip.Support,brace*grip);
                 }
             }
         }
-        internal void FurniturePose(Vector3 cushion,float depth,float progress,float dt)
+        internal void FurniturePose(Vector3 cushion,Vector3 soleLeft,Vector3 soleRight,float depth,
+            float p,float rising,float alignmentSpeed,float dt)
         {
-            Drive(0,dt);
-            if(!firstBound() || progress<=.0001f)return;
-            float w=Ease(progress);
+            Drive(p<=.001f?alignmentSpeed:0,dt);
+            if(!firstBound() || p<=.0001f)return;
             var pad=transform.InverseTransformPoint(cushion)+Vector3.up*.105f;
-            hips.Position=Vector3.Lerp(hips.Rest,pad,w);
-            float brace=Mathf.Sin(w*Mathf.PI);
-            spine.Mix(Quaternion.Euler(12+13*brace,0,0),w);
-            chest.Mix(Quaternion.Euler(4+16*brace,0,0),w);
-            // The ankle must clear the measured front of the solid sofa base
-            // (0.41-0.47 m from centre); heels need another ~10 cm.
-            float ahead=Mathf.Max(.40f,depth*.5f+.105f);
+            float up=1-p;
+            float entryBack=SmoothBand(.10f,.93f,p),entryDrop=SmoothBand(.24f,.89f,p);
+            // Rising is NOT simply sitting backwards. Nose over toes, seat-off,
+            // leg extension, recover upright (with both feet under load).
+            float exitBack=1-SmoothBand(.10f,.88f,up),exitDrop=1-SmoothBand(.24f,.91f,up);
+            float bendIn=SmoothBand(.015f,.39f,p)*(1-SmoothBand(.68f,.99f,p));
+            float bendOut=SmoothBand(.00f,.24f,up)*(1-SmoothBand(.46f,.89f,up));
+            float brace=Mathf.Lerp(bendIn,bendOut,rising);
+            float back=Mathf.Lerp(entryBack,exitBack,rising),drop=Mathf.Lerp(entryDrop,exitDrop,rising);
+            var rest=hips.Rest;
+            Vector3 at=Vector3.Lerp(rest,pad,back);
+            at.y=Mathf.Lerp(rest.y,pad.y,drop);
+            at.z+=.048f*brace;
+            hips.Position=at;
+            float fold=Mathf.Lerp(29f,39f,rising)*brace;
+            float settle=SmoothBand(.69f,1,p);
+            hips.Rotate(Quaternion.Euler(9f*brace-5f*settle,1.3f*brace,1.8f*brace));
+            spine.Rotate(Quaternion.Euler(fold*.89f+9f*settle,2f*brace,2.2f*brace));
+            chest.Rotate(Quaternion.Euler(fold+4f*settle,3f*brace,2.8f*brace));
+            neck.Mix(Quaternion.Euler(9f*brace+4f*settle,0,0),Mathf.Max(brace,settle)*.80f);
+            head.Mix(Quaternion.Euler(3f*brace+2f*settle,0,0),Mathf.Max(brace,settle)*.5f);
+            // Sample separate authored motor patterns, then place hands and
+            // soles on the furniture/floor. An interrupted sit crossfades.
+            if(rising<.999f)ApplyActionStudy(StudyAction.Sit,p,.48f*(1-rising)*SmoothBand(0,.15f,p));
+            if(rising>.001f)ApplyActionStudy(StudyAction.Rise,up,.46f*rising*(1-SmoothBand(.86f,1,up)));
             bool usingPhone=PhonePose>.001f;
-            first.Sit(pad,w,ahead,usingPhone&&first.Side>0);
-            second.Sit(pad,w,ahead,usingPhone&&second.Side>0);
-            if(Handset && PhonePose>.001f)
+            first.SitSupported(this,at,first.Side<0?soleLeft:soleRight,p,rising,brace,usingPhone&&first.Side>0);
+            second.SitSupported(this,at,second.Side<0?soleLeft:soleRight,p,rising,brace,usingPhone&&second.Side>0);
+            if(Handset && usingPhone)
             {
                 float held=Ease(PhonePose);
                 var right=first.Side>0?first:second;
-                // Re-establish prop relative to the lowered wrist before call layer.
                 Quaternion r=Handset.localRotation;
-                Vector3 p=Vector3.Lerp(Handset.localPosition, pad+new Vector3(.20f,.30f,.29f),held*w);
-                right.DeviceContact(this,p,r);
-                FinishInteractionPose(false);
+                Vector3 target=Vector3.Lerp(Handset.localPosition,at+new Vector3(.20f,.30f,.29f),held*drop);
+                right.DeviceContact(this,target,r);FinishInteractionPose(false);
             }
         }
         bool firstBound()=>hips!=null && first!=null && second!=null;

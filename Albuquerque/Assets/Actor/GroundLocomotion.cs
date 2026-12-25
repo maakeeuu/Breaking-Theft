@@ -14,7 +14,8 @@ namespace ABQ
         {
             float brisk=Smooth((speed-1.42f)/.71f), jog=Smooth((speed-1.95f)/1.28f);
             float run=Smooth((speed-3.1f)/1.42f), sprint=Smooth((speed-4.55f)/1.45f);
-            float stride=(.44f+.24f*Smooth((speed-.40f)/.99f)+.10f*brisk+
+            // Neutral leg length is 0.81m. Preserve stance extension without reaching 0.40m ahead at every heel strike.
+            float stride=(.42f+.215f*Smooth((speed-.40f)/.99f)+.10f*brisk+
                 .21f*jog+.21f*run+.21f*sprint)*(jesse?.972f:1f);
             return new GaitSample {StepLength=stride, GroundedFraction=.59f-.045f*brisk-.113f*jog-.032f*run-.054f*sprint,
                 Clearance=.066f+.016f*brisk+.074f*jog+.060f*run+.043f*sprint,Run=jog,Sprint=sprint};

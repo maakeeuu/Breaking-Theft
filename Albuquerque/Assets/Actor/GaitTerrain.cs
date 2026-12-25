@@ -5,7 +5,7 @@ namespace ABQ
 {
     internal struct GaitStairInfo
     {
-        internal bool Valid, Mapped, Runout;
+        internal bool Valid, Mapped, Discrete, Runout;
         internal float Depth, Rise, Run;
         internal Vector3 Uphill, Start;
         internal int Index, Count, ExitTread;
@@ -14,8 +14,8 @@ namespace ABQ
     }
     internal enum FootSurfaceKind : byte { Unknown, Hard, Wood, Loose, Grass, Metal, Tread }
 
-    // Only physical solids from the same world mask as Walk. Never inspect a rendered mesh,
-    // a shot-only proxy, an unrelated floor, a trigger, or a remembered height on a miss.
+    // Only physical solids from the same world mask as Walk. An anchored shoe
+    // checks the actual hit, never a renderer/shot proxy or cached height on a miss.
     internal sealed class GaitTerrain
     {
         internal struct Point
@@ -31,6 +31,7 @@ namespace ABQ
             internal Collider collider;
             internal FootSurfaceKind kind;
             internal int count;
+            internal GaitStairInfo physical;
             internal Vector3 bottom, direction;
             internal float topHeight, run;
         }
@@ -45,32 +46,44 @@ namespace ABQ
                  + Mathf.Abs(Vector3.Dot(dir,tr.TransformVector(Vector3.up*s.y)))
                  + Mathf.Abs(Vector3.Dot(dir,tr.TransformVector(Vector3.forward*s.z)));
         }
+        internal static int JesseCount(string name)=>name switch {
+            "COL_Stair_Upper_Ramp"=>18, "COL_Stair_Basement_Ramp"=>17,
+            "COL_Stair_SunkenLiving_Ramp"=>3,"COL_Stair_FamilyStep_Ramp"=>3,_=>0 };
+        internal static bool SurveyJesseRamp(BoxCollider b,out GaitStairInfo flight,out float width)
+        {
+            flight=default;width=0;int count=JesseCount(b.name);
+            if(count==0)return false;
+            var t=b.transform;var s=b.size;
+            Vector3 up=s.x<s.y && s.x<s.z?t.right:s.y<s.z?t.up:t.forward;
+            if(up.y<0)up=-up;
+            var incline=Vector3.ProjectOnPlane(Vector3.up,up).normalized;
+            var centre=t.TransformPoint(b.center)+up*Extent(b,up);
+            float half=Extent(b,incline);
+            var bottom=centre-incline*half;var delta=incline*(2*half);
+            float totalRise=delta.y;delta.y=0;float run=delta.magnitude;
+            if(run<.12f||totalRise<=0)return false;
+            var along=delta/run;
+            width=2*Extent(b,Vector3.Cross(Vector3.up,along));
+            flight=new GaitStairInfo{Valid=true,Mapped=true,Depth=run/count,
+                Rise=totalRise/count,Run=run,Count=count,Start=bottom,Uphill=along,Collider=b};
+            return width>.36f;
+        }
         Entry Describe(Collider c, Vector3 n)
         {
             for(int i=0;i<cache.Length;i++) if(cache[i].collider==c) return cache[i];
             var e=new Entry {collider=c,kind=FootSurfaceKind.Unknown};
             string name=c.name;
-            // Exact collision names (not the SHOT_ replicas) and tread counts from
-            // SourceArt/JesseHouse/author_jesse_interior.py. Infer actual endpoints and
-            // direction from the transformed box, not game or FBX hard-coded coordinates.
-            int count=name switch {
-                "COL_Stair_Upper_Ramp"=>18, "COL_Stair_Basement_Ramp"=>17,
-                "COL_Stair_SunkenLiving_Ramp"=>3,"COL_Stair_FamilyStep_Ramp"=>3,_=>0 };
-            if(count>0 && c is BoxCollider b)
+            if(c.TryGetComponent<JesseTreadSupport>(out var solid))
             {
-                // Use the short face axis, independent of which face the first
-                // ray encountered. Unity's importer may permute local box axes.
-                var t=b.transform; var s=b.size;
-                Vector3 up=s.x<s.y && s.x<s.z?t.right:s.y<s.z?t.up:t.forward;
-                if(up.y<0)up=-up;
-                var incline=Vector3.ProjectOnPlane(Vector3.up,up).normalized;
-                var centre=t.TransformPoint(b.center)+up*Extent(b,up);
-                float half=Extent(b,incline);
-                e.bottom=centre-incline*half;
-                var delta=incline*(2*half);
-                e.topHeight=e.bottom.y+delta.y;
-                delta.y=0;e.run=delta.magnitude;e.direction=delta.normalized;
-                if(e.run>.12f && e.topHeight>e.bottom.y){e.count=count;e.kind=FootSurfaceKind.Tread;}
+                e.physical=solid.Flight;e.kind=FootSurfaceKind.Tread;
+                cache[cursor]=e;cursor=(cursor+1)%cache.Length;return e;
+            }
+            // Legacy prefabs can still be diagnosed if a scene does not run the
+            // normal site constructor. Live VEX Jesse uses physical tread colliders.
+            if(c is BoxCollider b && SurveyJesseRamp(b,out var flight,out _))
+            {
+                e.count=flight.Count;e.kind=FootSurfaceKind.Tread;e.bottom=flight.Start;
+                e.direction=flight.Uphill;e.run=flight.Run;e.topHeight=e.bottom.y+e.count*flight.Rise;
             }
             if(e.count==0)
             {
@@ -103,6 +116,20 @@ namespace ABQ
             {
                 var h=Sample(p+direction*(.20f*i),p.y);
                 if(h.stair.Valid)return h.stair;
+            }
+            if(previous.Valid && previous.Mapped && previous.Discrete && !centre.stair.Valid &&
+                Vector3.Dot(direction,previous.Uphill)<-.65f &&
+                Vector3.Dot(p-previous.Start,previous.Uphill)<0)
+            {
+                // Both rendered and physical lowest noses end together. Prevent a
+                // real trailing plant from being discarded during the CC step-down.
+                for(int i=1;i<=5;i++)
+                {
+                    float d=i*.09f;var h=Sample(p+previous.Uphill*d,p.y);
+                    if(!h.stair.Discrete||h.stair.Collider!=previous.Collider||h.stair.Index!=0)continue;
+                    if(!centre.Valid || !GaitContactMath.PendingDescent(d,h.position.y-centre.position.y,previous.Rise))continue;
+                    previous.Runout=true;previous.ExitTread=0;previous.Index=previous.IndexAt(p);return previous;
+                }
             }
             if(previous.Valid && previous.Mapped &&
                 Vector3.Dot(p-previous.Start,previous.Uphill)>-.09f &&
@@ -192,7 +219,13 @@ namespace ABQ
                 || h.normal.y<.59f || h.point.y>rootHeight+.47f) return default;
             var e=Describe(h.collider,h.normal);
             var point=new Point{collider=h.collider,position=h.point,normal=h.normal,engineNormal=h.normal,kind=e.kind};
-            if(e.count>0)
+            if(e.physical.Discrete)
+            {
+                // Use the ordinary engine hit unchanged; no reconstructed ramp
+                // elevation or adjusted normal is substituted for real tread support.
+                point.stair=e.physical;
+            }
+            else if(e.count>0)
             {
                 float along=Vector3.Dot(h.point-e.bottom,e.direction);
                 point.position.y=GaitContactMath.TreadTop(e.bottom.y,e.topHeight,e.run,along,e.count);

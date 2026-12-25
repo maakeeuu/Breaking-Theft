@@ -22,17 +22,26 @@ namespace ABQ
             Quaternion worldGoal=parent.rotation*localGoal;
             Vector3 error=AngularDelta(body.rotation,worldGoal);
             float omega=2f*Mathf.PI*frequency;
-            Vector3 acceleration=error*(omega*omega)+
-                (parent.rotation*localGoalRate-(body.angularVelocity-parent.angularVelocity))*(1.85f*omega);
+            // Implicit damping correction keeps identical goals playable at a longer fixed
+            // timestep without increasing peak torque or inventing a world anchor.
+            Vector3 acceleration=(error*(omega*omega)+
+                (parent.rotation*localGoalRate-(body.angularVelocity-parent.angularVelocity))*(1.85f*omega))*
+                BodyImpactMath.DriveScale(omega,Time.fixedDeltaTime);
             float mag=acceleration.magnitude;
             if(mag<1e-5f)return;
             Vector3 direction=acceleration/mag;
-            Quaternion principal=body.rotation*body.inertiaTensorRotation;
-            Vector3 axis=Quaternion.Inverse(principal)*direction;
-            float effective=Vector3.Dot(axis,Vector3.Scale(axis,body.inertiaTensor));
+            float effective=BodyImpactMath.AxisMass(InvAxisInertia(body,direction),
+                parent.isKinematic?0f:InvAxisInertia(parent,direction));
             float torque=BodyImpactMath.Torque(mag,effective,maxTorque)*Mathf.Clamp01(weight);
             body.AddTorque(direction*torque,ForceMode.Force);
             if(!parent.isKinematic)parent.AddTorque(-direction*torque,ForceMode.Force);
+        }
+
+        static float InvAxisInertia(Rigidbody r,Vector3 direction)
+        {
+            var a=Quaternion.Inverse(r.rotation*r.inertiaTensorRotation)*direction;var d=r.inertiaTensor;
+            return a.x*a.x/Mathf.Max(.00001f,d.x)+a.y*a.y/Mathf.Max(.00001f,d.y)+
+                a.z*a.z/Mathf.Max(.00001f,d.z);
         }
 
         internal static void Join(Rigidbody body,Rigidbody parent,Vector3 hinge,Vector3 cross,

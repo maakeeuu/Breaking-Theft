@@ -554,9 +554,15 @@ namespace ABQ
             Cash.AfterPose();
         }
 
+        internal bool SeatSupportData(out Vector3 left,out Vector3 right,out Vector3 seat,out Vector3 facing,out float depth)
+        {
+            left=seatSoleLeft;right=seatSoleRight;seat=seatSurface;facing=seatForward;depth=seatDepth;
+            return WorldSeatActive && seatFurniture && facing.sqrMagnitude>.8f;
+        }
         void LateUpdate()
         {
             if(menu.Paused || menu.Choosing)return;
+            using(AnimationLabCost.Open(1))Dynamics.CaptureFinalPose(Time.deltaTime);
             dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
             if(Health.Dead)return;

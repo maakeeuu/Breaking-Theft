@@ -88,21 +88,27 @@ class WindowOnly:
 FLAGS={'movement':['-abqMovement'],'lab':['-abqAnimationLab'],'lab-perf':['-abqAnimationLab','-animationPerf'],'lab-stairs':['-abqAnimationLab','-animationStairOnly'],
        'car':['-abqCar'],'fall':['-abqCar','-abqEjection'],'crash':['-abqCar','-abqCrashRecovery'],
        'phone':['-abqPhone'],'f6':['-abqTeleport'],'body':['-abqBodyDynamics'],
-       'stairs':['-abqGaitStairs'],'stairs-jesse':['-abqGaitStairs','-gaitStairJesse'],'acting':['-abqCharacterActing'],'world':['-abqWorldActing']}
+       'phase2':['-abqPhaseIIVisual'],'stairs':['-abqGaitStairs'],'stairs-jesse':['-abqGaitStairs','-gaitStairJesse'],'acting':['-abqCharacterActing'],'world':['-abqWorldActing']}
 def main():
     a=argparse.ArgumentParser();a.add_argument('exe',type=Path);a.add_argument('out',type=Path);a.add_argument('route',choices=FLAGS)
-    a.add_argument('--seconds',type=int,default=80);a.add_argument('--hz',type=int,default=60);a.add_argument('--width',type=int,default=1920);a.add_argument('--height',type=int,default=1080);a.add_argument('--no-video',action='store_true');args=a.parse_args()
+    a.add_argument('--seconds',type=int,default=80);a.add_argument('--hz',type=int,default=60);a.add_argument('--width',type=int,default=1920);a.add_argument('--height',type=int,default=1080);a.add_argument('--no-video',action='store_true');a.add_argument('--phase2-film',action='store_true');a.add_argument('--resource-samples',action='store_true');a.add_argument('--jesse',action='store_true');a.add_argument('--walk-audit',action='store_true');args=a.parse_args()
     base=Path(__file__).resolve().parents[2];exe=args.exe.resolve();out=args.out.resolve()
     if not exe.is_relative_to(base) or exe.name.lower()!='breaking theft.exe' or not out.is_relative_to(base/'QA') or out.exists():raise ValueError('Use VEX game, fresh directory under VEX/QA')
-    if not(2<=args.seconds<=240 and 5<=args.hz<=120):raise ValueError('bound recording length/rate')
+    if not(2<=args.seconds<=420 and 5<=args.hz<=120):raise ValueError('bound recording length/rate')
     instance_check();out.mkdir(parents=True);stage(exe.parent,out/'Runner'/'Windows')
     staged=out/'Runner'/'Windows'/exe.name;flags=FLAGS[args.route].copy()
+    if args.walk_audit:flags+=['-phaseWalkAudit']
+    if args.jesse:flags+=['-phaseJesse']
+    if args.phase2_film:flags+=['-phaseIIFilm']
+    if args.route=='phase2':flags+=['-phaseOutput',str(out/'metrics')]
     if args.route.startswith('lab'):flags+=['-animationOutput',str(out/'metrics')]
     if args.route.startswith('stairs'):flags+=['-gaitStairOutput',str(out/'metrics')]
     if args.route=='world':flags+=['-worldActingOutput',str(out/'metrics')]
     log=out/'Player.log';cmd=[str(staged),'-abqTest',*flags,'-force-d3d11','-screen-fullscreen','0','-screen-width',str(args.width),'-screen-height',str(args.height),'-logFile',str(log)]
     C.windll.user32.SetProcessDPIAware();instance_check()
     run=subprocess.Popen(cmd,cwd=staged.parent,creationflags=0x08000000) # Unity owns its actual rendered window; no terminal window.
+    from qa_animation_process_cost import OwnedProcessMonitor
+    costs=OwnedProcessMonitor(run.pid,out) if args.resource_samples else None
     rec=None;mv=None;frames=0;good=0;hashes=set();start=time.monotonic();record_start=None;rows=[];reason='';rc=None
     (out/'owner.json').write_text(json.dumps({'pid':run.pid,'source':str(exe),'args':cmd[1:],'timestamp_epoch':time.time(),'managed_sha256_at_launch':hashlib.sha256((staged.parent/'Breaking Theft_Data'/'Managed'/'Assembly-CSharp.dll').read_bytes()).hexdigest()},indent=2))
     try:
@@ -116,6 +122,7 @@ def main():
         if not args.no_video and not rec:raise RuntimeError('no QA player client window')
         if rec:mv=Movie(out/'gameplay.mkv',rec.w,rec.height)
         due=time.monotonic();record_start=due
+        (out/'capture_epoch.json').write_text(json.dumps({'record_start_epoch_s':time.time()-(time.monotonic()-record_start),'method':'UTC at adjacent perf-counter sample; actual timestamps are capture_frames.csv relative ms'}))
         while rec and run.poll() is None and time.monotonic()-record_start<args.seconds:
             now=time.monotonic()
             if now<due:time.sleep(min(.012,due-now));continue
@@ -142,6 +149,7 @@ def main():
         if run.poll() is None:run.terminate();run.wait(timeout=20)
         rc=run.returncode
     finally:
+        if costs:costs.close()
         if mv:mv.close()
         if rec:rec.close()
     with (out/'capture_frames.csv').open('w',newline='') as f:w=csv.writer(f);w.writerow(['frame','actual_capture_ms','mean_luma','thumbnail_digest']);w.writerows(rows)

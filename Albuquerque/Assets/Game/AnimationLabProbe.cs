@@ -23,6 +23,7 @@ namespace ABQ
             var eof=new WaitForEndOfFrame();string hero="Walter";
             var lab=new AnimationLabCourse();
             using var recorder=new AnimationLabTelemetry(walker);
+            using var physClock=Array.IndexOf(args,"-phaseIIFilm")>=0&&perf?new PhaseIIPhysicsClock():null;
             Vector3 at=lab.Origin;
             IEnumerator OnPad(float x,float z,float y=0)
             {
@@ -101,6 +102,7 @@ namespace ABQ
                 if(onlyStairs){yield return OnPad(0,-12);recorder.Calibrate();Check(recorder.Calibrated,hero+" visible shoe witness calibration");}else yield return Flat();if(!perf){yield return Terrain(8,.19f*AnimationLabCourse.Steps,false);if(!onlyStairs)yield return Terrain(-8,1.8f,true);yield return Terrain(8,.19f*AnimationLabCourse.Steps,false,true);}
                 InputVector=Vector2.zero;walker.TestGait=GroundGait.Walk;
                 recorder.Save(Path.Combine(run,"frames.csv"));
+                if(physClock!=null){physClock.Save(Path.Combine(run,"physics-step.csv"));Check(physClock.Ready,"found native PhysicsFixedUpdate PlayerLoop node");}
                 Debug.Log("ABQ ANIMATION evidence="+run+" complete Passed = "+!failed);
             }finally{InputVector=Vector2.zero;Jump=false;walker.TestGait=GroundGait.Walk;lab.Dispose();}
             Application.Quit(failed?1:0);

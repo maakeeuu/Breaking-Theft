@@ -14,8 +14,22 @@ namespace ABQ
         readonly Transform[] upper=new Transform[2],lower=new Transform[2],hand=new Transform[2];
         readonly Dictionary<Transform,int> samples=new();
         readonly Collider[] movingContacts=new Collider[10];
+        readonly BodySupportPatch balancePatch=new();
+        // Same anatomical segment topology and base masses as pedestrian DriverFall.Link.
+        // These are gameplay mass fractions, not diagnostic anthropometry. Scale cancels in COM.
+        static readonly float[] segmentMass={12f,10f,13.6f,5f,3f,1.52f,8f,3.05f,3f,1.52f,8f,3.05f,.48f,.48f,.95f,.95f,1.4f};
+        static readonly int[] segmentDistal={1,2,16,-1,5,12,7,14,9,13,11,15,-1,-1,-1,-1,3};
+        readonly Vector3[] segmentPivot=new Vector3[17];
+        Vector3 comRelative,previousCom,comVelocity,impactAxis,posturalAxis;
+        float hitHeight,catchSpan,catchStrength;int reactionSide;
+        bool massReady,lastCastJesse,followAvailable;
+        internal int FollowStepCount{get;private set;}
+        internal float CentreSupportMargin{get;private set;} // + inside support, - outside, -infinity in flight
+        internal int MeasuredSupports{get;private set;}
+        internal Vector3 CentreVelocity=>walk.Fall.Active?walk.Fall.MassVelocity:comVelocity;
+        internal Vector3 PredictedCentre{get;private set;}
         Transform[] tracked;Vector3[] prePos,limbVelocity,limbSpin;Quaternion[] preRot;
-        Vector3 input,normal,point,catchDirection,localReaction;
+        Vector3 input,normal,point,catchDirection,localReaction,queryRoot;
         float mid,closing,lastSupport,cooldown,catchTime,energy,age,period,lastSeen;
         Collider candidate,previous;
         int previousMove=-2,previousSample=-2,footSampleFrame=-2;
@@ -31,7 +45,16 @@ namespace ABQ
         internal bool LastStepClear{get;private set;}
         internal Vector3 LastContact{get;private set;}
         internal Vector3 CapturePoint{get;private set;}
-        internal Vector3 CatchVelocity=>catchDirection*(Mathf.Clamp01(catchTime/.22f)*1.45f);
+        internal Vector3 CatchVelocity
+        {
+            get {
+                if(catchTime<=0 || catchSpan<=0)return Vector3.zero;
+                float u=1f-Mathf.Clamp01(catchTime/catchSpan);
+                // Smooth load to push and unload. Root motion still passes through Walk's collision sweep.
+                float shape=4f*u*(1f-u);
+                return catchDirection*(catchStrength*shape);
+            }
+        }
         internal Vector3 CaptureStep=>catchDirection;
         internal int PhysicalParts=>walk.Fall.Active?walk.Fall.PartCount:(arm?2:0);
         internal int ReactionCount{get;private set;}
@@ -39,7 +62,7 @@ namespace ABQ
         internal float PeakAppliedDeflection{get;private set;}
         internal int CatchCount{get;private set;}
         internal int FullCount{get;private set;}
-        internal Vector3 Centre=>walk.Fall.Active?walk.Fall.Focus:(hips.position*.52f+chest.position*.27f+(lf.position+rf.position)*.105f);
+        internal Vector3 Centre=>walk.Fall.Active?walk.Fall.MassCentre:root.position+comRelative;
         float Mass=>cast.IsJesse?68.4f:74.48f;
         const int World=(1<<0)|(1<<9);
         internal BodyDynamics(Walk owner,CharacterController body)
@@ -55,14 +78,69 @@ namespace ABQ
             tracked=new Transform[names.Length];prePos=new Vector3[names.Length];preRot=new Quaternion[names.Length];
             limbVelocity=new Vector3[names.Length];limbSpin=new Vector3[names.Length];
             for(int i=0;i<names.Length;i++){tracked[i]=byName[names[i]];samples[tracked[i]]=i;}
+            SampleCentre(false);
+        }
+
+        void SampleCentre(bool continuous)
+        {
+            var position=root.position;
+            for(int i=0;i<tracked.Length;i++)segmentPivot[i]=tracked[i].position-position;
+            Vector3 sum=Vector3.zero;float total=0;
+            for(int i=0;i<tracked.Length;i++)
+            {
+                var a=segmentPivot[i];int tip=segmentDistal[i];
+                Vector3 centre;
+                if(tip>=0)centre=(a+segmentPivot[tip])*.5f;
+                else if(i==3)centre=a+(a-segmentPivot[16]).normalized*.075f;
+                else if(i==12 || i==13)centre=a+(a-segmentPivot[i==12?5:9]).normalized*.0575f;
+                else centre=a+root.forward*.0825f;
+                sum+=segmentMass[i]*centre;total+=segmentMass[i];
+            }
+            comRelative=sum/total;var next=root.position+comRelative;
+            bool valid=continuous && massReady && lastCastJesse==cast.IsJesse && (next-previousCom).sqrMagnitude<.85f*.85f;
+            float elapsed=Mathf.Max(.006f,Time.deltaTime);
+            comVelocity=valid?Vector3.Lerp(comVelocity,Vector3.ClampMagnitude((next-previousCom)/elapsed,11f),1f-Mathf.Exp(-elapsed*18f)):
+                Vector3.zero;
+            previousCom=next;massReady=true;lastCastJesse=cast.IsJesse;
+        }
+
+        // Foot targets describe ankle coordinates. Roll determines which part of the measured
+        // .28 m shoe is under load. A narrow stair tread only supports the real sampled patch.
+        void AddShoe(bool loaded,FootContactReadout foot,Vector3 actual,bool readout,Vector3 facing)
+        {
+            if(!loaded)return;
+            float heel=-.080f,toe=.178f,width=.044f;
+            if(readout && foot.Phase==FootContactPhase.HeelStrike){toe=.03f;width=.036f;}
+            if(readout && foot.Phase==FootContactPhase.ToeOff){heel=.073f;width=.038f;}
+            if(readout && foot.Tread){actual=foot.SolePoint;heel=-.042f;toe=.042f;}
+            balancePatch.AddSole(actual.x,actual.z,facing.x,facing.z,heel,toe,width);
+        }
+        void MakePatch(bool left,bool right,bool readout)
+        {
+            balancePatch.Clear();
+            AddShoe(left,footSupport.Left,readout?footSupport.Left.Actual:lf.position,readout,root.forward);
+            AddShoe(right,footSupport.Right,readout?footSupport.Right.Actual:rf.position,readout,root.forward);
+        }
+        void MeasureSupport()
+        {
+            bool left=footSupport.Active && Loaded(footSupport.Left);
+            bool right=footSupport.Active && Loaded(footSupport.Right);
+            MeasuredSupports=(left?1:0)+(right?1:0);
+            MakePatch(left,right,true);var com=Centre;
+            CentreSupportMargin=-balancePatch.SignedDistance(com.x,com.z);
+            float floor=left?footSupport.Left.SolePoint.y:right?footSupport.Right.SolePoint.y:root.position.y;
+            if(left && right)floor=(footSupport.Left.SolePoint.y+footSupport.Right.SolePoint.y)*.5f;
+            PredictedCentre=com+Vector3.ProjectOnPlane(comVelocity,Vector3.up)*BodyImpactMath.CaptureOffset(1f,com.y-floor);
         }
         internal void BeginMove(Vector3 requested,float vertical,float dt)
         {
             if(previousMove!=Time.frameCount-1)Reset();
             previousMove=Time.frameCount;window=true;input=requested;mid=vertical;closing=0;candidate=null;movingQuery=false;
+            bool ending=catchTime>0 && catchTime<=dt;
             catchTime=Mathf.Max(0,catchTime-dt);cooldown=Mathf.Max(0,cooldown-dt);
+            if(ending && followAvailable)TryFollowStep();
             if(capsule.isGrounded)lastSupport=Time.time;
-            ScanMovingContact();
+            queryRoot=root.position;ScanMovingContact();
         }
         internal void Observe(ControllerColliderHit hit)
         {
@@ -139,7 +217,8 @@ namespace ABQ
         bool SupportStep(Vector3 direction,out float outside,out int count,out Vector3 stepHeading)
         {
             bool left,right;Vector3 a,b;
-            if(footSampleFrame==Time.frameCount-1 && footSupport.Active)
+            bool fresh=footSampleFrame==Time.frameCount-1 && footSupport.Active;
+            if(fresh)
             {
                 // Latest completed terrain pass, not the current frame's not-yet-run IK.
                 // A sole patch under a swinging shoe is terrain information only; it is
@@ -157,9 +236,12 @@ namespace ABQ
             float ground=left?(right?Mathf.Min(a.y,b.y):a.y):right?b.y:root.position.y;
             float height=Mathf.Max(.20f,com.y-ground);
             // Effective residual speed after bracing; capture point x+v/sqrt(g/h).
-            var wish=Vector3.ProjectOnPlane(input,Vector3.up)*.20f+flat*(closing*.40f);
+            // Grounded bracing removes part of the velocity, not the incoming normal direction.
+            var preImpact=massReady?comVelocity:input;
+            var wish=Vector3.ProjectOnPlane(preImpact,Vector3.up)*.20f+flat*(closing*.40f);
             var capture=com+wish*BodyImpactMath.CaptureOffset(1f,height);
-            outside=BodyImpactMath.SupportOutside(capture.x,capture.z,a.x,a.z,b.x,b.z,left,right,.105f);
+            MakePatch(left,right,fresh);
+            outside=balancePatch.Outside(capture.x,capture.z);
             CapturePoint=capture;
             if(count==0)return false; // no measured support from which to step
             var step=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(capture-root.position,Vector3.up),.56f);
@@ -168,6 +250,23 @@ namespace ABQ
             if(!Physics.Raycast(root.position+step+Vector3.up*.44f,Vector3.down,out var h,.78f,World,QueryTriggerInteraction.Ignore)
                  || h.normal.y<.68f || Mathf.Abs(h.point.y-root.position.y)>.29f)return false;
             stepHeading=step.normalized;return true;
+        }
+        void TryFollowStep()
+        {
+            // The first push must actually have run through the motor; no second scripted shuffle.
+            bool eligible=followAvailable && mode==BodyMode.ActiveBalance && footSampleFrame==Time.frameCount-1;
+            followAvailable=false;
+            var residual=Vector3.ProjectOnPlane(PredictedCentre-root.position,Vector3.up);
+            var toward=residual.normalized;float outside=balancePatch.Outside(PredictedCentre.x,PredictedCentre.z);
+            if(!BodyImpactMath.NeedsFollowStep(eligible,MeasuredSupports,outside,
+                   Vector3.Dot(comVelocity,toward),Vector3.Dot(toward,catchDirection)))return;
+            float distance=Mathf.Clamp(outside,.14f,.34f);
+            var where=root.position+toward*distance;
+            if(Physics.SphereCast(root.position+Vector3.up*.39f,.17f,toward,out _,distance,World,QueryTriggerInteraction.Ignore) ||
+               !Physics.Raycast(where+Vector3.up*.43f,Vector3.down,out var h,.73f,World,QueryTriggerInteraction.Ignore) ||
+               h.normal.y<.68f || Mathf.Abs(h.point.y-root.position.y)>.23f)return;
+            catchDirection=toward;catchSpan=catchTime=.245f;catchStrength=Mathf.Clamp(distance*3.1f,.5f,1f);
+            FollowStepCount++;
         }
         internal bool EndMove(CollisionFlags flags,float dt)
         {
@@ -180,7 +279,9 @@ namespace ABQ
                 if(walk.Health.Dead)return true;
                 return Release(input+Vector3.up*mid,Vector3.zero);
             }
-            if(!candidate || closing<2.15f)ScanMovingContact();
+            // No physics tick occurs inside this Move. A stationary capsule has already
+            // scanned these exact bounds, including an incoming collider.
+            if((!candidate || closing<2.15f) && (root.position-queryRoot).sqrMagnitude>.000004f)ScanMovingContact();
             if(!candidate || closing<=0)return false;
             bool repeated=previous==candidate && Time.time-lastSeen<.28f;
             if(repeated){lastSeen=Time.time;return false;}
@@ -205,7 +306,16 @@ namespace ABQ
             cooldown=.32f;ReactionCount++;mode=(BodyMode)kind;
             age=0;period=kind==1?.40f:kind==2?.70f:.87f;
             localReaction=root.InverseTransformDirection(normal);energy=Mathf.Clamp(closing/4,.14f,1.3f);
-            if(kind==3 && canStep && stepHeading.sqrMagnitude>.80f){catchDirection=stepHeading;catchTime=.26f;CatchCount++;}
+            var lever=root.InverseTransformDirection(point-Centre);
+            hitHeight=Mathf.Clamp01(Mathf.InverseLerp(-.38f,.46f,lever.y));
+            // Measured point and normal generate angular recoil, including torsion for a shoulder brush.
+            // A low leg hit and the same impulse at chest height no longer play the same upper-body pose.
+            impactAxis=Vector3.ClampMagnitude(Vector3.Cross(lever,localReaction)*33f*energy,22f);
+            posturalAxis=new Vector3(localReaction.z,0,-localReaction.x)*((kind==3?15f:kind==2?9f:4f)*energy);
+            reactionSide=Vector3.Dot(point-root.position,root.right)<0?0:1;
+            if(kind==3 && canStep && stepHeading.sqrMagnitude>.80f){
+                catchDirection=stepHeading;catchSpan=Mathf.Lerp(.26f,.37f,Mathf.Clamp01(outside/.54f));catchTime=catchSpan;
+                catchStrength=Mathf.Clamp(outside*4.8f,.86f,2.1f);followAvailable=true;CatchCount++;}
             if(kind>=2)
             {
                 int side=Vector3.Dot(point-root.position,root.right)<0?0:1;
@@ -220,7 +330,7 @@ namespace ABQ
         bool Release(Vector3 speed,Vector3 spin)
         {
             if(walk.Fall.Active || walk.Health.Dead)return false;
-            ReleaseArm();FullCount++;catchTime=0;mode=BodyMode.Animated;
+            ReleaseArm();FullCount++;catchTime=0;mode=BodyMode.Animated;MeasuredSupports=0;CentreSupportMargin=float.NegativeInfinity;
             walk.Keys.Pocket();walk.Cash.Pocket();walk.Weapon.Show(false);
             capsule.enabled=false;walk.Fall.StartGround(speed,spin,this);
             return true;
@@ -238,13 +348,23 @@ namespace ABQ
             if(mode!=BodyMode.Animated)
             {
                 age+=dt;
-                float r=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.09f))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(age/period)))*energy;
-                var lean=root.right*(localReaction.z*8.0f*r)-root.forward*(localReaction.x*10.0f*r);
-                float angle=lean.magnitude;var q=angle>.001f?Quaternion.AngleAxis(angle,lean/angle):Quaternion.identity;
-                if(!motion.RightHandBusy && !walk.Weapon.Aiming && !walk.Weapon.Reloading)
-                {
-                    spine.rotation=q*spine.rotation;chest.rotation=Quaternion.Slerp(Quaternion.identity,q,.42f)*chest.rotation;
-                    head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(q),.48f)*head.rotation;
+                // Impact first rotates the trunk around the measured contact lever. Corrective extension/
+                // counterbalance follows with a different delay. Keep hand targets authoritative.
+                float gate=1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(period*.72f,period,age));
+                float early=BodyImpactMath.RecoilEnvelope(age,.078f)*gate;
+                float late=BodyImpactMath.RecoilEnvelope(Mathf.Max(0,age-.025f),.15f)*gate;
+                Vector3 recoil=impactAxis*early,brace=posturalAxis*late;
+                bool handsFree=!motion.RightHandBusy && !walk.Weapon.Aiming && !walk.Weapon.Reloading;
+                float blend=handsFree?1f:.32f;
+                ApplyAxisDegrees(spine,root.TransformDirection(recoil*.33f+brace*.34f)*blend);
+                ApplyAxisDegrees(chest,root.TransformDirection(recoil*(.26f+.18f*hitHeight)+brace*.32f)*blend);
+                ApplyAxisDegrees(head,root.TransformDirection(-recoil*.35f-brace*.40f)*blend);
+                if(handsFree){
+                    int free=1-reactionSide;
+                    Vector3 counter=-localReaction*.56f+Vector3.right*(free==0?-.44f:.44f)+Vector3.up*.23f;
+                    Vector3 limb=lower[free].position-upper[free].position;
+                    Vector3 raiseAxis=Vector3.Cross(limb.normalized,root.TransformDirection(counter.normalized));
+                    ApplyAxisDegrees(upper[free],raiseAxis*((mode==BodyMode.ActiveBalance?24f:11f)*late*energy));
                 }
                 if(arm)
                 {
@@ -253,19 +373,53 @@ namespace ABQ
                 }
                 if(age>=period){ReleaseArm();mode=BodyMode.Animated;}
             }
-            float inv=1/Mathf.Max(.008f,dt);bool valid=previousSample==Time.frameCount-1;
+        }
+
+        // A contact can affect free arms before the handset/door target, but handoff
+        // samples come from the COMPLETED visual pose after those constraints. Only
+        // this observer caches a pose; it never drives the skeleton or root.
+        internal void CaptureFinalPose(float dt)
+        {
+            if(dt<=0 || walk.Fall.Active || walk.Health.Dead || walk.Pool.Wet || walk.Car.Occupied)return;
+            bool walking=previousMove==Time.frameCount && !window;
+            if(!walking && !walk.WorldSeatActive)return;
+            float inv=1/Mathf.Max(.008f,Time.deltaTime);bool valid=previousSample==Time.frameCount-1;
+            SampleCentre(valid);
+            if(walking){
+                footSupport=motion.FootSupport;footSampleFrame=Time.frameCount;MeasureSupport();
+            }else if(walk.SeatSupportData(out var l,out var r,out var seat,out var facing,out float depth)){
+                bool LoadedSeatFoot(Transform foot,Vector3 pad){
+                    var e=foot.position-pad;
+                    return e.y>=.042f && e.y<=.149f && e.x*e.x+e.z*e.z<=.087f*.087f;
+                }
+                bool left=LoadedSeatFoot(lf,l),right=LoadedSeatFoot(rf,r);
+                balancePatch.Clear();
+                AddShoe(left,default,lf.position,false,facing);AddShoe(right,default,rf.position,false,facing);
+                var hip=hips.position-seat;
+                bool cushion=hip.y>0 && hip.y<=.175f && Mathf.Abs(Vector3.Dot(hip,facing))<=depth*.48f &&
+                    Mathf.Abs(Vector3.Dot(hip,Vector3.Cross(Vector3.up,facing)))<.22f;
+                if(cushion)balancePatch.AddSole(seat.x,seat.z,facing.x,facing.z,-.115f,.135f,.14f);
+                MeasuredSupports=(left?1:0)+(right?1:0)+(cushion?1:0);
+                var com=Centre;CentreSupportMargin=-balancePatch.SignedDistance(com.x,com.z);
+                PredictedCentre=com+Vector3.ProjectOnPlane(comVelocity,Vector3.up)*BodyImpactMath.CaptureOffset(1f,com.y-(l.y+r.y)*.5f);
+            }
             for(int i=0;i<tracked.Length;i++)
             {
-                var t=tracked[i];Vector3 p=t.position-root.position;
+                var t=tracked[i];Vector3 p=segmentPivot[i];
                 limbVelocity[i]=valid?Vector3.ClampMagnitude((p-prePos[i])*inv,3f):Vector3.zero;
                 limbSpin[i]=valid?Vector3.ClampMagnitude(BodyJointMuscle.AngularDelta(preRot[i],t.rotation)*inv,7f):Vector3.zero;
                 prePos[i]=p;preRot[i]=t.rotation;
             }
             previousSample=Time.frameCount;
         }
+        static void ApplyAxisDegrees(Transform joint,Vector3 axisDegrees)
+        {
+            float angle=axisDegrees.magnitude;
+            if(angle>.001f)joint.rotation=Quaternion.AngleAxis(angle,axisDegrees/angle)*joint.rotation;
+        }
         void CountSolver(int ticks){LocalSolverTicks+=ticks;}
         void ReleaseArm(){if(!arm)return;arm.Sleep();arm=null;}
-        internal void Reset(){ReleaseArm();mode=BodyMode.Animated;energy=age=period=catchTime=cooldown=0;window=false;previous=null;previousMove=previousSample=footSampleFrame=-2;footSupport=default;catchDirection=Vector3.zero;lastSupport=-10f;}
+        internal void Reset(){ReleaseArm();mode=BodyMode.Animated;energy=age=period=catchTime=cooldown=0;window=false;previous=null;previousMove=previousSample=footSampleFrame=-2;footSupport=default;catchDirection=Vector3.zero;catchSpan=catchStrength=0;followAvailable=false;lastSupport=-10f;massReady=false;comVelocity=Vector3.zero;MeasuredSupports=0;CentreSupportMargin=float.NegativeInfinity;}
         internal void Dispose()=>Reset();
     }
 }

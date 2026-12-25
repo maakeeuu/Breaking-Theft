@@ -16,6 +16,8 @@ namespace ABQ
         const float Travel=1.59f;
         float progress, holdSlide, slideTime, handOffset, handSign, approach;
         float bumpRate;
+        Transform previousLeaf;
+        Vector3 previousHandle;
         readonly PalmIntent latch=new();
         // One reusable request per actor. Pick a reachable moving handle in the
         // travel corridor; a far handle is not an invitation to grow an arm.
@@ -26,7 +28,8 @@ namespace ABQ
             bool busy;
             float best;
             internal Vector3 Contact;
-            internal float Side,Weight;
+            internal float Side,Weight,Effort;
+            internal Transform Leaf;
             internal void Begin(Transform who,Vector3 velocity,bool rightBusy)
             {
                 Feet=who.position;right=who.right;forward=who.forward;travel=velocity;
@@ -45,7 +48,10 @@ namespace ABQ
                 Vector3 shoulder=Feet+Vector3.up*1.40f+right*(.178f*side);
                 float distance=(surface-shoulder).magnitude;
                 if(distance>=.88f || distance>=best)return;
-                best=distance;Contact=surface;Side=side;
+                best=distance;Contact=surface;Side=side;Leaf=leaf;
+                float relativeInertia=Mathf.Pow(Mathf.Max(.20f,latchAt+.12f),2)*
+                    Mathf.Max(.014f,(depth-.025f)*2);
+                Effort=Mathf.InverseLerp(.014f,.068f,relativeInertia);
                 Weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.88f,.58f,distance))*
                     (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(51,74,angle)));
             }
@@ -56,6 +62,15 @@ namespace ABQ
             front.FindLatch(latch);garage.FindLatch(latch);utility.FindLatch(latch);
             SaulOfficeDoor.FindLatch(latch);
             return latch.Weight>.001f;
+        }
+
+        void HandleLoad(Transform leaf,Vector3 handle,float effort,bool palm,float dt)
+        {
+            Vector3 moving=leaf && previousLeaf==leaf && dt>.00001f ?
+                Vector3.ClampMagnitude((handle-previousHandle)/dt,3.8f):Vector3.zero;
+            motion.HandleVelocity=Vector3.Lerp(motion.HandleVelocity,moving,1-Mathf.Exp(-dt*13));
+            motion.HandleEffort=Mathf.MoveTowards(motion.HandleEffort,effort,dt*7f);
+            motion.SlidingPalm=palm;previousLeaf=leaf;previousHandle=handle;
         }
 
         internal float FrontAngle => front.Angle;
@@ -232,6 +247,7 @@ namespace ABQ
                     motion.Reach=Mathf.MoveTowards(motion.Reach,0,dt*11);
                     return Slide!=before;
                 }
+                HandleLoad(latch.Leaf,latch.Contact,latch.Effort,false,dt);
                 motion.ReachTarget=latch.Contact;motion.ReachSide=latch.Side;
                 motion.Reach=Mathf.MoveTowards(motion.Reach,latch.Weight,dt*13);
                 return Slide!=before;
@@ -242,7 +258,9 @@ namespace ABQ
                 motion.ReachSide=handSign;
                 motion.ReachTarget=slider.position+new Vector3(handOffset,
                     handOffset>.75f?1.15f:1.32f,-approach*(handOffset>.75f?.08f:.015f));
+                HandleLoad(slider,motion.ReachTarget,.52f,handOffset<=.75f,dt);
             }
+            else HandleLoad(null,Vector3.zero,0,false,dt);
             return Slide!=before;
         }
 

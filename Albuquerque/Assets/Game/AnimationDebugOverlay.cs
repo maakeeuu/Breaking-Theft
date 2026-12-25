@@ -11,6 +11,7 @@ namespace ABQ
         readonly AnimationDebugClock clock=new AnimationDebugClock();
         Walk walk; WalterMotion motion; CharacterController body;
         Transform[] bones;
+        AnimationPoseMetrics metrics; int sampledFrame=-1;
         GUIStyle text,header;
         bool skeleton=true;
         internal KeyCode TestKey;
@@ -31,7 +32,7 @@ namespace ABQ
             float next=clock.Tick(Time.frameCount,actual,blocked,paused,toggle,
                 Hit(KeyCode.F8,probe),Hit(KeyCode.F9,probe),Hit(KeyCode.F10,probe));
             if(!Mathf.Approximately(next,actual))Time.timeScale=next;
-            if(!clock.Visible)return;
+            if(!clock.Visible){metrics?.Reset();sampledFrame=-1;return;}
             if(Hit(KeyCode.F11,probe))skeleton=!skeleton;
             if(bones==null || bones.Length==0)
             {
@@ -41,7 +42,7 @@ namespace ABQ
         }
         void OnDisable()
         {
-            if(!clock.Visible)return;
+            if(!clock.Visible){metrics?.Reset();sampledFrame=-1;return;}
             bool paused=walk && walk.menu!=null && walk.menu.Paused;
             float next=clock.Close(Time.timeScale,paused);
             if(!Mathf.Approximately(next,Time.timeScale))Time.timeScale=next;
@@ -56,10 +57,13 @@ namespace ABQ
         {
             if(!clock.Visible || Blocked || Event.current.type!=EventType.Repaint || !motion || !body)return;
             InitStyles();
+            if(metrics==null)metrics=new AnimationPoseMetrics(transform,motion);
+            if(sampledFrame!=Time.frameCount){metrics.Sample(walk.Dynamics);sampledFrame=Time.frameCount;}
+            var measured=metrics.Value;
             var dyn=walk.Dynamics;var support=motion.FootSupport;
             if(skeleton && walk.view){DrawSkeleton(walk.view);DrawContacts(walk.view,support,dyn);}
             float left=Mathf.Max(16f,UnityEngine.Screen.width-459f);var prior=GUI.color;GUI.color=new Color(.025f,.045f,.052f,.97f);
-            GUI.DrawTexture(new Rect(left,16,443,300),Texture2D.whiteTexture);GUI.color=Accent;
+            GUI.DrawTexture(new Rect(left,16,443,469),Texture2D.whiteTexture);GUI.color=Accent;
             GUI.DrawTexture(new Rect(left,16,443,3),Texture2D.whiteTexture);GUI.color=Color.white;
             float x=left+12,y=24;GUI.Label(new Rect(x,y,420,23),"ANIMATION DEBUG                                      F7",header);y+=26;
             string row=walk.Fall.Active?"PHYSICAL":walk.Car.Occupied?"VEHICLE":walk.WorldSeatActive?"SEAT":walk.WorldTraversalActive?"TRAVERSAL":motion.Swim>0?"SWIM":walk.Jumping?"AIR":body.isGrounded?"GROUND":"UNSUPPORTED";
@@ -82,9 +86,24 @@ namespace ABQ
                 Row(x,ref y,$"Reactions {dyn.ReactionCount} | balance {dyn.CatchCount} | falls {dyn.FullCount}");
             }
             else y+=38;
+            if(measured.Valid)
+            {
+                Row(x,ref y,$"Hip Y {measured.HipHeight:F3}m | lateral {100f*measured.HipLateral:F1}cm");
+                Row(x,ref y,$"Recent excursion Y/X {Fmt(measured.RangeValid?100f*measured.HipTravelY:float.NaN)}/{Fmt(measured.RangeValid?100f*measured.HipTravelX:float.NaN)} cm");
+                Row(x,ref y,$"Knee flex L/R {Fmt(measured.KneeL)}/{Fmt(measured.KneeR)} deg");
+                Row(x,ref y,$"Ankle angle L/R {Fmt(measured.AnkleL)}/{Fmt(measured.AnkleR)} deg");
+                Row(x,ref y,$"Yaw hips/chest {Fmt(measured.PelvisYaw)}/{Fmt(measured.ChestYaw)} | relative {Fmt(measured.CounterYaw)} deg");
+                Row(x,ref y,$"Trunk lean/roll {Fmt(measured.TrunkPitch)}/{Fmt(measured.TrunkRoll)} | yaw rate {Fmt(measured.DerivativesValid?measured.ChestYawRate:float.NaN)} deg/s");
+                Row(x,ref y,$"Last support L/R {measured.SupportL:F2}/{measured.SupportR:F2}s | swing {measured.SwingL:F2}/{measured.SwingR:F2}s");
+                Row(x,ref y,$"Root v/a {Fmt(measured.DerivativesValid?measured.Speed:float.NaN)}/{Fmt(measured.DerivativesValid?measured.Acceleration:float.NaN)} m/s, m/s2 | knee rate {Fmt(measured.DerivativesValid?measured.PoseAngularRate:float.NaN)}");
+                var massLocal=transform.InverseTransformPoint(measured.CentreOfMass);
+                Row(x,ref y,$"COM {massLocal.x:F2}/{massLocal.y:F2}/{massLocal.z:F2}m | supports {measured.MeasuredSupports} margin {Fmt(measured.SupportMargin*100f)}cm");
+            }
+            else Row(x,ref y,"Independent anatomical bone readback unavailable");
             Row(x,ref y,$"Player full detail | frame {Time.unscaledDeltaTime*1000f:F1} ms | time {Time.timeScale:F2} ({clock.Mode})");
             GUI.Label(new Rect(x,y+3,420,20),"F8 slow   F9 freeze   F10 step   F11 skeleton",text);GUI.color=prior;
         }
+        static string Fmt(float value)=>(float.IsNaN(value)||float.IsInfinity(value))?"n/a":value.ToString("F1");
         void Row(float x,ref float y,string value){GUI.Label(new Rect(x,y,423,20),value,text);y+=19;}
         static bool Screen(Camera cam,Vector3 p,out Vector2 pt)
         {
@@ -105,10 +124,11 @@ namespace ABQ
             if(!Screen(cam,p,out var s))return;var old=GUI.color;GUI.color=color;
             GUI.DrawTexture(new Rect(s.x-size*.5f,s.y-size*.5f,size,size),Texture2D.whiteTexture);GUI.color=old;
         }
+        static bool IsBone(Transform t)=>t.name.StartsWith("WW_",System.StringComparison.Ordinal)||t.name.StartsWith("DEF_",System.StringComparison.Ordinal);
         void DrawSkeleton(Camera cam)
         {
             if(bones!=null)foreach(var b in bones)
-                if(b && b.parent && b.name.StartsWith("WW_",System.StringComparison.Ordinal) && b.parent.name.StartsWith("WW_",System.StringComparison.Ordinal))
+                if(b && b.parent && IsBone(b) && IsBone(b.parent))
                 {WorldLine(cam,b.parent.position,b.position,Accent);Point(cam,b.position,Accent,3);}
             if(walk.Fall.Active)for(int i=0;i<walk.Fall.PartCount;i++)
                 if(walk.Fall.TryGetDebugPart(i,out var a,out var b,out var radius))

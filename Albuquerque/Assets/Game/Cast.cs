@@ -9,6 +9,25 @@ namespace ABQ
     internal sealed class Cast : MonoBehaviour
     {
         Renderer[] walter, jesse;
+        internal AnatomyPalette Anatomy {get;private set;}
+        struct GripSurface { internal SkinnedMeshRenderer skin; internal int l,r,p,w; internal bool j; }
+        readonly List<GripSurface> gripSurfaces=new(4);
+        float jawAct;
+        internal void SetAnatomyGrip(bool anatomicalLeft,AnatomyGrip shape,float weight)=>Anatomy?.Grip(anatomicalLeft,shape,weight);
+        void RememberGrip(SkinnedMeshRenderer m,bool j){
+            if(!m.sharedMesh)return;
+            var g=new GripSurface{skin=m,j=j,l=m.sharedMesh.GetBlendShapeIndex(WalterMotion.LeftSteeringGrip),r=m.sharedMesh.GetBlendShapeIndex(WalterMotion.SteeringGrip),p=m.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName),w=m.sharedMesh.GetBlendShapeIndex(WalterMotion.RevolverGripName)};
+            if(g.l>=0||g.r>=0||g.p>=0||g.w>=0)gripSurfaces.Add(g);
+        }
+        static float GripValue(SkinnedMeshRenderer m,int i)=>i<0?0:m.GetBlendShapeWeight(i)*.01f;
+        internal void CompleteAnatomicalPose(){
+            if(Anatomy==null)return; float l=0,r=0;
+            for(int i=0;i<gripSurfaces.Count;i++){
+                var g=gripSurfaces[i];if(g.j!=IsJesse)continue;
+                l=Mathf.Max(l,GripValue(g.skin,g.l));r=Mathf.Max(r,Mathf.Max(GripValue(g.skin,g.r),Mathf.Max(GripValue(g.skin,g.p),GripValue(g.skin,g.w))));
+            }
+            Anatomy.Pose(Time.deltaTime,l,r,jawAct);
+        }
         SkinnedMeshRenderer eyes;
         int blink, left, right;
         readonly List<(SkinnedMeshRenderer skin, int focus, int breath)> face = new(2);
@@ -34,6 +53,13 @@ namespace ABQ
                 if (bone.name.StartsWith("WW_", StringComparison.Ordinal))
                     joints.Add(bone.name, bone);
 
+            var definition=Resources.Load<TextAsset>("NM/AnatomyPhaseII");
+            if(definition){
+                var reference=original.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var finish=gameObject.AddComponent<AnatomyLatePose>();finish.actor=this;
+                Anatomy=new AnatomyPalette(AnatomyDefinition.Parse(definition.text),transform,reference.transform,joints);
+                foreach(var m in original.GetComponentsInChildren<SkinnedMeshRenderer>(true)){Anatomy.BindSkin("Walter",m);RememberGrip(m,false);}
+            }
             var actor = Instantiate(prefab, transform, false);
             actor.name = "Jesse";
             var surfaces = actor.GetComponentsInChildren<Renderer>(true);
@@ -57,6 +83,7 @@ namespace ABQ
                 var bones = skin.bones;
                 for (int i = 0; i < bones.Length; ++i)
                 {
+                    if(bones[i] && Anatomy!=null && bones[i].name.StartsWith("DEF_",StringComparison.Ordinal)){bones[i]=Anatomy.Get(bones[i].name);continue;}
                     if (!bones[i] || !joints.TryGetValue(bones[i].name, out var bone))
                     {
                         Debug.LogError($"Unmatched Jesse bone {i} on {skin.name}.", skin);
@@ -69,6 +96,7 @@ namespace ABQ
                 skin.bones = bones;
                 skin.rootBone = skin.rootBone && joints.TryGetValue(skin.rootBone.name, out var root)
                     ? root : joints["WW_Hips"];
+                Anatomy?.BindSkin("Jesse",skin); RememberGrip(skin,true);
                 skin.updateWhenOffscreen = true;
             }
 
@@ -95,7 +123,7 @@ namespace ABQ
             if (IsJesse == jesse || this.jesse == null) return;
             foreach (var surface in walter) surface.enabled = !jesse;
             foreach (var surface in this.jesse) surface.enabled = jesse;
-            IsJesse = jesse;
+            IsJesse = jesse; Anatomy?.Select(jesse);
             PoseEyes(0,0);
             PoseFace(0,0);
             PoseAccent(0,0);
@@ -136,6 +164,7 @@ namespace ABQ
         }
         internal void PoseAccent(float press,float ask)
         {
+            jawAct=Mathf.Clamp01(ask*.48f-press*.2f);
             (IsJesse?jesseActing:walterActing).Pair(5,press,6,ask);
         }
         internal void PoseSecondary(float bias)

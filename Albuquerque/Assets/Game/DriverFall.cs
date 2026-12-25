@@ -74,6 +74,23 @@ namespace ABQ
         internal bool CrossedWindshield{get;private set;}
         internal Vector3 StartFocus{get;private set;}
         internal Vector3 Focus=>Active?(GettingUp?parts[0].Bone.position:parts[0].Body.transform.position):walk.transform.position;
+        // Camera focus is intentionally the pelvis; diagnostic COM is the mass-weighted
+        // physical centre, not the camera point. While rising the skeleton is authoritative.
+        internal Vector3 MassCentre
+        {
+            get {
+                if(parts.Count==0)return walk.transform.position;
+                Vector3 c=Vector3.zero;float m=0;
+                foreach(var p in parts){
+                    var relative=p.Body.centerOfMass;
+                    var centre=GettingUp?p.Bone.position+p.Bone.rotation*Quaternion.Inverse(p.Offset)*relative:p.Body.worldCenterOfMass;
+                    c+=centre*p.Body.mass;m+=p.Body.mass;}
+                return c/Mathf.Max(1f,m);
+            }
+        }
+        internal Vector3 MassVelocity=>GettingUp?Vector3.zero:BodyVelocity();
+        internal float HandoffVelocityError{get;private set;}
+        internal float ProtectiveExcursion{get;private set;}
         internal float TorsoTilt=>Active?Vector3.Angle(parts[0].Bone.position-parts[2].Bone.position,Vector3.down):0;
         internal Vector3 LastLaunch{get;private set;}
         sealed class Part
@@ -82,9 +99,9 @@ namespace ABQ
             internal Rigidbody Body;
             internal CapsuleCollider Shape;
             internal Vector3 LocalPos;
-            internal Quaternion LocalRot,Offset,Target;
+            internal Quaternion LocalRot,Offset,Target,Guard,GuardWorld;
             internal int Parent=-1;
-            internal float Muscle;
+            internal float Muscle,Frequency;
         }
 
         struct BoneSnapshot
@@ -96,6 +113,10 @@ namespace ABQ
 
         bool footFall;
         int recoverySide;
+        struct PalmSupport{internal Transform Surface;internal Vector3 Local,Normal;internal float Time;internal bool Planted;}
+        readonly PalmSupport[] palmSupport=new PalmSupport[2];
+        internal int RecoveryPalmMask{get;private set;}
+        internal float PeakPalmCorrection{get;private set;}
         internal bool OnFootFall=>footFall && Active;
         internal int DrivenTicks{get;private set;}
         internal int GroundRecoverySide=>recoverySide;
@@ -112,7 +133,7 @@ namespace ABQ
         void Begin(Vector3 launch,float closing,Vector3 safe,bool pedestrian,Vector3 angular,BodyDynamics samples)
         {
             if(Active)return;
-            footFall=pedestrian;DrivenTicks=0;recoverySide=0;
+            footFall=pedestrian;DrivenTicks=0;recoverySide=0;HandoffVelocityError=ProtectiveExcursion=PeakPalmCorrection=0;RecoveryPalmMask=0;palmSupport[0]=palmSupport[1]=default;
             var bones=new Dictionary<string,Transform>();
             initialPose.Clear();lastLoadedContact.Clear();
             foreach(var b in walk.transform.Find("Walter").GetComponentsInChildren<Transform>(true))
@@ -208,7 +229,10 @@ namespace ABQ
                 obj.AddComponent<DriverFallContact>().Owner=this;
                 parts.Add(new Part{Bone=bone,Body=body,Shape=capsule,LocalPos=bone.localPosition,LocalRot=bone.localRotation,
                     Parent=parent, Target=parent>=0?Quaternion.Inverse(parts[parent].Body.rotation)*body.rotation:Quaternion.identity,
-                    Muscle=name.StartsWith("Thigh")?24f:name=="Chest" || name=="Spine"?26f:name.StartsWith("Arm")?10f:6f,
+                    Muscle=name.StartsWith("Thigh")?34f:name=="Chest" || name=="Spine"?33f:name.StartsWith("Knee")?23f:
+                      name.StartsWith("Arm")?14f:name.StartsWith("Elbow")?8f:name=="Neck" || name=="Head"?6f:4f,
+                    Frequency=name=="Spine" || name=="Chest"?2.9f:name.StartsWith("Thigh")?2.45f:
+                      name.StartsWith("Arm")?3.5f:name.StartsWith("Elbow")?3.8f:name.StartsWith("Knee")?2.8f:3.1f,
                     Offset=Quaternion.Inverse(obj.transform.rotation)*bone.rotation});
                 return parts.Count-1;
             }
@@ -265,9 +289,19 @@ namespace ABQ
                 if(footFall && samples!=null)
                 {
                     samples.SegmentMotion(part.Bone,out var velocity,out var rate);
-                    part.Body.linearVelocity+=velocity;
+                    // Sampler tracks proximal pivots. PhysX wants velocity at each mass centre.
+                    part.Body.linearVelocity+=velocity+Vector3.Cross(rate,part.Body.worldCenterOfMass-part.Body.position);
                     part.Body.angularVelocity=Vector3.ClampMagnitude(spin+rate,9f);
                 }
+            }
+            if(footFall)
+            {
+                // Preserve desired whole-body linear momentum exactly. Limb swing is a relative
+                // motion, not permission to create an extra launch impulse.
+                var drift=BodyVelocity()-launch;
+                foreach(var p in parts)p.Body.linearVelocity-=drift;
+                HandoffVelocityError=(BodyVelocity()-launch).magnitude;
+                PrepareGroundGuard(launch);
             }
             if(!StartedInSeat && !footFall)
             {
@@ -309,17 +343,86 @@ namespace ABQ
             BodyJointMuscle.Join(body,parent,axis,orth,lo,hi,side,twist);
         }
 
+        void PrepareGroundGuard(Vector3 launch)
+        {
+            Vector3 down=Vector3.down;
+            var centre=MassCentre;
+            // A single short query at ownership handoff, never one query per joint/tick.
+            if(Physics.Raycast(centre,Vector3.down,out var h,2.4f,mask,QueryTriggerInteraction.Ignore) && h.normal.y>.45f)
+                down=-h.normal;
+            var lateral=Vector3.ProjectOnPlane(launch,down);
+            var torso=parts[2].Body.position-parts[0].Body.position;
+            var across=(parts[8].Body.position-parts[4].Body.position).normalized;
+            var facing=Vector3.ProjectOnPlane(Vector3.Cross(across,torso),down).normalized;
+            if(facing.sqrMagnitude<.25f)facing=Vector3.ProjectOnPlane(walk.transform.forward,down).normalized;
+            var travel=lateral.sqrMagnitude>.16f?lateral.normalized:facing;
+            // Protecting the chest/head with elbows soft, not locking straight arms into the ground.
+            // A fall toward the back takes a side brace instead of hyperextending the shoulders.
+            var reach=Vector3.Dot(travel,facing)<-.36f?facing*.30f:Vector3.Slerp(facing,travel,.65f);
+            for(int i=0;i<parts.Count;i++){parts[i].Guard=parts[i].Target;parts[i].GuardWorld=parts[i].Body.rotation;}
+            void Aim(int id,Vector3 desired,float max)
+            {
+                var p=parts[id];var parent=parts[p.Parent];
+                var axis=p.Body.rotation*Vector3.up;
+                var q=Quaternion.FromToRotation(axis,desired.normalized)*p.Body.rotation;
+                p.Guard=Quaternion.RotateTowards(p.Target,Quaternion.Inverse(parent.GuardWorld)*q,max);
+                p.GuardWorld=parent.GuardWorld*p.Guard;
+            }
+            // Small chin tuck / thoracic flexion distinct from the shoulder reach.
+            Aim(2,torso.normalized+facing*.12f,7f);
+            Aim(12,torso.normalized+facing*.14f,8f);
+            for(int side=0;side<2;side++){
+                int arm=side==0?4:8,leg=side==0?6:10;var outwards=across*(side==0?-1f:1f);
+                Aim(arm,reach*.67f+down*.41f+outwards*.52f,43f);
+                Aim(arm+1,reach*.70f+down*.25f-outwards*.16f,28f);
+                Aim(leg,down*.89f+reach*.23f+outwards*.12f,15f);
+                Aim(leg+1,down*.83f-reach*.29f,21f);
+            }
+        }
+
         internal void DriveGroundMuscles()
         {
             if(!footFall || !Active || GettingUp || walk.Health.Dead || walk.menu.Paused || walk.menu.Choosing)return;
             float t=Time.fixedTime-launchFixed;
-            float tone=(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.76f)))*.68f;
-            if(tone<.001f)return;
+            float tone=(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.82f)))*.80f;
+            // Reaction latency >0: launch starts in the actual game pose. Muscle targets
+            // evolve only briefly; grounded joints yield after first real load. Never anchor to world.
+            float guard=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.038f,.245f,t));
+            float release=FirstCoreGroundAge>=0?Mathf.SmoothStep(0,1,Mathf.Clamp01((t-FirstCoreGroundAge)/.41f)):0;
+            guard*=1f-release*.60f;
             DrivenTicks++;
-            foreach(var p in parts)
-                if(p.Parent>=0)BodyJointMuscle.Pull(p.Body,parts[p.Parent].Body,p.Target,Vector3.zero,2.1f,p.Muscle,tone);
+            if(tone>.001f)foreach(var p in parts)if(p.Parent>=0){
+                var goal=Quaternion.Slerp(p.Target,p.Guard,guard);
+                ProtectiveExcursion=Mathf.Max(ProtectiveExcursion,Quaternion.Angle(p.Target,goal));
+                BodyJointMuscle.Pull(p.Body,parts[p.Parent].Body,goal,Vector3.zero,p.Frequency,p.Muscle,tone);
+            }
+            // Hard ground contact can leave the torso folded over both flexed knees. A
+            // short yielding extensor response resists only excessive flexion, not normal
+            // crouches or resting contact poses. Apply internal torque, never a world-space
+            // righting force; the environment still decides where each leg can move.
+            if(FirstGroundAge<0)return;
+            float loaded=t-FirstGroundAge;
+            float uncurl=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.10f,.32f,loaded))*
+                (1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.78f,1.26f,loaded)));
+            if(uncurl<.001f)return;
+            var down=(parts[0].Body.position-parts[2].Body.position).normalized;
+            for(int i=6;i<=10;i+=4){
+                LimitLoadedFlexion(i,down,79f,20f,uncurl*.72f);
+                LimitLoadedFlexion(i+1,parts[i].Body.rotation*Vector3.up,102f,18f,uncurl);
+            }
         }
 
+        void LimitLoadedFlexion(int index,Vector3 reference,float comfortable,float maxTorque,float weight)
+        {
+            var limb=parts[index];var parent=parts[limb.Parent].Body;
+            Vector3 axis=limb.Body.rotation*Vector3.up;
+            float excess=Vector3.Angle(axis,reference)-comfortable;
+            if(excess<3f)return;
+            var correction=Quaternion.RotateTowards(Quaternion.identity,Quaternion.FromToRotation(axis,reference),excess);
+            var goal=Quaternion.Inverse(parent.rotation)*correction*limb.Body.rotation;
+            BodyJointMuscle.Pull(limb.Body,parent,goal,Vector3.zero,2.4f,maxTorque,
+                weight*Mathf.SmoothStep(0,1,Mathf.InverseLerp(3f,24f,excess)));
+        }
         void CheckWindshield()
         {
             if(!StartedInSeat || CrossedWindshield || GettingUp)return;
@@ -594,7 +697,7 @@ namespace ABQ
             if(GettingUp)
             {
                 if(!footFall || ClearAt(standFeet))riseTime+=dt;
-                else riseTime=Mathf.Min(riseTime,.93f);
+                // A late obstruction pauses the rise without snapping backward by half a pose.
                 Rise(dt);
                 return riseTime>=1.8f;
             }
@@ -692,6 +795,7 @@ namespace ABQ
             recoverySide=footFall && Mathf.Abs(side)>.51f?(side>0?-1:1):0;
             Vector3 forward=Vector3.ProjectOnPlane(faceUp?-trunk:trunk,Vector3.up).normalized;
             if(forward.sqrMagnitude<.1f)forward=walk.transform.forward;
+            // Seek the floor after the physical pose has begun to roll toward its rise.
             fallenPose.Clear();
             foreach(var bone in walk.transform.Find("Walter").GetComponentsInChildren<Transform>(true))
                 if(bone.name.StartsWith("WW_"))
@@ -709,6 +813,83 @@ namespace ABQ
             }
         }
 
+        PalmSupport SeekRecoveryPalm(int i, Vector3 shoulder,Vector3 wrist,float span)
+        {
+            // The settled wrist may be beside the hips or behind a rolled shoulder.
+            // Use the actual emerging brace pose, not a forever-fixed ray at the fallen
+            // wrist. Search a small physical patch near the natural hand destination;
+            // no stretching across the body and no reaching through a wall.
+            var preferred=walk.transform.TransformPoint(new Vector3(i==0?-.245f:.245f,.09f,faceUp?-.285f:.50f));
+            var localWrist=walk.transform.InverseTransformPoint(wrist);
+            var sideAim=walk.transform.TransformPoint(new Vector3(i==0?-.24f:.24f,.09f,localWrist.z));
+            PalmSupport best=default;float score=float.PositiveInfinity;
+            for(int sample=0;sample<7;sample++){
+                var point=sample<=4?Vector3.Lerp(wrist,preferred,sample*.25f):
+                    Vector3.Lerp(wrist,sideAim,sample==5?.5f:1f);
+                var start=new Vector3(point.x,Mathf.Max(shoulder.y,wrist.y)+.08f,point.z);
+                if(!Physics.Raycast(start,Vector3.down,out var h,.92f,mask,QueryTriggerInteraction.Ignore) || h.normal.y<.64f)continue;
+                var goal=h.point+h.normal*.048f;
+                float reach=Vector3.Distance(shoulder,goal),move=Vector3.Distance(wrist,goal);
+                if(reach>span-.055f || reach<.135f || move>.34f)continue;
+                if((i==0?-1f:1f)*walk.transform.InverseTransformPoint(goal).x<.045f)continue;
+                // Clearance should end just above the physical floor; a blocking wall,
+                // furniture edge or stair riser is not a candidate destination.
+                var path=goal-wrist;
+                if(move>.04f && Physics.SphereCast(wrist,.022f,path.normalized,out var obstruction,move-.027f,mask,QueryTriggerInteraction.Ignore)){
+                    if(obstruction.collider!=h.collider || obstruction.normal.y<.64f || obstruction.distance<move-.055f)continue;
+                }
+                var fromShoulder=goal-shoulder;
+                if(Physics.SphereCast(shoulder,.022f,fromShoulder.normalized,out var blocked,reach-.032f,mask,QueryTriggerInteraction.Ignore)){
+                    if(blocked.collider!=h.collider || blocked.normal.y<.64f || blocked.distance<reach-.06f)continue;
+                }
+                float cost=move+.22f*Vector3.Distance(goal,preferred)+Mathf.Max(0,reach-span*.82f)*1.5f;
+                if(cost>=score)continue;
+                score=cost;best=new PalmSupport{Surface=h.transform,Local=h.transform.InverseTransformPoint(goal),
+                    Normal=h.transform.InverseTransformDirection(h.normal),Time=riseTime};
+            }
+            return best;
+        }
+
+        void BraceRecoveryPalm(int i,float blend)
+        {
+            if(riseTime<.145f || blend<=.001f)return;
+            int a=i==0?4:8,b=a+1,c=i==0?13:14;
+            Transform top=parts[a].Bone,mid=parts[b].Bone,tip=parts[c].Bone;
+            Vector3 at=top.position,old=tip.position;
+            float l1=Vector3.Distance(at,mid.position),l2=Vector3.Distance(mid.position,old);
+            var anchor=palmSupport[i];
+            // Only choose/revise a destination while approaching it. A planted hand
+            // never slides to chase a moving shoulder; release at its reach limit.
+            if(anchor.Surface && !anchor.Planted && Vector3.Distance(at,anchor.Surface.TransformPoint(anchor.Local))>l1+l2-.025f)
+                anchor=default;
+            if(!anchor.Surface && riseTime<.56f)anchor=SeekRecoveryPalm(i,at,old,l1+l2);
+            palmSupport[i]=anchor;
+            if(!anchor.Surface)return;
+            Vector3 wanted=anchor.Surface.TransformPoint(anchor.Local),normal=anchor.Surface.TransformDirection(anchor.Normal);
+            if(normal.y<.56f)return;
+            float len=Vector3.Distance(wanted,at);
+            float reachMix=1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(l1+l2-.04f,l1+l2+.025f,len));
+            var target=Vector3.Lerp(old,wanted,blend*reachMix*Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.14f,riseTime-anchor.Time)));
+            var ray=target-at;float dist=ray.magnitude;
+            if(dist<.01f || dist>l1+l2-.004f || dist<Mathf.Abs(l1-l2)+.004f)return;
+            var dir=ray/dist;
+            Vector3 pole=Vector3.ProjectOnPlane(mid.position-at,dir);
+            if(pole.sqrMagnitude<.000025f)pole=Vector3.ProjectOnPlane(walk.transform.right*(i==0?-1f:1f),dir);
+            if(pole.sqrMagnitude<.00001f)return;
+            float along=(l1*l1-l2*l2+dist*dist)/(2f*dist);
+            var elbow=at+dir*along+pole.normalized*Mathf.Sqrt(Mathf.Max(0,l1*l1-along*along));
+            var palmOrientation=tip.rotation;
+            top.rotation=Quaternion.FromToRotation(mid.position-at,elbow-at)*top.rotation;
+            mid.rotation=Quaternion.FromToRotation(tip.position-mid.position,target-mid.position)*mid.rotation;
+            // Preserve the authored palm orientation rather than rotating the wrist as
+            // an accidental side effect of the forearm's contact correction.
+            tip.rotation=palmOrientation;
+            float correction=(old-tip.position).magnitude;
+            if(blend*reachMix>.75f && Vector3.Distance(tip.position,wanted)<.027f){
+                RecoveryPalmMask|=1<<i;anchor.Planted=true;palmSupport[i]=anchor;
+            }
+            PeakPalmCorrection=Mathf.Max(PeakPalmCorrection,correction);
+        }
         void Rise(float dt)
         {
             var pose=walk.GetComponent<WalterMotion>();
@@ -730,6 +911,11 @@ namespace ABQ
             {
                 b.Bone.localPosition=Vector3.Lerp(b.Position,b.Bone.localPosition,blend);
                 b.Bone.localRotation=Quaternion.Slerp(b.Rotation,b.Bone.localRotation,blend);
+            }
+            if(footFall){
+                float contact=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.30f,riseTime))*
+                    (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.68f,1.08f,riseTime)));
+                for(int i=0;i<2;i++)BraceRecoveryPalm(i,contact);
             }
         }
         bool ClearAt(Vector3 p)=>!Physics.CheckCapsule(p+Vector3.up*.36f,p+Vector3.up*1.54f,.27f,mask,QueryTriggerInteraction.Ignore);

@@ -31,6 +31,55 @@ namespace ABQ
         internal static bool RecentRunout(float age,float distance)
           => age>=0 && age<=.30f && distance<=.47f;
         internal static bool Loaded(float cycle, float duty, bool idle) => idle || cycle < duty;
+        // A locked shoe is not necessarily fully loaded: weight acceptance and
+        // unloading span a real finite interval of the foot's contact phase.
+        internal static float ContactLoad(float phase,float duty,bool locked,bool still)
+        {
+            if(!locked)return 0;
+            if(still)return 1;
+            float t=phase/Math.Max(.05f,duty);
+            float a=Math.Max(0,Math.Min(1,t/.22f)),b=Math.Max(0,Math.Min(1,(1-t)/.24f));
+            return .09f+.91f*(a*a*(3-2*a))*(b*b*(3-2*b));
+        }
+        static float Blend(float a,float b,float x)
+        {
+            float t=Math.Max(0,Math.Min(1,(x-a)/(b-a)));return t*t*(3-2*t);
+        }
+        // Compliance along the fixed two-link reach, in metres. Loading permits a
+        // little shortening before extension in single support; late ankle roll
+        // opens a yielding knee again. Never directly impose a knee angle.
+        internal static float StanceReserve(float cycle,float duty,float speed,bool stair)
+        {
+            if(stair)return .0035f;
+            float t=cycle/Math.Max(.05f,duty), moving=Blend(.12f,.9f,speed);
+            float accept=Blend(0,.20f,t)*(1-Blend(.25f,.53f,t));
+            float release=Blend(.68f,.96f,t);
+            float running=Blend(2.1f,4.7f,speed);
+            return .0015f+moving*((.014f+.022f*running)*accept+(.0095f+.009f*running)*release);
+        }
+        // Move only a NOT-YET-PLANTED shoe toward the interior of its real tread.
+        // A measured edge is too fragile to rely on with the rolling forefoot.
+        internal static float TreadInward(float inside,float depth)
+        {
+            float margin=Math.Min(.023f,depth*.11f);
+            return (float)Math.Max(-.032,Math.Min(.032,Math.Min(depth-margin,Math.Max(margin,inside))-inside));
+        }
+        // Position of the most uphill permissible *ankle anchor* on a surveyed
+        // stair. The complete shoe has to stay behind the NEXT nosing, through
+        // heel/ball rocker and toe flex. Downhill overhang is harmless.
+        internal static float NativeAnchorUpper(int index,int count,float depth,float face,float lateral,bool jesse)
+        {
+            if(index<0||index>=count-1)return float.PositiveInfinity;
+            // Native full shoe silhouette relative to ankle, plus rocker sweep.
+            float fore=jesse?.224f:.225f,heel=jesse?.105f:.103f;
+            float extent=(face>=0?fore*face:-heel*face)+.086f*Math.Abs(lateral);
+            return (index+1)*depth-.004f-.009f-extent;
+        }
+        // Inverse geometry, not an amplitude dial. Compensate a free ankle
+        // vertically only to enter the *same* two-link reach sphere.
+        internal static float SwingLift(float height,float horizontal,float reach)
+          => ReachDrop(height,horizontal,0,reach);
+
         internal static float ReachDrop(float height, float x, float z, float reach)
         {
             float vertical = (float)Math.Sqrt(Math.Max(0, reach * reach - x * x - z * z));

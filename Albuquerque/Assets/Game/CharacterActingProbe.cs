@@ -40,9 +40,10 @@ namespace ABQ
                 finally { Destroy(tex); }
             }
             try{
-                Time.captureFramerate=30;InputVector=Vector2.zero;
+                Time.captureFramerate=PhaseIIFilm.Active?0:30;InputVector=Vector2.zero;
                 // Staging is the only teleport. All facial, gaze and call state below come from gameplay.
-                yield return Place(-5.3f,-11f,0);
+                if(PhaseIIFilm.Active)yield return Place(5.5f,-17f,0);else yield return Place(-5.3f,-11f,0);
+                PhaseIIFilm.Mark(15,true);
                 foreach(bool jesse in new[]{false,true}){
                     string hero=jesse?"Jesse":"Walter";
                     if(cast.IsJesse!=jesse){var selector=walker.menu.Selector;selector.Begin();selector.Move(jesse?1:0);selector.End(true);yield return Hold(Vector2.zero,.48f);}
@@ -121,6 +122,7 @@ namespace ABQ
                     Check(settledContact&&gripError<.006f&&earError<.085f,FormattableString.Invariant($"{hero} real phone contact grip error={gripError:F3}m ear target error={earError:F3}m"));
                     app.HangUp();if(phone.Open)phone.Toggle();yield return Hold(Vector2.zero,.5f);
                 }
+                PhaseIIFilm.Mark(15,false);
                 File.WriteAllText(Path.Combine(dir,"actual-acting.csv"),report.ToString());
                 File.WriteAllText(Path.Combine(dir,"actual-call.csv"),calls.ToString());
                 Debug.Log($"ABQ ACTING complete Passed = {!failed} evidence={dir}");

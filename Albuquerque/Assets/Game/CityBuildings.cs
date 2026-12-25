@@ -93,6 +93,7 @@ namespace ABQ
             var site = Object.Instantiate(asset, root.transform, false);
             site.name = "Jesse Pinkman house site";
             site.transform.SetLocalPositionAndRotation(centre,JesseHouseSite.Facing);
+            JesseTreadSupport.Install(site.transform);
         }
 
         void LosPollos(Vector3 centre)

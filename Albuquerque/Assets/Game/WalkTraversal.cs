@@ -8,8 +8,9 @@ namespace ABQ
     {
         internal bool WorldTraversalActive {get; private set;}
         internal bool TraversalMantle {get; private set;}
-        float traverseClock,traverseDuration,crest;
-        Vector3 launchFeet,landingFeet,palmRest,travelDirection;
+        float traverseClock,traverseDuration,crest,approachRoom,measuredDepth;
+        Vector3 launchFeet,landingFeet,palmRest,farPalmRest,obstacleLipRest,travelDirection;
+        bool twoHandSurface;
         Collider handSupport;
         internal float TraversalProgress => WorldTraversalActive?Mathf.Clamp01(traverseClock/traverseDuration):0;
 
@@ -20,7 +21,8 @@ namespace ABQ
             // Clear the near face vertically first; do not ease a diagonal
             // through a solid slab. Land only after the far face clears the hips.
             float travel=TRamp(.24f,.78f,t);
-            Vector3 p=Vector3.Lerp(launchFeet,landingFeet,travel);
+            var towardsLip=travelDirection*approachRoom;
+            Vector3 p=launchFeet+towardsLip*TRamp(0,.22f,t)+(landingFeet-launchFeet-towardsLip)*travel;
             float lift=TRamp(.03f,.32f,t);
             p.y=Mathf.Lerp(Mathf.Lerp(launchFeet.y,crest,lift),landingFeet.y,TRamp(.69f,.99f,t));
             return p;
@@ -63,7 +65,7 @@ namespace ABQ
             if(h<Mathf.Max(.26f,groundStep+.018f) || h>1.08f)return false;
             Vector3 right=Vector3.Cross(Vector3.up,fwd);
             var sideProbe=top.point+Vector3.up*.18f-right*.145f;
-            if(!SameHeight(sideProbe,top.point.y,out var palm))return false;
+            if(!SameHeight(sideProbe,top.point.y,out var palm)||palm.collider!=top.collider)return false;
             float lipToEnd=0;
             for(int i=1;i<=9;i++)
             {
@@ -89,6 +91,44 @@ namespace ABQ
             if(Physics.CheckCapsule(bottom,headroom,Mathf.Max(.08f,radius-.023f),World,QueryTriggerInteraction.Ignore))
                 return false;
             launchFeet=feet;landingFeet=target;crest=top.point.y+.12f;
+            // Refine the actual far face for the skeletal clearance solver. The
+            // original 10cm feeler still classifies/moves the motor, but could
+            // underestimate narrow solid thickness by nearly a full feeler.
+            float depthLo=lipToEnd,depthHi=lipToEnd+.10f;
+            for(int i=0;i<6;i++){
+                float d=(depthLo+depthHi)*.5f;
+                if(SameHeight(top.point+fwd*d+Vector3.up*.18f,top.point.y,out var edge) && edge.collider==top.collider)depthLo=d;
+                else depthHi=d;
+            }
+            travelDirection=fwd;measuredDepth=depthLo+.052f;
+            approachRoom=Mathf.Clamp(Vector3.Dot(top.point-feet,fwd)-radius-.15f,0,.24f);
+            twoHandSurface=false;
+            var faceTop=new Vector3(face.point.x,top.point.y,face.point.z);
+            obstacleLipRest=top.collider.transform.InverseTransformPoint(faceTop);
+            if(mantle)
+            {
+                // The broad real surface can accept shoulder-width palms farther
+                // in than its front nosing; this clears the advancing knee lane
+                // and avoids hands reaching backwards below the top at transfer.
+                // Both hand anchors are chosen once, and both must be actual hits
+                // on the SAME obstacle. No target sleight-of-hand mid-mantle.
+                var deep=top.point+fwd*Mathf.Min(.155f,lipToEnd*.25f)+Vector3.up*.18f;
+                if(SameHeight(deep-right*.225f,top.point.y,out var nearDeep) && nearDeep.collider==top.collider &&
+                    SameHeight(deep+right*.225f,top.point.y,out var farDeep) && farDeep.collider==top.collider)
+                {palm=nearDeep;twoHandSurface=true;farPalmRest=top.collider.transform.InverseTransformPoint(farDeep.point);}
+                else if(SameHeight(top.point+Vector3.up*.18f+right*.16f,top.point.y,out var far) && far.collider==top.collider)
+                {twoHandSurface=true;farPalmRest=top.collider.transform.InverseTransformPoint(far.point);}
+            }
+            // Check the surveyed handholds against the original rig's folded
+            // support envelope along the high-load arc, before committing to a
+            // context action. Impossible hands are an ordinary jump, not a
+            // fictitious contact later in the animation.
+            var farPoint=twoHandSurface?top.collider.transform.TransformPoint(farPalmRest):palm.point;
+            foreach(float loadPhase in reachPhases)
+            {
+                if(!mantle && loadPhase>.56f)continue;
+                if(!motion.CanTraverseSupport(TraversePath(loadPhase),fwd,palm.point,farPoint,mantle,twoHandSurface && loadPhase>=.32f))return false;
+            }
             Vector3 previous=feet;
             for(int i=1;i<=15;i++)
             {
@@ -96,7 +136,7 @@ namespace ABQ
                 if(!ClearTraverseSegment(previous,next))return false;
                 previous=next;
             }
-            TraversalMantle=mantle;travelDirection=fwd;
+            TraversalMantle=mantle;
             handSupport=top.collider;
             palmRest=handSupport.transform.InverseTransformPoint(palm.point);
             traverseDuration=(mantle?.89f:.73f)+h*.17f;traverseClock=0;
@@ -106,6 +146,7 @@ namespace ABQ
         }
 
         static readonly float[] landingSigns={-1f,1f};
+        static readonly float[] reachPhases={.25f,.40f,.54f,.65f};
         internal bool AdvanceWorldTraversal(float dt)
         {
             if(WorldSeatActive)return AdvanceSeat(dt);
@@ -126,7 +167,9 @@ namespace ABQ
                 {CancelWorldTraversal();return true;}
             }
             transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(travelDirection),dt*210f);
-            motion.VaultPose(TraversalProgress,handSupport.transform.TransformPoint(palmRest),transform.right,dt);
+            motion.VaultPose(TraversalProgress,handSupport.transform.TransformPoint(palmRest),
+                handSupport.transform.TransformPoint(farPalmRest),twoHandSurface,launchFeet,landingFeet,
+                handSupport.transform.TransformPoint(obstacleLipRest),travelDirection,measuredDepth,TraversalMantle,dt);
             if(traverseClock>=traverseDuration)
             {
                 // Animation->motor handoff: supported landing at real feet.
