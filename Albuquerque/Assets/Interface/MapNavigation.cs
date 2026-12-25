@@ -45,12 +45,12 @@ namespace ABQ
             // strokes and markers remain numerically stable.
             float next=Mathf.Clamp(zoom+delta*.22f,.10f,2.4f);
             if(Mathf.Abs(next-zoom)<.00001f){zoom=next;return;}
+            // The yellow crosshair is fixed at the viewport center. Preserve
+            // the world under that center while changing scale; recentering
+            // mapPan here would incorrectly jump back to the player.
+            float nextSize=Mathf.Min(mapRect.width/101f,mapRect.height/52f)*next;
+            mapPan=ClampMapPan(mapRect,nextSize,mapPan);
             zoom=next;
-            // Zoom around the player's green arrow, never around the mouse.
-            // Re-centering also prevents a stale pan from pushing the street
-            // atlas outside the viewport after the scale changes.
-            mapPan=Vector2.zero;
-            mapPan=ClampMapPan(mapRect,Mathf.Min(mapRect.width/101f,mapRect.height/52f)*zoom,mapPan);
         }
 
         void EnsureNavigationGraph()
