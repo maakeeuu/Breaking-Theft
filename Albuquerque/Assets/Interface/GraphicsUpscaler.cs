@@ -21,6 +21,14 @@ namespace ABQ
         List<string> priorities;
         string[] original;
         readonly Dictionary<string, bool> frameworkSupport = new Dictionary<string, bool>();
+        // HDRP reads the provider priority list from the render thread.  Do not
+        // rewrite it repeatedly while the settings row is being held/rapidly
+        // clicked: native providers can still be releasing their previous
+        // resources and a second mutation in the same frame has caused player
+        // crashes on some drivers.  A short unscaled debounce keeps switching
+        // deterministic without changing quality or resolution.
+        const float SwitchDebounceSeconds = .25f;
+        float lastSwitchTime = float.NegativeInfinity;
         internal UpscalerBackend ActiveBackend { get; private set; }
         internal bool OwnsAntialiasing => ActiveBackend != UpscalerBackend.NativeFullResolution && ActiveBackend != UpscalerBackend.FSR1;
         internal static string Name(UpscalerBackend choice) => Names[(int)choice];
@@ -71,6 +79,15 @@ namespace ABQ
         {
             if (!camera || !hd) return false;
             if (requested == UpscalerBackend.NativeFullResolution) return true;
+            // FSR4 is an RDNA4-only provider. Avoid instantiating the AMD
+            // provider on NVIDIA hardware during a settings switch.
+            if (requested == UpscalerBackend.FSR4 &&
+                (string.IsNullOrEmpty(SystemInfo.graphicsDeviceVendor) ||
+                 SystemInfo.graphicsDeviceVendor.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) < 0))
+            {
+                Debug.LogWarning("ABQ FSR4 unavailable: AMD GPU required; keeping the current upscaler.");
+                return false;
+            }
             if (!asset || priorities == null || !asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
                 return false;
             if (!SystemInfo.supportsComputeShaders) return false;
@@ -103,30 +120,57 @@ namespace ABQ
 
         internal bool TrySelect(UpscalerBackend requested)
         {
+            if (requested == ActiveBackend) return true;
+            if (Time.unscaledTime - lastSwitchTime < SwitchDebounceSeconds) return false;
             BindAsset();
             if (!Supports(requested)) return false; // never discard a working choice on an unavailable one
-            if (requested == UpscalerBackend.NativeFullResolution) { ApplyNative(); return true; }
+            try
+            {
+                // Clear the previous provider before mutating HDRP's shared
+                // priority list. This prevents a DLSS/FSR teardown race on
+                // the render thread during rapid settings changes.
+                var previous = ActiveBackend;
+                if (previous != UpscalerBackend.NativeFullResolution) ApplyNative();
+                if (requested == UpscalerBackend.NativeFullResolution)
+                {
+                    ApplyNative();
+                    lastSwitchTime = Time.unscaledTime;
+                    Debug.Log("ABQ upscaler active backend=Native provider=none");
+                    return true;
+                }
 
-            // HDRP 17.7 evaluates this priority list every frame; just setting camera toggles cannot
-            // select an IUpscaler. Limit the in-memory list to the selected, supported provider.
-            // Preserve the serialized build-time inclusion list; restore it on Native/dispose.
-            priorities.Clear();
-            string id = Id(requested);
-            if (id != null) priorities.Add(id);
-            hd.allowDeepLearningSuperSampling = requested == UpscalerBackend.DLSS;
-            hd.allowFidelityFX2SuperResolution = requested == UpscalerBackend.FSR2;
-            hd.deepLearningSuperSamplingUseOptimalSettings = true;
-            hd.fidelityFX2SuperResolutionUseCustomQualitySettings = true;
-            hd.fidelityFX2SuperResolutionUseOptimalSettings = true;
-            hd.fidelityFX2SuperResolutionQuality = 0; // AMD Quality, 1.5x per axis
-            hd.allowDynamicResolution = camera.allowDynamicResolution = true;
-            DynamicResolutionHandler.SetUpscaleFilter(camera, requested == UpscalerBackend.FSR1
-                ? DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres
-                : asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.upsampleFilter);
-            DynamicResolutionHandler.SetDynamicResScaler(QualityScale, DynamicResScalePolicyType.ReturnsPercentage);
-            ActiveBackend = requested;
-            GraphicsSampling.ApplyCamera(hd, OwnsAntialiasing);
-            return true;
+                // HDRP 17.7 evaluates this priority list every frame; just setting camera toggles cannot
+                // select an IUpscaler. Limit the in-memory list to the selected, supported provider.
+                // Preserve the serialized build-time inclusion list; restore it on Native/dispose.
+                priorities.Clear();
+                string id = Id(requested);
+                if (id != null) priorities.Add(id);
+                hd.allowDeepLearningSuperSampling = requested == UpscalerBackend.DLSS;
+                hd.allowFidelityFX2SuperResolution = requested == UpscalerBackend.FSR2;
+                hd.deepLearningSuperSamplingUseOptimalSettings = true;
+                hd.fidelityFX2SuperResolutionUseCustomQualitySettings = true;
+                hd.fidelityFX2SuperResolutionUseOptimalSettings = true;
+                hd.fidelityFX2SuperResolutionQuality = 0; // AMD Quality, 1.5x per axis
+                hd.allowDynamicResolution = camera.allowDynamicResolution = true;
+                DynamicResolutionHandler.SetUpscaleFilter(camera, requested == UpscalerBackend.FSR1
+                    ? DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres
+                    : asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.upsampleFilter);
+                DynamicResolutionHandler.SetDynamicResScaler(QualityScale, DynamicResScalePolicyType.ReturnsPercentage);
+                ActiveBackend = requested;
+                GraphicsSampling.ApplyCamera(hd, OwnsAntialiasing);
+                lastSwitchTime = Time.unscaledTime;
+                Debug.Log($"ABQ upscaler active backend={ActiveBackend} provider={id}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Never leave a half-switched provider in HDRP.  Native is the
+                // safe baseline; the next user action may select a provider
+                // again after the debounce interval.
+                Debug.LogWarning($"ABQ upscaler switch to {requested} failed; restoring Native: {ex.Message}");
+                try { ApplyNative(); } catch (Exception restore) { Debug.LogWarning($"ABQ upscaler restore failed: {restore.Message}"); }
+                return false;
+            }
         }
 
         static float QualityScale() => QualityPercent;
