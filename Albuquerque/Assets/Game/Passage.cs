@@ -16,6 +16,47 @@ namespace ABQ
         const float Travel=1.59f;
         float progress, holdSlide, slideTime, handOffset, handSign, approach;
         float bumpRate;
+        readonly PalmIntent latch=new();
+        // One reusable request per actor. Pick a reachable moving handle in the
+        // travel corridor; a far handle is not an invitation to grow an arm.
+        internal sealed class PalmIntent
+        {
+            internal Vector3 Feet;
+            Vector3 right,forward,travel;
+            bool busy;
+            float best;
+            internal Vector3 Contact;
+            internal float Side,Weight;
+            internal void Begin(Transform who,Vector3 velocity,bool rightBusy)
+            {
+                Feet=who.position;right=who.right;forward=who.forward;travel=velocity;
+                best=float.PositiveInfinity;Weight=0;busy=rightBusy;
+            }
+            internal void Offer(Transform leaf,Vector3 along,float latchAt,float high,float depth,float angle)
+            {
+                Vector3 n=leaf.TransformDirection(Vector3.Cross(Vector3.up,along).normalized);
+                Vector3 centre=leaf.TransformPoint(along*latchAt+Vector3.up*high);
+                float face=Vector3.Dot(Feet-centre,n)>=0?1:-1;
+                Vector3 surface=centre+n*(face*depth);
+                Vector3 from=surface-(Feet+Vector3.up*high);
+                if(travel.sqrMagnitude<.008f || Vector3.Dot(from,forward)<-.14f ||
+                    Vector3.Dot(from,travel.normalized)<-.05f || Mathf.Abs(from.y)>.25f)return;
+                float side=busy?-1:Vector3.Dot(from,right)>=0?1:-1;
+                Vector3 shoulder=Feet+Vector3.up*1.40f+right*(.178f*side);
+                float distance=(surface-shoulder).magnitude;
+                if(distance>=.88f || distance>=best)return;
+                best=distance;Contact=surface;Side=side;
+                Weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.88f,.58f,distance))*
+                    (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(51,74,angle)));
+            }
+        }
+        bool PullContact(Vector3 velocity)
+        {
+            latch.Begin(player,velocity,motion.RightHandBusy);
+            front.FindLatch(latch);garage.FindLatch(latch);utility.FindLatch(latch);
+            SaulOfficeDoor.FindLatch(latch);
+            return latch.Weight>.001f;
+        }
 
         internal float FrontAngle => front.Angle;
         internal float GarageAngle => garage.Angle;
@@ -70,6 +111,11 @@ namespace ABQ
                 thickness=box.size.x*.5f;
             }
 
+            public void FindLatch(PalmIntent intent)
+            {
+                if(Mathf.Abs(Angle)<=74)
+                    intent.Offer(leaf,Vector3.back,length-.12f,1.015f,thickness+.025f,Mathf.Abs(Angle));
+            }
             // In the closed frame each leaf runs along -Z. Apply the impulse
             // away from the character only on swept contact with the panel.
             public bool Swing(Vector3 p,Vector3 travel,float radius,float dt)
@@ -178,6 +224,18 @@ namespace ABQ
 
             bool reaching=approaching && side==approach && Slide<.66f;
             float weight=reaching?Mathf.SmoothStep(1,0,Mathf.InverseLerp(.30f,.66f,Slide)):0;
+            if(!reaching && PullContact(velocity))
+            {
+                // Fade the old hand before transferring ownership to the opposite one.
+                if(motion.Reach>.16f && motion.ReachSide!=latch.Side)
+                {
+                    motion.Reach=Mathf.MoveTowards(motion.Reach,0,dt*11);
+                    return Slide!=before;
+                }
+                motion.ReachTarget=latch.Contact;motion.ReachSide=latch.Side;
+                motion.Reach=Mathf.MoveTowards(motion.Reach,latch.Weight,dt*13);
+                return Slide!=before;
+            }
             motion.Reach=Mathf.MoveTowards(motion.Reach,weight,dt*(reaching?11:8));
             if(reaching)
             {

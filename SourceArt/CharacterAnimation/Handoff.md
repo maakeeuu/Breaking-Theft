@@ -1,0 +1,5 @@
+# Handoff — Character animation overhaul
+
+Start with `Architecture.md`, then `Progress.md`, exact role modules and the actual QA logs. Use only dedicated VEX checkout on the user's computer, no merges/pulls/fetches or remote pushes. Baseline published `20261225-125848Z-b93d001`. Existing landmarks and F6 remain protected. The six agents own non-overlapping modules; the locomotion owner integrates `Walk` and `WalterMotion`, root adds F7 and the opt-in lab dispatch; QA exclusively launches Unity and the player. No gameplay or final build acceptance claimed yet.
+
+Final candidate6 Windows player verified: StairLab06 18/18 + actual 64/64 stair tread contacts/no short relocks; Body06 13/13. Native both actor stairs: 82/82 each; all earlier targeted fixed interaction/acting/F6 evidence documented. Final Russian report: [FinalReport.ru.md](FinalReport.ru.md). No more tests scheduled. Package metadata holds exact final commit/hash. Previous task limitations still apply: no new NPC model, no full visemes or proprietary Motion Matching/Euphoria, no remote sync.

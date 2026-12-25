@@ -14,7 +14,7 @@ namespace ABQ
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
         bool CanUsePhone => !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
-                            (car.Seated || (!car.Occupied && !HandsBusy));
+                            (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
         public bool Paused { get; private set; }

@@ -811,6 +811,32 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqBodyDynamics")>=0)
+            {
+                yield return BodyDynamicsOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqGaitStairs")>=0)
+            {
+                yield return GaitStairProbe.Run(walker,Check,(x,z,yaw,y)=>Place(x,z,yaw,y),folder);
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqCharacterActing")>=0)
+            {
+                yield return CharacterActingOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqWorldActing")>=0)
+            {
+                yield return WorldActingOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqAnimationLab")>=0)
+            {
+                yield return AnimationLabOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTeleport")>=0)
             {
                 yield return DevelopmentTeleportOnly();
