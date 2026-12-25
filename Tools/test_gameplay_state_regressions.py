@@ -95,6 +95,16 @@ class GameplayStateRegressions(unittest.TestCase):
         self.assertIn("Fly(dt)", body(keys, "internal void AdvanceWorld(float dt)"))
         self.assertNotIn("Fly(dt)", body(keys, "internal void Advance("))
 
+    def test_cash_teardown_guards_destroyed_unity_models(self):
+        cleanup = body(source("CashCarry"), "public void Dispose()")
+        self.assertIn("if(b!=null && b.Model)Object.Destroy(b.Model.gameObject);", cleanup)
+        self.assertIn("if(held!=null && held.Model)Object.Destroy(held.Model.gameObject);", cleanup)
+        self.assertIn("if(falling!=null && falling.Model)Object.Destroy(falling.Model.gameObject);", cleanup)
+        self.assertIn("art.Dispose();", cleanup)
+        probe = source("GameplayRegressionProbe")
+        self.assertIn('GameObject.Find("Cash $7")', probe)
+        self.assertIn("Destroy(looseCash);", probe)
+        self.assertIn("!looseCash && cash.LooseCount==1", probe)
     def test_car_feedback_ticks_once_even_without_the_driver(self):
         update = body(source("Walk"), "void Update()")
         self.assertEqual(update.count("vehicle.WorldFeedback(elapsed)"), 1)

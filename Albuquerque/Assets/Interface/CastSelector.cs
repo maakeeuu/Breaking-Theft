@@ -37,7 +37,7 @@ namespace ABQ
 
         internal void Begin()
         {
-            if (Active || menu.Wheel.Active || menu.Paused || menu.Phone.Open || menu.Phone.Visible) return;
+            if (Active || !cast.CanSwitch || menu.Wheel.Active || menu.Paused || menu.Phone.Open || menu.Phone.Visible) return;
             menu.Wheel.Focus.ClearImage();
             focus.Begin();
             Active = true;
@@ -64,7 +64,7 @@ namespace ABQ
             Active = false;
             Time.timeScale = previousSpeed;
             focus.End();
-            if (commit && SelectedJesse != cast.IsJesse) cast.SwitchTo(SelectedJesse);
+            if (commit && SelectedJesse != cast.IsJesse) commit=cast.SwitchTo(SelectedJesse);
             if (commit) cues.Close();
             else cues.Back();
         }

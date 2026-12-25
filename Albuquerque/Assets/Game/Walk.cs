@@ -16,6 +16,7 @@ namespace ABQ
         WalterMotion motion;
         internal VitalSigns Health { get; private set; }
         Pose spawn;
+        readonly HeroSession heroSession=new();
         internal CashCarry Cash { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal Revolver Weapon { get; private set; }
@@ -37,11 +38,11 @@ namespace ABQ
         internal Car JesseCar { get; private set; }
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
-        internal bool CanSwitchHero => (driver==null || !driver.Occupied) && (Fall==null || !Fall.Active);
-        internal void HeroVehicleChanged()
-        {
-            if(driver!=null && !driver.Occupied && (Fall==null || !Fall.Active))driver=null;
-        }
+        internal bool CanSwitchHero => body && body.enabled && (driver==null || !driver.Occupied) &&
+            Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
+            !menu.Paused && !menu.SleepBusy && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
+            !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
+        internal HeroCheckpoint CurrentCheckpoint => new(transform.position,transform.rotation,yaw,pitch,distance,access.Below);
         internal Car NearbyVehicle(float range)
         {
             Car closest=null;float best=range*range;
@@ -143,40 +144,131 @@ namespace ABQ
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
 
+        bool SupportedCheckpoint(HeroCheckpoint checkpoint)
+        {
+            Vector3 p=checkpoint.Position;
+            if(!float.IsFinite(p.x) || !float.IsFinite(p.y) || !float.IsFinite(p.z) ||
+               Mathf.Abs(p.x)>Street.Limit-.36f || Mathf.Abs(p.z)>Street.Limit-.36f)return false;
+            // Use the physical floor at these feet, never a coarse terrain
+            // height: Jesse has three floors and Walter has a crawlspace.
+            if(!Physics.Raycast(p+Vector3.up*.18f,Vector3.down,out var floor,.40f,1,QueryTriggerInteraction.Ignore) ||
+                floor.normal.y<.65f)return false;
+            if(checkpoint.Below && (p.y>-.6f || Interior.At(p)!=InteriorKind.Walter))return false;
+            float radius=checkpoint.Below?.34f:.241f;
+            float height=checkpoint.Below?1.05f:1.79f;
+            // Match normal controller skin tolerance and allow contact with
+            // sloping floors, but reject solids above and other vehicles.
+            float inset=Mathf.Min(.035f,body.skinWidth);
+            return !Physics.CheckCapsule(p+Vector3.up*(radius+.07f),p+Vector3.up*(height-radius),
+                radius-inset,World,QueryTriggerInteraction.Ignore);
+        }
+
+        HeroCheckpoint? FindHome(bool jesse)
+        {
+            // Actual clear floor endpoints from JesseHouseProbe's staircase
+            // traversal and Walter's authored starting point. Use a short ray
+            // to settle each candidate onto its own floor, never another storey.
+            Vector3[] candidates=jesse?new[]{JesseHouseSite.Centre+new Vector3(.4f,.32f,-.92f),
+                JesseHouseSite.Centre+new Vector3(4.91f,.32f,-3.43f),
+                JesseHouseSite.Centre+new Vector3(-1.64f,.77f,-.92f)}:
+                new[]{spawn.position,spawn.position+Vector3.right*.65f,spawn.position+Vector3.left*.65f,
+                    spawn.position+Vector3.forward*.65f,spawn.position+Vector3.back*.65f};
+            foreach(Vector3 estimate in candidates)
+            {
+                if(!Physics.Raycast(estimate+Vector3.up*.18f,Vector3.down,out var floor,.40f,1,QueryTriggerInteraction.Ignore) ||
+                    floor.normal.y<.65f)continue;
+                // Preserve Walter's established authored spawn exactly when it
+                // remains clear. Jesse's indoor anchors are floor references.
+                Vector3 point=!jesse && estimate==spawn.position?spawn.position:floor.point+Vector3.up*.016f;
+                if(Interior.At(point)!=(jesse?InteriorKind.Jesse:InteriorKind.Walter))continue;
+                var candidate=new HeroCheckpoint(point,jesse?JesseHouseSite.Facing:spawn.rotation,
+                    jesse?180f:-28f,9f,1.86f,false);
+                if(SupportedCheckpoint(candidate))return candidate;
+            }
+            return null;
+        }
+
+        internal bool PrepareHeroSwitch(out HeroCheckpoint incoming)
+        {
+            incoming=default;
+            if(!CanSwitchHero)return false;
+            Physics.SyncTransforms();
+            if(!heroSession.TrySwitch(actorCast.IsJesse,CurrentCheckpoint,SupportedCheckpoint,FindHome,out incoming))return false;
+            // Stow the old hero's hand props before changing ownership. The
+            // world copies, physical key ring and ignition state never move.
+            Keys.Advance(0,false,false);
+            Cash.Advance(0,false,false);
+            Weapon.Show(false);
+            return true;
+        }
+
+        internal void CompleteHeroSwitch(HeroCheckpoint incoming)
+        {
+            driver=null;
+            Relocate(incoming);
+            Health.HeroRelocated();
+            menu.Phone.SyncOwner();
+            menu.HeroMapRelocated(actorCast.IsJesse,true);
+        }
+
+        void Relocate(HeroCheckpoint checkpoint)
+        {
+            Pool.Reset();
+            body.enabled=false;
+            access.SetStance(checkpoint.Below);
+            transform.SetPositionAndRotation(checkpoint.Position,checkpoint.Rotation);
+            if(!checkpoint.Below)body.stepOffset=groundStep;
+            body.enabled=true;
+            Physics.SyncTransforms();
+            velocity=Vector3.zero;
+            vertical=turnRate=impactCooldown=launchSpeed=0;
+            quiet=boardJump=Jumping=menu.HandsBusy=menu.Quiet=menu.UsingHatch=false;
+            menu.MovementHint=menu.HatchHint=null;
+            TestLook=Vector2.zero;
+            TestAim=TestFire=TestReload=TestDropWeapon=TestTakeWeapon=false;
+            Doors.ResetActorContact();
+            motion.Air=-1;
+            motion.Injury=Health.Injury;
+            motion.Sneak=motion.Bump=motion.Land=motion.Reach=motion.KeyReach=motion.KeyThrow=0;
+            motion.Crouch=checkpoint.Below?1f:0f;
+            sound.HeroRelocated();
+            SetOrbit(checkpoint.Yaw,checkpoint.Pitch,checkpoint.Distance);
+            motion.ResetLocomotion();
+            motion.Drive(0,.05f);
+            Sky.Advance(menu.SkyMinutes,checkpoint.Position,1f);
+            DisplayOrbit(0f);
+            HDCamera.GetOrCreate(view).Reset();
+        }
+
         void Revive()
         {
             Fall?.Clear();
             if(driver!=null){driver.AbortForRespawn();driver=null;}
-            Pool.Reset();
-            body.enabled=false;
-            if(actorCast.IsJesse)
+            Physics.SyncTransforms();
+            var home=FindHome(actorCast.IsJesse);
+            if(!home.HasValue)
             {
-                Vector3 safe=VehicleWorldPolicy.JesseRespawn;
-                // The parked vehicles may have changed since scene startup.
-                // Choose another piece of that same sidewalk if occupied.
-                if(!Street.CanStand(safe))
+                // If every indoor candidate is physically obstructed, use
+                // a supported nearby exterior point rather than embedding
+                // the live capsule inside an obstruction.
+                Vector3 origin=actorCast.IsJesse?VehicleWorldPolicy.JesseRespawn:spawn.position;
+                float heading=actorCast.IsJesse?180f:-28f;
+                for(int i=0;i<96 && !home.HasValue;i++)
                 {
-                    for(int i=1;i<=10;i++)
-                    {
-                        float offset=((i+1)/2)*1.5f*(i%2==0?1:-1);
-                        Vector3 candidate=VehicleWorldPolicy.JesseRespawn+Vector3.right*offset;
-                        if(Street.CanStand(candidate)){safe=candidate;break;}
-                    }
+                    Vector3 p=origin+(i==0?Vector3.zero:Quaternion.Euler(0,i*45f,0)*Vector3.forward*(i<24?1.5f*(1+i/8):6f*(1+i/8)));
+                    if(!Physics.Raycast(p+Vector3.up*1.2f,Vector3.down,out var floor,2.4f,1,QueryTriggerInteraction.Ignore))continue;
+                    var candidate=new HeroCheckpoint(floor.point+Vector3.up*.016f,Quaternion.Euler(0,heading,0),heading,9,1.86f,false);
+                    if(SupportedCheckpoint(candidate))home=candidate;
                 }
-                transform.SetPositionAndRotation(safe,Quaternion.Euler(0,VehicleWorldPolicy.JesseRespawnHeading,0));
             }
-            else transform.SetPositionAndRotation(spawn.position,spawn.rotation);
-            body.stepOffset=groundStep;
-            body.enabled=true;
-            velocity=Vector3.zero;
-            vertical=turnRate=impactCooldown=0;
-            quiet=boardJump=Jumping=menu.HandsBusy=menu.Quiet=false;
-            menu.MovementHint=menu.HatchHint=null;
-            motion.Air=-1;
-            motion.Injury=motion.Sneak=motion.Bump=motion.Land=motion.Crouch=0;
-            sound.StepVolume=1;
-            SetOrbit(-28,9,1.86f);
-            motion.Drive(0,.05f);
+            // Only if every verified nearby point failed (for example a broken
+            // world collider fixture), retain the emergency point by this
+            // hero's own house rather than teleporting to the other hero.
+            var safe=home??(actorCast.IsJesse?new HeroCheckpoint(VehicleWorldPolicy.JesseRespawn,JesseHouseSite.Facing,180,9,1.86f,false):
+                new HeroCheckpoint(spawn.position,spawn.rotation,-28,9,1.86f,false));
+            Relocate(safe);
+            heroSession.Remember(actorCast.IsJesse,safe);
+            menu.HeroMapRelocated(actorCast.IsJesse,false);
         }
 
         void Update()
@@ -502,14 +594,20 @@ namespace ABQ
                 return;
             }
             if(menu.SleepPicking)return;
-            float raised = Mathf.SmoothStep(0,1,Weapon.Raised);
             if(access.Moving)
             {
                 access.View();
                 Weapon.ResolveShot(view);
                 return;
             }
+            DisplayOrbit(Time.deltaTime);
+            Weapon.ResolveShot(view);
+        }
+
+        void DisplayOrbit(float dt)
+        {
             // Merge the shoulder camera with the lower stance and waterline.
+            float raised=Mathf.SmoothStep(0,1,Weapon.Raised);
             float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
             var rot=Quaternion.Euler(elevation,yaw,0);
             Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
@@ -520,10 +618,9 @@ namespace ABQ
             float reach=ray.magnitude;
             if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
-            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,Time.deltaTime*3.3f));
+            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,dt*3.3f));
             view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);
             view.cullingMask=boom<.45f?~(1<<8):~0;
-            Weapon.ResolveShot(view);
         }
         public void SetOrbit(float horizontal,float vertical,float range)
         {

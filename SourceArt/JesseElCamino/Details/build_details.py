@@ -212,7 +212,20 @@ def rear_glass_edge(t,s):
  return Vector((s*(.733*(1-t)+.646*t),.852*(1-t)+.616*t,1.020*(1-t)+1.366*t))
 # Cabin assemblies; front and rear of each seat actually modeled.
 cabin=empty("JEC_Cabin")
-box("JEC_FloorPan",(0,.02,.444),(1.54,1.52,.052),carpet,cabin,.018)
+# Driver-only recessed floor: original passenger/centre floor remains exactly
+# .47 m. The left footwell/seat pan is .35 m, its bottom .315 m, just above
+# the unmodified outer body underfloor top .31 m.
+box("JEC_PassengerFloorPan",(.320,.02,.444),(.900,1.52,.052),carpet,cabin,.018)
+box("JEC_DriverRecessedFloorPan",(-.4325,-.110,.3325),(.605,1.260,.035),carpet,cabin,.009)
+panel("JEC_DriverRearFloorRamp",[.48,.52,.57,.62,.67,.78],[0,.18,.5,.82,1],
+ lambda y,u:(-.735+.605*u,y,.35+.12*min(1,max(0,(y-.48)/.19))),(0,0,-.025),carpet,cabin)
+# Center transmission tunnel side extends down into the recessed driver's well.
+panel("JEC_DriverTunnelCarpetReturn",[-.725,-.5,0,.30,.52,.67],[0,.16,.50,.84,1],
+ lambda y,u:(-.145+.015*u,y,.35+.142*u),( .014,0,0),carpet,cabin)
+# Four fixed rail mounting feet bridge the lowered rail bottom to the pan.
+for xx in (-.542,-.242):
+ for yy in (-.160,.226):
+  box("JEC_DriverRailMount",(xx,yy,.355),(.057,.067,.010),steel,cabin,.003)
 box("JEC_TransmissionTunnel",(0,-.05,.545),(.26,1.37,.17),carpet,cabin,.06)
 box("JEC_FrontFirewall",(0,-.741,.638),(1.485,.035,.336),carpet,cabin,.008)
 # Rear enclosure contours follow the front bed bulkhead and rear window lower seal.
@@ -223,28 +236,43 @@ panel("JEC_RearParcelShelfContour",[0,.18,.45,.75,1],[-1,-.9,-.5,0,.5,.9,1],
  lambda t,u:(u*(.724-.013*t),.590+.247*t-.004*(1-u*u),.986+.025*t+.007*(1-u*u)),(0,0,-.013),black,cabin)
 tube("JEC_RearShelfFrontLip",[(-.713,.595,.989),(-.58,.590,.999),(0,.588,1.003),(.58,.590,.999),(.713,.595,.989)],.006,burg,cabin,10)
 # Full forward carpet toe board rising ahead of the pedals.
-panel("JEC_FootwellToeBoard",[0,.18,.45,.75,1],[-1,-.85,-.5,0,.5,.85,1],
- lambda t,u:(u*(.758-.014*t),-.580-.155*t,.470+.165*t),(0,-.011,-.012),carpet,cabin)
+panel("JEC_PassengerToeBoard",[0,.18,.45,.75,1],[0,.15,.4,.7,1],
+ lambda t,u:(-.130+u*(.888-.014*t),-.580-.155*t,.470+.165*t),(0,-.011,-.012),carpet,cabin)
+# Driver toe board starts further forward with a taller gradual rise; the
+# relocated pedals remain behind the board at rest and the original firewall.
+panel("JEC_DriverToeBoard",[0,.12,.32,.55,.78,1],[0,.15,.4,.7,1],
+ lambda t,u:(-.735+.605*u+(.014*t)*(1-u),-.650-.085*t,.350+.140*t),(0,-.011,-.012),carpet,cabin)
+# The center seam between high passenger and low driver toe boards is a
+# continuous carpeted transmission-tunnel reveal, not a crack into chassis.
+panel("JEC_DriverToeBoardSideReveal",[0,.18,.45,.75,1],[0,.25,.5,.75,1],
+ lambda t,u:(-.134+.005*u,(-.650-.085*t)*(1-u)+(-.580-.155*t)*u,(.350+.140*t)*(1-u)+(.470+.165*t)*u),(.009,0,0),carpet,cabin)
 
 for side in (-1,1):
  x=.76*side
  box("JEC_InnerSill",(x,.04,.48),(.087,1.33,.072),black,cabin,.012)
  box("JEC_ScuffPlate",(x,.02,.522),(.073,1.20,.016),alum,cabin,.005)
  for t in range(5):box("JEC_SillRib",(x+(t-2)*.012,.02,.531),(.0018,1.08,.0025),charcoal,cabin,0)
- box("JEC_FootwellMat",(side*.414,-.48,.478),(.43,.39,.010),rubber,cabin,.018)
- for j in range(15):box("JEC_MatRib",(side*.414,-.66+j*.025,.486),(.38,.0035,.003),rubber,cabin,0)
+ if side<0:
+  box("JEC_DriverFootwellMat",(-.414,-.500,.358),(.43,.280,.010),rubber,cabin,.018)
+  for j in range(12):box("JEC_DriverMatRib",(-.414,-.621+j*.022,.366),(.38,.0035,.003),rubber,cabin,0)
+ else:
+  box("JEC_FootwellMat",(.414,-.48,.478),(.43,.39,.010),rubber,cabin,.018)
+  for j in range(15):box("JEC_MatRib",(.414,-.66+j*.025,.486),(.38,.0035,.003),rubber,cabin,0)
  # Continuous footwell kick panel and floor-to-door-sill return. Avoid open
  # triangular gaps in front of door cards while preserving the hinge clearances.
  panel("JEC_KickPanel_"+str(side),[0,.12,.43,.72,1],[0,.12,.45,.78,1],
-  lambda t,u:(side*(.756+.053*u-.016*t),(-.758+.28*u)-.050*t*u,.473+.465*t), (side*.012,0,0),burg,cabin)
+  lambda t,u:(side*(.756+.053*u-.016*t),(-.758+.28*u)-.050*t*u,(.353+.585*t) if side<0 else (.473+.465*t)), (side*.012,0,0),burg,cabin)
  panel("JEC_RockerCarpetReturn_"+str(side),[-.715,-.53,0,.45,.603],[0,.2,.6,1],
-  lambda y,u:(side*(.742+.084*u),y,.470+.041*u),(0,0,-.012),carpet,cabin)
+  lambda y,u:(side*((.718+.108*u) if side<0 else (.742+.084*u)),y,(.350+.161*u) if side<0 else (.470+.041*u)),(0,0,-.012),carpet,cabin)
  # Lower rear corner trim blends tapered seat-back bulkhead into door/lower sail.
  panel("JEC_RearQuarterLower_"+str(side),[0,.18,.50,.82,1],[0,.18,.48,.8,1],
   lambda t,u:(side*(.760+.033*(1-u)-.024*t),.47+.335*u-.023*(1-t)*u,.483+.51*t),(side*.012,0,0),black,cabin)
  # Molded quarter beltline closes the shelf edge below quarter glass.
  panel("JEC_RearCornerShelf_"+str(side),[0,.2,.6,1],[0,.3,.7,1],
   lambda t,u:(side*(.710+.094*u-.026*t),.601+.225*t+.016*u,1.003-.007*u+.005*t),(0,0,-.014),black,cabin)
+ if side<0:
+  panel("JEC_DriverRearQuarterCarpetReturn",[.45,.50,.58,.67,.72],[0,.2,.6,1],
+   lambda y,u:(-.736-.043*u,y,(.35+.12*min(1,max(0,(y-.48)/.19)))*(1-u)+.490*u),(-.010,0,0),carpet,cabin)
 head=empty("JEC_Headlining")
 # Tailored bowed woven headlining, fitted 22 mm below real vinyl roof.
 ys=[-.294,-.270,-.18,.05,.30,.50,.605,.623]
@@ -361,14 +389,19 @@ for side,label in [(-1,"Driver"),(1,"Passenger")]:
  tube(g.name+"_BeltStalk",[(x-side*.20,.25,.51),(x-side*.21,.19,.61),(x-side*.18,.12,.68)],.009,belt,g,8)
  box(g.name+"_Buckle",(x-side*.20,.12,.682),(.044,.045,.080),black,g,.009)
  box(g.name+"_BuckleRelease",(x-side*.20,.12,.725),(.031,.036,.009),red,g,.003)
- xouter=x+side*.24;path=[(xouter,.64,1.115),(xouter,.60,.92),(xouter,.52,.78),(xouter,.44,.58)]
+ # Upper restraint mounts are fixed to the cabin, while buckle/seat rails
+ # travel with the adjustable driver's bucket. Compensate upper belt vertices
+ # before lowering driver assembly so the belt meets its body mounting point.
+ xouter=x+side*.24;raise_belt=(.120,.080,.040,0) if side<0 else (0,0,0,0)
+ path=[(xouter,.64,1.115+raise_belt[0]),(xouter,.60,.92+raise_belt[1]),(xouter,.52,.78+raise_belt[2]),(xouter,.44,.58)]
  vs=[(px+s*.023,py,pz) for px,py,pz in path for s in (-1,1)]
  band=mesh(g.name+"_BeltStrap",vs,[(i,i+1,i+3,i+2) for i in (0,2,4)],belt,g,False,recalc=False)
  mod=band.modifiers.new("Belt thickness","SOLIDIFY");mod.thickness=.002;apply_mod(band,mod)
- box(g.name+"_BeltTop",(xouter,.642,1.116),(.059,.035,.060),charcoal,g,.009)
+ box(g.name+"_BeltTop",(xouter,.642,1.116+(.120 if side<0 else 0)),(.059,.035,.060),charcoal,g,.009)
  batch(g)
-empty("JEC_DriverSeat",(-.392,.188,.718));empty("JEC_PassengerSeat",(.392,.188,.718))
-empty("JEC_DriverEye",(-.392,.104,1.257));empty("JEC_DriverThreshold",(-1.07,-.04,0))
+ if side<0:g.location.z-=.120
+empty("JEC_DriverSeat",(-.392,.188,.598));empty("JEC_PassengerSeat",(.392,.188,.718))
+empty("JEC_DriverEye",(-.392,.120,1.215));empty("JEC_DriverThreshold",(-1.07,-.04,0))
 for s,label in [(-1,"Driver"),(1,"Passenger")]:
  g=empty("JEC_"+label+"DoorTrim")
  box(g.name+"_Card",(s*.839,-.061,.709),(.050,1.296,.530),burg,g,.025)
@@ -489,12 +522,15 @@ box("JEC_CenterStack",(0,-.508,.771),(.282,.143,.228),black,dash,.018)
 rect("JEC_CenterControlsFace",-.124,.124,-.431,.673,.865,controls,dash)
 for z in (.821,.790):box("JEC_HVACSlider",(-.037,-.426,z),(.019,.013,.009),alum,dash,.002)
 for x in (-.093,.093):cyl("JEC_RadioKnob",(x,-.432,.717),(x,-.418,.717),.019,charcoal,dash,28)
-for name,x,y,z,w,h in [("Clutch",-.548,-.547,.553,.059,.072),("Brake",-.421,-.555,.557,.066,.071),("Gas",-.305,-.562,.529,.045,.111)]:
- tube("JEC_"+name+"PedalArm",[(x,-.691,.754),(x,-.637,.644),(x,y-.008,z)],.008,steel,dash,8)
+# Driver pedal faces move forward 65 mm and down 105 mm to match the
+# recessed footwell and the articulated actor target. Upper firewall attachment
+# points remain original; pedal arms extend rather than floating.
+for name,x,y,z,w,h in [("Clutch",-.548,-.612,.448,.059,.072),("Brake",-.421,-.620,.452,.066,.071),("Gas",-.305,-.627,.424,.045,.111)]:
+ tube("JEC_"+name+"PedalArm",[(x,-.691,.754),(x,-.671,.590),(x,y-.008,z)],.008,steel,dash,8)
  rot=Matrix.Rotation(math.radians(18),3,'X')
  box("JEC_"+name+"PedalPlate",(x,y,z),(w,.014,h),rubber,dash,.005,rot)
  for j in range(5):box("JEC_"+name+"PedalRib",(x,y+.010,z-h*.34+j*h*.17),(w*.81,.004,.004),black,dash,.001,rot)
-empty("JEC_PedalGas",(-.305,-.524,.529));empty("JEC_PedalBrake",(-.421,-.518,.557));empty("JEC_FootRest",(-.565,-.481,.500))
+empty("JEC_PedalGas",(-.305,-.589,.424));empty("JEC_PedalBrake",(-.421,-.583,.452));empty("JEC_FootRest",(-.565,-.546,.380))
 console=empty("JEC_CenterConsole")
 box("JEC_ConsoleBase",(0,-.020,.584),(.253,.86,.237),burg,console,.038)
 for s in (-1,1):box("JEC_ConsoleRedRail",(s*.104,-.055,.687),(.052,.79,.087),red,console,.019)
@@ -518,7 +554,21 @@ box("JEC_ParkingBrake",(0,.031,.759),(.037,.135,.026),black,console,.010,Matrix.
 # Visible underside detail. Stylized nonfunctional suspension/exhaust silhouettes.
 under=empty("JEC_ChassisDetails")
 for s in (-1,1):
- box("JEC_ChassisRail",(s*.44,.03,.337),(.085,3.98,.12),charcoal,under,.013)
+ if s>0:
+  box("JEC_ChassisRail",(s*.44,.03,.337),(.085,3.98,.12),charcoal,under,.013)
+ else:
+  # Concealed driver's frame section must not protrude into the new low
+  # cabin pan. The frame outside that local footwell is unchanged.
+  box("JEC_DriverChassisRailFront",(-.44,-1.39,.337),(.085,1.14,.12),charcoal,under,.013)
+  box("JEC_DriverChassisRailRear",(-.44,1.37,.337),(.085,1.30,.12),charcoal,under,.013)
+  sections=[(-.82,.277,.397),(-.74,.245,.310),(-.65,.245,.310),(.40,.245,.310),(.52,.245,.310),(.62,.256,.351),(.72,.277,.397)]
+  vs=[]
+  for yy,lo,hi in sections:
+   vs += [(-.4825,yy,lo),(-.3975,yy,lo),(-.3975,yy,hi),(-.4825,yy,hi)]
+  fs=[(0,3,2,1),tuple(range((len(sections)-1)*4,len(sections)*4))]
+  for i in range(len(sections)-1):
+   for j in range(4):fs.append((i*4+j,i*4+(j+1)%4,(i+1)*4+(j+1)%4,(i+1)*4+j))
+  mesh("JEC_DriverChassisRailRecess",vs,fs,charcoal,under,False)
  for y in (-1.487,1.487):
   cyl("JEC_SuspensionLink",(s*.43,y+.08,.31),(s*.62,y,.332),.026,steel,under,14)
   pts=[]

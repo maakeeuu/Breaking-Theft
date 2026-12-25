@@ -161,6 +161,17 @@ namespace ABQ
                 car.TestKey=KeyCode.None;InputVector=Vector2.zero;
                 QualitySettings.vSyncCount=oldVsync;Application.targetFrameRate=oldLimit;
             }
+            // Exercise the real teardown ordering that previously produced a
+            // NullReferenceException after the success marker. Normal cash
+            // tests above proved the single bundle still existed. Suspend
+            // simulation for this QA-only scene-destruction fixture, leaving
+            // its Unity destroyed Transform in the actual owning CashCarry.
+            var looseCash=GameObject.Find("Cash $7");
+            Check(looseCash && cash.LooseCount==1,"one real world cash bundle before teardown fixture");
+            walker.enabled=false;walker.menu.enabled=false;
+            if(looseCash)Destroy(looseCash);
+            yield return null;
+            Check(!looseCash && cash.LooseCount==1,"Unity destroys bundle before its actor cleanup (fake-null fixture)");
             Finish();
         }
     }

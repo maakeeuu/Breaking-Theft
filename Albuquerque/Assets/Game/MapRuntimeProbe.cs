@@ -70,14 +70,20 @@ namespace ABQ
         {
             Rect r=MapViewportRect();Vector3 p=MapPlayerPosition;
             float size=MapViewSize(r,true);
-            Vector2 origin=r.center+new Vector2(-p.x+mapPan.x,p.z+mapPan.y)*size;
+            // Actual DrawStreet is inside GUI.BeginGroup(Pixels(r)). Round the
+            // local marker/label independently and then translate by the
+            // rounded group origin, exactly like the real draw calls. Rounding
+            // one absolute rectangle can sample the background at small sizes.
+            Vector2 origin=r.size*.5f+new Vector2(-p.x+mapPan.x,p.z+mapPan.y)*size;
+            Vector2 groupOrigin=Pixels(r).position;
             for(int i=0;i<MapBuildings.Length;i++)
             {
                 var site=MapBuildings[i];if(site.label!="Los Pollos Hermanos")continue;
                 Vector2 c=origin+new Vector2(site.centre.x,-site.centre.y)*size;
                 float w=Mathf.Max(8f,site.size.x*size),h=Mathf.Max(8f,site.size.y*size);
-                Rect label=mapLabelRects[i];label.position+=r.position;
-                return (Pixels(new Rect(c.x-w*.5f,c.y-h*.5f,w,h)),Pixels(label),mapLabelWidths[i]*scale);
+                Rect marker=Pixels(new Rect(c.x-w*.5f,c.y-h*.5f,w,h));marker.position+=groupOrigin;
+                Rect label=Pixels(mapLabelRects[i]);label.position+=groupOrigin;
+                return (marker,label,mapLabelWidths[i]*scale);
             }
             return default;
         }

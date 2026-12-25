@@ -83,6 +83,13 @@ namespace ABQ
                 Check(tumble.Active && !car.Occupied && !body.enabled && menu.HandsBusy,
                     label+" leaves the seat and suspends ordinary controls");
                 if(!tumble.Active)yield break;
+                var actor=GetComponent<Cast>();bool wasJesse=actor.IsJesse;
+                Vector3 beforeSwitch=transform.position;
+                menu.Selector.Begin();bool selectorDenied=!menu.Selector.Active;
+                menu.Selector.End(false);
+                Check(selectorDenied && !actor.SwitchTo(!wasJesse) && actor.IsJesse==wasJesse &&
+                    transform.position==beforeSwitch && tumble.Active,
+                    label+" actual ragdoll blocks both character selection paths");
                 var physical=GameObject.Find("Driver tumble");
                 var limbs=physical?physical.GetComponentsInChildren<Rigidbody>():System.Array.Empty<Rigidbody>();
                 Check(tumble.PartCount>=8 && limbs.Length==tumble.PartCount &&

@@ -254,9 +254,11 @@ namespace ABQ
 
         public void Dispose()
         {
-            foreach(var b in loose)Object.Destroy(b.Model.gameObject);
-            if(held!=null)Object.Destroy(held.Model.gameObject);
-            if(falling!=null)Object.Destroy(falling.Model.gameObject);
+            // Scene teardown may destroy a world bundle before its owner.
+            // Transform uses Unity's destroyed-object (fake-null) check.
+            foreach(var b in loose)if(b!=null && b.Model)Object.Destroy(b.Model.gameObject);
+            if(held!=null && held.Model)Object.Destroy(held.Model.gameObject);
+            if(falling!=null && falling.Model)Object.Destroy(falling.Model.gameObject);
             art.Dispose();
         }
     }

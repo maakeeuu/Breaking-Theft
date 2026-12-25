@@ -14,7 +14,10 @@ namespace ABQ
         // stations cover the precise previously visible gaps, not just bounds.
         void CheckCabinClosure(Car car)
         {
-            var root=car.Root;
+            // The authored cabin belongs to the sprung frame, not the
+            // wheel/body root. This matters for the 4mm floor-to-rail gap.
+            var root=car.Root.Find("Suspension");
+            Check(root,"El Camino actual sprung cabin frame");if(!root)return;
             void Surface(string label,Vector3 origin,Vector3 direction,float min,float max,params string[] names)
             {
                 var ray=new Ray(root.TransformPoint(origin),root.TransformDirection(direction));
@@ -33,7 +36,16 @@ namespace ABQ
             Surface("passenger interior sill",new Vector3(.807f,.56f,.40f),Vector3.down,.02f,.10f,"JEC_Cabin_RedCarpet");
             Surface("driver interior sill",new Vector3(-.807f,.56f,.40f),Vector3.down,.02f,.10f,"JEC_Cabin_RedCarpet");
             Surface("passenger toe board",new Vector3(.45f,.60f,.52f),Vector3.forward,.14f,.22f,"JEC_Cabin_RedCarpet");
-            Surface("driver toe board",new Vector3(-.45f,.60f,.52f),Vector3.forward,.14f,.22f,"JEC_Cabin_RedCarpet");
+            Surface("driver recessed toe board",new Vector3(-.45f,.40f,.52f),Vector3.forward,.125f,.195f,"JEC_Cabin_RedCarpet");
+            // Independently measured on the revised assembled Blender packet;
+            // the actual visible driver recess must remain fully lined and
+            // supported, not a ray to the body-only frame beneath it.
+            Surface("driver recessed mat",new Vector3(-.446f,.46f,.54f),Vector3.down,.062f,.132f,"JEC_Cabin_Rubber");
+            Surface("driver recessed floor",new Vector3(-.68f,.48f,.40f),Vector3.down,.095f,.165f,"JEC_Cabin_RedCarpet");
+            Surface("passenger unchanged floor",new Vector3(.68f,.63f,.40f),Vector3.down,.125f,.195f,"JEC_Cabin_RedCarpet");
+            Surface("driver adjusted cushion",new Vector3(-.392f,.78f,-.10f),Vector3.down,.216f,.287f,"JEC_DriverSeatModel_RedVinyl");
+            Surface("driver toe-floor seal",new Vector3(-.45f,.60f,.70f),Vector3.down,.132f,.203f,"JEC_Cabin_RedCarpet");
+            Surface("driver recessed underside gap",new Vector3(-.45f,.311f,.40f),Vector3.up,.0001f,.022f,"JEC_Cabin_RedCarpet");
             foreach(float x in new[]{-.48f,0,.48f})
                 Surface("rear header seal "+x.ToString("F2"),new Vector3(x,1.26f,-.25f),new Vector3(0,.095f,-.375f).normalized,.32f,.42f,
                     "JEC_Headlining_BlackVinyl","JEC_Headlining_Belt");

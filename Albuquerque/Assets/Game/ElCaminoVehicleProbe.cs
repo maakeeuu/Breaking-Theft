@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,6 +8,87 @@ namespace ABQ
 {
     public sealed partial class Probe
     {
+        // Actual posed vertices in sprung-car coordinates; do not use the
+        // head joint, unposed shared mesh bounds or a hidden render as proof.
+        static Vector3[] CabinBaked(SkinnedMeshRenderer skin,Transform frame)
+        {
+            var mesh=new Mesh();
+            try
+            {
+                skin.BakeMesh(mesh);
+                var points=mesh.vertices;
+                for(int i=0;i<points.Length;i++)points[i]=frame.InverseTransformPoint(skin.transform.TransformPoint(points[i]));
+                return points;
+            }
+            finally{Destroy(mesh);}
+        }
+
+        static Vector3[] CabinTriangles(Transform meshObject,Transform frame)
+        {
+            if(!meshObject)return Array.Empty<Vector3>();
+            var filter=meshObject.GetComponentInChildren<MeshFilter>();
+            if(!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable)return Array.Empty<Vector3>();
+            var points=filter.sharedMesh.vertices;var indices=filter.sharedMesh.triangles;
+            var result=new Vector3[indices.Length];
+            for(int i=0;i<indices.Length;i++)result[i]=frame.InverseTransformPoint(filter.transform.TransformPoint(points[indices[i]]));
+            return result;
+        }
+
+        // Exact X/Z triangle interpolation: choose the lower surface for roof,
+        // upper for cushion and floor. Flat vertical triangles have no hit.
+        static float CabinY(Vector3 v,Vector3[] tris,bool top,float ceiling=float.PositiveInfinity)
+        {
+            float result=top?float.NegativeInfinity:float.PositiveInfinity;
+            for(int i=0;i<tris.Length;i+=3)
+            {
+                var a=tris[i];var b=tris[i+1];var c=tris[i+2];
+                if(Mathf.Max(a.y,Mathf.Max(b.y,c.y))>ceiling ||
+                    v.x<Mathf.Min(a.x,Mathf.Min(b.x,c.x))-.0001f || v.x>Mathf.Max(a.x,Mathf.Max(b.x,c.x))+.0001f ||
+                    v.z<Mathf.Min(a.z,Mathf.Min(b.z,c.z))-.0001f || v.z>Mathf.Max(a.z,Mathf.Max(b.z,c.z))+.0001f)continue;
+                float ux=b.x-a.x,uz=b.z-a.z,wx=c.x-a.x,wz=c.z-a.z;
+                float det=ux*wz-uz*wx;if(Mathf.Abs(det)<1e-8f)continue;
+                float dx=v.x-a.x,dz=v.z-a.z;
+                float r=(dx*wz-dz*wx)/det,q=(ux*dz-uz*dx)/det;
+                if(r<-.0001f || q<-.0001f || r+q>1.0001f)continue;
+                float y=a.y+r*(b.y-a.y)+q*(c.y-a.y);
+                result=top?Mathf.Max(result,y):Mathf.Min(result,y);
+            }
+            return result;
+        }
+
+        // For each independently exported closed material mesh, classify
+        // penetration only when all three orthogonal parity rays agree. The
+        // nearest axis crossing is a conservative upper bound on the actual
+        // distance to a triangle (not a bounding-box overlap). Coincident
+        // triangle edges count once. This test runs only in the opt-in probe.
+        static float CabinSolidDepth(Vector3 point,Vector3[] tris,List<float> hits)
+        {
+            float depth=float.PositiveInfinity;
+            for(int axis=0;axis<3;axis++)
+            {
+                int u=(axis+1)%3,v=(axis+2)%3;hits.Clear();
+                for(int i=0;i<tris.Length;i+=3)
+                {
+                    var a=tris[i];var b=tris[i+1];var c=tris[i+2];
+                    if(point[u]<Mathf.Min(a[u],Mathf.Min(b[u],c[u]))-.0001f || point[u]>Mathf.Max(a[u],Mathf.Max(b[u],c[u]))+.0001f ||
+                        point[v]<Mathf.Min(a[v],Mathf.Min(b[v],c[v]))-.0001f || point[v]>Mathf.Max(a[v],Mathf.Max(b[v],c[v]))+.0001f)continue;
+                    float bu=b[u]-a[u],bv=b[v]-a[v],cu=c[u]-a[u],cv=c[v]-a[v];
+                    float det=bu*cv-bv*cu;if(Mathf.Abs(det)<1e-8f)continue;
+                    float du=point[u]-a[u],dv=point[v]-a[v];
+                    float r=(du*cv-dv*cu)/det,q=(bu*dv-bv*du)/det;
+                    if(r<-.00001f || q<-.00001f || r+q>1.00001f)continue;
+                    float delta=a[axis]+r*(b[axis]-a[axis])+q*(c[axis]-a[axis])-point[axis];
+                    depth=Mathf.Min(depth,Mathf.Abs(delta));
+                    if(delta>.0007f)hits.Add(delta);
+                }
+                hits.Sort();float last=float.NegativeInfinity;int crossings=0;
+                foreach(float d in hits)
+                    if(d-last>.0012f){crossings++;last=d;}
+                if((crossings&1)==0)return 0;
+            }
+            return float.IsInfinity(depth)?0:depth;
+        }
+
         // Fresh -abqTest -abqElCamino. The actual controls integrate all vehicle
         // movement. Only the player is staged beside each car, and the final
         // separate garage-impact fixture parks the stopped car at its start.
@@ -134,6 +216,148 @@ namespace ABQ
                         s.shadows==ShadowCastingMode.Off?s.surface.forceRenderingOff && s.surface.shadowCastingMode==s.shadows:
                             s.surface.shadowCastingMode==ShadowCastingMode.ShadowsOnly && s.surface.forceRenderingOff==s.forceOff:
                         s.surface.shadowCastingMode==s.shadows && s.surface.forceRenderingOff==s.forceOff));
+                var bodyFrame=car.Root.Find("Suspension");
+                var liner=CabinTriangles(Find("JEC_Headlining_Belt"),bodyFrame);
+                var cushion=CabinTriangles(Find("JEC_DriverSeatModel_RedVinyl"),bodyFrame);
+                var mat=CabinTriangles(Find("JEC_Cabin_Rubber"),bodyFrame);
+                var jeans=Array.Find(actorSurfaces,r=>r.name=="JPJeans") as SkinnedMeshRenderer;
+                var eyesSkin=Array.Find(actorSurfaces,r=>r.name=="JP • Eyes") as SkinnedMeshRenderer;
+                Vector3 RealEyes()
+                {
+                    if(!eyesSkin)return Vector3.one*999;
+                    var points=CabinBaked(eyesSkin,bodyFrame);Vector3 sum=Vector3.zero;
+                    foreach(var p in points)sum+=p;
+                    return points.Length>0?sum/points.Length:Vector3.one*999;
+                }
+                void Fit(string label)
+                {
+                    float crown=float.NegativeInfinity,margin=float.PositiveInfinity;
+                    int upper=0,under=0;
+                    foreach(var r in heads)
+                    {
+                        if(r is not SkinnedMeshRenderer skin)continue;
+                        foreach(var p in CabinBaked(skin,bodyFrame))
+                        {
+                            crown=Mathf.Max(crown,p.y);
+                            // The authored liner's lowest main surface exceeds
+                            // 1.33m. Test every potentially contacting vertex.
+                            if(p.y<1.24f)continue;
+                            upper++;
+                            float y=CabinY(p,liner,false);
+                            if(float.IsPositiveInfinity(y))continue;
+                            under++;margin=Mathf.Min(margin,y-p.y);
+                        }
+                    }
+                    Check(car.Seated && !car.Inside && AllSurfacesRestored() && liner.Length>0 &&
+                        upper>0 && under==upper && margin>=.030f,
+                        $"{label}: all real visible crown vertices clear actual roof underside ({margin:F3}m, crown={crown:F3}, {under}/{upper})");
+                    if(!jeans || !jeans.sharedMesh)
+                    {
+                        Check(false,label+" actual denim skin missing");return;
+                    }
+                    var points=CabinBaked(jeans,bodyFrame);
+                    float seatGap=float.PositiveInfinity,soleGap=float.PositiveInfinity,soleLow=float.PositiveInfinity;
+                    int seatContact=0,floorContact=0;
+                    // The shipped skinned source mesh need not be CPU readable;
+                    // BakeMesh supplies actual deformed vertices. Classify by
+                    // physical seat/footwell coordinates, not imported weights.
+                    foreach(var p in points)
+                    {
+                        if(Mathf.Abs(p.x+.392f)<.20f && Mathf.Abs(p.z-.020f)<.17f && p.y>.40f && p.y<.80f)
+                        {
+                            float y=CabinY(p,cushion,true,.625f);
+                            if(!float.IsNegativeInfinity(y)){seatContact++;seatGap=Mathf.Min(seatGap,p.y-y);}
+                        }
+                        soleLow=Mathf.Min(soleLow,p.y);
+                        if(p.y<.59f && p.z>.23f)
+                        {
+                            float y=CabinY(p,mat,true);
+                            if(!float.IsNegativeInfinity(y)){floorContact++;soleGap=Mathf.Min(soleGap,p.y-y);}
+                        }
+                    }
+                    Check(seatContact>0 && seatGap>=-.045f && seatGap<.055f,
+                        $"{label}: actual denim supported by adjusted cushion (compression {-seatGap:F3}m)");
+                    Check(floorContact>0 && soleLow>=.348f && soleGap>=-.015f,
+                        $"{label}: actual shoe soles clear lowered cabin floor (low={soleLow:F3}, mat={soleGap:F3})");
+                    // Wheels and dash are the actual imported closed solid
+                    // geometry, read again after steering changes their pose.
+                    // Sub-centimetre cloth contact is not the former knee
+                    // visibly crossing the steering wheel/instrument panel.
+                    float wheelDepth=0,dashDepth=0;string worstWheel="",worstDash="";
+                    int tested=0;var hits=new List<float>(12);
+                    foreach(string part in new[]{
+                        "JEC_SteeringWheel_BlackVinyl","JEC_SteeringWheel_RedVinyl","JEC_SteeringWheel_Charcoal","JEC_SteeringWheel_Steel",
+                        "JEC_Dashboard_DashVinyl","JEC_Dashboard_BlackVinyl","JEC_Dashboard_Charcoal",
+                        "JEC_CenterConsole_RedVinyl","JEC_CenterConsole_DashVinyl","JEC_CenterConsole_BlackVinyl"})
+                    {
+                        var tris=CabinTriangles(Find(part),bodyFrame);
+                        if(tris.Length==0)continue;
+                        tested++;
+                        var bounds=new Bounds(tris[0],Vector3.zero);
+                        foreach(var p in tris)bounds.Encapsulate(p);
+                        bool wheel=part.StartsWith("JEC_SteeringWheel",StringComparison.Ordinal);
+                        foreach(var p in points)
+                        {
+                            if(p.y<.58f || p.z<.10f || !bounds.Contains(p))continue;
+                            float depth=CabinSolidDepth(p,tris,hits);
+                            if(wheel && depth>wheelDepth){wheelDepth=depth;worstWheel=part;}
+                            else if(!wheel && depth>dashDepth){dashDepth=depth;worstDash=part;}
+                        }
+                    }
+                    Check(tested==10 && wheelDepth<=.012f && dashDepth<=.015f,
+                        $"{label}: actual denim vs posed wheel/dash/console solids, max wheel={wheelDepth:F3} {worstWheel}, dash={dashDepth:F3} {worstDash}");
+                    Debug.Log($"ABQ ELCAMINO SEATED {label}: eye={RealEyes().ToString("F3")} knees={bodyFrame.InverseTransformPoint(FindBone("WW_KneeL").position).ToString("F3")}/{bodyFrame.InverseTransformPoint(FindBone("WW_KneeR").position).ToString("F3")}");
+                }
+                Transform FindBone(string name)=>Array.Find(GetComponentsInChildren<Transform>(true),t=>t.name==name);
+                Fit("idle seating");
+                yield return Hold(Vector2.right,.45f);Fit("right steering");
+                yield return Hold(Vector2.left,.45f);Fit("left steering");
+                yield return Hold(Vector2.zero,.65f);
+                yield return Hold(Vector2.up,.8f);
+                Check(car.Seated && car.PedalForProbe>.7f && car.Speed>0,
+                    "actual accelerator applied before checking knee geometry");
+                Fit("accelerator");
+                yield return Hold(Vector2.down,.20f);
+                Check(car.Seated && car.PedalForProbe<-.4f,
+                    "actual opposite pedal applied before checking brake knee geometry");
+                Fit("brake");
+                car.TestBrake=true;yield return Hold(Vector2.zero,3.5f);car.TestBrake=false;
+                Check(car.Seated && car.Speed==0 && car.Condition==1,"seat-fit probe stops normally after pedal samples");
+                yield return Hold(Vector2.zero,.25f);
+                yield return Shot("ElCaminoSeatedRear");
+                // Actual GPU shots of the full unmasked seated character.
+                // Freeze only the QA camera, never hide the vehicle or Jesse.
+                IEnumerator SeatedView(string name,Vector3 relative,Vector3? focus=null,float lens=47)
+                {
+                    var camera=walker.view;
+                    var position=camera.transform.position;var rotation=camera.transform.rotation;
+                    float fov=camera.fieldOfView,near=camera.nearClipPlane;
+                    walker.enabled=false;
+                    try
+                    {
+                        Vector3 target=car.Root.TransformPoint(focus??new Vector3(0,.82f,0));
+                        Vector3 at=car.Root.TransformPoint(relative);
+                        camera.fieldOfView=lens;camera.nearClipPlane=Mathf.Min(near,.025f);
+                        camera.transform.SetPositionAndRotation(at,Quaternion.LookRotation(target-at));
+                        UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(camera).Reset();
+                        for(int i=0;i<8;i++)yield return null;
+                        yield return Shot(name);
+                    }
+                    finally
+                    {
+                        camera.transform.SetPositionAndRotation(position,rotation);camera.fieldOfView=fov;camera.nearClipPlane=near;
+                        UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(camera).Reset();
+                        walker.enabled=true;
+                    }
+                }
+                yield return SeatedView("ElCaminoSeatedSide",new Vector3(-5.4f,1.95f,.3f));
+                yield return SeatedView("ElCaminoSeatedFrontHigh",new Vector3(3.5f,3.8f,5.6f));
+                yield return SeatedView("ElCaminoSeatedInterior",new Vector3(.36f,1.18f,-.08f),
+                    new Vector3(-.40f,.87f,.18f),65);
+                yield return SeatedView("ElCaminoSeatedFootwell",new Vector3(.035f,1.02f,.08f),
+                    new Vector3(-.42f,.54f,.50f),75);
+                yield return Hold(Vector2.zero,.25f);
+                Vector3 actualEyes=RealEyes();
                 yield return Key(car,KeyCode.C);yield return Hold(Vector2.zero,.30f);
                 yield return new WaitForEndOfFrame();
                 Check(car.Inside && HeadMasked() && Mathf.Abs(walker.view.nearClipPlane-.05f)<.001f,
@@ -142,6 +366,8 @@ namespace ABQ
                 var eye=Find("JEC_DriverEye");var handL=Find("JEC_SteeringGrip_L");var handR=Find("JEC_SteeringGrip_R");
                 var bones=GetComponentsInChildren<Transform>(true);
                 var wristL=Array.Find(bones,t=>t.name=="WW_HandL");var wristR=Array.Find(bones,t=>t.name=="WW_HandR");
+                Check(Vector3.Distance(bodyFrame.InverseTransformPoint(walker.view.transform.position),actualEyes)<.07f,
+                    $"first-person camera within 7cm of actual posed eyes ({actualEyes.ToString("F3")})");
                 Check(car.Inside && eye && Vector3.Distance(walker.view.transform.position,eye.position)<.07f &&
                     handL && handR && wristL && wristR && Vector3.Distance(wristL.position,handL.position)<.20f &&
                     Vector3.Distance(wristR.position,handR.position)<.20f,"cockpit camera and actual rim grips align with authored anchors");
@@ -181,6 +407,7 @@ namespace ABQ
                     yield return Park(car,.5f);
                     Check(!car.Inside && AllSurfacesRestored() && Mathf.Abs(walker.view.nearClipPlane-car.OnFootNear)<.001f,
                         "normal first-person parked exit restores all Jesse surfaces and on-foot near clip");
+                    yield return Shot("ElCaminoStandingAfterExit");
                     Debug.Log($"ABQ ELCAMINO COCKPIT ONLY complete. Passed = {!failed}");
                     Finish();yield break;
                 }

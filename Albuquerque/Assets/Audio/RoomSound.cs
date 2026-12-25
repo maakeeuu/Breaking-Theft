@@ -220,6 +220,15 @@ namespace ABQ
             return audible;
         }
 
+        internal void HeroRelocated()
+        {
+            StepVolume=1f;
+            foreach(var shoe in shoes)if(shoe)shoe.Stop();
+            if(water)water.Stop();
+            if(impact)impact.Stop();
+            RefreshLocalAmbience();
+        }
+
         void Update()
         {
             if (AudioListener.pause || Time.deltaTime <= 0) return;

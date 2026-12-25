@@ -139,6 +139,36 @@ class ElCaminoRuntime(unittest.TestCase):
         self.assertIn('AllSurfacesRestored()',probe)
         self.assertIn('walker.view.nearClipPlane',probe)
 
+    def test_elcamino_real_crown_fit_is_vehicle_specific(self):
+        actor=(GAME.parent/'Actor/WalterMotion.cs').read_text(encoding='utf-8-sig')
+        model=src('ElCaminoModel');probe=src('ElCaminoVehicleProbe')
+        self.assertIn('ElCaminoSeatFit',actor)
+        self.assertIn('rig.Pelvis',actor)
+        self.assertNotIn('SeatDrop=',model)
+        self.assertIn('Pelvis=seat+new Vector3(0,.102f,.208f)',model)
+        self.assertIn('CabinSolidDepth',probe)
+        self.assertIn('ElCaminoSeatedFootwell',probe)
+        self.assertIn('ElCaminoStandingAfterExit',probe)
+        self.assertIn('BakeMesh',probe)
+        self.assertIn('JEC_Headlining_Belt',probe)
+        self.assertIn('ElCaminoSeatedRear',probe)
+        self.assertIn('ElCaminoSeatedSide',probe)
+        self.assertIn('ElCaminoSeatedFrontHigh',probe)
+        # Measured actual Blender bind coordinates (metres), same shared FK
+        # as Joint.Rotate: child position uses parent's absolute pitch.
+        def crown(hip,angles):
+            y=hip;z=0
+            for (dy,dz),a in zip(((.1634,0),(.2265,0),(.2138,.0015),(.1129,.02),(.1683,-.08)),angles):
+                angle=math.radians(a)
+                y+=dy*math.cos(angle)-dz*math.sin(angle)
+                z+=dy*math.sin(angle)+dz*math.cos(angle)
+            return y
+        liner=1.374
+        self.assertLess(liner-crown(.718,(-6,5,4,11,2)),-.20)
+        values=tuple(float(re.search(r'\b'+n+r'=(-?[\d.]+)f',actor)[1])
+                     for n in ('ElCaminoHipPitch','ElCaminoSpinePitch','ElCaminoChestPitch','ElCaminoNeckPitch','ElCaminoHeadPitch'))
+        self.assertGreater(liner-crown(.700,values),.03)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -11,7 +11,7 @@ namespace ABQ
     // sprung body's metre coordinates. No Mesa wheel/cabin proxy is displayed.
     internal sealed class VehicleSeatRig
     {
-        internal Vector3 Seat, Eye, Threshold, Wheel, WheelAxis, GripL, GripR, Gas, Brake, FootRest;
+        internal Vector3 Seat, Pelvis, Eye, Threshold, Wheel, WheelAxis, GripL, GripR, Gas, Brake, FootRest;
         internal Transform BodyFrame,DoorPullAnchor;
         internal Vector3 DoorPull=>BodyFrame.InverseTransformPoint(DoorPullAnchor.position);
         internal Quaternion WheelOrientation;
@@ -59,8 +59,13 @@ namespace ABQ
             speedNeedle=Require("JEC_SpeedNeedle");tachNeedle=Require("JEC_TachNeedle");
             if(speedNeedle)speedRest=speedNeedle.localRotation;
             if(tachNeedle)tachRest=tachNeedle.localRotation;
+            // The revised artist-built driver floor, seat rails/cushion,
+            // pedals and eye anchor are already lowered/fitted in the asset.
+            // Never translate the upholstery a second time at runtime.
+            var seat=Local("JEC_DriverSeat");
             SeatRig=new VehicleSeatRig{
-                Seat=Local("JEC_DriverSeat"),Eye=Local("JEC_DriverEye"),Threshold=Local("JEC_DriverThreshold"),
+                Seat=seat,Pelvis=seat+new Vector3(0,.102f,.208f),
+                Eye=Local("JEC_DriverEye")+new Vector3(0,-.010f,-.025f),Threshold=Local("JEC_DriverThreshold"),
                 Wheel=Near(steering),WheelAxis=Body.InverseTransformDirection(steering.forward).normalized,
                 WheelOrientation=Quaternion.Inverse(Body.rotation)*steering.rotation,
                 GripL=Local("JEC_SteeringGrip_L"),GripR=Local("JEC_SteeringGrip_R"),

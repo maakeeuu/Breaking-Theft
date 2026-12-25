@@ -35,6 +35,13 @@ namespace ABQ
             shut=slider.position;
         }
 
+        internal void ResetActorContact()
+        {
+            Deflection=Vector3.zero;
+            bumpRate=0;
+            motion.Bump=motion.Reach=0;
+        }
+
         internal void Tick(Vector3 desiredVelocity,float dt)
         {
             desiredVelocity.y=0;

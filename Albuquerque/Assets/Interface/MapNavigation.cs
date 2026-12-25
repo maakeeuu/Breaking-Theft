@@ -28,6 +28,28 @@ namespace ABQ
         int navigationScreenPointCount;
         bool mapCityOverride;
         bool mapOverview;
+        readonly (bool active,Vector2 target)[] heroWaypoints=new (bool,Vector2)[2];
+
+        void RelocateNavigation(Vector2 current,bool jesse,bool switching)
+        {
+            if(switching)
+            {
+                heroWaypoints[jesse?0:1]=(navigationHasTarget||navigationNoPath,navigationRawTarget);
+                var destination=heroWaypoints[jesse?1:0];
+                ClearMapNavigation();
+                if(destination.active)SetNavigationDestination(current,destination.target);
+            }
+            else if(navigationHasTarget || navigationNoPath)SetNavigationDestination(current,navigationRawTarget);
+        }
+
+        internal void HeroMapRelocated(bool jesse,bool switching)
+        {
+            Vector3 p=player.position;
+            RelocateNavigation(new Vector2(p.x,p.z),jesse,switching);
+            ResetMapViewport();
+            room=Location;
+            enteredAt=timeInRoom;
+        }
 
         bool StreetMapFor(bool large)=>StreetMap || large && mapCityOverride;
         Vector3 MapPlayerPosition=>car!=null && car.Occupied?car.Position:player.position;

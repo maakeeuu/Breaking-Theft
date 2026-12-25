@@ -48,6 +48,7 @@ namespace ABQ
         internal Vector3 Position=>model.Root.position;
         internal float Heading=>model.Root.eulerAngles.y;
         internal float Speed=>speed;
+        internal float PedalForProbe=>gas-brake;
         internal bool Running {get; private set;}
         internal bool Cranking=>spinUp>0;
         internal float Rpm {get; private set;}

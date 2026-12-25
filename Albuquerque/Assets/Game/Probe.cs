@@ -429,26 +429,37 @@ namespace ABQ
             try { yield return Snap("CrawlMap"); }
             finally { walker.menu.SetPaused(false); }
             var selector=walker.menu.Selector;
+            var crawl=walker.CurrentCheckpoint;
             selector.Begin();
             selector.Move(1);
             selector.End(true);
-            Check(GetComponent<Cast>().IsJesse,"crawl character change");
+            Check(GetComponent<Cast>().IsJesse && !walker.CurrentCheckpoint.Below &&
+                Vector3.Distance(transform.position,crawl.Position)>1000f,"crawl character change enters Jesse's home");
+            yield return Hold(Vector2.zero,.4f);
+            selector.Begin();selector.Move(-1);selector.End(true);
+            yield return Hold(Vector2.zero,.4f);
+            Check(!GetComponent<Cast>().IsJesse && walker.CurrentCheckpoint.Below &&
+                Vector3.Distance(transform.position,crawl.Position)<.09f,"Walter returns to exact crawl checkpoint");
             yield return Visit(15.7f,2,"Crawl",-90,6);
             walker.SetOrbit(-90,8,1.56f);
             yield return Snap("LowPassage");
             walker.SetOrbit(0,8,2.31f);
             yield return Visit(17.39f,2,"Vent",0,3);
             yield return CrossHatch(false);
-            selector.Begin();
-            selector.Move(-1);
-            selector.End(true);
-            Check(!GetComponent<Cast>().IsJesse,"hall character change");
+            Check(!GetComponent<Cast>().IsJesse && !walker.CurrentCheckpoint.Below,
+                "Walter exits crawlspace after returning from Jesse");
             yield return Visit(15.36f,1.84f);
             // Complete the loop in the other direction, along the bedroom side.
             yield return Visit(1.81f,1.84f);
             yield return Visit(1.81f,-3.45f);
             yield return Visit(3.96f,-3.45f);
             yield return Visit(3.96f,-10.65f);
+            // The original straight route now intersects the legitimately
+            // parked Mesa (x7.33,z-12.52). Walk around its rear via the
+            // existing clear frontage instead of bypassing the real hull.
+            yield return Visit(4.09f,-16.3f);
+            yield return Visit(9.23f,-16.3f);
+            yield return Visit(9.23f,-10.65f);
             yield return Visit(19.98f,-10.65f);
             yield return Visit(19.98f,9.20f);
             yield return Visit(2.84f,9.20f);
@@ -1003,6 +1014,8 @@ namespace ABQ
                 yield return MapRuntimeOnly();
                 yield break;
             }
+            if(Array.IndexOf(args,"-abqHeroSession")>=0)
+            {yield return CharacterSessionOnly();yield break;}
             if(Array.IndexOf(args,"-abqElCamino")>=0)
             {yield return ElCaminoVehicleTest();yield break;}
             if(Array.IndexOf(args,"-abqElCaminoVisual")>=0)
@@ -1346,8 +1359,8 @@ namespace ABQ
             selector.Move(1);
             selector.End(true);
             if(!cast.IsJesse || !Visible("Jesse") || Visible("Walter") || Time.timeScale!=speed ||
-                Vector3.Distance(home,transform.position)>.0001f || Quaternion.Angle(facing,transform.rotation)>.001f)
-                Debug.LogError("ABQ TEST Jesse switch failed");
+                Vector3.Distance(home,transform.position)<1000f || walker.Interior.At(transform.position)!=InteriorKind.Jesse)
+                Debug.LogError("ABQ TEST Jesse session home switch failed");
             yield return Snap("JesseBack");
             walker.menu.SetPaused(true);
             yield return Snap("JesseMenu");
@@ -1379,23 +1392,28 @@ namespace ABQ
                 walker.enabled=true;
             }
             yield return CheckStar();
+            // Measure actual walking from Jesse's own starting location.
+            var jesseStart=transform.position;
             walker.SetOrbit(0,12,2.34f);
             InputVector=Vector2.up;
             yield return new WaitForSeconds(.56f);
             yield return new WaitForEndOfFrame();
             SaveFrame("JesseStride");
             InputVector=Vector2.zero;
-            if(transform.position.z-home.z<.26f)Debug.LogError("ABQ TEST Jesse failed to advance");
+            if(Vector2.Distance(Position,new Vector2(jesseStart.x,jesseStart.z))<.26f)
+                Debug.LogError("ABQ TEST Jesse failed to advance");
             selector.Begin();
             selector.Move(-1);
             selector.End(true);
-            if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
+            if(cast.IsJesse || !Visible("Walter") || Visible("Jesse") ||
+                Vector3.Distance(transform.position,home)>.09f || Quaternion.Angle(facing,transform.rotation)>.18f)
+                Debug.LogError("ABQ TEST Walter session checkpoint switch failed");
             yield return CheckVelaReturn();
-            Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
+            Debug.Log($"ABQ CAST complete grips={grips}, Walter checkpoint returned at {transform.position}");
             // Check the portrait under the existing window light after the return test.
-            cast.SwitchTo(true);
-            transform.rotation=Quaternion.Euler(0,-133,0);
-            yield return new WaitForSeconds(.65f);
+            Check(cast.SwitchTo(true),"Jesse return before portrait fixture");
+            yield return Place(home.x,home.z,-133,home.y-.015f);
+            yield return new WaitForSeconds(.25f);
             walker.enabled=false;
             CapturingHead=true;
             camera.fieldOfView=33;

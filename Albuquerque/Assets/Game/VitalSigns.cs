@@ -73,6 +73,17 @@ namespace ABQ
             sound.Reset();
         }
 
+        internal void HeroRelocated()
+        {
+            Air=1;
+            Drowned=false;
+            Flash=Elapsed=0;
+            Current.Rest=0;
+            marks.Sync(cast.IsJesse);
+            sound.Reset();
+            vignette.intensity.value=darkness+.13f*Injury;
+        }
+
         internal void Advance(float dt,bool resting)
         {
             var c=Current;

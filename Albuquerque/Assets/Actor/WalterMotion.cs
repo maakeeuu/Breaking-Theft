@@ -212,16 +212,30 @@ namespace ABQ
                 Vector3 ground=new(-1.47f,.10f,.15f-foot.Rest.x);
                 if(rig!=null)
                 {
-                    shoe=right?Vector3.Lerp(rig.Gas,rig.Brake,brake):rig.FootRest;
+                    // Artist targets are pedal/foot-rest contact surfaces, not
+                    // anatomical ankles. Add the measured shoe height and
+                    // retreat the right ankle so its sole stays above the mat.
+                    shoe=right?Vector3.Lerp(rig.Gas,rig.Brake,brake)+new Vector3(0,.061f-.006f*brake,-.10f)
+                        :rig.FootRest+new Vector3(0,.110f,-.09f);
                     ground=rig.Threshold+new Vector3(0,.10f,-foot.Rest.x);
                 }
                 Vector3 heel=Vector3.Lerp(ground,shoe,step);
                 heel.y+=lift*(right?.221f:.298f);
                 heel.z+=lift*(right?.044f:.091f);
                 Vector3 pole=new(Side*.37f+brake*.27f,.84f*step,1);
+                if(rig!=null)
+                {
+                    // Independent knee bend for the lower dashboard and
+                    // narrow cabin. Retain the outside step while boarding.
+                    // Preserve real limb lengths. The lowered footwell and
+                    // rearward H-point now permit lower, separated knees.
+                    Vector3 compact=right?new Vector3(.32f+.30f*brake,.85f-.05f*brake,.24f+.05f*brake):
+                        new Vector3(-.49f,.91f,.20f);
+                    pole=Vector3.Lerp(pole,compact,step);
+                }
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,
                     cabin.position+cabin.rotation*heel,pole,1);
-                float pitch=right?-20+5*Mathf.Abs(pedal):-4;
+                float pitch=rig==null?(right?-20+5*Mathf.Abs(pedal):-4):(right?-23+3*brake:-15);
                 foot.Rotate(cabin.rotation*Quaternion.Euler(pitch*step-9*lift,90*(1-step),0));
 
                 // Brace against the inside door pull before taking the rim.
@@ -635,6 +649,14 @@ namespace ABQ
                 Quaternion.LookRotation(Vector3.up,sofa?Vector3.right:Vector3.forward));
         }
 
+        // Absolute joint pitches fit the measured compact El Camino seat.
+        // Keep the head almost level, let the pelvis slide forward on the
+        // cushion and settle the back into a low seated slouch. No bone scale
+        // or model visibility change; all limb IK contacts remain authored.
+        const float ElCaminoHipPitch=20f,ElCaminoSpinePitch=-64f,ElCaminoChestPitch=-58f,
+            ElCaminoNeckPitch=30f,ElCaminoHeadPitch=-12f;
+        static float ElCaminoSeatFit(float seat,VehicleSeatRig rig)=>rig==null?0:Ease((seat-.38f)/.42f);
+
         internal void Motorist(float seat,float steer,float pedal,float dt,VehicleSeatRig rig=null)
         {
             holdWheel=100*Ease((seat-.38f)/.48f);
@@ -649,14 +671,19 @@ namespace ABQ
             float duck=Ease(seat/.32f)*(1-Ease((seat-.37f)/.54f));
             float breath=Mathf.Sin(seconds*1.35f);
             // Lower the hips before the crown passes under the door frame.
-            float height=Mathf.SmoothStep(hips.Rest.y,rig==null?.695f:rig.Seat.y,seat/.34f);
-            hips.Position=rotation*new Vector3((rig==null?-.39f:rig.Seat.x)*seat,height,(rig==null?.155f:rig.Seat.z)*seat);
-            hips.Rotate(Quaternion.Euler(12*duck-6*seat,0,-6*duck));
-            spine.Rotate(Quaternion.Euler(34*duck+5*seat,0,-17*duck));
-            chest.Rotate(Quaternion.Euler(35*duck+seat*(4+.65f*breath),-8*duck+steer*3,-16*duck));
+            float fit=ElCaminoSeatFit(seat,rig);
+            Vector3 seated=rig==null?new Vector3(-.39f,.695f,.155f):Vector3.Lerp(rig.Seat,rig.Pelvis,fit);
+            float height=Mathf.SmoothStep(hips.Rest.y,seated.y,seat/.34f);
+            hips.Position=rotation*new Vector3(seated.x*seat,height,seated.z*seat);
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(12*duck-6*seat,ElCaminoHipPitch,fit),0,-6*duck*(1-fit)));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(34*duck+5*seat,ElCaminoSpinePitch,fit),0,-17*duck*(1-fit)));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(35*duck+seat*(4+.65f*breath),ElCaminoChestPitch+.35f*breath,fit),
+                -8*duck+steer*3,-16*duck*(1-fit)));
             float phone=seat==1f && Handset ? Ease(PhonePose) : 0f;
-            neck.Rotate(Quaternion.Euler(28*duck+11*seat+3*phone,steer*7+3*phone,-12*duck));
-            head.Rotate(Quaternion.Euler(17*duck+seat*(2+.4f*breath)+6*phone,steer*14-14*duck+5*phone,-6*duck));
+            neck.Rotate(Quaternion.Euler(Mathf.Lerp(28*duck+11*seat,ElCaminoNeckPitch,fit)+3*phone,
+                steer*7+3*phone,-12*duck*(1-fit)));
+            head.Rotate(Quaternion.Euler(Mathf.Lerp(17*duck+seat*(2+.4f*breath),ElCaminoHeadPitch+.4f*breath,fit)+6*phone,
+                steer*14-14*duck+5*phone,-6*duck*(1-fit)));
             Quaternion rim=Quaternion.AngleAxis(-94*steer,rig==null?new Vector3(0,-.343f,.939f):rig.WheelAxis);
             first.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig);
             second.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig);
@@ -674,14 +701,15 @@ namespace ABQ
             poseRotation=transform.rotation;
             var braced=new Vector3(-.39f-.43f*gather-.43f*push,
                 .695f+.09f*gather+.075f*push,.155f+.04f*push);
-            if(rig!=null)braced=rig.Seat+new Vector3((rig.Threshold.x-rig.Seat.x)*.40f*(gather+push),
+            if(rig!=null)braced=Vector3.Lerp(rig.Pelvis,rig.Seat,gather)+new Vector3((rig.Threshold.x-rig.Seat.x)*.40f*(gather+push),
                 .09f*gather+.075f*push,.04f*push);
+            float fit=rig==null?0:1-gather;
             hips.Position=braced;
-            hips.Rotate(Quaternion.Euler(-6f+11f*gather,-38f*gather,23f*gather+32f*push));
-            spine.Rotate(Quaternion.Euler(5f+17f*gather,-34f*gather,32f*gather+39f*push));
-            chest.Rotate(Quaternion.Euler(4f+15f*gather,-28f*gather,31f*gather+42f*push));
-            neck.Rotate(Quaternion.Euler(11f-4f*gather,-22f*gather,21f*gather+36f*push));
-            head.Rotate(Quaternion.Euler(2f,-22f*gather,12f*gather+35f*push));
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(-6f+11f*gather,ElCaminoHipPitch,fit),-38f*gather,23f*gather+32f*push));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(5f+17f*gather,ElCaminoSpinePitch,fit),-34f*gather,32f*gather+39f*push));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(4f+15f*gather,ElCaminoChestPitch,fit),-28f*gather,31f*gather+42f*push));
+            neck.Rotate(Quaternion.Euler(Mathf.Lerp(11f-4f*gather,ElCaminoNeckPitch,fit),-22f*gather,21f*gather+36f*push));
+            head.Rotate(Quaternion.Euler(Mathf.Lerp(2f,ElCaminoHeadPitch,fit),-22f*gather,12f*gather+35f*push));
             first.BailoutBrace(gather,push,rig);second.BailoutBrace(gather,push,rig);
             // During the final push (not at the physics hand-off), lift any
             // unusually low bent limb clear of the sill/road. The pelvis and
@@ -710,6 +738,14 @@ namespace ABQ
             neck.Rotate(Quaternion.Euler(Mathf.Lerp(24f*Crouch,faceUp?32f:34f,brace),0,0));
             head.Rotate(Quaternion.Euler(Mathf.Lerp(7f*Crouch,faceUp?20f:16f,brace),0,0));
             first.RiseBrace(faceUp,brace);second.RiseBrace(faceUp,brace);
+        }
+
+        internal void ResetLocomotion()
+        {
+            lastYaw=transform.eulerAngles.y;
+            walk=turn=effort=0;
+            phase=.25f;
+            jumping=false;
         }
 
         public void Drive(float actualSpeed, float deltaTime)

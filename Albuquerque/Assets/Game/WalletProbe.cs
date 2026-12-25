@@ -46,7 +46,12 @@ namespace ABQ
             Check(cash.CanPlace && cash.Interact(),"table spot reachable");
             yield return Hold(Vector2.zero,1);
             Check(w.Cash==15 && cash.LooseCount==1 && !cash.InHand,"table release");
-            cast.SwitchTo(true);
+            // The heroes no longer occupy the same live coordinate after a
+            // switch. Stage the second actor beside the unchanged physical
+            // bundle for this cross-owner pickup fixture.
+            Vector3 cashSpot=transform.position;float cashFacing=transform.eulerAngles.y;
+            Check(cast.SwitchTo(true),"wallet hero switch uses session location");
+            yield return Place(cashSpot.x,cashSpot.z,cashFacing,cashSpot.y-.015f);
             walker.SetOrbit(-154,42,1.67f);
             yield return Hold(Vector2.zero,.32f);
             yield return Shot("CashTable");

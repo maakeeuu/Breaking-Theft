@@ -15,6 +15,8 @@ namespace ABQ
         Vector2 mapPan, mouse, mapDragLast;
         bool mapDragging,lastMapLarge;
         int tab;
+        string room;
+        float enteredAt,timeInRoom;
         MenuAudio cues = new MenuAudio();
         Texture2D map, wing;
         GUIStyle style; Font sans;
@@ -34,6 +36,8 @@ namespace ABQ
         internal (float distance,Vector2 point,int segment) ContractProgress(Vector2 current){RefreshNavigationProgress(current);return(navigationProgressDistance,navigationProgressPoint,navigationProgressSegment);}
         internal List<Vector2> ContractActiveRoute=>navigationRoute;
         internal bool ContractHasTarget=>navigationHasTarget;
+        internal Vector2 ContractTarget=>navigationRawTarget;
+        internal void ContractHeroRelocate(Vector2 current,bool jesse,bool switching)=>RelocateNavigation(current,jesse,switching);
     }
     sealed class Walk {internal Car Car; internal IReadOnlyList<Car> Vehicles;}
     sealed class Cast {internal bool IsJesse;}
@@ -157,6 +161,24 @@ namespace ABQ
             Check(menu.ContractHasTarget&&menu.ContractActiveRoute==null,"off-road waypoint remains after reaching its carriageway");
             menu.ContractProgress(new Vector2(0,-22.7f));
             Check(menu.ContractHasTarget&&menu.ContractActiveRoute!=null,"teleport after road arrival must restore guidance to remaining waypoint");
+        }
+        static void HeroWaypoints()
+        {
+            var menu=new PauseMenu();menu.ContractResetGraph();
+            var w=new Vector2(330,0);var j=new Vector2(-2100,-1800);
+            var wTarget=new Vector2(-2500,-2200);var jTarget=new Vector2(190,-22.7f);
+            menu.ContractSetRoute(w,wTarget);
+            menu.ContractHeroRelocate(j,true,true);
+            Check(!menu.ContractHasTarget&&menu.ContractActiveRoute==null,"first Jesse entry has no Walter route");
+            menu.ContractSetRoute(j,jTarget);
+            menu.ContractHeroRelocate(w,false,true);
+            Check(menu.ContractHasTarget&&menu.ContractTarget==wTarget,"Walter's target restored independently");
+            menu.ContractHeroRelocate(j,true,true);
+            Check(menu.ContractHasTarget&&menu.ContractTarget==jTarget,"Jesse's target restored independently");
+            menu.ContractHeroRelocate(w,true,false);
+            Check(menu.ContractHasTarget&&menu.ContractTarget==jTarget,"respawn without switch preserves current hero waypoint");
+            menu.ContractHeroRelocate(w,false,true);
+            Check(menu.ContractTarget==wTarget,"respawn did not overwrite inactive hero's waypoint");
         }
         static void RouteMatrix()
         {
@@ -400,7 +422,7 @@ namespace ABQ
         }
         public static int Main(string[] args)
         {
-            var checks=new Dictionary<string,Action>{{"culling",Culling},{"first-route",FirstRoute},{"shortest",ShortestRoutes},{"home-street",HomeStreet},{"backtrack",Backtrack},{"arrival",Arrival},{"off-route",OffRoute},{"teleport",Teleport},{"offroad-arrival-teleport",OffRoadArrivalTeleport},{"route-matrix",RouteMatrix},{"map-classification",MapClassification},{"locations",Locations},{"map-pan-bounds",MapPanBounds},{"controller-pan",ControllerPan},{"overview-scale",OverviewAndScale},{"street-cursor-edges",StreetCursorEdges},{"marker-edges",MarkerEdges},{"overview-margins",OverviewMargins},{"landmark-label-fit",LandmarkLabelFit},{"location-splash",LocationSplash},{"map-dash-control",MapDashControl},{"map-perf-fixed-geometry",MapPerfFixedGeometry},{"vehicle-world-selection",VehicleWorldSelection}};
+            var checks=new Dictionary<string,Action>{{"culling",Culling},{"first-route",FirstRoute},{"shortest",ShortestRoutes},{"home-street",HomeStreet},{"backtrack",Backtrack},{"arrival",Arrival},{"off-route",OffRoute},{"teleport",Teleport},{"offroad-arrival-teleport",OffRoadArrivalTeleport},{"route-matrix",RouteMatrix},{"hero-waypoints",HeroWaypoints},{"map-classification",MapClassification},{"locations",Locations},{"map-pan-bounds",MapPanBounds},{"controller-pan",ControllerPan},{"overview-scale",OverviewAndScale},{"street-cursor-edges",StreetCursorEdges},{"marker-edges",MarkerEdges},{"overview-margins",OverviewMargins},{"landmark-label-fit",LandmarkLabelFit},{"location-splash",LocationSplash},{"map-dash-control",MapDashControl},{"map-perf-fixed-geometry",MapPerfFixedGeometry},{"vehicle-world-selection",VehicleWorldSelection}};
             int failures=0;
             foreach(var pair in checks){if(args.Length>0&&Array.IndexOf(args,pair.Key)<0)continue;try{pair.Value();Console.WriteLine("PASS "+pair.Key);}catch(Exception e){Console.WriteLine("FAIL "+pair.Key+": "+e.ToString());failures++;}}
             return failures==0?0:1;

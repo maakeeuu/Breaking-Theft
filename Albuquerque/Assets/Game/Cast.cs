@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    // One controller, one live rig. Character changes only swap the visible skins.
+    // One controller, one live rig; each hero retains a separate world checkpoint.
     [DisallowMultipleComponent]
     internal sealed class Cast : MonoBehaviour
     {
@@ -90,20 +90,23 @@ namespace ABQ
             }
         }
 
-        internal void SwitchTo(bool jesse)
+        internal bool CanSwitch => this.jesse != null && TryGetComponent<Walk>(out var walk) && walk.CanSwitchHero;
+
+        internal bool SwitchTo(bool jesse)
         {
-            if (IsJesse == jesse || this.jesse == null) return;
-            if(TryGetComponent<Walk>(out var walk) && !walk.CanSwitchHero)return;
+            if(IsJesse==jesse || !CanSwitch || !TryGetComponent<Walk>(out var walk))return false;
+            if(!walk.PrepareHeroSwitch(out var destination))return false;
             foreach (var surface in walter) surface.enabled = !jesse;
             foreach (var surface in this.jesse) surface.enabled = jesse;
             IsJesse = jesse;
-            if(walk)walk.HeroVehicleChanged();
-            if (!jesse) return;
+            walk.CompleteHeroSwitch(destination);
+            if (!jesse) return true;
             elapsed = gaze = target = attention = 0;
             PoseFace(0, 0);
             nextBlink = Range(1.7f, 4.1f);
             nextLook = Range(.5f, 1.4f);
             PoseEyes(0, 0);
+            return true;
         }
 
         float Range(float min, float max) => Mathf.Lerp(min, max, (float)rhythm.NextDouble());

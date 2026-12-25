@@ -766,9 +766,9 @@
       "sourceReport": "Body/BodyRoundtrip.json"
     },
     "Details": {
-      "meshCount": 83,
-      "triangleCount": 60432,
-      "modelSha256": "d470dfc1e52b30dc1273a387cff111e72e1335625e451f6fa959361b2b11188d",
+      "meshCount": 84,
+      "triangleCount": 61320,
+      "modelSha256": "9a026ec3ebe7cb9be7b92fdd67920510e904c398767622551e58ca3292f8fb4e",
       "sourceReport": "Details/Validation.json"
     }
   },
@@ -778,8 +778,8 @@
     "Body/BodyMaterials.json": "d4dfcbfc1c1187328d659dfe51e57111a3a0dad5dddae3414ed14732498c9990",
     "Body/Textures/VinylNormal.png": "534da3ab7491ba8b1e3fc9261259271da48e0ead6f62614ce7b0d7689ad2947c",
     "Body/Textures/Plate.png": "19aac76b09e2a7c47dc14404aa59ae8c000eafd7dac96eb7cb57f17b6c3d5cdd",
-    "Details/ElCaminoDetails.fbx": "d470dfc1e52b30dc1273a387cff111e72e1335625e451f6fa959361b2b11188d",
-    "Details/Validation.json": "2b1d3f8258572e20164193db2de28ec47d2e6e176f5e8ee5b60c21400ee4e9ef",
+    "Details/ElCaminoDetails.fbx": "9a026ec3ebe7cb9be7b92fdd67920510e904c398767622551e58ca3292f8fb4e",
+    "Details/Validation.json": "0ccd7367ae901ed67bf995474458360f60f291b5e10d0ad25b6aab4e5d87548b",
     "Details/Materials.json": "377ee2ed4b1ef11b171036abd5125a0f671155a941fb5a57f8c94f013c536962",
     "Details/Textures/RedVinyl_Base.png": "e06769c25bb16f3dd871da85a86bdc83d7302dc222b64e16ca67740cada65444",
     "Details/Textures/RedVinyl_Normal.png": "9b82f4c48e8d08891edbfe3afcfd9a74c55b1123f3b14cee7a666e9b16c0f9ed",
