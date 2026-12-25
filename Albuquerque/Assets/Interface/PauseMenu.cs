@@ -923,10 +923,13 @@ namespace ABQ
             lastMapLarge=large;
             DrawNavigationOverlay(r,large,size);
             float px=point.x,py=point.y,s=large?57:37;
-            var old=GUI.matrix;
-            GUIUtility.RotateAroundPivot(car.Occupied?car.Heading:player.eulerAngles.y,point*scale);
-            Box(new Rect(px-s/2,py-s/2,s,s),Color.white,pointer);
-            GUI.matrix=old;
+            if(r.Contains(new Vector2(px,py)))
+            {
+                var old=GUI.matrix;
+                GUIUtility.RotateAroundPivot(car.Occupied?car.Heading:player.eulerAngles.y,point*scale);
+                Box(new Rect(px-s/2,py-s/2,s,s),Color.white,pointer);
+                GUI.matrix=old;
+            }
             if(large)
             {
                 float lx=r.x+22,ly=r.y+21;
@@ -944,11 +947,12 @@ namespace ABQ
             Box(mini,new Color(.015f,.033f,.027f,.59f));
             DrawPlan(mini,false);
             DrawVitals(mini);
-            Box(mini.x,mini.yMax+2,mini.width,5,Black);
+            // Keep the progress strip inside the minimap card; never spill into HUD.
+            Box(mini.x+1,mini.yMax-5,mini.width-2,4,Black);
             float marker=(mini.width-2)*(StreetMap?Mathf.InverseLerp(-Street.Limit,Street.Limit,player.position.x):HousePlan.Across(player.position));
-            Box(mini.x+1,mini.yMax+3,marker,3,Lime);
-            Box(mini.x+1+marker,mini.yMax+3,mini.width-2-marker,3,Gold);
-            Box(mini.x+marker-1,mini.yMax+1,4,7,Ivory);
+            Box(mini.x+1,mini.yMax-5,marker,4,Lime);
+            Box(mini.x+1+marker,mini.yMax-5,mini.width-2-marker,4,Gold);
+            Box(mini.x+marker-1,mini.yMax-6,4,6,Ivory);
             if(Quiet && !Phone.Visible)
             {
                 Box(mini.x,mini.y-39,180,36,Opacity(Color.black,.76f));
