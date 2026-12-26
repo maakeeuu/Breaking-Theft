@@ -89,6 +89,7 @@ namespace ABQ
         }
         readonly RoadNetwork roads;
         readonly CityBuildings buildings;
+        internal FuelStations Stations=>buildings.Stations;
         readonly LaunchRamp launch;
         static readonly HashSet<Collider> lowEdges=new();
         static readonly List<(Bounds area,List<BoxCollider> boxes)> pavements=new();

@@ -421,6 +421,7 @@ namespace ABQ
             Weapon.AdvanceDrop(active?elapsed:0f);
             if(active)
             {
+                MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
                 Cash.AdvanceWorld(elapsed);
                 Keys.AdvanceWorld(elapsed);

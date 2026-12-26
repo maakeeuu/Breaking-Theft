@@ -50,3 +50,17 @@ tiles('Concrete',[163,156,144],.17,71)
 tiles('Brick',[160,86,59],.30,49)
 tiles('Asphalt',[73,70,69],.31,55)
 tiles('Stucco',[223,201,163],.20,52)
+
+# Fine baked enamel, moulded rubber and brushed steel on the forecourt.
+# Keep the measured palette in sRGB and surface data in the linear mask.
+for name,tint,metal,gloss in [
+    ('Teal',[18,102,102],26,141),('Dark',[39,46,50],11,103),
+    ('Steel',[158,162,165],186,168),('Amber',[255,174,37],14,139),
+    ('Ivory',[242,231,203],10,132)]:
+    dust=field(8)
+    noise=field(312)
+    line=field(90) if name!='Steel' else np.broadcast_to(rng.normal(size=(s,1)),(s,s))
+    wear=np.maximum(0,dust-1.08)
+    shade=noise*2.7+line*(5 if name=='Steel' else 1.7)-wear*11
+    save(name,tint+shade[:,:,None])
+    save(name+'_Mask',np.stack([noise*2+metal,255-wear*9,np.full_like(noise,255),gloss+line*7+noise*5-wear*35],axis=2))

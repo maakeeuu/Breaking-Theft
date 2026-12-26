@@ -256,3 +256,7 @@ Car передаёт флаг jesse в CarAudio. Mesa использует тр�
 `CarFuel.cs`, `FuelTank.cs` и `FuelStations.cs` задают бак 50 л и расход 6–20 л на 30 реальных минут с интерполяцией по скорости. Пауза и time skip расход не считают. T у насоса запускает заправку после показа цены и способа оплаты, HUD находится в `Interface/CarView.cs`, а скрытый HUD-путь — в `PauseMenu.cs`. Не забудьте добавить `FuelTank.Litres` и `FuelCredit` в будущий save/load.
 
 Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `station.py`. FBX и текстуры находятся в `Assets/Art/SolMesa/`. `FuelStations.cs` ожидает prefab `Resources/Landmarks/SolMesa`. Создание prefab, HDRP/Lit-материалов, прозрачного стекла, эмиссии вывесок и не заграждающих коллайдеров выполняется editor bake-скриптами `SolMesaBake.cs` и `SolMesaImporter.cs`, которые ещё нужно проверить после появления. Не запускайте Player и не изменяйте GPS, DLSS/FSR или уже закоммиченный reload LCR без отдельного запроса.
+
+## Обновление Sol Mesa, 26 декабря
+
+Сначала из корня запустите py SourceArt/SolMesa/surfaces.py и py SourceArt/SolMesa/market_prints.py, затем station.py через Blender 5.3 в фоновом режиме. Сцену и FBX перезаписывает генератор. market.py вызывается автоматически. Метр Blender равен метру Unity. Ось Y плана соответствует Z в игре. Для запекания и проверки используйте метод редактора SolMesaBake.BakeAndCheck. Сохраните имена SlideL/R, Grip0–7, Loop0–7 и Fan0–5 для подвижных узлов. Файлы Sound в Resources/SolMesa содержат игровые моно-клипы.

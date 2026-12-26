@@ -10,6 +10,7 @@ namespace ABQ
     {
         readonly GameObject root = new("Albuquerque landmarks");
         internal Transform Root => root.transform;
+        internal readonly FuelStations Stations;
         readonly List<GameObject> generated = new();
         readonly List<Material> materials = new();
         readonly Material wall, roof, glass, asphalt, pavement, accent;
@@ -62,7 +63,7 @@ namespace ABQ
             // Jesse's original south parcel; the entrance faces its existing frontage road.
             JesseHouse(JesseHouseSite.Centre);
             LosPollos(LosPollosCentre);
-            FuelStations.Install(root.transform);
+            Stations=new FuelStations(root.transform);
         }
 
         static Material Find(string name)
