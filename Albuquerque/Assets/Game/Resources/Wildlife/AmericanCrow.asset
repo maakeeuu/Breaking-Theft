@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc742e1544f1d8d4793d89fc55b1c0ca, type: 3}
+  m_Name: AmericanCrow
+  m_EditorClassIdentifier: Assembly-CSharp::ABQ.Wildlife.BirdSpeciesProfile
+  speciesName: American crow
+  model: {fileID: 884808976792867059, guid: c66dcb4aa294fc34fbefb332570f32f1, type: 3}
+  fleeDistance: 7.2
+  cruiseSpeed: 10.3
+  flapHz: 3.5
+  glideChance: 0.68
+  sizeMin: 0.91
+  sizeMax: 1.09
+  wingspan: 0.92
+  calls:
+  - {fileID: 8300000, guid: 761c4e4c742d25a49b370fda8d8c4798, type: 3}
+  - {fileID: 8300000, guid: deba181cec246a04d92c35918eecd60c, type: 3}
+  - {fileID: 8300000, guid: 9de83140fb7cba1429d9e9d6d10536b3, type: 3}
+  - {fileID: 8300000, guid: a91c93b3125e55b4bad372b2d9e0e710, type: 3}
+  flightFlaps:
+  - {fileID: 8300000, guid: 92def54be4a3b664187d88a0306047b8, type: 3}
+  - {fileID: 8300000, guid: 992418fc07675a34ba9f98235aaf342f, type: 3}
+  - {fileID: 8300000, guid: 50c1f349428145f49ae6c8572565c636, type: 3}
+  - {fileID: 8300000, guid: d805bd2fb09bd4f49adc33d52685e8ee, type: 3}
+  launchFlaps:
+  - {fileID: 8300000, guid: e9e7ef5293ea7c344ace7877c5db520d, type: 3}
+  - {fileID: 8300000, guid: dbc0caebaaaeefd48b5f7a590ab1c299, type: 3}
+  - {fileID: 8300000, guid: 750f85dff75059d4b92fa9e5801fde2d, type: 3}
+  - {fileID: 8300000, guid: ce7d037c0bba269478177fb3c87af79f, type: 3}
+  landingFlaps:
+  - {fileID: 8300000, guid: ceaa2e21c49f32b41a580774c8fa6170, type: 3}
+  - {fileID: 8300000, guid: 2fe0dd8d7f063dc4497ccef0cdf6452c, type: 3}
+  - {fileID: 8300000, guid: 6da348f839cc9944bb34bc6f88a0ce64, type: 3}
+  - {fileID: 8300000, guid: f5a433382d3c03541a3436a7dec95966, type: 3}
+  callVolume: 0.39
+  flapVolume: 0.25

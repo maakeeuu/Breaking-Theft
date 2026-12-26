@@ -44,6 +44,7 @@ namespace ABQ
         {
             if (disposed || !action || !action.isActiveAndEnabled) return;
             action.PlayOneShot(shots[next + (indoors ? 3 : 0)]);
+            Wildlife.BirdManager.ReportNoise(action.transform.position);
             next = (next + 1) % 3;
         }
 

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc742e1544f1d8d4793d89fc55b1c0ca, type: 3}
+  m_Name: RockPigeon
+  m_EditorClassIdentifier: Assembly-CSharp::ABQ.Wildlife.BirdSpeciesProfile
+  speciesName: Rock pigeon
+  model: {fileID: 510629417534227131, guid: 5147a465900680c4384e63a723f7b03d, type: 3}
+  fleeDistance: 5.1
+  cruiseSpeed: 12.4
+  flapHz: 6.4
+  glideChance: 0.2
+  sizeMin: 0.91
+  sizeMax: 1.09
+  wingspan: 0.7
+  calls:
+  - {fileID: 8300000, guid: bed90c84daa70c446851e2b3e62eb948, type: 3}
+  - {fileID: 8300000, guid: bdff3d80c49296c47bfc6ebe61b47b4f, type: 3}
+  - {fileID: 8300000, guid: 14c660cbcba35ea478cb9d3323cd7674, type: 3}
+  - {fileID: 8300000, guid: 7ee2017e62df4004098c2cf456e7be8e, type: 3}
+  flightFlaps:
+  - {fileID: 8300000, guid: 64ecf52e6e1893649bfe4d1a7ab576a7, type: 3}
+  - {fileID: 8300000, guid: cbd1c09bafac3144b92be30c7b5504b2, type: 3}
+  - {fileID: 8300000, guid: 13e5ddd8fe89aef4d80028393762e9d6, type: 3}
+  - {fileID: 8300000, guid: c07036f30074b854e8e5abb50025783e, type: 3}
+  launchFlaps:
+  - {fileID: 8300000, guid: d176a895b24c5a042abae739f7013c5d, type: 3}
+  - {fileID: 8300000, guid: 59ed882a5fc7e474291a7d74c662323d, type: 3}
+  - {fileID: 8300000, guid: 3f2f340f9f82e7b439bbb50a64303970, type: 3}
+  - {fileID: 8300000, guid: 5b4cbcc8dc66c5c408f69e59a11d9690, type: 3}
+  landingFlaps:
+  - {fileID: 8300000, guid: 581e9a0256a7d5341ac155b00af1456e, type: 3}
+  - {fileID: 8300000, guid: f8c638f48ce43894f82e0e9d96ba8884, type: 3}
+  - {fileID: 8300000, guid: 5fc35c9ac81723b45b38f5e6c95c70ba, type: 3}
+  - {fileID: 8300000, guid: 58b7de7653295a94688e5e03770adbcb, type: 3}
+  callVolume: 0.26
+  flapVolume: 0.31
