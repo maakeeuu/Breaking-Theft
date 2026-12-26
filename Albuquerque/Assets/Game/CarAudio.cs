@@ -13,9 +13,9 @@ namespace ABQ
         readonly List<AudioClip> generated = new();
         float revs = 780, throttle, cabin;
         bool relay, disposed;
-        bool loopsSilent = true; // The five private drive loops start stopped at zero gain.
+        bool loopsSilent = true;
 
-        internal CarAudio(GameObject host)
+        internal CarAudio(GameObject host,bool elCamino=false)
         {
             AudioSource Source(AudioClip loop = null)
             {
@@ -39,11 +39,11 @@ namespace ABQ
             // Sound-generated loops are the primary car layers. The procedural
             // clips remain as a safe fallback when a fresh checkout has not yet
             // imported the Resources assets.
-            motor = Source(Loop("Vehicle/engine_idle", () => Engine(1200)));
-            cruise = Source(Loop("Vehicle/engine_cruise", () => Engine(2200)));
-            intake = Source(Loop("Vehicle/engine_high", () => Engine(3300)));
-            road = Source(Loop("Vehicle/road_exterior", () => Roll(false)));
-            tyres = Source(Roll(true));
+            motor = Source(elCamino ? Own(Engine(1080, 8)) : Loop("Vehicle/engine_idle", () => Engine(1200)));
+            cruise = elCamino ? null : Source(Loop("Vehicle/engine_cruise", () => Engine(2200)));
+            intake = Source(elCamino ? Own(Engine(3000, 8)) : Loop("Vehicle/engine_high", () => Engine(3300)));
+            road = Source(elCamino ? Own(Roll(false)) : Loop("Vehicle/road_exterior", () => Roll(false)));
+            tyres = Source(Own(Roll(true)));
             var pair = new Wave(1);
             foreach (int hz in new[] { 405, 508 })
             {
@@ -120,7 +120,7 @@ namespace ABQ
             return false;
         }
 
-        // Two recordings of the same crank order keep the pitch ranges short.
+        // Mesa uses three imported layers. El Camino uses two V8 loops.
         // Road sound continues if the engine is switched off while coasting.
         internal void Drive(float rpm, float load, float speed, float skid, bool running, bool inside, float dt)
         {
@@ -128,33 +128,37 @@ namespace ABQ
             revs = Mathf.Lerp(revs, Mathf.Clamp(rpm, 640, 5800), 1 - Mathf.Exp(-17*dt));
             throttle = Mathf.Lerp(throttle, Mathf.Clamp01(load), 1 - Mathf.Exp(-11*dt));
             cabin = Mathf.MoveTowards(cabin, inside ? 1 : 0, dt*5);
-            // Keep the filters warm while parked, but don't touch four stopped AudioSources.
+            // Keep the filters warm while parked, but don't touch stopped AudioSources.
             // A shutdown/coast still runs the original mixer until every fade reaches zero.
             if (loopsSilent && !running && speed == 0f) return;
             float low = 1 - Mathf.InverseLerp(900, 1900, revs);
             float mid = Mathf.InverseLerp(1350, 2200, revs) * (1 - Mathf.InverseLerp(2650, 3550, revs));
-            float high = Mathf.InverseLerp(2650, 4200, revs);
+            float high = cruise ? Mathf.InverseLerp(2650, 4200, revs) : Mathf.InverseLerp(1550, 2830, revs);
             float gain = running ? .155f + .175f*throttle + .065f*high : 0;
             float ride = Mathf.Clamp01(speed/24);
             // Non-short-circuit &: each layer advances even when another is playing.
-            loopsSilent = Mix(motor, gain*low*(1-.14f*cabin), Mathf.Clamp(revs/780, .82f, 1.18f), dt)
+            loopsSilent = cruise
+                ? Mix(motor, gain*low*(1-.14f*cabin), Mathf.Clamp(revs/780, .82f, 1.18f), dt)
                         & Mix(cruise, gain*mid*(1-.22f*cabin), Mathf.Clamp(revs/2200, .84f, 1.16f), dt)
                         & Mix(intake, gain*high*(1-.38f*cabin), Mathf.Clamp(revs/4200, .82f, 1.12f), dt)
-                        & Mix(road, (.16f-.06f*cabin)*Mathf.Sqrt(ride), .71f+.62f*ride, dt)
+                : Mix(motor, gain*Mathf.Sqrt(1-high)*(1-.14f*cabin), revs/1080, dt)
+                & Mix(intake, gain*Mathf.Sqrt(high)*(1-.38f*cabin), revs/3000, dt);
+            loopsSilent &= Mix(road, (.16f-.06f*cabin)*Mathf.Sqrt(ride), .71f+.62f*ride, dt)
                         & Mix(tyres, (.32f-.12f*cabin)*Mathf.Clamp01(skid)*Mathf.Clamp01(speed/2), .82f+.36f*ride, dt);
         }
 
         // The pulse train wraps at a complete four-stroke cycle. Each cylinder
         // has a different impulse and the two banks have different resonances.
-        static AudioClip Engine(int rpm)
+        static AudioClip Engine(int rpm,int cylinders=6)
         {
             var w = new Wave(2);
-            double[] cylinder = { 1, .84, .93, .76, .9, .81 };
-            double fire = rpm/20.0;
-            for (int i = 0; i < rpm/10; i++)
+            double[] cylinder=cylinders==8?new[]{1.0,.79,.96,.83,.88,.72,.92,.81}:new[]{1.0,.84,.93,.76,.9,.81};
+            double fire = cylinders==8?rpm/15.0:rpm/20.0;
+            int pulses=cylinders==8?(int)Math.Round(fire*2):rpm/10;
+            for (int i = 0; i < pulses; i++)
             {
                 double at = i/fire + .0007*w.Noise();
-                double amp = cylinder[i%6]*(1+.082*w.Noise());
+                double amp = cylinder[i%cylinders]*(1+.082*w.Noise());
                 double bank = (i&1)==0 ? 1 : 1.07;
                 w.Tone(at, .084, fire*bank, .42*amp, 39);
                 w.Tone(at, .052, 121*bank, .34*amp, 66);
@@ -163,7 +167,7 @@ namespace ABQ
                 w.Burst(at, .031, .57*amp, rpm > 2000 ? .27 : .14);
                 w.Burst(at+.006, .004, .074*amp, .8);
             }
-            return w.Clip("V6 fallback " + rpm, true);
+            return w.Clip((cylinders == 8 ? "V8 " : "V6 fallback ") + rpm, true);
         }
 
         static AudioClip Roll(bool slip)
@@ -294,7 +298,8 @@ namespace ABQ
                 Object.Destroy(s);
             }
             foreach (var clip in generated)
-                Object.Destroy(clip);
+                if (clip) Object.Destroy(clip);
+            generated.Clear();
         }
     }
 }

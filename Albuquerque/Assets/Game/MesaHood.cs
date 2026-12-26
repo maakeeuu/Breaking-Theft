@@ -21,6 +21,7 @@ namespace ABQ
         readonly Transform body;
         readonly GameObject proxy;
         readonly Mesh mesh;
+        readonly MeshCollider authoredCollider;
 
         static Vector3 Row(Vector4 row,float u)
         {
@@ -67,12 +68,36 @@ namespace ABQ
             proxy.SetActive(false);
         }
 
+        internal MesaHood(Transform sprung,Transform authoredHull)
+        {
+            body=sprung;
+            var filter=authoredHull.GetComponentInChildren<MeshFilter>(true);
+            if(!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable)
+                throw new System.InvalidOperationException("El Camino crash hood needs the authored closed readable hull.");
+            proxy=new GameObject("El Camino ragdoll cowl and hood");proxy.layer=Layer;
+            proxy.transform.SetParent(sprung,false);
+            proxy.transform.SetPositionAndRotation(filter.transform.position,filter.transform.rotation);
+            mesh=Object.Instantiate(filter.sharedMesh);mesh.name="El Camino crash-only authored hood hull";
+            authoredCollider=proxy.AddComponent<MeshCollider>();
+            authoredCollider.convex=true;authoredCollider.sharedMesh=mesh;
+            authoredCollider.excludeLayers=~(1<<2);authoredCollider.layerOverridePriority=101;
+            proxy.SetActive(false);
+        }
+
         internal void Enable(bool on){if(proxy)proxy.SetActive(on);}
 
         // Visual QA samples the interior of the actual hood (not the cowl ramp).
         // Conservative side/front margin accommodates the real curved edges.
         internal float Depth(Vector3 point)
         {
+            if(authoredCollider)
+            {
+                var p0=body.InverseTransformPoint(point);
+                if(p0.z<.5f)return 0; // the rear cabin is not the hood
+                var start=point+body.up*2f;
+                return authoredCollider.Raycast(new Ray(start,-body.up),out var contact,3f)?
+                    Mathf.Max(0,Vector3.Dot(contact.point-point,body.up)):0f;
+            }
             var p=body.InverseTransformPoint(point);
             if(p.z<1.10f || p.z>2.14f)return 0;
             for(int i=2;i<Profile.Length-1;i++)

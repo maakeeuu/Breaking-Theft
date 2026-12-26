@@ -68,15 +68,23 @@ namespace ABQ
             if(clock>=1)
             {
                 Moving=false;
-                Below=!Below;
-                body.height=Below?1.05f:1.79f;
-                body.radius=Below?.34f:.241f;
-                body.center=Vector3.up*(Below?.535f:.90f);
-                body.stepOffset=Below?.045f:.18f;
+                SetStance(!Below);
                 body.enabled=true;
                 walk.SetOrbit(-90,8,1.56f);
             }
             return true;
+        }
+
+        // The controller is disabled while relocating between hero checkpoints.
+        internal void SetStance(bool below)
+        {
+            Below=below;
+            Moving=false;
+            cover.localRotation=Quaternion.identity;
+            body.height=Below?1.05f:1.79f;
+            body.radius=Below?.34f:.241f;
+            body.center=Vector3.up*(Below?.535f:.90f);
+            body.stepOffset=Below?.045f:.18f;
         }
 
         public void View()

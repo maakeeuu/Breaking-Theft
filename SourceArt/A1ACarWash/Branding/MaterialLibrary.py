@@ -115,6 +115,8 @@ def architecture_records():
       rec('CW_Concrete','b8ae98',.86,0,'Concrete',.66),
       rec('CW_Glass','a4c4c5',.13,.02,surface='glass',alpha=.22),
       rec('CW_GlassFrost','83a9b5',.29,.04,surface='glass',alpha=.78),
+      rec('CW_GlassOpaqueGrey','d0d0cc',.60,.03,surface='glass',alpha=.98),
+      rec('CW_GlassSkyBlue','a8c4d6',.18,.03,surface='glass',alpha=.93),
       rec('CW_Frame','b2b4ad',.43,.67,'Brushed',.42),
       rec('CW_Seal','333533',.78,0,'Rubber',.32),
       rec('CW_Stucco','dad1bc',.83,0,'Plaster',.72),
@@ -143,7 +145,7 @@ def props_records(palette):
            'WetConcrete':'WetConcrete','WetPatch':'WetConcrete','Rubber':'Rubber','HoseBlack':'Rubber',
            'EquipmentBlue':'Coat','EquipmentGreen':'Coat','BrushBlue':'Fabric','BrushRed':'Fabric','BrushIvory':'Fabric',
            'IvoryPlaster':'Plaster','WoodPanel':'Woodgrain','CeramicCream':'Ceramic','CeramicTan':'Ceramic','LeatherBlack':'Rubber',
-           'Paper':None,'SodaRed':'Coat','Glass':None,'Glow':None}
+           'Paper':None,'SodaRed':'Coat','Glass':None,'Glow':None,'ShelterCanvas':'Fabric','DryStraw':None,'VergeGravel':'Asphalt'}
     result=[]
     for tag,swatch in palette.items():
         c,rough,metal=swatch
@@ -170,6 +172,3 @@ def load_palette(src):
                         print('Props palette',p.name,len(d));return d
                 except:pass
     return {}
-
-
-

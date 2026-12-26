@@ -19,6 +19,7 @@ random.seed(26621)
 # sRGB swatches; Blender's diffuse and BSDF inputs take linear values.
 palette={'Asphalt':('555258',.95,0),'Patch':('494548',.96,0),'Tar':('3c3b39',.78,0),'Concrete':('bdb4a1',.88,0),'Curb':('c0ad92',.88,0),'Ochre':('be9855',.89,0),'Stripe':('d7cdb5',.92,0),'ADA':('4a6f83',.92,0),'Iron':('444440',.62,.35),'Steel':('959798',.39,.6),'Cabinet':('a5a18e',.64,.15),'Rubber':('312e2b',.86,0),'Dust':('ac9271',.94,0),'Bush':('707055',.9,0),'Sage':('8a8864',.9,0),'ClothRed':('b04643',.65,0),'ClothIvory':('e6ded2',.63,0),'Liberty':('c0c6a9',.64,0),'Seam':('969b81',.77,0),'Fold':('b0b69c',.75,0),'Tablet':('b4b99e',.66,0),'Flame':('e39445',.52,0),'FireTip':('b65139',.6,0),'Gold':('b0975b',.44,.45),'Brass':('977b45',.4,.62),'Cream':('ded5bc',.6,0),'Millwork':('c8bda7',.63,0),'Parchment':('b5a078',.92,0),'Walnut':('543620',.49,0),'Veneer':('825b3f',.63,0),'Woodline':('513a2d',.73,0),'Woodlight':('a87a4d',.64,0),'Oxblood':('734c39',.55,0),'Leather':('493b30',.59,0),'Moss':('5b6857',.75,0),'Carpet':('344962',.94,0),'LobbyFloor':('9b8569',.9,0),'Paper':('ded8bc',.88,0),'Folder':('bc996b',.83,0),'Lamp':('ece4a8',.36,0),'LampGreen':('53775e',.34,.08),'BookNavy':('405165',.77,0),'BookBurgundy':('764b44',.77,0),'Leaf':('4d6550',.83,0),'Terra':('ad755c',.9,0),'Glow':('ece9d2',.36,0),'Glass':('c4cdbe',.22,.04)}
 palette.update({'TileBlack':('373634',.37,0),'TileCream':('c9c0a5',.38,0),'OfficePlaster':('a99f89',.83,0)})
+palette.update({'ExtCurbRed': ('a24b40', 0.94, 0), 'ExtGravel': ('ada18a', 0.96, 0), 'ExtPaintFaded': ('b6a477', 0.98, 0), 'ExtPaintYellow': ('c5a363', 0.96, 0), 'ExtBoulder': ('b8a896', 0.95, 0), 'ExtBoulderWarm': ('927e66', 0.91, 0), 'ExtOliveLeaf': ('7f7551', 0.96, 0), 'ExtDryLeaf': ('ae9868', 0.96, 0), 'ExtGrassStraw': ('c0ab85', 0.95, 0), 'ExtGreenLeaf': ('364b36', 0.92, 0), 'ExtGreenHighlight': ('4d6240', 0.92, 0), 'ExtSignIvory': ('d8cdb5', 0.81, 0), 'ExtRailMetal': ('a7a9a0', 0.56, 0.35), 'ExtSignRed': ('852f3c', 0.68, 0), 'ExtSignGreen': ('383d32', 0.73, 0), 'ExtServiceGravel': ('8a7b67', 0.96, 0), 'ExtServiceTrack': ('776b59', 0.98, 0), 'ExtBinBlue': ('395b69', 0.73, 0.1), 'ExtRefuse': ('423f36', 0.85, 0.1), 'ExtFenceWood': ('807461', 0.95, 0)})
 mats={}
 def lin(x): return x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4
 for tag,(he,rough,metal) in palette.items():
@@ -97,95 +98,9 @@ def label(txt,xyz,height,mat,maxw=None):
     deps=bpy.context.evaluated_depsgraph_get();bpy.context.view_layer.update();mesh=bpy.data.meshes.new_from_object(o.evaluated_get(deps));inv=xf.inverted()@o.matrix_world
     geo(mat,[inv@v.co for v in mesh.vertices],[tuple(p.vertices) for p in mesh.polygons]);bpy.data.objects.remove(o,do_unlink=True);bpy.data.meshes.remove(mesh)
 
-# FORECOURT. Flat asphalt driveway meets the city's street shoulder at local Y=-18.90.
-grp('Surf_Forecourt')
-box('Asphalt',0,-8.30,-.089,41.8,21.2,.10,.018)
-box('Asphalt',0,8.0,-.09,41.8,7.6,.096,.014)
-for x in (-19.4,19.4):box('Asphalt',x,3.8,-.091,3.0,12.4,.10,.02)
-collider('Apron',0,-9.6,-.113,41.8,18.6,.15)
-for side in (-1,1):
-    collider('ServiceLane'+str(side),side*19.4,3.6,-.118,2.95,16.3,.15)
-grp('Surf_ConcreteWalk')
-for i in range(19):
-    center=-17.1+i*1.9; box('Concrete',center,-6.61,.011,1.891,2.23,.09,.009)
-for i in range(23):
-    x=-17.6+1.6*i
-    if abs(x)>.86: box('Curb',x,-7.76,.006,1.591,.22,.11,.015)
-# Flush cut curb ramp centered along entry line. Side joints, not a blocking lip.
-for x0,x1,z0,z1 in [(-1.32,-.87,.05,-.025),(-.87,.87,-.025,-.025),(.87,1.32,-.025,.05)]:
-    geo('Curb',[(x0,-7.88,z0),(x1,-7.88,z1),(x1,-7.47,.056),(x0,-7.47,.056)],[(0,1,2,3)])
-collider('Walk',0,-6.605,.004,36.03,2.21,.102)
-# Diagonal hatch + accessibility symbol belongs to the individual closest space.
-grp('Mark_Parking')
-for i in list(range(-5,0))+list(range(0,6)):
-    x=i*2.86+.25
-    swingbox('Stripe',(x,-12.83),(x,-8.13),.082,.009,-.032)
-for x in (-2.61,.25):
-    swingbox('ADA',(x-.085,-12.68),(x-.085,-8.26),.08,.009,-.031)
-for j in range(8):
-    y=-12.63+j*.56
-    swingbox('Stripe',(.28,y),(1.38,min(-8.18,y+1.05)),.067,.01,-.030)
-# Wheelchair pavement stencil: a partial circular sweep, spine and bent legs, small head.
-move(-1.18,-10.65,-.028)
-surface('ADA',[(-.52,-.65),(.52,-.65),(.52,.65),(-.52,.65)],0)
-pts=[(-.114+.31*cos(a*pi/180),-.12+.31*sin(a*pi/180),.004) for a in range(85,339,9)]
-tube('Stripe',pts,.029,5)
-tube('Stripe',[(-.13,.21,.005),(-.073,-.03,.005),(.17,-.03,.005),(.30,-.286,.005),(.39,-.24,.005)],.035,5)
-tube('Stripe',[(-.07,.116,.005),(.22,.116,.005)],.027,5)
-lathe('Stripe',-.145,.333,[(.003,.075,.075),(.008,.075,.075)],16);move()
-grp('Forecourt_WheelStops')
-for i in [-5,-4,-3,-2,-1,1,2,3,4]:
-    x=(i+.52)*2.86+.24;box('Curb',x,-8.96,.053,1.66,.25,.175,.038)
-    for sx in (-.57,.57):
-        lathe('Iron',x+sx,-8.96,[(.132,.016,.016),(.142,.017,.017)],10)
-    collider('Stop%02d'%(i+5),x,-8.96,.054,1.63,.24,.17)
-grp('Mark_SurfaceWear')
-rng=random.Random(44)
-for j in range(22):
-    x=rng.uniform(-19.1,19.1);y=rng.uniform(-18.05,-10);pts=[(x,y,-.035)]
-    for k in range(rng.randint(3,8)):
-        pts.append((pts[-1][0]+rng.uniform(.14,.55),pts[-1][1]+rng.uniform(-.35,.35),-.035))
-    for k in range(len(pts)-1):
-        p,q=pts[k:k+2];swingbox('Tar',p[:2],q[:2],rng.uniform(.012,.026),.002,-.033)
-    if j%3==0:
-        q=pts[2];swingbox('Tar',q[:2],(q[0]-.42,q[1]+.31),.015,.002,-.033)
-for x,y,s in [(-7.4,-12,1.2),(9.3,-10.57,.8),(4.1,-15,.69),(-14.3,-14.5,.9)]:
-    pts=[(x+(s+rng.uniform(-.14,.12))*cos(j*pi/7),y+(.43*s+rng.uniform(-.04,.04))*sin(j*pi/7)) for j in range(14)]
-    surface('Patch',pts,-.036)
-# Desert planting pockets sit clear of both access lanes. Low masonry and xeric woody shrubs.
-def shrub(x,y,z,sz):
-    for j in range(24):
-        ang=j*2.4;dx=sz*cos(ang)*sqrt((j+.3)/24);dy=sz*sin(ang)*sqrt((j+.3)/24)
-        ht=sz*(.39+.65*max(0,1-(j/24)**2));tip=(x+dx,y+dy,z+ht)
-        tube('Woodline',[(x,y,z),(x+dx*.6,y+dy*.6,z+ht*.56),tip],[.012*sz,.010*sz,.006*sz],5)
-        bulb('Bush' if j%3 else 'Sage',*tip,.16*sz,.15*sz,.16*sz,7,5)
-for s in (-1,1):
-    grp('Forecourt_Planter_'+str(s));x=s*18.79;y=-11.1
-    lathe('Curb',x,y,[(-.037,.95,2.15),(.10,.95,2.15),(.145,.89,2.08)],22)
-    lathe('Dust',x,y,[(.143,.855,2.035),(.149,.855,2.035)],22)
-    shrub(x,y-.62,.15,.65);shrub(x+.08,y+.47,.15,.85)
-    for j in range(16):
-        a=j*2.39;r=.59*(j%8)/8
-        bulb('Curb',x+r*cos(a),y+1.8*r*sin(a),.16,.045,.055,.038,7,4)
-# freestanding twin shoebox lot lamps; not all cars should collide with decorative spokes.
-for i,(x,y) in enumerate([(-19.70,-7.42),(19.70,-7.42)]):
-    grp('LotLight_'+str(i))
-    lathe('Concrete',x,y,[(-.04,.29,.29),(.47,.29,.29),(.5,.26,.26)],16)
-    box('Iron',x,y,.52,.33,.33,.05,.009)
-    lathe('Iron',x,y,[(.54,.088,.088),(4.40,.065,.065),(5.10,.046,.046)],12)
-    box('Iron',x,y,4.99,1.20,.092,.09,.008)
-    for s in (-1,1):
-        box('Iron',x+.6*s,y,5.04,.54,.32,.13,.032)
-        box('Glow',x+.6*s,y,4.974,.415,.232,.025,.02)
-    collider('LightBase'+str(i),x,y,.24,.56,.56,.55)
-# Rear power conduit/meter banks; keep vents and main architecture readable.
-grp('Service_MeterBank')
-for i in range(2):
-    x=-7.55+i*.64;y=9.62
-    box('Cabinet',x,y,1.39,.49,.2,.79,.023)
-    tube('Steel',[(x,y+.05,1.50),(x,y+.19,1.50)],[.148,.132],24)
-    tube('Glow',[(x,y+.18,1.5),(x,y+.20,1.50)],.097,24)
-    tube('Steel',[(x-.13,y,.04),(x-.13,y,.99)],.032,12);tube('Iron',[(x+.13,y,.07),(x+.13,y,.997)],.019,10)
+# Evidence-based environment is isolated from original Liberty/interior.
+exec(compile((src/'author_period_exterior.py').read_text(encoding='utf-8-sig'),str(src/'author_period_exterior.py'),'exec'),globals())
+
 # Rooftop inflatable. Sewn cylindrical gores, soft spiral robe, right arm/torch on viewer left.
 # Raise the inflatable on a welded, ballasted equipment stand to clear the original parapet.
 # Camera road eye 1.62m at Y -26: fascia top 5.005 at Y -5.56; at front stripe Y -5.07,
@@ -833,6 +748,10 @@ def instantiate():
         try:
             bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.000004)
             bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
+            if co=='Environment' and (nam.startswith('Mark_') or nam=='Service_TrackWear'):
+                bm.normal_update()
+                wrong=[f for f in bm.faces if f.normal.z<0]
+                if wrong:bmesh.ops.reverse_faces(bm,faces=wrong)
             bm.to_mesh(mesh)
         finally:bm.free()
         mesh.update();uv=mesh.uv_layers.new(name='Surface_metres_div2')

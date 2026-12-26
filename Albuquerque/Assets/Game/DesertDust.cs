@@ -15,6 +15,7 @@ namespace ABQ
         const int Capacity = 160;
         const float WheelTrack = .794f, WheelBaseHalf = 1.375f;
         readonly Transform actor, view;
+        readonly float wheelTrack,wheelBaseHalf;
         readonly GameObject root;
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
@@ -38,10 +39,11 @@ namespace ABQ
         static float Roll(System.Random random, float low, float high)
             => Mathf.Lerp(low, high, (float)random.NextDouble());
 
-        internal DesertDust(Transform actor, Transform view)
+        internal DesertDust(Transform actor, Transform view,float wheelTrack=WheelTrack,float wheelBaseHalf=WheelBaseHalf)
         {
             this.actor = actor;
             this.view = view;
+            this.wheelTrack=wheelTrack;this.wheelBaseHalf=wheelBaseHalf;
             root = new GameObject("Desert dust", typeof(MeshFilter), typeof(MeshRenderer));
             mesh = new Mesh { name = "Desert dust billboards" };
             mesh.MarkDynamic();
@@ -81,21 +83,26 @@ namespace ABQ
             float rate = motion * (4.8f + 16.0f * stress + 8.2f * motion);
             for (int i = 0; i < 4; i++)
             {
-                Vector3 local = new(i % 2 == 0 ? -WheelTrack : WheelTrack, .018f,
-                    i < 2 ? WheelBaseHalf : -WheelBaseHalf);
+                Vector3 local = new(i % 2 == 0 ? -wheelTrack : wheelTrack, .018f,
+                    i < 2 ? wheelBaseHalf : -wheelBaseHalf);
                 Vector3 point = actor.TransformPoint(local);
                 bool dirt = Street.IsDustSurface(point);
                 float target = dirt ? rate * (i < 2 ? .90f : 1.15f) : 0f;
-                wheelBudget[i] = Mathf.MoveTowards(wheelBudget[i], target, dt * 30f);
-                if (!dirt || wheelBudget[i] <= 0f) continue;
-                // Fractional budgets prevent frame-rate dependent bursts.
-                wheelBudget[i] += 0f;
-                while (wheelBudget[i] >= 1f)
+                if(!dirt || target<=0f)
+                {
+                    wheelBudget[i]=0f;
+                    continue;
+                }
+                // The rate is particles/second, not a target particle budget.
+                // Keep only the fractional remainder and never accumulate a
+                // backlog while the bounded pool is already full.
+                wheelBudget[i] += dt * target;
+                while (wheelBudget[i] >= 1f && count < Capacity)
                 {
                     wheelBudget[i] -= 1f;
                     EmitWheel(point, speed, slip, stress);
-                    if (count == Capacity) break;
                 }
+                if(count==Capacity)wheelBudget[i]=Mathf.Repeat(wheelBudget[i],1f);
             }
             Advance(dt);
         }
@@ -197,7 +204,6 @@ namespace ABQ
             mesh.SetColors(colors);
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(indices, 0, true);
-            mesh.RecalculateBounds();
             renderer.enabled = true;
         }
 

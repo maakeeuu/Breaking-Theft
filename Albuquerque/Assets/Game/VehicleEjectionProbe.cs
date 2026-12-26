@@ -83,6 +83,13 @@ namespace ABQ
                 Check(tumble.Active && !car.Occupied && !body.enabled && menu.HandsBusy,
                     label+" leaves the seat and suspends ordinary controls");
                 if(!tumble.Active)yield break;
+                var actor=GetComponent<Cast>();bool wasJesse=actor.IsJesse;
+                Vector3 beforeSwitch=transform.position;
+                menu.Selector.Begin();bool selectorDenied=!menu.Selector.Active;
+                menu.Selector.End(false);
+                Check(selectorDenied && !actor.SwitchTo(!wasJesse) && actor.IsJesse==wasJesse &&
+                    transform.position==beforeSwitch && tumble.Active,
+                    label+" actual ragdoll blocks both character selection paths");
                 var physical=GameObject.Find("Driver tumble");
                 var limbs=physical?physical.GetComponentsInChildren<Rigidbody>():System.Array.Empty<Rigidbody>();
                 Check(tumble.PartCount>=8 && limbs.Length==tumble.PartCount &&
@@ -321,18 +328,25 @@ namespace ABQ
                     yield return AnimatedExit("MesaMovingExit");
                     yield return ObserveFall(forward,approach,"MesaMovingExit",true);
                     if(failed)yield break;
-                    float recovering=0;bool recoveryLocked=true;
+                    float recovering=0;bool recoveryLocked=true;double observedSimSeconds=0,firstRiseSim=-1,lastRiseSim=-1;int observedRecoveryFrames=0,unlockedRecoveryFrames=0;
                     for(float t=0;t<25 && (tumble.Active || Mathf.Abs(car.Speed)>.03f);t+=Step)
                     {
                         if(tumble.GettingUp)
                         {
                             if(recovering==0)yield return Shot("MesaMovingExitGetUp");
                             recovering+=Step;
+                            observedSimSeconds+=Time.deltaTime;observedRecoveryFrames++;if(firstRiseSim<0)firstRiseSim=Time.timeAsDouble;lastRiseSim=Time.timeAsDouble;if(body.enabled||!menu.HandsBusy||health.Dead)unlockedRecoveryFrames++;
                             recoveryLocked&=!body.enabled && menu.HandsBusy && !health.Dead;
                         }
                         yield return null;
                     }
-                    Check(recovering>1.2f && recoveryLocked,"survivor plays grounded get-up with controls locked before standing");
+                    // Preserve old capped counter as a diagnostic. At 10 actual FPS, the probe's
+                    // 50 ms loop guard counts half a second during one second of gameplay; the
+                    // real rise uses Time.deltaTime. Measure the same simulation clock on the
+                    // observed direct GettingUp interval instead. Same 1.2s threshold and lock.
+                    double observedRise=lastRiseSim>=firstRiseSim&&firstRiseSim>=0?lastRiseSim-firstRiseSim:0;
+                    Debug.Log(System.FormattableString.Invariant($"PHASEII_CAR_RECOVERY simBetweenFirstLastS={observedRise:F4} sumObservedDeltaS={observedSimSeconds:F4} oldCappedProbeS={recovering:F4} observedFrames={observedRecoveryFrames} unlockedFrames={unlockedRecoveryFrames}"));
+                    Check(observedRise>1.2 && recoveryLocked && unlockedRecoveryFrames==0,"survivor plays grounded get-up with controls locked before standing");
                     Check(tumble.GroundedCarLead>.25f && tumble.GroundedSpeedGap>.6f,
                         "ground friction slows moderate bail while independent coasting car pulls ahead");
                     Check(tumble.FirstGroundAge>0 && tumble.BodyMass>=65f && tumble.BodyMass<=82f &&

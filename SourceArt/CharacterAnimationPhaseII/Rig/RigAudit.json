@@ -1,0 +1,668 @@
+{
+  "Walter": {
+    "source_visual_joint_count": 17,
+    "expanded_visual_joint_count": 62,
+    "unchanged_neutral_position_topology_uv_material_indices": 6,
+    "complete_acting_shapes": 14,
+    "previous_native_shape_counts": {},
+    "neutral_evaluated_peak_m": 4.4e-07,
+    "weights": {
+      "Pinnae": [
+        0,
+        0,
+        1
+      ],
+      "Cranium": [
+        0,
+        9e-06,
+        3
+      ],
+      "Facial hair": [
+        0,
+        0.0,
+        2
+      ],
+      "Shirt body": [
+        0,
+        0.0,
+        4
+      ],
+      "Shirt finishing": [
+        0,
+        0.0,
+        4
+      ],
+      "Tailoring": [
+        0,
+        0.0,
+        3
+      ]
+    },
+    "old_weights": {
+      "Pinnae": [
+        0,
+        0,
+        1
+      ],
+      "Cranium": [
+        0,
+        9e-06,
+        2
+      ],
+      "Shirt body": [
+        0,
+        1e-05,
+        4
+      ],
+      "Facial hair": [
+        0,
+        0,
+        1
+      ],
+      "Shirt finishing": [
+        0,
+        9e-06,
+        3
+      ],
+      "Tailoring": [
+        0,
+        9e-06,
+        2
+      ]
+    },
+    "original_deep_flex_envelope": {
+      "WW_KneeR": {
+        "sample_count": 225,
+        "median_retained_radius": 0.6269
+      },
+      "WW_ElbowR": {
+        "sample_count": 831,
+        "median_retained_radius": 0.7241
+      }
+    },
+    "final_deep_flex_envelope": {
+      "WW_KneeR": {
+        "sample_count": 225,
+        "median_retained_radius": 0.9583
+      },
+      "WW_ElbowR": {
+        "sample_count": 831,
+        "median_retained_radius": 0.9685
+      }
+    },
+    "old_extreme_edge_strain": {
+      "Shirt body": {
+        "Relbow": {
+          "edges": 9848,
+          "edge_length_ratio_p05_p50_p95": [
+            0.719,
+            0.9996,
+            1.4671
+          ]
+        },
+        "Rshoulder": {
+          "edges": 6189,
+          "edge_length_ratio_p05_p50_p95": [
+            0.4905,
+            0.9405,
+            1.2268
+          ]
+        },
+        "lumbar": {
+          "edges": 21150,
+          "edge_length_ratio_p05_p50_p95": [
+            0.8665,
+            0.9999,
+            1.1251
+          ]
+        }
+      },
+      "Tailoring": {
+        "Rknee": {
+          "edges": 2157,
+          "edge_length_ratio_p05_p50_p95": [
+            0.4744,
+            0.9744,
+            1.6172
+          ]
+        },
+        "lumbar": {
+          "edges": 5023,
+          "edge_length_ratio_p05_p50_p95": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rtoe": {
+          "edges": 2260,
+          "edge_length_ratio_p05_p50_p95": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "new_extreme_edge_strain": {
+      "Shirt body": {
+        "Relbow": {
+          "edges": 9848,
+          "edge_length_ratio_p05_p50_p95": [
+            0.8039,
+            0.9995,
+            1.357
+          ]
+        },
+        "Rshoulder": {
+          "edges": 6189,
+          "edge_length_ratio_p05_p50_p95": [
+            0.6502,
+            0.9548,
+            1.1852
+          ]
+        },
+        "lumbar": {
+          "edges": 21150,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9984,
+            1.0,
+            1.1117
+          ]
+        }
+      },
+      "Tailoring": {
+        "Rknee": {
+          "edges": 2157,
+          "edge_length_ratio_p05_p50_p95": [
+            0.5542,
+            0.973,
+            1.6126
+          ]
+        },
+        "lumbar": {
+          "edges": 5023,
+          "edge_length_ratio_p05_p50_p95": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rtoe": {
+          "edges": 2260,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9649,
+            0.9994,
+            1.006
+          ]
+        }
+      }
+    },
+    "finger_checks": {
+      "ThumbR": {
+        "distal_vertices": 63,
+        "tip_p95_displacement_mm": 54.046,
+        "other_fingertips_max_mm": 0.0
+      },
+      "IndexR": {
+        "distal_vertices": 41,
+        "tip_p95_displacement_mm": 53.77,
+        "other_fingertips_max_mm": 0.0
+      },
+      "MiddleR": {
+        "distal_vertices": 48,
+        "tip_p95_displacement_mm": 61.903,
+        "other_fingertips_max_mm": 0.0
+      },
+      "RingR": {
+        "distal_vertices": 41,
+        "tip_p95_displacement_mm": 54.404,
+        "other_fingertips_max_mm": 0.0
+      },
+      "LittleR": {
+        "distal_vertices": 36,
+        "tip_p95_displacement_mm": 41.716,
+        "other_fingertips_max_mm": 0.0
+      },
+      "ThumbL": {
+        "distal_vertices": 63,
+        "tip_p95_displacement_mm": 54.865,
+        "other_fingertips_max_mm": 0.0
+      },
+      "IndexL": {
+        "distal_vertices": 41,
+        "tip_p95_displacement_mm": 50.949,
+        "other_fingertips_max_mm": 0.0
+      },
+      "MiddleL": {
+        "distal_vertices": 48,
+        "tip_p95_displacement_mm": 59.547,
+        "other_fingertips_max_mm": 0.0
+      },
+      "RingL": {
+        "distal_vertices": 41,
+        "tip_p95_displacement_mm": 51.615,
+        "other_fingertips_max_mm": 0.0
+      },
+      "LittleL": {
+        "distal_vertices": 36,
+        "tip_p95_displacement_mm": 38.587,
+        "other_fingertips_max_mm": 0.0
+      }
+    }
+  },
+  "Jesse": {
+    "source_visual_joint_count": 17,
+    "expanded_visual_joint_count": 62,
+    "unchanged_neutral_position_topology_uv_material_indices": 13,
+    "complete_acting_shapes": 6,
+    "previous_native_shape_counts": {
+      "JP • Eyes": 3,
+      "JP • Expression": 2,
+      "JP • Face": 2
+    },
+    "neutral_evaluated_peak_m": 4e-07,
+    "weights": {
+      "JP • Eyes": [
+        0,
+        0,
+        1
+      ],
+      "JP • Ear R": [
+        0,
+        0,
+        1
+      ],
+      "JP • Face": [
+        0,
+        1e-05,
+        3
+      ],
+      "JPJeans": [
+        0,
+        6e-06,
+        3
+      ],
+      "JP_Hands": [
+        0,
+        0.0,
+        3
+      ],
+      "JP_SleeveR": [
+        0,
+        0.0,
+        4
+      ],
+      "JP_SweptHair": [
+        0,
+        0,
+        1
+      ],
+      "JP • Ear L": [
+        0,
+        0,
+        1
+      ],
+      "JP • Expression": [
+        0,
+        1e-05,
+        3
+      ],
+      "JP_Hood": [
+        0,
+        0.0,
+        3
+      ],
+      "JP_SleeveL": [
+        0,
+        0.0,
+        4
+      ],
+      "JP_Tee": [
+        0,
+        0.0,
+        3
+      ],
+      "JP_Zipfront": [
+        0,
+        0.0,
+        3
+      ]
+    },
+    "old_weights": {
+      "JP • Ear L": [
+        0,
+        0,
+        1
+      ],
+      "JP • Eyes": [
+        0,
+        0,
+        1
+      ],
+      "JPJeans": [
+        0,
+        7e-06,
+        2
+      ],
+      "JP_Hands": [
+        0,
+        0,
+        1
+      ],
+      "JP_Hood": [
+        0,
+        8e-06,
+        2
+      ],
+      "JP_SleeveL": [
+        0,
+        2e-06,
+        2
+      ],
+      "JP_Tee": [
+        0,
+        2e-06,
+        3
+      ],
+      "JP_Zipfront": [
+        0,
+        1e-05,
+        3
+      ],
+      "JP • Ear R": [
+        0,
+        0,
+        1
+      ],
+      "JP • Expression": [
+        0,
+        1e-05,
+        2
+      ],
+      "JP • Face": [
+        0,
+        1e-05,
+        3
+      ],
+      "JP_SleeveR": [
+        0,
+        8e-06,
+        2
+      ],
+      "JP_SweptHair": [
+        0,
+        0,
+        1
+      ]
+    },
+    "original_deep_flex_envelope": {
+      "WW_KneeR": {
+        "sample_count": 73,
+        "median_retained_radius": 0.6234
+      },
+      "WW_ElbowR": {
+        "sample_count": 141,
+        "median_retained_radius": 0.7016
+      }
+    },
+    "final_deep_flex_envelope": {
+      "WW_KneeR": {
+        "sample_count": 73,
+        "median_retained_radius": 0.9584
+      },
+      "WW_ElbowR": {
+        "sample_count": 141,
+        "median_retained_radius": 0.9676
+      }
+    },
+    "old_extreme_edge_strain": {
+      "JP_Tee": {
+        "Relbow": {
+          "edges": 115,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9456,
+            1.0018,
+            1.0663
+          ]
+        },
+        "Rshoulder": {
+          "edges": 454,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9908,
+            1.0,
+            1.0032
+          ]
+        },
+        "lumbar": {
+          "edges": 1332,
+          "edge_length_ratio_p05_p50_p95": [
+            0.8557,
+            0.9994,
+            1.1145
+          ]
+        }
+      },
+      "JPJeans": {
+        "Rknee": {
+          "edges": 1305,
+          "edge_length_ratio_p05_p50_p95": [
+            0.6311,
+            0.9641,
+            1.7633
+          ]
+        },
+        "Rtoe": {
+          "edges": 3574,
+          "edge_length_ratio_p05_p50_p95": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "JP_SleeveR": {
+        "Relbow": {
+          "edges": 1826,
+          "edge_length_ratio_p05_p50_p95": [
+            0.5668,
+            0.9931,
+            1.4753
+          ]
+        },
+        "Rshoulder": {
+          "edges": 1683,
+          "edge_length_ratio_p05_p50_p95": [
+            0.6431,
+            1.0,
+            1.2376
+          ]
+        },
+        "lumbar": {
+          "edges": 103,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9113,
+            1.0,
+            1.2353
+          ]
+        }
+      },
+      "JP_Zipfront": {
+        "Relbow": {
+          "edges": 634,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9213,
+            1.0035,
+            1.0709
+          ]
+        },
+        "Rshoulder": {
+          "edges": 1018,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9869,
+            1.0,
+            1.0192
+          ]
+        },
+        "lumbar": {
+          "edges": 5578,
+          "edge_length_ratio_p05_p50_p95": [
+            0.8078,
+            0.9973,
+            1.0857
+          ]
+        }
+      }
+    },
+    "new_extreme_edge_strain": {
+      "JP_Tee": {
+        "Relbow": {
+          "edges": 115,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9335,
+            1.0147,
+            1.0823
+          ]
+        },
+        "Rshoulder": {
+          "edges": 454,
+          "edge_length_ratio_p05_p50_p95": [
+            0.748,
+            0.99,
+            1.2073
+          ]
+        },
+        "lumbar": {
+          "edges": 1332,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9329,
+            1.003,
+            1.0805
+          ]
+        }
+      },
+      "JPJeans": {
+        "Rknee": {
+          "edges": 1305,
+          "edge_length_ratio_p05_p50_p95": [
+            0.5332,
+            0.9644,
+            1.6228
+          ]
+        },
+        "Rtoe": {
+          "edges": 3574,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9623,
+            0.9997,
+            1.0151
+          ]
+        }
+      },
+      "JP_SleeveR": {
+        "Relbow": {
+          "edges": 1826,
+          "edge_length_ratio_p05_p50_p95": [
+            0.6752,
+            0.9807,
+            1.4968
+          ]
+        },
+        "Rshoulder": {
+          "edges": 1683,
+          "edge_length_ratio_p05_p50_p95": [
+            0.72,
+            0.9921,
+            1.2146
+          ]
+        },
+        "lumbar": {
+          "edges": 103,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9136,
+            1.2221,
+            1.4504
+          ]
+        }
+      },
+      "JP_Zipfront": {
+        "Relbow": {
+          "edges": 634,
+          "edge_length_ratio_p05_p50_p95": [
+            0.9175,
+            1.0089,
+            1.0982
+          ]
+        },
+        "Rshoulder": {
+          "edges": 1018,
+          "edge_length_ratio_p05_p50_p95": [
+            0.7646,
+            0.9991,
+            1.3023
+          ]
+        },
+        "lumbar": {
+          "edges": 5578,
+          "edge_length_ratio_p05_p50_p95": [
+            0.918,
+            1.0009,
+            1.0844
+          ]
+        }
+      }
+    },
+    "finger_checks": {
+      "ThumbR": {
+        "distal_vertices": 312,
+        "tip_p95_displacement_mm": 47.633,
+        "other_fingertips_max_mm": 0.0
+      },
+      "IndexR": {
+        "distal_vertices": 312,
+        "tip_p95_displacement_mm": 55.335,
+        "other_fingertips_max_mm": 0.0
+      },
+      "MiddleR": {
+        "distal_vertices": 311,
+        "tip_p95_displacement_mm": 60.366,
+        "other_fingertips_max_mm": 0.0
+      },
+      "RingR": {
+        "distal_vertices": 311,
+        "tip_p95_displacement_mm": 59.261,
+        "other_fingertips_max_mm": 0.0
+      },
+      "LittleR": {
+        "distal_vertices": 312,
+        "tip_p95_displacement_mm": 54.093,
+        "other_fingertips_max_mm": 0.0
+      },
+      "ThumbL": {
+        "distal_vertices": 312,
+        "tip_p95_displacement_mm": 48.844,
+        "other_fingertips_max_mm": 0.0
+      },
+      "IndexL": {
+        "distal_vertices": 312,
+        "tip_p95_displacement_mm": 53.663,
+        "other_fingertips_max_mm": 0.0
+      },
+      "MiddleL": {
+        "distal_vertices": 311,
+        "tip_p95_displacement_mm": 58.345,
+        "other_fingertips_max_mm": 0.0
+      },
+      "RingL": {
+        "distal_vertices": 311,
+        "tip_p95_displacement_mm": 56.949,
+        "other_fingertips_max_mm": 0.0
+      },
+      "LittleL": {
+        "distal_vertices": 312,
+        "tip_p95_displacement_mm": 51.529,
+        "other_fingertips_max_mm": 0.0
+      }
+    }
+  }
+}

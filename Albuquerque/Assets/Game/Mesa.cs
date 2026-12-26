@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 namespace ABQ
 {
     // The Blender archive stores each batch in its moving part's local frame.
-    internal sealed class Mesa : System.IDisposable
+    internal sealed partial class Mesa : System.IDisposable
     {
         [System.Serializable] sealed class Palette { public Finish[] finishes=null; }
         [System.Serializable] sealed class Finish
@@ -21,9 +21,13 @@ namespace ABQ
         readonly Light[] beams=new Light[2];
         readonly Dictionary<string,Material> paint=new();
         readonly float[] turn=new float[4];
-        readonly MesaDents dents=new();
+        readonly MesaDents dents=new MesaDents();
         internal readonly MesaWindows Windows;
         internal readonly MesaTires Tires;
+        internal BoxCollider[] Hulls { get; private set; }
+        internal float Wheelbase=>elCamino?authoredWheelbase:2.75f;
+        internal float HalfTrack=>elCamino?authoredHalfTrack:.794f;
+        internal float WheelRadius=>elCamino?.335f:.355f;
         float sprungY,sprungPitch,sprungRoll;
         readonly MesaDetach detach;
         internal int DetachedParts=>detach.Count;
@@ -124,19 +128,46 @@ namespace ABQ
             }
             Hull(new Vector3(0,.55f,0),new Vector3(1.86f,.91f,4.52f));
             Hull(new Vector3(0,1.31f,-.41f),new Vector3(1.61f,.72f,2.95f));
+            Hulls=Root.GetComponents<BoxCollider>();
             // Register only after the door, axles and duplicated wheels have their final parents.
             Tires=new MesaTires(Root,wheels);
             Windows=new MesaWindows(Root);
             detach=MesaDetach.Bind(Root,dents,Windows);
         }
 
-        internal void Door(float amount)=>door.localRotation=Quaternion.Euler(0,63*amount,0);
+        // Centres from the authored exterior pull (aztek.py) and interior trim.
+        // Convert once from original body space to the rotating door-pivot frame.
+        internal Vector3 HandleWorld(bool inside) => door.TransformPoint(
+            (inside?new Vector3(-.810f,.984f,.505f):new Vector3(-.932f,.945f,.057f))
+            -new Vector3(-.865f,0,.926f));
 
-        internal void Lamps(bool heads,bool brake,bool left,bool right,bool reverse,bool power)
+        // Sweep metre-sized panels rather than a single line to the destination.
+        // Test the world / real moving doors only; the player's layer is 8, Mesa 9.
+        internal bool DoorSweepClear()
+        {
+            for(int i=1;i<=8;i++)
+            {
+                var swing=Quaternion.AngleAxis(i*(63f/8),Vector3.up);
+                var center=Body.TransformPoint(door.localPosition+swing*new Vector3(-.010f,.912f,-.51f));
+                if(Physics.CheckBox(center,new Vector3(.081f,.598f,.514f),Body.rotation*swing,
+                    1,QueryTriggerInteraction.Ignore))return false;
+            }
+            return true;
+        }
+
+        internal void Door(float amount)
+        {
+            if(elCamino)door.localRotation=doorRest*Quaternion.Euler(0,63*amount,0);
+            else door.localRotation=Quaternion.Euler(0,63*amount,0);
+        }
+
+        internal void Lamps(bool heads,bool brake,bool left,bool right,bool reverse,bool power,bool leftTurn=false,bool rightTurn=false)
         {
             int state=(heads?1:0)|(brake?2:0)|(left?4:0)|(right?8:0)|(reverse?16:0)|(power?32:0);
+            if(elCamino)state|=(leftTurn?64:0)|(rightTurn?128:0);
             if(lampState==state)return;
             lampState=state;
+            if(elCamino){ElCaminoLamps(heads,brake,left,right,reverse,power,leftTurn,rightTurn);return;}
             void Glow(string name,float value)
             {
                 var m=paint[name];
@@ -170,6 +201,7 @@ namespace ABQ
 
         internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
         {
+            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt);return;}
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
             speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));

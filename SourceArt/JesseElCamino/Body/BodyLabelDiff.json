@@ -1,0 +1,380 @@
+{
+  "oldFbxSha256": "80C9A4264691449ED0DFAAED31930F0DFFBA0B9E399B7C7DFA9D6510B9AD8D76",
+  "newFbxSha256": "2C3DB05827847205868953FBB81323AC3D15BC65CF4D7E9763631201615C356A",
+  "objects": 226,
+  "meshCount": 215,
+  "triangleCount": 72094,
+  "allMatricesAndParentsUnchanged": true,
+  "bitwiseIdenticalMeshPackets": 162,
+  "numericallyEquivalentUnchangedMeshes": 211,
+  "roundoffOnlyMeshes": [
+    {
+      "mesh": "SM_EC_DoorBeltReturn_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998447237175
+    },
+    {
+      "mesh": "SM_EC_Door_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998349230736
+    },
+    {
+      "mesh": "SM_EC_Lock_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998509884362
+    },
+    {
+      "mesh": "SM_EC_MirrorGlass_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998699058779
+    },
+    {
+      "mesh": "SM_EC_MirrorHousing_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998211860657
+    },
+    {
+      "mesh": "SM_EC_DoorBeltReturn_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998601397238
+    },
+    {
+      "mesh": "SM_EC_Door_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.999999857865987
+    },
+    {
+      "mesh": "SM_EC_Lock_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998509884362
+    },
+    {
+      "mesh": "SM_EC_MirrorGlass_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998211860657
+    },
+    {
+      "mesh": "SM_EC_MirrorHousing_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998398125172
+    },
+    {
+      "mesh": "SM_EC_APillar_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998360872269
+    },
+    {
+      "mesh": "SM_EC_APillar_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998211860657
+    },
+    {
+      "mesh": "SM_EC_BedBulkhead",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998509883881
+    },
+    {
+      "mesh": "SM_EC_BedInnerWall_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.999999865925929
+    },
+    {
+      "mesh": "SM_EC_BedInnerWall_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998244456947
+    },
+    {
+      "mesh": "SM_EC_BedRail_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.999999841907993
+    },
+    {
+      "mesh": "SM_EC_BedRail_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998512139427
+    },
+    {
+      "mesh": "SM_EC_BedTubCap_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998491257429
+    },
+    {
+      "mesh": "SM_EC_BedTubCap_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998472630978
+    },
+    {
+      "mesh": "SM_EC_BedWheelTub_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998325638444
+    },
+    {
+      "mesh": "SM_EC_BedWheelTub_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998341954779
+    },
+    {
+      "mesh": "SM_EC_FrontChrome",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998211860657
+    },
+    {
+      "mesh": "SM_EC_FrontRubberStrip",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998062849045
+    },
+    {
+      "mesh": "SM_EC_RearChromeBottom",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998360872269
+    },
+    {
+      "mesh": "SM_EC_RearChromeTop",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.999999820953235
+    },
+    {
+      "mesh": "SM_EC_RearChrome_L_End",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998360872269
+    },
+    {
+      "mesh": "SM_EC_RearChrome_R_End",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.999999864725396
+    },
+    {
+      "mesh": "SM_EC_Cowl",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998316670258
+    },
+    {
+      "mesh": "SM_EC_EngineAirCleaner",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998563434929
+    },
+    {
+      "mesh": "SM_EC_EngineAirCleanerTrim",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998286366463
+    },
+    {
+      "mesh": "SM_EC_ExhaustDark_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998360872269
+    },
+    {
+      "mesh": "SM_EC_ExhaustDark_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998360872269
+    },
+    {
+      "mesh": "SM_EC_FenderTop_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998356215656
+    },
+    {
+      "mesh": "SM_EC_FenderTop_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998435378075
+    },
+    {
+      "mesh": "SM_EC_GrilleSlats",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998268035597
+    },
+    {
+      "mesh": "SM_EC_RearCornerReturn_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998481944203
+    },
+    {
+      "mesh": "SM_EC_RearCornerReturn_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998377170414
+    },
+    {
+      "mesh": "SM_EC_RearRoofHeader",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998472630978
+    },
+    {
+      "mesh": "SM_EC_Roof",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998340499587
+    },
+    {
+      "mesh": "SM_EC_RoofUnderReturn_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998384155333
+    },
+    {
+      "mesh": "SM_EC_RoofUnderReturn_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998261628207
+    },
+    {
+      "mesh": "SM_EC_SailFoot_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998573912308
+    },
+    {
+      "mesh": "SM_EC_SailFoot_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998611165211
+    },
+    {
+      "mesh": "SM_EC_SailPanel_L",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998286366463
+    },
+    {
+      "mesh": "SM_EC_SailPanel_R",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 1.1920928955078125e-07,
+      "minNormalDot": 0.9999998495331965
+    },
+    {
+      "mesh": "SM_EC_PlateScrew_-0.125",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998342245817
+    },
+    {
+      "mesh": "SM_EC_PlateScrew_0.125",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.9999998211860657
+    },
+    {
+      "mesh": "SM_EC_Tailgate",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 5.960464477539063e-08,
+      "minNormalDot": 0.99999982697409
+    },
+    {
+      "mesh": "SM_EC_WindshieldHeader",
+      "maxPositionDeltaMetres": 0.0,
+      "maxUVDelta": 2.384185791015625e-07,
+      "minNormalDot": 0.9999998318962753
+    }
+  ],
+  "onlySemanticallyChangedMeshes": [
+    "SM_EC_Plate",
+    "SM_EC_RearSS",
+    "SM_EC_SideSS_L",
+    "SM_EC_SideSS_R"
+  ],
+  "plate": {
+    "geometryWindingNormalsUnchanged": true,
+    "flipUOnly": "PASS",
+    "unityScreenRightUIncreases": "PASS",
+    "projectedXURange": [
+      [
+        -0.16449999809265137,
+        0.0
+      ],
+      [
+        0.16449999809265137,
+        1.0
+      ]
+    ]
+  },
+  "badges": {
+    "SM_EC_RearSS": {
+      "oldCenter": [
+        -0.6482506700012148,
+        -2.5335547194188957,
+        0.5959494487971676
+      ],
+      "newCenter": [
+        0.6482506700012148,
+        -2.5335547194188957,
+        0.5959494487971676
+      ],
+      "reflectionAxis": "X",
+      "windingReversed": true,
+      "UVCorrespondence": "exact",
+      "normalsReflected": "PASS",
+      "projection": "rear +X"
+    },
+    "SM_EC_SideSS_L": {
+      "oldCenter": [
+        -0.9037761714081375,
+        0.5272506688322339,
+        0.6099490886744188
+      ],
+      "newCenter": [
+        -0.9037761714081375,
+        0.5327492598064092,
+        0.6099490868497868
+      ],
+      "reflectionAxis": "Z(Unity)/Y(export Blender)",
+      "windingReversed": true,
+      "UVCorrespondence": "exact",
+      "normalsReflected": "PASS",
+      "projection": "driver side -Z"
+    },
+    "SM_EC_SideSS_R": {
+      "oldCenter": [
+        0.9037761715601902,
+        0.532749317814501,
+        0.6099490853292602
+      ],
+      "newCenter": [
+        0.9037761715601902,
+        0.5272506099878526,
+        0.6099490871538922
+      ],
+      "reflectionAxis": "Z(Unity)/Y(export Blender)",
+      "windingReversed": true,
+      "UVCorrespondence": "exact",
+      "normalsReflected": "PASS",
+      "projection": "passenger side +Z"
+    }
+  }
+}

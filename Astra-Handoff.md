@@ -6,10 +6,10 @@
 
 ## Текущая передача
 
-- База — `b2db4bf` из astra/dev и `2a3db15` из main.
+- База — объединённые ветки на `b428264`.
 - Ветка — `astra/dev`.
-- Состояние — объединены обновления Джесси, Star и игровых часов с механиками двора и бассейна. Обе проверки телефонов и часов прошли на Windows.
-- Следующий шаг — оценить мимику и положение телефона в руке при ручном управлении на втором ПК. Решение о слиянии принимает владелец.
+- Состояние — объединённый проект собран на Windows. Точечные проверки движения, машины и телефонов прошли на RX 580 с D3D11.
+- Следующий шаг — проверить управление вручную и на RTX 2060 SUPER. Решение о слиянии принимает владелец.
 
 ## Журнал изменений
 
@@ -130,6 +130,12 @@ Windows x64 собрана в Unity 6000.7.1f1 с HDRP 17.7.0. Сначала в
 
 Готовая сцена собрана через Production.Build в Unity 6000.7.1f1, HDRP 17.7.0. Для проверки запустить Windows x64 отдельно с `-abqTest -abqClock` и `-abqTest -abqPhone` по Testing.md. На Radeon RX 580, D3D11, 1920 × 1080 оба прогона завершились с Passed = True и кодом 0. Проверены смена даты, пауза, дисплеи, переход от Star к Vela. Старые маршруты, физический ввод и RTX не проверялись. Все 186 файлов локального архива проверены по CRC и совпадают со сборкой.
 
+### 26 декабря 2026 · Проверка объединения веток · Codex
+
+Локальная ветка обновлена до `b428264`. Предыдущие локальные настройки Unity и неотслеживаемые файлы сохранены в stash `Local Unity settings before merged branch update`. В автоматическом прогоне бассейна после смены героя добавлено завершение перелёта до установки Джесси у бассейна. Изменён только тест `MovementProbe.cs`.
+
+Сборка `Production.Build` выполнена в Unity 6000.7.1f1, HDRP 17.7.0. Повторная сборка после исправления теста прошла с `PLAYER BUILD: Succeeded errors: 0`. Первичная сборка завершилась успешно, но во время импорта Unity записал `DirectoryNotFoundException` для нескольких файлов кэша пакетов HDRP. При повторной сборке этих ошибок в журнале нет. На Radeon RX 580, Direct3D 11, 1920 × 1080 прошли отдельные `-abqTest -abqMovement`, `-abqTest -abqCar`, `-abqTest -abqPhone`, все с кодом 0 и `Passed = True`. Проверены бассейн и смена героя, двери и люк, машина и телефоны. Полный ручной маршрут, RTX 2060 SUPER и физический ввод не проверены. Сборка находится в `work/merge-all/Windows` вне Git.
+
 ### Шаблон записи
 
 - Дата, задача и автор.
@@ -150,3 +156,10 @@ Windows x64 собрана в Unity 6000.7.1f1 с HDRP 17.7.0. Сначала в
 > Следующий шаг для основного агента — …
 
 Основному агенту следует сверить отчёт с фактическим списком изменений от общей базы. Для исходного репозитория выполните `git fetch origin` и `git diff --stat origin/main...origin/astra/dev`. Сначала проверьте сцены, материалы, скрипты генерации и связанные .meta. Решение о слиянии оставьте владельцу.
+
+
+## Merge dot-dev-optimization-vex 5d2fd0f into astra/dev
+
+Merged the VEX animation, body dynamics, F6 and landmark updates while retaining Astra's two-vehicle and hero-switch integration. Resolve overlapping animation, controls and interaction code with VEX behaviour and the vehicle seat rigs. Restore the VEX body-dynamics lifecycle, gait controls, car interaction poses and focused probe entry points. Keep both audited foliage layouts and partition the revised White House exterior archive into the same native culling groups; the Los Pollos F6 checks follow the retained relocated site.
+
+Validation: Unity 6000.7.1f1 isolated QA Windows build `vexmerge202612f` succeeded with 0 errors; all five revised foliage packets partitioned. On Radeon RX 580 / D3D11 at 1280x720, focused body-dynamics, gait-stairs, car, El Camino seating and handling, movement/swimming, phone and F6 probes passed. Earlier El Camino runs exposed roof and knee clearance regressions; the vehicle-specific fit was corrected and the complete final run passed. Python interaction, gait, teleport, foliage and phone checks: 18 passed. These checks do not constitute a manual visual review or RTX 2060 SUPER performance test.

@@ -1,0 +1,476 @@
+{
+  "surfaces": [
+    {
+      "actor": "Jesse",
+      "name": "JP • Expression",
+      "extra": [
+        "DEF_Jaw"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP • Face",
+      "extra": [
+        "DEF_UpperThorax",
+        "DEF_Jaw",
+        "DEF_ClavicleL",
+        "DEF_ClavicleR"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JPJeans",
+      "extra": [
+        "DEF_KneeVolumeL",
+        "DEF_ToeL",
+        "DEF_KneeVolumeR",
+        "DEF_ToeR"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP_Hands",
+      "extra": [
+        "DEF_Thumb1L",
+        "DEF_Thumb2L",
+        "DEF_Thumb3L",
+        "DEF_Index1L",
+        "DEF_Index2L",
+        "DEF_Index3L",
+        "DEF_Middle1L",
+        "DEF_Middle2L",
+        "DEF_Middle3L",
+        "DEF_Ring1L",
+        "DEF_Ring2L",
+        "DEF_Ring3L",
+        "DEF_Little1L",
+        "DEF_Little2L",
+        "DEF_Little3L",
+        "DEF_Thumb1R",
+        "DEF_Thumb2R",
+        "DEF_Thumb3R",
+        "DEF_Index1R",
+        "DEF_Index2R",
+        "DEF_Index3R",
+        "DEF_Middle1R",
+        "DEF_Middle2R",
+        "DEF_Middle3R",
+        "DEF_Ring1R",
+        "DEF_Ring2R",
+        "DEF_Ring3R",
+        "DEF_Little1R",
+        "DEF_Little2R",
+        "DEF_Little3R"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP_Hood",
+      "extra": [
+        "DEF_LowerThorax",
+        "DEF_UpperThorax",
+        "DEF_ClavicleL",
+        "DEF_ClavicleR"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP_SleeveL",
+      "extra": [
+        "DEF_UpperThorax",
+        "DEF_ClavicleL",
+        "DEF_ForearmTwistL",
+        "DEF_ElbowVolumeL"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP_SleeveR",
+      "extra": [
+        "DEF_UpperThorax",
+        "DEF_ClavicleR",
+        "DEF_ForearmTwistR",
+        "DEF_ElbowVolumeR"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP_Tee",
+      "extra": [
+        "DEF_LowerLumbar",
+        "DEF_UpperLumbar",
+        "DEF_LowerThorax",
+        "DEF_UpperThorax",
+        "DEF_ClavicleL",
+        "DEF_ClavicleR"
+      ]
+    },
+    {
+      "actor": "Jesse",
+      "name": "JP_Zipfront",
+      "extra": [
+        "DEF_LowerLumbar",
+        "DEF_UpperLumbar",
+        "DEF_LowerThorax",
+        "DEF_UpperThorax",
+        "DEF_ClavicleL",
+        "DEF_ClavicleR"
+      ]
+    }
+  ],
+  "stats": {
+    "JP • Expression": {
+      "vertices": 31500,
+      "edited": 18664,
+      "mapped": 18664,
+      "coverage": {
+        "DEF_Jaw": 18563
+      }
+    },
+    "JP • Face": {
+      "vertices": 17769,
+      "edited": 4365,
+      "mapped": 4365,
+      "coverage": {
+        "DEF_UpperThorax": 1777,
+        "DEF_Jaw": 2463,
+        "DEF_ClavicleL": 394,
+        "DEF_ClavicleR": 378
+      }
+    },
+    "JPJeans": {
+      "vertices": 18354,
+      "edited": 8595,
+      "mapped": 8595,
+      "coverage": {
+        "DEF_KneeVolumeL": 1859,
+        "DEF_ToeL": 2396,
+        "DEF_KneeVolumeR": 1782,
+        "DEF_ToeR": 2409
+      }
+    },
+    "JP_Hands": {
+      "vertices": 7260,
+      "edited": 6102,
+      "mapped": 6102,
+      "coverage": {
+        "DEF_Thumb1L": 215,
+        "DEF_Thumb2L": 208,
+        "DEF_Thumb3L": 333,
+        "DEF_Index1L": 205,
+        "DEF_Index2L": 182,
+        "DEF_Index3L": 336,
+        "DEF_Middle1L": 186,
+        "DEF_Middle2L": 183,
+        "DEF_Middle3L": 336,
+        "DEF_Ring1L": 188,
+        "DEF_Ring2L": 183,
+        "DEF_Ring3L": 336,
+        "DEF_Little1L": 221,
+        "DEF_Little2L": 183,
+        "DEF_Little3L": 336,
+        "DEF_Thumb1R": 215,
+        "DEF_Thumb2R": 208,
+        "DEF_Thumb3R": 333,
+        "DEF_Index1R": 205,
+        "DEF_Index2R": 182,
+        "DEF_Index3R": 336,
+        "DEF_Middle1R": 186,
+        "DEF_Middle2R": 183,
+        "DEF_Middle3R": 336,
+        "DEF_Ring1R": 188,
+        "DEF_Ring2R": 183,
+        "DEF_Ring3R": 336,
+        "DEF_Little1R": 221,
+        "DEF_Little2R": 183,
+        "DEF_Little3R": 336
+      }
+    },
+    "JP_Hood": {
+      "vertices": 4652,
+      "edited": 4652,
+      "mapped": 4652,
+      "coverage": {
+        "DEF_LowerThorax": 144,
+        "DEF_UpperThorax": 4504,
+        "DEF_ClavicleL": 1815,
+        "DEF_ClavicleR": 1896
+      }
+    },
+    "JP_SleeveL": {
+      "vertices": 4218,
+      "edited": 4216,
+      "mapped": 4216,
+      "coverage": {
+        "DEF_UpperThorax": 401,
+        "DEF_ClavicleL": 1223,
+        "DEF_ForearmTwistL": 2910,
+        "DEF_ElbowVolumeL": 1533
+      }
+    },
+    "JP_SleeveR": {
+      "vertices": 4218,
+      "edited": 4216,
+      "mapped": 4215,
+      "coverage": {
+        "DEF_UpperThorax": 404,
+        "DEF_ClavicleR": 1212,
+        "DEF_ForearmTwistR": 2910,
+        "DEF_ElbowVolumeR": 1499
+      }
+    },
+    "JP_Tee": {
+      "vertices": 3724,
+      "edited": 2733,
+      "mapped": 2733,
+      "coverage": {
+        "DEF_LowerLumbar": 582,
+        "DEF_UpperLumbar": 414,
+        "DEF_LowerThorax": 262,
+        "DEF_UpperThorax": 1596,
+        "DEF_ClavicleL": 644,
+        "DEF_ClavicleR": 596
+      }
+    },
+    "JP_Zipfront": {
+      "vertices": 11451,
+      "edited": 7817,
+      "mapped": 7817,
+      "coverage": {
+        "DEF_LowerLumbar": 2385,
+        "DEF_UpperLumbar": 1969,
+        "DEF_LowerThorax": 1593,
+        "DEF_UpperThorax": 2638,
+        "DEF_ClavicleL": 1572,
+        "DEF_ClavicleR": 1524
+      }
+    }
+  },
+  "bind_heads": {
+    "DEF_LowerLumbar": [
+      0.0,
+      1.6161732219188707e-07,
+      0.9919999837875366
+    ],
+    "DEF_UpperLumbar": [
+      0.0,
+      1.873587791578757e-07,
+      1.149999976158142
+    ],
+    "DEF_LowerThorax": [
+      0.0,
+      2.003924493010345e-07,
+      1.2300000190734863
+    ],
+    "DEF_UpperThorax": [
+      0.0,
+      2.26459746954788e-07,
+      1.3899999856948853
+    ],
+    "DEF_Jaw": [
+      0.0,
+      -0.011999734677374363,
+      1.6269999742507935
+    ],
+    "DEF_ClavicleL": [
+      0.039000000804662704,
+      -0.01399976946413517,
+      1.4199999570846558
+    ],
+    "DEF_ForearmTwistL": [
+      0.2460000067949295,
+      0.002000165171921253,
+      1.0130000114440918
+    ],
+    "DEF_ElbowVolumeL": [
+      0.23469999432563782,
+      0.03710018843412399,
+      1.1710000038146973
+    ],
+    "DEF_KneeVolumeL": [
+      0.10989999771118164,
+      -0.01929991878569126,
+      0.5049999952316284
+    ],
+    "DEF_ToeL": [
+      0.15700000524520874,
+      -0.11899999529123306,
+      0.04300002008676529
+    ],
+    "DEF_Thumb1L": [
+      0.25099998712539673,
+      -0.04799986258149147,
+      0.8539999723434448
+    ],
+    "DEF_Thumb2L": [
+      0.2409999966621399,
+      -0.06799986958503723,
+      0.8320000171661377
+    ],
+    "DEF_Thumb3L": [
+      0.23499999940395355,
+      -0.0749998688697815,
+      0.8059999942779541
+    ],
+    "DEF_Index1L": [
+      0.2590000033378601,
+      -0.05599987134337425,
+      0.8040000200271606
+    ],
+    "DEF_Index2L": [
+      0.2549999952316284,
+      -0.056589871644973755,
+      0.7728000283241272
+    ],
+    "DEF_Index3L": [
+      0.24300000071525574,
+      -0.057179875671863556,
+      0.7432000041007996
+    ],
+    "DEF_Middle1L": [
+      0.25760000944137573,
+      -0.03599986806511879,
+      0.800000011920929
+    ],
+    "DEF_Middle2L": [
+      0.25314000248908997,
+      -0.03617687150835991,
+      0.7660700082778931
+    ],
+    "DEF_Middle3L": [
+      0.23975999653339386,
+      -0.036353882402181625,
+      0.7338799834251404
+    ],
+    "DEF_Ring1L": [
+      0.25619998574256897,
+      -0.015999870374798775,
+      0.8029999732971191
+    ],
+    "DEF_Ring2L": [
+      0.2512800097465515,
+      -0.01576387509703636,
+      0.7710199952125549
+    ],
+    "DEF_Ring3L": [
+      0.23652000725269318,
+      -0.015527878887951374,
+      0.7406799793243408
+    ],
+    "DEF_Little1L": [
+      0.2547999918460846,
+      0.004000131972134113,
+      0.8100000023841858
+    ],
+    "DEF_Little2L": [
+      0.24942000210285187,
+      0.004649127367883921,
+      0.7834799885749817
+    ],
+    "DEF_Little3L": [
+      0.2332800030708313,
+      0.005298123229295015,
+      0.7583199739456177
+    ],
+    "DEF_ClavicleR": [
+      -0.039000000804662704,
+      -0.01399976946413517,
+      1.4199999570846558
+    ],
+    "DEF_ForearmTwistR": [
+      -0.2460000067949295,
+      0.002000165171921253,
+      1.0130000114440918
+    ],
+    "DEF_ElbowVolumeR": [
+      -0.23469999432563782,
+      0.03710018843412399,
+      1.1710000038146973
+    ],
+    "DEF_KneeVolumeR": [
+      -0.10989999771118164,
+      -0.01929991878569126,
+      0.5049999952316284
+    ],
+    "DEF_ToeR": [
+      -0.15700000524520874,
+      -0.11899999529123306,
+      0.04300002008676529
+    ],
+    "DEF_Thumb1R": [
+      -0.25099998712539673,
+      -0.04799986258149147,
+      0.8539999723434448
+    ],
+    "DEF_Thumb2R": [
+      -0.2409999966621399,
+      -0.06799986958503723,
+      0.8320000171661377
+    ],
+    "DEF_Thumb3R": [
+      -0.23499999940395355,
+      -0.0749998688697815,
+      0.8059999942779541
+    ],
+    "DEF_Index1R": [
+      -0.2590000033378601,
+      -0.05599987134337425,
+      0.8040000200271606
+    ],
+    "DEF_Index2R": [
+      -0.2549999952316284,
+      -0.056589871644973755,
+      0.7728000283241272
+    ],
+    "DEF_Index3R": [
+      -0.24300000071525574,
+      -0.057179875671863556,
+      0.7432000041007996
+    ],
+    "DEF_Middle1R": [
+      -0.25760000944137573,
+      -0.03599986806511879,
+      0.800000011920929
+    ],
+    "DEF_Middle2R": [
+      -0.25314000248908997,
+      -0.03617687150835991,
+      0.7660700082778931
+    ],
+    "DEF_Middle3R": [
+      -0.23975999653339386,
+      -0.036353882402181625,
+      0.7338799834251404
+    ],
+    "DEF_Ring1R": [
+      -0.25619998574256897,
+      -0.015999870374798775,
+      0.8029999732971191
+    ],
+    "DEF_Ring2R": [
+      -0.2512800097465515,
+      -0.01576387509703636,
+      0.7710199952125549
+    ],
+    "DEF_Ring3R": [
+      -0.23652000725269318,
+      -0.015527878887951374,
+      0.7406799793243408
+    ],
+    "DEF_Little1R": [
+      -0.2547999918460846,
+      0.004000131972134113,
+      0.8100000023841858
+    ],
+    "DEF_Little2R": [
+      -0.24942000210285187,
+      0.004649127367883921,
+      0.7834799885749817
+    ],
+    "DEF_Little3R": [
+      -0.2332800030708313,
+      0.005298123229295015,
+      0.7583199739456177
+    ]
+  }
+}

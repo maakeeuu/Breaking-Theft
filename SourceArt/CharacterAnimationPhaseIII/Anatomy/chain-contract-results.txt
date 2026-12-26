@@ -1,0 +1,5 @@
+leg-1 near-extension pole jitter raw=1.8 controlled=0.1695919
+leg1 near-extension pole jitter raw=1.8 controlled=0.1695924
+arm-1 near-extension pole jitter raw=1.8 controlled=0.1695916
+arm1 near-extension pole jitter raw=1.8 controlled=0.1695927
+chains=3840; failures=0; peakClosure_m=1.212918E-06; peakCommonHingeVectorError=2.758879E-06; maxPoleDelta_deg=11.66667

@@ -1,0 +1,36 @@
+# Character body dynamics · VEX
+
+## Ownership and units
+On foot, Walk and its CharacterController remain the only root-motion owner. A contact listener is armed only during the ordinary motor's Move, not during vehicle, swim, sleep, vault, pickup or menu movement. One meaningful contact is consumed once; persistent wall pressure is not an impulse per frame. Intent directed into a normal, relative point velocity and effective object mass determine the transferable change in velocity. An immovable wall is not treated as an object of zero inertia. Restitution explosions, random launches, a second camera rig and global physics-setting changes are intentionally avoided.
+
+A light brush produces short directional chest/head compensation. A moderate collision temporarily simulates the contacted upper arm and forearm against a finite-mass moving target and limited joints. The target pose is sampled before dynamic rotation is written to the visible bones. On a substantial hit, the controller estimates the capture point using actual hip/chest/feet positions and residual velocity; a local sphere cast plus ground-normal/height check rejects a blocked catch step. The ordinary controller supplies the actual step. A blocked or exceptionally strong impact, or an exceptional dry drop, releases the capsule to the pre-existing Fall owner. Water entry retains priority. A standing character does not spontaneously trip on a timer.
+
+## Full versus vehicle rig
+The on-foot variant uses 17 detached capsule segments, including neck, hands and feet. Scaled mass totals are 74.48 kg and 68.40 kg. Knees and elbows predominantly bend in their local anatomical plane; shoulders/hips have a broader range. Internal PD torques use relative angle and angular rate, finite limits and the local principal inertia axes. The equal/opposite torque pair fades during the first 0.76 s of a fall so the solver, contact and gravity determine the remaining motion. Sampled gait velocities contribute to segment initial conditions. Bounded pose matching, support, overhead clearance and a local search are required for get-up. Front/back use the project's authored procedural rise. When the shoulders are side-on, a short forearm-braced roll precedes that rise. This is not a library of independently captured motion clips. The vehicle path retains its existing 12-body rig, crash/door launch, hood and pane behavior, damage and camera accents.
+
+The capture approximation models the support between two foot samples; it is not an inverse-dynamics walking controller. The head/pelvis and torso are not independently simulated in the medium-impact arm mode. Legs remain normally animated with terrain IK until full release. Joint limits need observation in the actual game on representative terrain. This is original game physics, not Euphoria or proprietary motion data.
+
+## Diagnostics and tests
+F7 consumers can read Walk.Dynamics.Mode, LastImpulse (N·s), LastContact, Centre (estimated COM), CapturePoint, CaptureStep, PhysicalParts, ReactionCount, CatchCount, FullCount and LocalSolverTicks. During full physics DriverFall.TryGetDebugPart returns measured capsule endpoints and radius; the rig is not drawn once get-up begins. DriverFall records BodyMass, DrivenTicks and GroundRecoverySide for on-foot cases.
+
+* **Math:** `Tools/test_body_dynamics.ps1` compiles and exercises the production impact/capture/torque law, without a Unity instance.
+* **Player:** `-abqTest -abqBodyDynamics` uses normal controller motion against a wall, two physically moving padded loads and a 3 m dry drop on a temporary platform. It checks deduplication, dynamic ticks, grounded capture step, root handoff and recovery. No explicit hit, HP decrement, forced mode or rig-start call is used. A failing assertion is not a pass.
+* **Compatibility:** `Tools/test_driver_ejection.py`, `Tools/test_survivor_recovery.py`, and the existing actual-player `-abqEjection` / `-abqCrashRecovery` exercise the retained vehicle path.
+
+## References
+* [Unity, ConfigurableJoint](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/ConfigurableJoint.html): joint-space axes, limited linear/angular degrees of freedom and projection tolerances.
+* [Pratt et al., Capture Point: A Step toward Humanoid Push Recovery](https://ambarish.com/paper/Pratt_Goswami_Humanoids2006.pdf): inspiration for the simplified, bounded catch-step estimate, not a claim of equivalent robotics control.
+
+## First native candidate and corrective iteration
+Candidate 01 on Windows/D3D11: the walking-wall route, balance step (351.4 N.s), 17-body dry landing (74.48 kg, 37 fixed muscle ticks), actual support/recovery at 1.23 s and restored locomotion passed. The slower sliding-object route failed: no accepted impact was logged. Corrective iteration observes moving-Rigidbody contact on both sides of the motor Move, without allocation or new static-scene reactions. Requires a genuine capsule-side closest-point separation of at most 12 mm, outward normal, moving surface closing toward the capsule, and the same impact thresholds. Insignificant touches no longer latch the meaningful-contact debounce. The new probe retains both original fixture speeds, records contact source and transfer, requires a visible angular response beyond 1 degree, removes magenta default-pipeline fixture material, and only captures the local-reaction frame if its expected mode was actually seen. Native verification of this corrective iteration is still pending.
+
+## Support refinement and native Candidate 03
+The previous pose's two ankle positions incorrectly counted even an airborne swing foot as support. The physics layer now caches the last completed IK snapshot and uses a measured ground sole patch only for actual supported HeelStrike/Planted/ToeOff with finite near-contact clearance. After a reset, the fallback checks terrain rays beneath planned stance feet. No threshold in Grade changed.
+
+Windows/D3D11 Candidate 03 measured:
+* moderate walking object: 3.21 m/s transferable, 238.8 N.s, one loaded foot, capture outside 0.094 m, PartialRagdoll, 41.6 degrees peak visible arm deviation, native pass;
+* stronger walking object: 4.72 m/s transferable, 351.5 N.s, one loaded foot, capture outside 0.123 m, clear step; ActiveBalance, actual motor displacement/recovery passed;
+* stationary object: launch command 3.55 m/s, but moving-body point velocity at sampled actual contact was only 0.89 m/s, transferring 0.85 m/s / 63.6 N.s. Both shoes were planted and capture outside was 0.050 m. The production law correctly classified PhysicalReaction. The extra probe wrongly expected a full capture step; its corrected assertion checks measured light-contact range, both supports, no accumulated HP damage, no local-physics part, no false step and no fall. It does not claim measurement of a pre-solver impulse before the sample. The stronger walking scenario still strictly requires an actual recovery step.
+* Dry landing: 17 parts, 74.48 kg and 37 fixed muscle ticks, actual support and successful get-up/return to controller.
+
+The next candidate needs to run the corrected stationary probe; until then the full Candidate 03 result remains a failed test run, not a fully green certification.

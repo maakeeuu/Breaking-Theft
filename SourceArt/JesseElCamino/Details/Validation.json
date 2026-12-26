@@ -1,0 +1,1957 @@
+{
+  "mesh_count": 84,
+  "triangles": 61320,
+  "materials": 18,
+  "per_mesh": [
+    {
+      "name": "JEC_Wheel_FL_Tire",
+      "triangles": 3808,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FL_Rim",
+      "triangles": 1604,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FL_Machined",
+      "triangles": 1100,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FL_BrakeDisk",
+      "triangles": 220,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FR_Tire",
+      "triangles": 3808,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FR_Rim",
+      "triangles": 1604,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FR_Machined",
+      "triangles": 1100,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_FR_BrakeDisk",
+      "triangles": 220,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RL_Tire",
+      "triangles": 3808,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RL_Rim",
+      "triangles": 1604,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RL_Machined",
+      "triangles": 1100,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RL_BrakeDisk",
+      "triangles": 220,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RR_Tire",
+      "triangles": 3808,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RR_Rim",
+      "triangles": 1604,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RR_Machined",
+      "triangles": 1100,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Wheel_RR_BrakeDisk",
+      "triangles": 220,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_RedCarpet",
+      "triangles": 1200,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_Steel",
+      "triangles": 176,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_BlackVinyl",
+      "triangles": 828,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_Aluminum",
+      "triangles": 216,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_Charcoal",
+      "triangles": 120,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_Rubber",
+      "triangles": 540,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Cabin_DashVinyl",
+      "triangles": 288,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Headlining_Belt",
+      "triangles": 348,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Headlining_BlackVinyl",
+      "triangles": 1832,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Headlining_DashVinyl",
+      "triangles": 448,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Headlining_Mirror",
+      "triangles": 44,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverSeatModel_Steel",
+      "triangles": 260,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverSeatModel_BlackVinyl",
+      "triangles": 1884,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverSeatModel_RedVinyl",
+      "triangles": 2108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverSeatModel_Stitch",
+      "triangles": 452,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverSeatModel_Belt",
+      "triangles": 72,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverSeatModel_Charcoal",
+      "triangles": 108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerSeatModel_Steel",
+      "triangles": 260,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerSeatModel_BlackVinyl",
+      "triangles": 1884,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerSeatModel_RedVinyl",
+      "triangles": 2108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerSeatModel_Stitch",
+      "triangles": 452,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerSeatModel_Belt",
+      "triangles": 72,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerSeatModel_Charcoal",
+      "triangles": 108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverDoorTrim_DashVinyl",
+      "triangles": 324,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverDoorTrim_Aluminum",
+      "triangles": 132,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverDoorTrim_RedVinyl",
+      "triangles": 216,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverDoorTrim_Charcoal",
+      "triangles": 92,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_DriverDoorTrim_BlackVinyl",
+      "triangles": 792,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerDoorTrim_DashVinyl",
+      "triangles": 324,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerDoorTrim_Aluminum",
+      "triangles": 132,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerDoorTrim_RedVinyl",
+      "triangles": 216,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerDoorTrim_Charcoal",
+      "triangles": 92,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_PassengerDoorTrim_BlackVinyl",
+      "triangles": 792,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_RedCarpet",
+      "triangles": 108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_Charcoal",
+      "triangles": 1352,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_Cluster",
+      "triangles": 2,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_DashVinyl",
+      "triangles": 324,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_Aluminum",
+      "triangles": 428,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SteeringWheel_BlackVinyl",
+      "triangles": 1420,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SteeringWheel_Charcoal",
+      "triangles": 308,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SteeringWheel_RedVinyl",
+      "triangles": 1524,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SteeringWheel_Badges",
+      "triangles": 48,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SteeringWheel_Steel",
+      "triangles": 220,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_IgnitionKey_Aluminum",
+      "triangles": 44,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_IgnitionKey_BlackVinyl",
+      "triangles": 108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_IgnitionKey_Steel",
+      "triangles": 176,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SpeedNeedle_Pointer",
+      "triangles": 1,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_SpeedNeedle_Hub",
+      "triangles": 76,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachAssembly_Aluminum",
+      "triangles": 616,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachAssembly_Charcoal",
+      "triangles": 284,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachAssembly_TachFace",
+      "triangles": 96,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachNeedle_Pointer",
+      "triangles": 1,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachNeedle_Hub",
+      "triangles": 76,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachAssembly_Pointer",
+      "triangles": 92,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachAssembly_BlackVinyl",
+      "triangles": 92,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_TachAssembly_ShiftLight",
+      "triangles": 156,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_Controls",
+      "triangles": 2,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_Steel",
+      "triangles": 132,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_Rubber",
+      "triangles": 324,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_Dashboard_BlackVinyl",
+      "triangles": 1736,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_CenterConsole_DashVinyl",
+      "triangles": 108,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_CenterConsole_RedVinyl",
+      "triangles": 308,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_CenterConsole_BlackVinyl",
+      "triangles": 1292,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_CenterConsole_Stitch",
+      "triangles": 44,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_CenterConsole_Aluminum",
+      "triangles": 176,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_CenterConsole_Badges",
+      "triangles": 2,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_ChassisDetails_Charcoal",
+      "triangles": 2952,
+      "uvs": 1,
+      "materials": 1
+    },
+    {
+      "name": "JEC_ChassisDetails_Steel",
+      "triangles": 844,
+      "uvs": 1,
+      "materials": 1
+    }
+  ],
+  "anchors": {
+    "JEC_Wheel_FL": {
+      "position": [
+        -0.7319999933242798,
+        -1.4869999885559082,
+        0.33500000834465027
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_Wheel_FR": {
+      "position": [
+        0.7319999933242798,
+        -1.4869999885559082,
+        0.33500000834465027
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_Wheel_RL": {
+      "position": [
+        -0.7350000143051147,
+        1.4869999885559082,
+        0.33500000834465027
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_Wheel_RR": {
+      "position": [
+        0.7350000143051147,
+        1.4869999885559082,
+        0.33500000834465027
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_Cabin": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_Headlining": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_DriverSeatModel": {
+      "position": [
+        0.0,
+        0.0,
+        -0.11999999731779099
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_PassengerSeatModel": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_DriverSeat": {
+      "position": [
+        -0.3919999897480011,
+        0.18799999356269836,
+        0.5979999899864197
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_PassengerSeat": {
+      "position": [
+        0.3919999897480011,
+        0.18799999356269836,
+        0.7179999947547913
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_DriverEye": {
+      "position": [
+        -0.3919999897480011,
+        0.11999999731779099,
+        1.215000033378601
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_DriverThreshold": {
+      "position": [
+        -1.0700000524520874,
+        -0.03999999910593033,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_DriverDoorTrim": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_PassengerDoorTrim": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_DoorPull": {
+      "position": [
+        -0.7210000157356262,
+        -0.14499999582767487,
+        0.7889999747276306
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_Dashboard": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_SteeringWheel": {
+      "position": [
+        -0.3919999897480011,
+        -0.33799999952316284,
+        0.8830000162124634
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -0.3338068723678589,
+          0.9426414966583252
+        ],
+        [
+          0.0,
+          -0.9426414966583252,
+          -0.3338068723678589
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_SteeringGrip_L": {
+      "position": [
+        -0.5539199709892273,
+        -0.3508985936641693,
+        0.949381947517395
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -0.3338068723678589,
+          0.9426414966583252
+        ],
+        [
+          0.0,
+          -0.9426414966583252,
+          -0.3338068723678589
+        ]
+      ],
+      "parent": "JEC_SteeringWheel"
+    },
+    "JEC_SteeringGrip_R": {
+      "position": [
+        -0.2300799936056137,
+        -0.3508985936641693,
+        0.949381947517395
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -0.3338068723678589,
+          0.9426414966583252
+        ],
+        [
+          0.0,
+          -0.9426414966583252,
+          -0.3338068723678589
+        ]
+      ],
+      "parent": "JEC_SteeringWheel"
+    },
+    "JEC_Ignition": {
+      "position": [
+        -0.2919999957084656,
+        -0.4020000100135803,
+        0.8610000014305115
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          7.549790126404332e-08
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_IgnitionKey": {
+      "position": [
+        -0.2919999957084656,
+        -0.3889999985694885,
+        0.8610000610351562
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          7.549790126404332e-08
+        ]
+      ],
+      "parent": "JEC_Ignition"
+    },
+    "JEC_SpeedNeedle": {
+      "position": [
+        -0.5556933879852295,
+        -0.47600001096725464,
+        0.936761736869812
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          7.549790126404332e-08
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_TachAssembly": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_TachNeedle": {
+      "position": [
+        0.04500000178813934,
+        -0.45500001311302185,
+        0.9959999918937683
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          7.549790126404332e-08
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_PedalGas": {
+      "position": [
+        -0.3050000071525574,
+        -0.5889999866485596,
+        0.42399999499320984
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_PedalBrake": {
+      "position": [
+        -0.42100000381469727,
+        -0.5830000042915344,
+        0.4519999921321869
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_FootRest": {
+      "position": [
+        -0.5649999976158142,
+        -0.5460000038146973,
+        0.3799999952316284
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_CenterConsole": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    },
+    "JEC_ChassisDetails": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parent": null
+    }
+  },
+  "steering_normal": [
+    0.0,
+    -0.9426414966583252,
+    -0.3338068723678589
+  ],
+  "wheelbase": 2.974,
+  "diameter": 0.67,
+  "exportReflectionY": true,
+  "notes": "Blender +X right, -Y front,+Z up. Single-material renderer meshes. Door trims world-preserving reparent under respective body door pivots. Gauge needle root +Z points front, speed 0-85 mph, tach 0-10000 rpm; needle visual zero at angle 220/310 degrees in Blender XZ (X positive angle; increasing = negative rotation about local +Z by 260/260deg).",
+  "fbx_sha256": "9A026EC3EBE7CB9BE7B92FDD67920510E904C398767622551E58CA3292F8FB4E",
+  "blend_sha256": "9EBE8471FD0539852B9DF6AF761EAF0EE76018AAB456D6EBB5BE4C6393FA27B2",
+  "driverErgonomicInspection": {
+    "method": "Actual assembled canonical body + revised details Blender nearest mesh-triangle ray casts. Logical Unity coordinates X,Z,-Y. Source vehicle art only: no claim about animated Jesse fit until runtime QA.",
+    "body_blend_sha256": "8B7402CA6F8314B92FBB923A8BE4155B492262329172CDBFEDCC8319CA17825A",
+    "floor_height_driver": 0.35,
+    "floor_height_passenger": 0.47,
+    "driver_floor_bottom": 0.315,
+    "body_underfloor_top": 0.31,
+    "driver_seat_drop": 0.12,
+    "driver_pedal_drop": 0.105,
+    "driver_pedal_forward": 0.065,
+    "driver_cushion_contact_height": 0.5284,
+    "driver_mat_contact_height": 0.363,
+    "report": {
+      "approved_meshes_unchanged": 32,
+      "driver_seat_red_bounds_old": [
+        [
+          -0.6303861737251282,
+          -0.15361392498016357
+        ],
+        [
+          -0.29108336567878723,
+          0.5721089839935303
+        ],
+        [
+          0.5481109619140625,
+          1.2764983177185059
+        ]
+      ],
+      "driver_seat_red_bounds_new": [
+        [
+          -0.6303861737251282,
+          -0.15361392498016357
+        ],
+        [
+          -0.29108336567878723,
+          0.5721089839935303
+        ],
+        [
+          0.4281109571456909,
+          1.1564983129501343
+        ]
+      ],
+      "ray_hits": [
+        {
+          "name": "kickR",
+          "origin": [
+            0.55,
+            0.65,
+            0.715
+          ],
+          "direction": [
+            1,
+            0,
+            0
+          ],
+          "surface": "JEC_Cabin_DashVinyl",
+          "material": "JEC_Interior_DashVinyl",
+          "distance": 0.20867,
+          "point": [
+            0.75867,
+            0.65,
+            0.715
+          ]
+        },
+        {
+          "name": "kickL",
+          "origin": [
+            -0.55,
+            0.65,
+            0.715
+          ],
+          "direction": [
+            -1,
+            0,
+            0
+          ],
+          "surface": "JEC_Cabin_DashVinyl",
+          "material": "JEC_Interior_DashVinyl",
+          "distance": 0.20694,
+          "point": [
+            -0.75694,
+            0.65,
+            0.715
+          ]
+        },
+        {
+          "name": "shelf",
+          "origin": [
+            0,
+            1.08,
+            -0.78
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_BlackVinyl",
+          "material": "JEC_Interior_BlackVinyl",
+          "distance": 0.06736,
+          "point": [
+            0.0,
+            1.01264,
+            -0.78
+          ]
+        },
+        {
+          "name": "headliner",
+          "origin": [
+            0,
+            1.2,
+            0
+          ],
+          "direction": [
+            0,
+            1,
+            0
+          ],
+          "surface": "JEC_Headlining_Belt",
+          "material": "JEC_Interior_Belt",
+          "distance": 0.1792,
+          "point": [
+            0.0,
+            1.3792,
+            -0.0
+          ]
+        },
+        {
+          "name": "sillR",
+          "origin": [
+            0.807,
+            0.56,
+            0.4
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.05827,
+          "point": [
+            0.807,
+            0.50173,
+            0.4
+          ]
+        },
+        {
+          "name": "sillL",
+          "origin": [
+            -0.807,
+            0.56,
+            0.4
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.07732,
+          "point": [
+            -0.807,
+            0.48268,
+            0.4
+          ]
+        },
+        {
+          "name": "toeR",
+          "origin": [
+            0.45,
+            0.6,
+            0.52
+          ],
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.18212,
+          "point": [
+            0.45,
+            0.6,
+            0.70212
+          ]
+        },
+        {
+          "name": "toeL",
+          "origin": [
+            -0.45,
+            0.4,
+            0.52
+          ],
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.16036,
+          "point": [
+            -0.45,
+            0.4,
+            0.68036
+          ]
+        },
+        {
+          "name": "driver_mat",
+          "origin": [
+            -0.446,
+            0.46,
+            0.54
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "material": "JEC_Interior_Rubber",
+          "distance": 0.097,
+          "point": [
+            -0.446,
+            0.363,
+            0.54
+          ]
+        },
+        {
+          "name": "driver_floor",
+          "origin": [
+            -0.68,
+            0.48,
+            0.4
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.13,
+          "point": [
+            -0.68,
+            0.35,
+            0.4
+          ]
+        },
+        {
+          "name": "passenger_floor",
+          "origin": [
+            0.68,
+            0.63,
+            0.4
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.16,
+          "point": [
+            0.68,
+            0.47,
+            0.4
+          ]
+        },
+        {
+          "name": "driver_toe_floor",
+          "origin": [
+            -0.45,
+            0.6,
+            0.7
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.16765,
+          "point": [
+            -0.45,
+            0.43235,
+            0.7
+          ]
+        },
+        {
+          "name": "driver_seat_cushion",
+          "origin": [
+            -0.392,
+            0.78,
+            -0.1
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_DriverSeatModel_RedVinyl",
+          "material": "JEC_Interior_RedVinyl",
+          "distance": 0.25155,
+          "point": [
+            -0.392,
+            0.52845,
+            -0.1
+          ]
+        },
+        {
+          "name": "underfloor_clearance",
+          "origin": [
+            -0.45,
+            0.311,
+            0.4
+          ],
+          "direction": [
+            0,
+            1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.004,
+          "point": [
+            -0.45,
+            0.315,
+            0.4
+          ]
+        },
+        {
+          "name": "driver_tunnel_return",
+          "origin": [
+            -0.18,
+            0.4,
+            0.15
+          ],
+          "direction": [
+            1,
+            0,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.04028,
+          "point": [
+            -0.13972,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "driver_rear_ramp",
+          "origin": [
+            -0.5,
+            0.57,
+            -0.62
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "material": "JEC_Interior_RedCarpet",
+          "distance": 0.13158,
+          "point": [
+            -0.5,
+            0.43842,
+            -0.62
+          ]
+        }
+      ],
+      "footwell_grid": [
+        {
+          "origin": [
+            -0.68,
+            0.4,
+            0.3
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.68,
+            0.4,
+            0.38
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.68,
+            0.4,
+            0.46
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.68,
+            0.4,
+            0.54
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.68,
+            0.4,
+            0.6
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.68,
+            0.4,
+            0.63
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.58,
+            0.4,
+            0.3
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.58,
+            0.4,
+            0.38
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.58,
+            0.4,
+            0.46
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.58,
+            0.4,
+            0.54
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.58,
+            0.4,
+            0.6
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.58,
+            0.4,
+            0.63
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.48,
+            0.4,
+            0.3
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.48,
+            0.4,
+            0.38
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.48,
+            0.4,
+            0.46
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.48,
+            0.4,
+            0.54
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.48,
+            0.4,
+            0.6
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.48,
+            0.4,
+            0.63
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.38,
+            0.4,
+            0.3
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.38,
+            0.4,
+            0.38
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.38,
+            0.4,
+            0.46
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.38,
+            0.4,
+            0.54
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.38,
+            0.4,
+            0.6
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.38,
+            0.4,
+            0.63
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.28,
+            0.4,
+            0.3
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.28,
+            0.4,
+            0.38
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.28,
+            0.4,
+            0.46
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.28,
+            0.4,
+            0.54
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.28,
+            0.4,
+            0.6
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.3675
+        },
+        {
+          "origin": [
+            -0.28,
+            0.4,
+            0.63
+          ],
+          "surface": "JEC_Cabin_Rubber",
+          "height": 0.363
+        },
+        {
+          "origin": [
+            -0.18,
+            0.4,
+            0.3
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.18,
+            0.4,
+            0.38
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.18,
+            0.4,
+            0.46
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.18,
+            0.4,
+            0.54
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.18,
+            0.4,
+            0.6
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        },
+        {
+          "origin": [
+            -0.18,
+            0.4,
+            0.63
+          ],
+          "surface": "JEC_Cabin_RedCarpet",
+          "height": 0.35
+        }
+      ]
+    }
+  }
+}

@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 // Build-copy only. Splitting at empty gaps lets Unity frustum-cull each group for
 // each camera and shadow pass. There is deliberately no runtime visibility state.
-[BuildCallbackVersion(3)]
+[BuildCallbackVersion(4)]
 public sealed class StreetFoliageBuild : IProcessSceneWithReport
 {
     const string ScenePath = "Assets/WhiteResidence.unity";
@@ -31,20 +31,69 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 #if ABQ_ORIGINAL_LEAF_BATCH
         Debug.Log("ABQ foliage: original batch (A/B control).");
 #else
-        Partition(scene, false);
+        Partition(scene, false, Batch);
+#if ABQ_ORIGINAL_EXTRA_LEAF_BATCH
+        Debug.Log("ABQ foliage: original additional batches (A/B control).");
+#else
+        if (HasArg("-abqOriginalExtraLeafBatch"))
+            Debug.Log("ABQ foliage: original additional batches (A/B control).");
+        else
+        {
+            Partition(scene, false, "Street__FtLeaf0");
+            Partition(scene, false, "Street__FtLeaf1");
+            Partition(scene, false, "Street__FtLeaf3");
+            Partition(scene, false, "Street__FtLeaf4");
+        }
+#endif
 #endif
 #if ABQ_ORIGINAL_INTERIOR_BATCH
         Debug.Log("ABQ upholstery: original batch (A/B control).");
 #else
-        Partition(scene, true);
+        Partition(scene, true, Seats);
+        if (HasArg("-abqOriginalExtraInteriorBatch"))
+            Debug.Log("ABQ upholstery: original piping batch (A/B control).");
+        else
+            Partition(scene, true, "LnPiping");
 #endif
     }
 
-    static void Partition(Scene scene, bool seats)
+    // Editor build command-line switches are separate from player preferences.
+    static bool HasArg(string flag) => Array.IndexOf(Environment.GetCommandLineArgs(), flag) >= 0;
+
+    static void Partition(Scene scene, bool seats, string batch)
     {
-        string batch = seats ? Seats : Batch;
         string skipped = TryPartition(scene, seats, batch);
         if (skipped != null) Debug.Log((seats ? "ABQ upholstery" : "ABQ foliage") + ": original batch retained: " + skipped);
+    }
+
+    // Verified against the checked-in source archive. The first cut for Leaf1
+    // is moved just 5mm because -16 crossed two real triangles there.
+    // Attribute streams and exact per-group counts below are still checked on
+    // the imported Unity mesh before any renderer is replaced.
+    static (int vertices, int triangles, int[] groups, float firstCut, string material) Definition(bool seats, string batch, bool revised = false)
+    {
+        if (seats && batch == Seats) return (76280, 140184, new[] { 48524, 91660 }, .07f, "LnChestnut");
+        if (!seats && revised)
+            return batch switch
+            {
+                "Street__FtLeaf0" => (37356, 18678, new[] { 1786, 11990, 2196, 2706 }, -16f, "FtLeaf0"),
+                "Street__FtLeaf1" => (74564, 37282, new[] { 4124, 19102, 5898, 8158 }, -15.995f, "FtLeaf1"),
+                Batch => (65684, 32842, new[] { 3936, 14340, 5996, 8570 }, -16f, "FtLeaf2"),
+                "Street__FtLeaf3" => (25704, 12852, new[] { 1678, 4032, 2886, 4256 }, -16f, "FtLeaf3"),
+                "Street__FtLeaf4" => (10308, 5154, new[] { 268, 3256, 1088, 542 }, -16f, "FtLeaf4"),
+                _ => throw new System.ArgumentException("Unknown revised street foliage batch", nameof(batch))
+            };
+
+        return batch switch
+        {
+            "Street__FtLeaf0" => (41004, 20502, new[] { 1786, 13630, 2380, 2706 }, -16f, "FtLeaf0"),
+            "Street__FtLeaf1" => (121956, 60978, new[] { 4124, 41564, 7132, 8158 }, -15.995f, "FtLeaf1"),
+            Batch => (125184, 62592, new[] { 3936, 42464, 7622, 8570 }, -16f, "FtLeaf2"),
+            "Street__FtLeaf3" => (63164, 31582, new[] { 1678, 21834, 3814, 4256 }, -16f, "FtLeaf3"),
+            "Street__FtLeaf4" => (17012, 8506, new[] { 268, 6242, 1454, 542 }, -16f, "FtLeaf4"),
+            "LnPiping" => (30352, 35712, new[] { 12672, 23040 }, .07f, "LnPiping"),
+            _ => throw new System.ArgumentException("Unknown audited street foliage batch", nameof(batch))
+        };
     }
 
     static string TryPartition(Scene scene, bool seats, string batch)
@@ -62,16 +111,29 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             r.additionalVertexStreams || r.enlightenVertexStream || r.HasPropertyBlock() || r.lightProbeProxyVolumeOverride)
             return "renderer has additional behaviour, geometry, overrides or is already batched";
         var m = mf.sharedMesh;
+        // Both layouts are exact audited source revisions. The exterior pass
+        // removed only the two on-plot trees from this shared foliage packet;
+        // neighboring plants/cell boundaries and all previous safeguards stay.
+        bool exteriorRevision=!seats && m && (batch switch
+        {
+            "Street__FtLeaf0" => m.vertexCount==37356,
+            "Street__FtLeaf1" => m.vertexCount==74564,
+            Batch => m.vertexCount==65684,
+            "Street__FtLeaf3" => m.vertexCount==25704,
+            "Street__FtLeaf4" => m.vertexCount==10308,
+            _ => false
+        });
+        var audited = Definition(seats, batch, exteriorRevision);
         if (!m || m.name != batch || AssetDatabase.GetAssetPath(m) != Archive || !m.isReadable ||
-            m.vertexCount != (seats ? 76280 : 125184) || m.subMeshCount != 1 ||
-            m.GetIndexCount(0) != (seats ? 140184 : 62592) * 3 ||
+            m.vertexCount != audited.vertices || m.subMeshCount != 1 ||
+            m.GetIndexCount(0) != audited.triangles * 3 ||
             m.GetTopology(0) != MeshTopology.Triangles || m.lodCount > 1 || m.blendShapeCount != 0 ||
             r.localBounds != m.bounds || !ExpectedLayout(m)) return "mesh differs from audited layout";
         var mats = r.sharedMaterials;
-        if (mats.Length != 1 || !mats[0] || AssetDatabase.GetAssetPath(mats[0]) != (seats ? "Assets/Materials/LnChestnut.mat" : "Assets/Materials/FtLeaf2.mat") ||
+        if (mats.Length != 1 || !mats[0] || AssetDatabase.GetAssetPath(mats[0]) != "Assets/Materials/" + audited.material + ".mat" ||
             mats[0].shader.name != "HDRP/Lit" || mats[0].renderQueue > 2500 ||
             mats[0].GetFloat("_SurfaceType") != 0 || mats[0].GetFloat("_DisplacementMode") != 0 ||
-            !ExpectedTextures(mats[0], seats))
+            !ExpectedTextures(mats[0], batch == Seats))
             return "non-opaque, displaced or different material";
 
         // Bounds-driven reflection/lightmap/occlusion selection is not equivalent after a split.
@@ -87,7 +149,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             !SupportedPipeline())
             return "baked visibility, light/probe or GPU culling configuration is not the audited one";
 
-        var chunks = Split(m,seats,batch);
+        var chunks = Split(m,seats,batch,exteriorRevision);
         if (chunks == null) return "geometry or copied attributes do not match the audited groups";
         var oldCentre = r.bounds.center;
         // Clone before changing the first part (and before adding its probe-anchor child).
@@ -173,9 +235,9 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
                Float(VertexAttribute.Normal,3) && Float(VertexAttribute.Tangent,4) && Float(VertexAttribute.TexCoord0,2);
     }
 
-    static int Cell(float x) => x < -16f ? 0 : x < 6.8f ? 1 : x < 20f ? 2 : 3;
+    static int Cell(float x, float firstCut) => x < firstCut ? 0 : x < 6.8f ? 1 : x < 20f ? 2 : 3;
 
-    static Mesh[] Split(Mesh src, bool seats, string batch)
+    static Mesh[] Split(Mesh src, bool seats, string batch,bool exteriorRevision)
     {
         var p = src.vertices;
         var n = src.normals;
@@ -184,14 +246,15 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var indices = src.GetTriangles(0);
         var cells = new int[p.Length];
         var local = new int[p.Length];
-        int[] expected = seats ? new[] { 48524, 91660 } : new[] { 3936, 42464, 7622, 8570 };
+        var audited = Definition(seats, batch, exteriorRevision);
+        int[] expected = audited.groups;
         var counts = new int[expected.Length];
         var faces = new List<int>[expected.Length];
         for (int j = 0; j < expected.Length; ++j) faces[j] = new List<int>();
         for (int i = 0; i < p.Length; ++i)
         {
             // The lounge upholstery consists of two disjoint pieces separated by 0.409 m.
-            int c = seats ? (p[i].x < .07f ? 0 : 1) : Cell(p[i].x);
+            int c = seats ? (p[i].x < .07f ? 0 : 1) : Cell(p[i].x, audited.firstCut);
             cells[i] = c;
             local[i] = counts[c]++;
         }

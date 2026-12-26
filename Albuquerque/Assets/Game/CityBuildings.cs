@@ -13,6 +13,32 @@ namespace ABQ
         readonly List<Material> materials = new();
         readonly Material wall, roof, glass, asphalt, pavement, accent;
 
+        internal static readonly Vector3 CarWashCentre = new(118.1f, 0, -1772.9f);
+        internal static readonly Vector3 SaulOfficeCentre = new(420f, 0, 344f);
+        // North of Z=-11150, facade facing south across the parking lot.
+        // 34 m lot: its near edge meets the road's 5.1 m asphalt shoulder.
+        internal static readonly Vector3 LosPollosCentre = new(-12260f, 0, -11127.9f);
+        const float LosPollosWidth = 46f;
+        const float LosPollosDepth = 34f;
+        // Just above the desert (-.05) and level with the asphalt shoulder.
+        const float ParkingTop = -.043f;
+        const float ParkingThickness = .06f;
+
+        internal static bool LosPollosParking(Vector3 point) =>
+            Within(point, LosPollosCentre, -LosPollosWidth * .5f, LosPollosWidth * .5f,
+                -LosPollosDepth * .5f, LosPollosDepth * .5f);
+
+        // These are the existing landmark pavement bounds, not building
+        // trigger volumes. Shared with the surface/dust classification.
+        internal static bool IsPavedLandmark(Vector3 point) =>
+            LosPollosParking(point) ||
+            Within(point, CarWashCentre, -38f, 38f, -19f, 19f) ||
+            Within(point, SaulOfficeCentre, -20.9f, 20.9f, -18.9f, 11.8f);
+
+        static bool Within(Vector3 point, Vector3 centre, float minX, float maxX, float minZ, float maxZ)
+            => point.x >= centre.x + minX && point.x <= centre.x + maxX &&
+               point.z >= centre.z + minZ && point.z <= centre.z + maxZ;
+
         internal CityBuildings()
         {
             wall = MakeMaterial("ABQ Landmark Wall", Find("WhiteHouse"), new Color(.82f, .79f, .70f));
@@ -22,13 +48,15 @@ namespace ABQ
             pavement = Find("Street__FtPave");
             accent = MakeMaterial("ABQ Landmark Accent", Find("Street__FtCement"), new Color(.88f, .70f, .17f));
 
+            WalterExterior();
             // The coordinates match the first verified road slice in RoadNetwork.
             // A1A lot meets the east edge of the X=75 access road and north edge of Z=-1800.
-            CarWash(new Vector3(118.1f, 0, -1772.9f));
+            CarWash(CarWashCentre);
             // The existing frontage runs east/west at Z=320; the apron meets its north shoulder.
-            SaulOffice(new Vector3(420f, 0, 344f));
-            JesseHouse(new Vector3(-10620f, 0, -3890f));
-            LosPollos(new Vector3(-12260f, 0, -11150f));
+            SaulOffice(SaulOfficeCentre);
+            // Jesse's original south parcel; the entrance faces its existing frontage road.
+            JesseHouse(JesseHouseSite.Centre);
+            LosPollos(LosPollosCentre);
         }
 
         static Material Find(string name)
@@ -45,6 +73,13 @@ namespace ABQ
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             materials.Add(material);
             return material;
+        }
+
+        void WalterExterior()
+        {
+            var asset=Resources.Load<GameObject>("Landmarks/WalterExterior");
+            if(!asset){Debug.LogError("Missing Walter exterior prefab; bake it with ABQ/Landmarks/Bake Walter exterior.");return;}
+            var site=Object.Instantiate(asset,root.transform,false);site.name="Walter White exterior site";
         }
 
         void CarWash(Vector3 centre)
@@ -75,16 +110,21 @@ namespace ABQ
 
         void JesseHouse(Vector3 centre)
         {
-            var site = Site("Jesse Pinkman house", centre, new Vector3(30, .04f, 22), pavement);
-            Block(site, "Jesse residence", new Vector3(0, 3.5f, 2), new Vector3(24, 7, 14), wall);
-            Block(site, "Jesse roof", new Vector3(0, 7.2f, 2), new Vector3(26, .55f, 16), roof);
-            Block(site, "Jesse porch", new Vector3(0, 1.7f, -6.2f), new Vector3(10, .25f, 4), pavement);
-            Block(site, "Jesse entry", new Vector3(0, 2.5f, -6.22f), new Vector3(2.2f, 4.5f, .18f), glass);
+            var asset = Resources.Load<GameObject>("Landmarks/JesseHouse");
+            if (!asset)
+            {
+                Debug.LogError("Missing Jesse house landmark prefab. Rebuild it with ABQ/Landmarks/Bake Jesse house.");
+                return;
+            }
+            var site = Object.Instantiate(asset, root.transform, false);
+            site.name = "Jesse Pinkman house site";
+            site.transform.SetLocalPositionAndRotation(centre,JesseHouseSite.Facing);
+            JesseTreadSupport.Install(site.transform);
         }
 
         void LosPollos(Vector3 centre)
         {
-            var site = Site("Los Pollos Hermanos", centre, new Vector3(46, .04f, 34), pavement);
+            var site = Site("Los Pollos Hermanos", centre, new Vector3(LosPollosWidth, .04f, LosPollosDepth), pavement);
             Block(site, "Los Pollos restaurant", new Vector3(0, 3.2f, 3), new Vector3(38, 6.4f, 18), wall);
             Block(site, "Los Pollos roof", new Vector3(0, 6.6f, 3), new Vector3(40, .5f, 20), roof);
             Block(site, "Los Pollos windows", new Vector3(0, 3.1f, -6.1f), new Vector3(28, 2.8f, .18f), glass);
@@ -98,7 +138,7 @@ namespace ABQ
             site.transform.SetParent(root.transform, false);
             site.transform.localPosition = centre;
             generated.Add(site);
-            Block(site, name + " parking", new Vector3(0, -.27f, 0), new Vector3(size.x, .06f, size.z), material);
+            Block(site, name + " parking", new Vector3(0, ParkingTop - ParkingThickness * .5f, 0), new Vector3(size.x, ParkingThickness, size.z), material);
             return site;
         }
 

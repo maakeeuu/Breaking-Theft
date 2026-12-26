@@ -15,6 +15,7 @@ namespace ABQ
         readonly PatioGlass glass;
         readonly HouseWindows windows;
         readonly SaulOfficeGlass officeGlass = new();
+        readonly JesseHouseGlass jesseGlass = new();
         int keyHits, vehicleHits;
         readonly System.Func<Camera,Vector3,bool> keyVisible;
         bool clickedKey;
@@ -34,7 +35,7 @@ namespace ABQ
         internal float Recoil => pose.Kick;
         internal float Raised => pose.AimWeight;
         internal bool Aiming => Drawn && !Reloading && (settle > 0 || queued);
-        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + windows.Broken + officeGlass.Broken + vehicleHits;
+        internal int Hits => fx.ImpactCount + keyHits + glass.Broken + windows.Broken + officeGlass.Broken + jesseGlass.Broken + vehicleHits;
         internal string LastSurface { get; private set; }
 
         internal Revolver(Walk walk, WalterMotion actor)
@@ -136,6 +137,7 @@ namespace ABQ
         {
             internal RaycastHit house;
             internal MesaSurface car;
+            internal Car vehicleOwner;
             internal bool vehicle;
             internal Vector3 Point => vehicle ? car.Point : house.point;
             internal Vector3 Normal => vehicle ? car.Normal : house.normal;
@@ -150,12 +152,12 @@ namespace ABQ
             if(reach<=0f)return false;
             bool house=Physics.Raycast(ray,out hit.house,reach,Mask) && windows.ThroughSheer(ray,reach,ref hit.house);
             float limit=house?hit.house.distance:reach;
-            if(walk.Car!=null && walk.Car.TryRaySurface(ray,limit,out var vehicle) &&
-                (!house || vehicle.Distance<limit))
+            foreach(var candidate in walk.Vehicles)
             {
-                hit.car=vehicle; hit.vehicle=true; return true;
+                if(!candidate.TryRaySurface(ray,limit,out var vehicle) || ((house || hit.vehicle) && vehicle.Distance>=limit))continue;
+                limit=vehicle.Distance;hit.car=vehicle;hit.vehicle=true;hit.vehicleOwner=candidate;
             }
-            return house;
+            return house || hit.vehicle;
         }
 
         internal string ProbeSurface(Ray ray,float reach) =>
@@ -235,7 +237,7 @@ namespace ABQ
                 if(hit.vehicle)
                 {
                     LastSurface=hit.car.Name;
-                    walk.Car.StrikeSurface(hit.car,blocked?arm.normalized:path.direction);
+                    hit.vehicleOwner.StrikeSurface(hit.car,blocked?arm.normalized:path.direction);
                     vehicleHits++;
                 }
                 else
@@ -243,7 +245,8 @@ namespace ABQ
                     LastSurface=hit.house.collider.name;
                     var direction = blocked ? arm.normalized : path.direction;
                     if(!glass.TryBreak(hit.house) && !windows.TryBreak(hit.house,direction) &&
-                        !officeGlass.TryBreak(hit.house,direction))fx.Impact(hit.house);
+                        !officeGlass.TryBreak(hit.house,direction) &&
+                        !jesseGlass.TryBreak(hit.house,direction))fx.Impact(hit.house);
                 }
             }
             fx.Flash(blocked?hit.Point+hit.Normal*.045f:muzzle,barrel.forward);
@@ -253,6 +256,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            jesseGlass.Dispose();
             officeGlass.Dispose();
             windows.Dispose();
             glass.Dispose();

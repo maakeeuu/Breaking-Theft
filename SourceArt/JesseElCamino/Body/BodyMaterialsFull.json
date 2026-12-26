@@ -1,0 +1,434 @@
+{
+  "JEC_Body_BlackPaint": {
+    "baseColor_sRGB": "#090B0D",
+    "baseColorLinear": [
+      0.0027317428519395373,
+      0.003346535763899161,
+      0.004024717018496307
+    ],
+    "metallic": 0.19,
+    "roughness": 0.18,
+    "smoothness": 0.8200000000000001,
+    "coatWeight": 0.72,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_RedStripe": {
+    "baseColor_sRGB": "#C8261F",
+    "baseColorLinear": [
+      0.5775804404296506,
+      0.019382360956935723,
+      0.013702083047289686
+    ],
+    "metallic": 0.05,
+    "roughness": 0.25,
+    "smoothness": 0.75,
+    "coatWeight": 0.58,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_Chrome": {
+    "baseColor_sRGB": "#D3DADE",
+    "baseColorLinear": [
+      0.6514056374198242,
+      0.7011018919329731,
+      0.7304607400903537
+    ],
+    "metallic": 0.96,
+    "roughness": 0.14,
+    "smoothness": 0.86,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_SatinMetal": {
+    "baseColor_sRGB": "#7E888D",
+    "baseColorLinear": [
+      0.20863687014525575,
+      0.24620132670783548,
+      0.26635560480286247
+    ],
+    "metallic": 0.86,
+    "roughness": 0.34,
+    "smoothness": 0.6599999999999999,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_Rubber": {
+    "baseColor_sRGB": "#191B1D",
+    "baseColorLinear": [
+      0.00972121732023785,
+      0.010960094006488246,
+      0.012286488356915872
+    ],
+    "metallic": 0,
+    "roughness": 0.76,
+    "smoothness": 0.24,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_Grille": {
+    "baseColor_sRGB": "#17191C",
+    "baseColorLinear": [
+      0.008568125618069307,
+      0.00972121732023785,
+      0.011612245179743885
+    ],
+    "metallic": 0.12,
+    "roughness": 0.52,
+    "smoothness": 0.48,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_GrilleSlat": {
+    "baseColor_sRGB": "#303336",
+    "baseColorLinear": [
+      0.0295568344378088,
+      0.033104766570885055,
+      0.03688945040110004
+    ],
+    "metallic": 0.25,
+    "roughness": 0.46,
+    "smoothness": 0.54,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_InnerMetal": {
+    "baseColor_sRGB": "#21252A",
+    "baseColorLinear": [
+      0.01520851442291271,
+      0.018500220128379697,
+      0.02315336617811041
+    ],
+    "metallic": 0.42,
+    "roughness": 0.51,
+    "smoothness": 0.49,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_BedPaint": {
+    "baseColor_sRGB": "#1F2427",
+    "baseColorLinear": [
+      0.013702083047289686,
+      0.017641954488384078,
+      0.0202885630566524
+    ],
+    "metallic": 0.38,
+    "roughness": 0.46,
+    "smoothness": 0.54,
+    "coatWeight": 0.1,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_RoofVinyl": {
+    "baseColor_sRGB": "#090A0B",
+    "baseColorLinear": [
+      0.0027317428519395373,
+      0.003035269835488375,
+      0.003346535763899161
+    ],
+    "metallic": 0,
+    "roughness": 0.86,
+    "smoothness": 0.14,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_Glass": {
+    "baseColor_sRGB": "#B3C5C1",
+    "baseColorLinear": [
+      0.45078578283822346,
+      0.5583403896342679,
+      0.5332764040105052
+    ],
+    "metallic": 0,
+    "roughness": 0.09,
+    "smoothness": 0.91,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 0.12,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_Mirror": {
+    "baseColor_sRGB": "#CAD1D4",
+    "baseColorLinear": [
+      0.5906188409193369,
+      0.6375968739940326,
+      0.6583748172794485
+    ],
+    "metallic": 1,
+    "roughness": 0.12,
+    "smoothness": 0.88,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Light_Head": {
+    "baseColor_sRGB": "#9DA8A6",
+    "baseColorLinear": [
+      0.33716361504833037,
+      0.39157247774972326,
+      0.38132601143253014
+    ],
+    "metallic": 0.18,
+    "roughness": 0.24,
+    "smoothness": 0.76,
+    "coatWeight": 0.25,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": "#FFF4E4"
+  },
+  "JEC_Light_FrontSignal": {
+    "baseColor_sRGB": "#BFBCA2",
+    "baseColorLinear": [
+      0.5209955732043543,
+      0.5028864580325687,
+      0.3613067797835095
+    ],
+    "metallic": 0.13,
+    "roughness": 0.31,
+    "smoothness": 0.69,
+    "coatWeight": 0.15,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": "#FF9D20"
+  },
+  "JEC_Light_Amber": {
+    "baseColor_sRGB": "#CF6814",
+    "baseColorLinear": [
+      0.6239603916750761,
+      0.13843161503245183,
+      0.006995410187265387
+    ],
+    "metallic": 0.09,
+    "roughness": 0.29,
+    "smoothness": 0.71,
+    "coatWeight": 0.26,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": "#FF7810"
+  },
+  "JEC_Light_Red": {
+    "baseColor_sRGB": "#9B1716",
+    "baseColorLinear": [
+      0.3277780980565422,
+      0.008568125618069307,
+      0.008023192985384994
+    ],
+    "metallic": 0.08,
+    "roughness": 0.24,
+    "smoothness": 0.76,
+    "coatWeight": 0.22,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": "#FF2B17"
+  },
+  "JEC_Light_Reverse": {
+    "baseColor_sRGB": "#B5B6A9",
+    "baseColorLinear": [
+      0.4620769996544071,
+      0.467783796112159,
+      0.39675523072562685
+    ],
+    "metallic": 0.14,
+    "roughness": 0.31,
+    "smoothness": 0.69,
+    "coatWeight": 0.2,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": "#FFF1D8"
+  },
+  "JEC_Plate_Base": {
+    "baseColor_sRGB": "#D7BD78",
+    "baseColorLinear": [
+      0.6795424696330938,
+      0.5088813208549338,
+      0.18782077230067787
+    ],
+    "metallic": 0,
+    "roughness": 0.5,
+    "smoothness": 0.5,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Plate_Ink": {
+    "baseColor_sRGB": "#8A352B",
+    "baseColorLinear": [
+      0.25415209433082675,
+      0.03560131487502034,
+      0.024157632448504756
+    ],
+    "metallic": 0,
+    "roughness": 0.6,
+    "smoothness": 0.4,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Plate_Back": {
+    "baseColor_sRGB": "#252421",
+    "baseColorLinear": [
+      0.018500220128379697,
+      0.017641954488384078,
+      0.01520851442291271
+    ],
+    "metallic": 0.1,
+    "roughness": 0.6,
+    "smoothness": 0.4,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_EngineIron": {
+    "baseColor_sRGB": "#4B5557",
+    "baseColorLinear": [
+      0.07036009569659588,
+      0.09084171118340768,
+      0.0953074666309647
+    ],
+    "metallic": 0.72,
+    "roughness": 0.45,
+    "smoothness": 0.55,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_EngineBlack": {
+    "baseColor_sRGB": "#171B1F",
+    "baseColorLinear": [
+      0.008568125618069307,
+      0.010960094006488246,
+      0.013702083047289686
+    ],
+    "metallic": 0.26,
+    "roughness": 0.55,
+    "smoothness": 0.44999999999999996,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_Proxy": {
+    "baseColor_sRGB": "#CFA24B",
+    "baseColorLinear": [
+      0.6239603916750761,
+      0.3613067797835095,
+      0.07036009569659588
+    ],
+    "metallic": 0,
+    "roughness": 0.58,
+    "smoothness": 0.42000000000000004,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Body_RoofStripe": {
+    "baseColor_sRGB": "#D92E26",
+    "baseColorLinear": [
+      0.6938717612919899,
+      0.027320891639074894,
+      0.019382360956935723
+    ],
+    "metallic": 0.15,
+    "roughness": 0.24,
+    "smoothness": 0.76,
+    "coatWeight": 0.46,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Preview_Tire": {
+    "baseColor_sRGB": "#18191B",
+    "baseColorLinear": [
+      0.009134058702220787,
+      0.00972121732023785,
+      0.010960094006488246
+    ],
+    "metallic": 0,
+    "roughness": 0.78,
+    "smoothness": 0.21999999999999997,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Preview_Rim": {
+    "baseColor_sRGB": "#494E55",
+    "baseColorLinear": [
+      0.06662593864377289,
+      0.07618538148130785,
+      0.09084171118340768
+    ],
+    "metallic": 0.75,
+    "roughness": 0.28,
+    "smoothness": 0.72,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  },
+  "JEC_Preview_Floor": {
+    "baseColor_sRGB": "#454A4D",
+    "baseColorLinear": [
+      0.0595112381629812,
+      0.06847816984440017,
+      0.07421356838014963
+    ],
+    "metallic": 0.0,
+    "roughness": 0.6,
+    "smoothness": 0.4,
+    "coatWeight": 0,
+    "transmission": 0,
+    "alpha": 1,
+    "emissionOff": true,
+    "emissiveColor_sRGB": null
+  }
+}

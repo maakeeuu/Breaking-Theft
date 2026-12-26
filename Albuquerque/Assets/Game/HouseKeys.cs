@@ -318,6 +318,26 @@ namespace ABQ
 
         internal bool Reachable(Vector3 point) => WithinReach(point - actor.position) && ClearPath(point);
 
+        // The original house uses grouped static query surfaces. Authored landmarks
+        // use their own query collider as a child of the matching physical collider.
+        // Keep moving leaves and dynamic objects out of the placement system.
+        bool StableSurface(Collider surface)
+        {
+            if(!surface || surface.isTrigger || surface.attachedRigidbody)return false;
+            if(walk.Weapon.FixedSurface(surface))return true;
+            var parent=surface.transform.parent;
+            if(surface.gameObject.layer!=Revolver.TargetLayer || !parent ||
+                !parent.TryGetComponent<Collider>(out var physical) ||
+                physical.gameObject.layer!=0 || !physical.enabled ||
+                physical.isTrigger || physical.attachedRigidbody)return false;
+            for(var t=surface.transform;t;t=t.parent)
+            {
+                if(t.GetComponent<SaulOfficeDoor>() || t.GetComponent<JesseGarageDoor>())return false;
+                if(t.name=="Albuquerque landmarks")return true;
+            }
+            return false;
+        }
+
         // Test a small footprint so a ring cannot be placed on an edge, inside a
         // vase, on water or on a moving door. Raycasts use the visible geometry.
         internal bool Support(Vector3 point, Quaternion rotation, Vector3 offset, Vector3[] footprint,
@@ -328,7 +348,7 @@ namespace ABQ
             bool Sample(Vector3 from,float range,bool centreSample,out RaycastHit sample)
             {
                 if(Physics.Raycast(from,Vector3.down,out sample,range,Mask))
-                    return !centreSample || walk.Weapon.FixedSurface(sample.collider);
+                    return !centreSample || StableSurface(sample.collider);
                 return floor && Street.TryOpenGround(from,out float y) &&
                     Physics.Raycast(from,Vector3.down,out sample,range,1,QueryTriggerInteraction.Ignore) &&
                     !sample.collider.attachedRigidbody && Mathf.Abs(sample.point.y-y)<.008f;
@@ -389,10 +409,10 @@ namespace ABQ
             walk.Weapon.Show(false);
         }
 
-        // Run before moving the body. Hands are locked only for the short reach
-        // or throw gesture. Walking with the keys in hand remains unrestricted.
-        internal void Advance(float dt, bool available)
+        // A released ring continues to fly or return while the hero changes state.
+        internal void AdvanceWorld(float dt)
         {
+            if(dt<=0)return;
             notice = Mathf.Max(0,notice-dt);
             if (state == State.Flying) Fly(dt);
             else if (state == State.Lost && (age += dt) > 1f)
@@ -401,7 +421,11 @@ namespace ABQ
                 foreach (var r in renderers) r.enabled = true;
                 notice = 3;
             }
+        }
 
+        // Hands are locked only for the short reach or throw gesture.
+        internal void Advance(float dt, bool available,bool edges=true)
+        {
             CanTake = CanPlace = ShowMarker = false;
             if (!available) { Pocket(); return; }
             if (Busy) { Animate(dt); return; }
@@ -417,7 +441,7 @@ namespace ABQ
                 CanTake = inReach && clear;
                 ShowMarker = CanTake || (distanceSq < 8f && clear &&
                     !Physics.Linecast(walk.view.transform.position,point+Vector3.up*.05f,Mask));
-                if (!CanTake || !(Probe.Active ? Probe.TakeKeys : Input.GetKeyDown(KeyCode.F))) return;
+                if (!CanTake || !edges || !(Probe.Active ? Probe.TakeKeys : Input.GetKeyDown(KeyCode.F))) return;
                 destination = point;
                 orientation = model.rotation;
                 Begin(Gesture.Take);
@@ -427,7 +451,12 @@ namespace ABQ
                 var camera = walk.view.transform;
                 Vector3 direction = Vector3.ProjectOnPlane(camera.forward,Vector3.up).normalized;
                 CanPlace = ShowMarker = FindSurface(direction);
-                if (Probe.Active) return;
+                if (!edges) return;
+                if (Probe.Active)
+                {
+                    if (Probe.DropKeys) Release(false);
+                    return;
+                }
                 if (Input.GetKeyDown(KeyCode.F) && CanPlace) Begin(Gesture.Place);
                 else if (Input.GetKeyDown(KeyCode.R)) Pocket();
                 else if (Input.GetKeyDown(KeyCode.G)) Release(false);
@@ -579,7 +608,7 @@ namespace ABQ
                     {
                         var flat = Quaternion.FromToRotation(Vector3.up,n)*Quaternion.Euler(0,model.eulerAngles.y,0);
                         var contact = contactPoint - flat*new Vector3(Centre.x,0,Centre.z) + n*.001f;
-                        if (contact.y-actor.position.y > 1.28f || (!ground && !walk.Weapon.FixedSurface(hit.collider)))
+                        if (contact.y-actor.position.y > 1.28f || (!ground && !StableSurface(hit.collider)))
                             Lost();
                         else Rest(contact,flat);
                         break;
@@ -587,11 +616,11 @@ namespace ABQ
                 }
                 else flightCentre += travel;
                 model.position = flightCentre - model.rotation*Centre;
-                // Retain original plot recovery, but valid open-world ground
-                // may sit below the old basement cutoff or far beyond the yard.
-                bool lot = flightCentre.x >= -5.84f && flightCentre.x <= 21.39f
-                    && flightCentre.z >= -17.49f && flightCentre.z <= 20.32f;
-                if (age > 4f || (open ? flightCentre.y < floorY-2.35f : !lot || flightCentre.y < -2.35f)) Lost();
+                // A missing virtual terrain slab may be a real authored excavation.
+                // Keep sweeping its actual colliders; only lose the ring at a world
+                // limit, below the supported playable depth, or after the usual timeout.
+                bool inWorld=Mathf.Abs(flightCentre.x)<=Street.Limit && Mathf.Abs(flightCentre.z)<=Street.Limit;
+                if (age > 4f || !inWorld || (open ? flightCentre.y < floorY-2.35f : flightCentre.y < -2.35f)) Lost();
             }
         }
 

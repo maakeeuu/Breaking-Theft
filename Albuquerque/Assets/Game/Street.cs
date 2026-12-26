@@ -5,18 +5,87 @@ using Object=UnityEngine.Object;
 
 namespace ABQ
 {
-    // One static desert surface around the existing authored neighborhood; no tiles are streamed or spawned.
+    // One physical desert surface. Visual cells are grouped for native culling; no tiles stream or change collision.
     internal sealed class Street : System.IDisposable
     {
         internal const float Limit=12500f;
         const float Desert=-.05f,West=-55,East=60,Far=-28,Curb=-17.5f,WalkFront=-15.65f;
         const float LotW=-5.85f,LotE=21.4f,LotN=20.5f;
+        const float TerrainTileSize=2500f;
+        static readonly bool OriginalTerrainBatch=Probe.Active &&
+            System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqOriginalTerrain")>=0;
+        static readonly bool VerifyTerrainGeometry=Probe.Active &&
+            System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqVerifyTerrainGeometry")>=0;
         readonly GameObject ground=new("Open world ground"), obstacles=new("Open world solids");
-        readonly BoxCollider[] hulls;
+        readonly List<BoxCollider[]> vehicleHulls=new();
         readonly Collider[] candidates=new Collider[48];
         readonly List<Collider> disabled=new();
         readonly List<(BoxCollider box,Vector3 centre,Vector3 size)> floors=new();
-        Mesh desertMesh,rampMesh;
+        readonly List<Mesh> desertMeshes=new();
+        Mesh rampMesh;
+        sealed class DesertChunk
+        {
+            internal readonly List<Vector3> verts=new();
+            internal readonly List<int> indices=new();
+            internal readonly List<Vector2> uv=new();
+        }
+
+        // QA only: hash each actual, ordered triangle's corner streams. Sum and
+        // XOR of the face hashes do not depend on batch or face iteration order.
+        // +0 and -0 have identical geometric meaning; all other float bits enter
+        // the hash unchanged, including the tangent's handedness.
+        sealed class TerrainStreamFingerprint
+        {
+            internal ulong Sum,Xor;
+            internal int Faces;
+            const ulong Offset=14695981039346656037UL;
+            const ulong Prime=1099511628211UL;
+
+            static void Mix(ref ulong hash,float value)
+            {
+                unchecked
+                {
+                    uint bits=(uint)System.BitConverter.SingleToInt32Bits(value==0f?0f:value);
+                    hash=(hash^bits)*Prime;
+                }
+            }
+
+            internal void Add(Mesh mesh)
+            {
+                var positions=mesh.vertices;
+                var normals=mesh.normals;
+                var tangents=mesh.tangents;
+                var uv=mesh.uv;
+                var indices=mesh.GetIndices(0);
+                for(int face=0;face<indices.Length;face+=3)
+                {
+                    ulong hash=Offset;
+                    for(int corner=0;corner<3;corner++)
+                    {
+                        int id=indices[face+corner];
+                        var p=positions[id];var n=normals[id];var t=tangents[id];var u=uv[id];
+                        Mix(ref hash,p.x);Mix(ref hash,p.y);Mix(ref hash,p.z);
+                        Mix(ref hash,n.x);Mix(ref hash,n.y);Mix(ref hash,n.z);
+                        Mix(ref hash,t.x);Mix(ref hash,t.y);Mix(ref hash,t.z);Mix(ref hash,t.w);
+                        Mix(ref hash,u.x);Mix(ref hash,u.y);
+                    }
+                    unchecked { Sum+=hash;Xor^=hash; }
+                    Faces++;
+                }
+            }
+        }
+
+        // Assign the original whole quad by its midpoint; never clip or retessellate.
+        static (int x,int z) TerrainTile(float x,float z)
+        {
+#if ABQ_ORIGINAL_TERRAIN_BATCH
+            return (0,0);
+#else
+            if(OriginalTerrainBatch)return (0,0);
+            return (Mathf.FloorToInt((x+Limit)/TerrainTileSize),
+                    Mathf.FloorToInt((z+Limit)/TerrainTileSize));
+#endif
+        }
         readonly RoadNetwork roads;
         readonly CityBuildings buildings;
 
@@ -45,9 +114,12 @@ namespace ABQ
         internal static bool IsDustSurface(Vector3 p)
         {
             if(!In(p.x,-Limit,Limit) || !In(p.z,-Limit,Limit))return false;
-            if(In(p.x,West,East) && p.z<WalkFront)return false;
+            if(RoadNetwork.IsPaved(p) || CityBuildings.IsPavedLandmark(p))return false;
+            if(JesseHouseSite.AuthoredParcel(p))return false; // no desert dust on this real house, lawn and paving
+            if(In(p.x,West,East) && In(p.z,-29.65f,WalkFront))return false;
             if(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN))return false;
-            if(Neighbor(p,-15.27f,-5.83f) || Neighbor(p,30.58f,-5.17f))return false;
+            if(Neighbor(p,-15.27f,-5.83f) || Neighbor(p,30.58f,-5.17f) ||
+               SideDrive(p,-15.27f,-5.83f) || SideDrive(p,30.58f,-5.17f))return false;
             return true;
         }
 
@@ -56,13 +128,14 @@ namespace ABQ
         {
             y=Height(p);
             return In(p.x,-Limit,Limit) && In(p.z,-Limit,Limit) &&
+                !JesseHouseSite.BelowGradeOpening(p) &&
                 !(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN)) &&
                 !Neighbor(p,-15.27f,-5.83f) && !Neighbor(p,30.58f,-5.17f);
         }
 
         internal Street(Transform vehicle)
         {
-            hulls=vehicle.GetComponents<BoxCollider>();
+            RegisterVehicle(vehicle);
             // Only these three invisible limits from the old test lot are obsolete. Keep house and garden walls.
             foreach(var name in new[]{"Overhead Plot front","Overhead Plot west","Overhead Plot east"})
             {
@@ -84,7 +157,7 @@ namespace ABQ
             roads=new RoadNetwork();
             buildings=new CityBuildings();
 
-            var verts=new List<Vector3>();var indices=new List<int>();var uv=new List<Vector2>();
+            var chunks=new Dictionary<(int x,int z),DesertChunk>();
             void Slab(float x0,float x1,float z0,float z1,float y)
             {
                 var b=ground.AddComponent<BoxCollider>();
@@ -93,9 +166,9 @@ namespace ABQ
             }
             void Sand(float x0,float x1,float z0,float z1)
             {
-                // Keep the 25 km² surface visually identical while tessellating
-                // its collision mesh into short cells. A single rectangle here
-                // creates PhysX triangles longer than its stability threshold.
+                // Keep every original 200m visual cell, its winding and world-space
+                // UVs. Only group its renderer by a coarse spatial tile. The physical
+                // slab remains one box over this exact rectangle.
                 const float Cell=200f;
                 for(float x=x0;x<x1;x+=Cell)
                 {
@@ -103,28 +176,80 @@ namespace ABQ
                     for(float z=z0;z<z1;z+=Cell)
                     {
                         float nz=Mathf.Min(z+Cell,z1);
-                        int i=verts.Count;
-                        foreach(var v in new[]{new Vector3(x,Desert,z),new Vector3(x,Desert,nz),
-                            new Vector3(nx,Desert,nz),new Vector3(nx,Desert,z)})
-                        {
-                            verts.Add(v);uv.Add(new Vector2(v.x,v.z)*.53f);
-                        }
-                        indices.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
+                        var key=TerrainTile((x+nx)*.5f,(z+nz)*.5f);
+                        if(!chunks.TryGetValue(key,out var chunk))
+                        { chunk=new DesertChunk(); chunks.Add(key,chunk); }
+                        int i=chunk.verts.Count;
+                        void Vertex(Vector3 v)
+                        { chunk.verts.Add(v);chunk.uv.Add(new Vector2(v.x,v.z)*.53f); }
+                        Vertex(new Vector3(x,Desert,z));Vertex(new Vector3(x,Desert,nz));
+                        Vertex(new Vector3(nx,Desert,nz));Vertex(new Vector3(nx,Desert,z));
+                        chunk.indices.Add(i);chunk.indices.Add(i+1);chunk.indices.Add(i+2);
+                        chunk.indices.Add(i);chunk.indices.Add(i+2);chunk.indices.Add(i+3);
                     }
                 }
                 Slab(x0,x1,z0,z1,Desert);
             }
+            // The southern sand slab used to run through Jesse's future basement.
+            // Subtract only the two authored retaining/stair rectangles from
+            // both the rendered sand and its physical boxes. Everything else
+            // retains the original height, material and world-continuous UVs.
+            var south=new List<Rect>{Rect.MinMaxRect(-Limit,-Limit,Limit,-80f)};
+            foreach(var cut in JesseHouseSite.Excavation)
+            {
+                var next=new List<Rect>();
+                foreach(var r in south)
+                {
+                    float x0=Mathf.Max(r.xMin,cut.xMin),x1=Mathf.Min(r.xMax,cut.xMax);
+                    float z0=Mathf.Max(r.yMin,cut.yMin),z1=Mathf.Min(r.yMax,cut.yMax);
+                    if(x1<=x0 || z1<=z0){next.Add(r);continue;}
+                    void Remainder(float a,float b,float c,float d)
+                    {
+                        if(b>a && d>c)next.Add(Rect.MinMaxRect(a,c,b,d));
+                    }
+                    // Four nonoverlapping strips: lateral whole depth; the
+                    // two end strips occupy only the intersection's width.
+                    Remainder(r.xMin,x0,r.yMin,r.yMax);
+                    Remainder(x1,r.xMax,r.yMin,r.yMax);
+                    Remainder(x0,x1,r.yMin,z0);
+                    Remainder(x0,x1,z1,r.yMax);
+                }
+                south=next;
+            }
+            foreach(var r in south)Sand(r.xMin,r.xMax,r.yMin,r.yMax);
+
             // Exact holes for existing geometry, especially the below-grade crawlspace and swimming pool.
-            Sand(-Limit,Limit,-Limit,-80);Sand(-Limit,-65,-80,-29.65f);Sand(65,Limit,-80,-29.65f);
+            Sand(-Limit,-65,-80,-29.65f);Sand(65,Limit,-80,-29.65f);
             Sand(-Limit,West,-29.65f,27);Sand(East,Limit,-29.65f,27);
             Sand(LotW,LotE,LotN,27);Sand(-Limit,Limit,27,Limit);
-            desertMesh=new Mesh{name="Open desert"};
-            desertMesh.SetVertices(verts);desertMesh.SetUVs(0,uv);desertMesh.SetTriangles(indices,0);
-            desertMesh.RecalculateNormals();desertMesh.RecalculateTangents();desertMesh.RecalculateBounds();
-            ground.AddComponent<MeshFilter>().sharedMesh=desertMesh;
-            var surface=ground.AddComponent<MeshRenderer>();
-            surface.sharedMaterial=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
-            surface.shadowCastingMode=ShadowCastingMode.Off;
+            var sand=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
+            // Preserve the unsplit renderer's probe sampling origin at the centre
+            // of the 25km surface rather than moving it to each new chunk's bounds.
+            var anchor=new GameObject("Open desert probe anchor").transform;
+            anchor.SetParent(ground.transform,false);
+            anchor.localPosition=new Vector3(0,Desert,0);
+            int totalVertices=0,totalTriangles=0;
+            var fingerprint=VerifyTerrainGeometry?new TerrainStreamFingerprint():null;
+            foreach(var entry in chunks)
+            {
+                var chunk=entry.Value;
+                string label=$"Open desert {entry.Key.x},{entry.Key.z}";
+                var mesh=new Mesh{name=label,indexFormat=chunk.verts.Count>65534?IndexFormat.UInt32:IndexFormat.UInt16};
+                mesh.SetVertices(chunk.verts);mesh.SetUVs(0,chunk.uv);mesh.SetTriangles(chunk.indices,0);
+                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+                desertMeshes.Add(mesh);
+                var obj=desertMeshes.Count==1?ground:new GameObject(label);
+                if(obj!=ground)obj.transform.SetParent(ground.transform,false);
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var surface=obj.AddComponent<MeshRenderer>();
+                surface.sharedMaterial=sand;surface.probeAnchor=anchor;
+                surface.shadowCastingMode=ShadowCastingMode.Off;
+                totalVertices+=mesh.vertexCount;totalTriangles+=(int)mesh.GetIndexCount(0)/3;
+                fingerprint?.Add(mesh);
+            }
+            if(Probe.Active)Debug.Log($"ABQ TERRAIN renderChunks={desertMeshes.Count} vertices={totalVertices} triangles={totalTriangles}");
+            if(fingerprint!=null)
+                Debug.Log($"ABQ TERRAIN FINGERPRINT faces={fingerprint.Faces} sum={fingerprint.Sum:x16} xor={fingerprint.Xor:x16}");
 
             Slab(-65,65,-80,-29.65f,Desert);
             Slab(West,East,-29.65f,Far,-.022f);Slab(West,East,Far,-17.92f,-.095f);
@@ -158,26 +283,35 @@ namespace ABQ
             Solid(new Vector3(0,3, Limit+.5f),new Vector3(2*Limit+2,8,1));
         }
 
+        internal void RegisterVehicle(Transform vehicle)
+        {
+            var hulls=vehicle.GetComponents<BoxCollider>();
+            if(hulls.Length>0)vehicleHulls.Add(hulls);
+        }
+
         internal static bool CanStand(Vector3 p)
         {
             if(!In(p.x,-Limit+.36f,Limit-.36f)||!In(p.z,-Limit+.36f,Limit-.36f))return false;
-            return !Physics.CheckCapsule(p+Vector3.up*.39f,p+Vector3.up*1.52f,.275f,1,QueryTriggerInteraction.Ignore);
+            Physics.SyncTransforms();
+            return !Physics.CheckCapsule(p+Vector3.up*.39f,p+Vector3.up*1.52f,.275f,1|(1<<9),QueryTriggerInteraction.Ignore);
         }
 
         // Candidate pose each short vehicle substep. Keep both real chassis hulls (wheel clearance
         // and orientation), ignore the vehicle/player's own layers, and report a real obstacle contact.
         // No nonzero contact normal is invented for the world perimeter or unsupported water.
-        internal bool BlocksCar(Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
-                                out Vector3 hitPoint,out Vector3 hitNormal)
+        internal bool BlocksCar(BoxCollider[] hulls,float wheelbase,float halfTrack,Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
+                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle)
         {
-            hitPoint=to;hitNormal=Vector3.zero;
-            Vector3 side=next*Vector3.right*.94f, nose=next*Vector3.forward*2.30f;
+            hitPoint=to;hitNormal=Vector3.zero;hitVehicle=null;
+            float halfWidth=.94f,halfLength=2.30f;
+            foreach(var hull in hulls)(halfWidth,halfLength)=VehicleWorldPolicy.ExtendEnvelope(halfWidth,halfLength,hull.center,hull.size);
+            Vector3 side=next*Vector3.right*halfWidth, nose=next*Vector3.forward*halfLength;
             if(Mathf.Abs(to.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
                Mathf.Abs(to.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
             if(In(to.x,0,18) && In(to.z,4,22))
             {
                 // The pool is an actual hole in the deck, never an invisible drivable plane.
-                Vector3 axle=next*Vector3.forward*1.375f,track=next*Vector3.right*.794f;
+                Vector3 axle=next*Vector3.forward*(wheelbase*.5f),track=next*Vector3.right*halfTrack;
                 for(int i=0;i<4;i++)
                 {
                     var wheel=to+(i%2==0?track:-track)+(i<2?axle:-axle);
@@ -188,9 +322,9 @@ namespace ABQ
             // Radius encloses both shapes even while turning. A full buffer retries unbounded so
             // dense clusters never randomly lose the collider in front of the player.
             var centre=to+Vector3.up*.91f;
-            var extent=new Vector3(2.55f,.84f,2.55f);
+            float radius=Mathf.Max(2.55f,Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength)+.05f);
+            var extent=new Vector3(radius,.84f,radius);
             int count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore);
-            if(count==0)return false;
             var list=candidates;
             if(count==list.Length){list=Physics.OverlapBox(centre,extent,Quaternion.identity,1,QueryTriggerInteraction.Ignore);count=list.Length;}
             for(int i=0;i<count;i++)
@@ -208,6 +342,28 @@ namespace ABQ
                     return true;
                 }
             }
+            // Registered vehicle roots are kinematic. Compare their current
+            // transforms directly rather than rely on a stale physics broadphase.
+            foreach(var otherVehicle in vehicleHulls)
+            {
+                if(otherVehicle.Length==0 || !otherVehicle[0] || otherVehicle[0].transform==hulls[0].transform)continue;
+                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+4f)*(radius+4f))continue;
+                foreach(var other in otherVehicle)
+                {
+                    if(!other || !other.enabled)continue;
+                    other.transform.GetPositionAndRotation(out var pos,out var rot);
+                    foreach(var hull in hulls)
+                    {
+                        if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
+                        if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth) && depth<=oldDepth)continue;
+                        Vector3 local=other.transform.InverseTransformPoint(to+next*hull.center)-other.center;
+                        Vector3 half=other.size*.5f;
+                        local=new Vector3(Mathf.Clamp(local.x,-half.x,half.x),Mathf.Clamp(local.y,-half.y,half.y),Mathf.Clamp(local.z,-half.z,half.z));
+                        hitPoint=other.transform.TransformPoint(other.center+local);hitNormal=normal;hitVehicle=other.transform;
+                        return true;
+                    }
+                }
+            }
             return false;
         }
 
@@ -218,7 +374,8 @@ namespace ABQ
             foreach(var col in disabled)if(col)col.enabled=true;
             foreach(var f in floors)if(f.box){f.box.size=f.size;f.box.center=f.centre;}
             if(ground)Object.Destroy(ground);if(obstacles)Object.Destroy(obstacles);
-            if(desertMesh)Object.Destroy(desertMesh);if(rampMesh)Object.Destroy(rampMesh);
+            foreach(var mesh in desertMeshes)if(mesh)Object.Destroy(mesh);
+            desertMeshes.Clear();if(rampMesh)Object.Destroy(rampMesh);
         }
     }
 }
