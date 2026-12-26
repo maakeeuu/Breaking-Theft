@@ -398,3 +398,6 @@ Only local dot-dev-optimization-vex; baseline 0368f8549e3eecc287ce78980761794f2d
 
 R12 final functional QA: 539 PASS / 0 FAIL in 17 native routes; both actors, interactions, vehicle and F6 pass. Matched uncaptured p50/p95 4.52/7.61 ms and 4.42/7.82 ms; older C04 variation confounds attribution. All Player processes closed; archive of actual footage prepared offline.
 Final 35 films independently fully decoded (20,183 genuine frames; 651.62s); film 34 corrected actor label, two real Jesse runs only, historical raw markers retained. See IndependentQA.ru.md.
+
+## 2026-12-26 | VEX physical swing doors
+Universal body-contact-driven double-sided pedestrian hinges. D01 native 30 real hinges, 62/62 crossings, 139 PASS / 0 FAIL; all returns settle. Animation and other door types preserved. See Tools/DoorSwingPlan.md.

@@ -113,10 +113,10 @@ namespace ABQ
         {
             desiredVelocity.y=0;
             var p=player.position;
-            bool moved=front.Swing(p,desiredVelocity,radius,dt);
-            moved|=garage.Swing(p,desiredVelocity,radius,dt);
-            moved|=utility.Swing(p,desiredVelocity,radius,dt);
-            moved|=SaulOfficeDoor.TickAll(p,desiredVelocity,radius,dt);
+            bool moved=front.Swing(player,desiredVelocity,radius,dt);
+            moved|=garage.Swing(player,desiredVelocity,radius,dt);
+            moved|=utility.Swing(player,desiredVelocity,radius,dt);
+            moved|=SaulOfficeDoor.TickAll(player,desiredVelocity,radius,dt);
             moved|=SlidePanel(p,desiredVelocity,dt);
             if(moved)Physics.SyncTransforms();
             Shoulders(p,desiredVelocity,dt);
@@ -124,88 +124,26 @@ namespace ABQ
 
         sealed class Hinge
         {
-            readonly Transform leaf;
-            readonly Quaternion closed, inverse;
+            readonly PhysicalSwingDoor swing;
             readonly float length, thickness;
-            readonly bool clearHall;
-            float swingRate, hold, pushSign;
-            bool folded;
-            public Transform Panel => leaf;
-            public float Angle { get; private set; }
-
+            public Transform Panel => swing.Leaf;
+            public float Angle => swing.Angle;
             public Hinge(string name,bool clearHall=false)
             {
-                this.clearHall=clearHall;
-                leaf=GameObject.Find(name).transform;
-                closed=leaf.rotation;
-                inverse=Quaternion.Inverse(closed);
+                var leaf=GameObject.Find(name).transform;
                 var box=leaf.GetComponent<BoxCollider>();
                 length=box.size.z*.5f-box.center.z;
                 thickness=box.size.x*.5f;
+                // The garage hall has an authored folding clearance, not a forced target.
+                swing=new PhysicalSwingDoor(leaf,Vector3.back,length,thickness,clearHall?155f:100f,100f);
             }
-
             public void FindLatch(PalmIntent intent)
             {
                 if(Mathf.Abs(Angle)<=74)
-                    intent.Offer(leaf,Vector3.back,length-.12f,1.015f,thickness+.025f,Mathf.Abs(Angle));
+                    intent.Offer(Panel,Vector3.back,length-.12f,1.015f,thickness+.025f,Mathf.Abs(Angle));
             }
-            // In the closed frame each leaf runs along -Z. Apply the impulse
-            // away from the character only on swept contact with the panel.
-            public bool Swing(Vector3 p,Vector3 travel,float radius,float dt)
-            {
-                Vector3 worldOffset=p-leaf.position;
-                if(pushSign==0 && worldOffset.sqrMagnitude>4f)return false;
-                Vector3 d=inverse*worldOffset;
-                Vector3 velocity=inverse*travel;
-                Vector3 next=d+velocity*dt;
-                if(pushSign==0)
-                {
-                    if(p.y<-.15f || next.z>-.02f || next.z< -length ||
-                       Mathf.Abs(velocity.x)<.035f || velocity.x*d.x>0 ||
-                       Mathf.Abs(next.x)>radius+thickness+.015f)return false;
-                    pushSign=-Mathf.Sign(velocity.x);
-                    swingRate=pushSign*Mathf.Clamp(Mathf.Abs(velocity.x)*196,100,315);
-                    hold=.38f;
-                }
-
-                // Keep the entire sweep clear during reversal and while the player
-                // is standing on the hinge side. A damped return slows at the jamb.
-                // Leaving the garage, a turn toward the hinge presses the
-                // already open panel farther back against the hall wall.
-                if(clearHall && Angle< -80 && d.x>.31f && d.x<length+.22f &&
-                   next.z> -radius-.08f && velocity.z>.05f)folded=true;
-                bool occupied=p.y>-.15f && Mathf.Abs(d.x)<1.50f &&
-                    d.z> -length-.34f && d.z<(folded?length+.34f:.43f);
-                if(occupied && hold>0)hold=.38f;
-                else if(occupied)
-                {
-                    // A late return meets the moving panel itself. Merely walking
-                    // back within the sweep radius must not reopen a closing door.
-                    Vector3 local=Quaternion.Inverse(leaf.rotation)*(worldOffset+travel*dt);
-                    if(local.z<0 && local.z> -length-.04f && Mathf.Abs(local.x)<radius+.105f)
-                    {
-                        if(Mathf.Abs(Angle)<9 && Mathf.Abs(velocity.x)>.05f)
-                            pushSign=-Mathf.Sign(velocity.x);
-                        hold=.38f;
-                        swingRate=pushSign*155;
-                    }
-                }
-                else hold=Mathf.Max(0,hold-dt);
-                bool opening=hold>0;
-                float target=opening?pushSign*(folded?155:91):0;
-                float angle=Mathf.SmoothDamp(Angle,target,ref swingRate,
-                    opening?.21f:.28f,Mathf.Infinity,dt);
-                if(Mathf.Abs(target-angle)<.12f)
-                {
-                    angle=target;
-                    swingRate=0;
-                    if(!opening){pushSign=0;folded=false;}
-                }
-                if(angle==Angle)return false;
-                Angle=angle;
-                leaf.rotation=closed*Quaternion.Euler(0,angle,0);
-                return true;
-            }
+            public bool Swing(Transform player,Vector3 travel,float radius,float dt)
+                =>swing.Tick(player,travel,radius,dt);
         }
 
         bool SlidePanel(Vector3 p,Vector3 velocity,float dt)

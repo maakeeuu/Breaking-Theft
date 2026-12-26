@@ -858,6 +858,7 @@ namespace ABQ
                 yield return A1ACarWashOnly();
                 yield break;
             }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPhysicalDoors")>=0){yield return PhysicalDoorsOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSaulOffice")>=0)
             {
                 yield return SaulOfficeOnly();
