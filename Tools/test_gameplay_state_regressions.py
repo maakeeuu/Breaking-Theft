@@ -177,12 +177,14 @@ class GameplayStateRegressions(unittest.TestCase):
                 budget %= 1 # A full pool discards only whole unserved puffs
                 self.assertLess(budget, 1)
 
-    def test_vehicle_audio_destroys_owned_runtime_clips_even_if_source_is_destroyed(self):
+    def test_vehicle_audio_releases_sources_but_keeps_shared_pcm(self):
         audio = source("CarAudio")
-        self.assertIn("ownedClips.Add(loop)", audio)
-        self.assertIn("ownedClips.AddRange", audio)
+        self.assertIn("Resources.Load<AudioClip>", audio)
+        self.assertNotIn("AudioClip.Create(", audio)
         dispose = body(audio, "public void Dispose()")
-        self.assertIn("foreach (var clip in ownedClips)", dispose)
+        self.assertIn("Object.Destroy(s)", dispose)
+        self.assertIn("Object.Destroy(cabinFilter)", dispose)
+        self.assertNotIn("Object.Destroy(clip)", dispose)
         self.assertNotIn("Object.Destroy(s.clip)", dispose)
         self.assertIn("if (disposed) return", dispose)
 

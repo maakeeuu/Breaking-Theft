@@ -11,6 +11,7 @@ namespace ABQ
         internal const float Limit=12500f;
         const float Desert=-.05f,West=-55,East=60,Far=-28,Curb=-17.5f,WalkFront=-15.65f;
         const float LotW=-5.85f,LotE=21.4f,LotN=20.5f;
+        internal const float LaunchStart=165,LaunchEnd=185,LaunchZ=-27.1f,LaunchHalfWidth=2.7f;
         const float TerrainTileSize=2500f;
         static readonly bool OriginalTerrainBatch=Probe.Active &&
             System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqOriginalTerrain")>=0;
@@ -88,13 +89,78 @@ namespace ABQ
         }
         readonly RoadNetwork roads;
         readonly CityBuildings buildings;
+        readonly LaunchRamp launch;
+        static readonly HashSet<Collider> lowEdges=new();
+        static readonly List<(Bounds area,List<BoxCollider> boxes)> pavements=new();
+
+        // Only static road furniture is driveable. Keep bollards, planters, door
+        // sills and the pool boundary solid even if a particular box is short.
+        static void CachePavement(Transform root)
+        {
+            lowEdges.Clear();
+            pavements.Clear();
+            Physics.SyncTransforms();
+            foreach(Transform site in root)
+            {
+                var boxes=new List<BoxCollider>();
+                Bounds region=default;
+                foreach(var box in site.GetComponentsInChildren<BoxCollider>())
+                {
+                    if(!box.enabled || box.isTrigger || box.gameObject.layer!=0)continue;
+                    var bounds=box.bounds;
+                    if(bounds.max.y>.14f || bounds.max.y<-.05f || bounds.min.y>.05f)continue;
+                    string n=box.name;
+                    if(!(n.StartsWith("COL_Curb_") || n.StartsWith("COL_FrontCurb_") ||
+                        n.StartsWith("COL_Park_") && n.Contains("_Curb_") ||
+                        n.StartsWith("COL_Sidewalk_") || n.StartsWith("COL_ParkingStop") ||
+                        n.StartsWith("COL_PeriodStop") || n.StartsWith("COL_DetailStop") ||
+                        n.StartsWith("COL_GarageDrive_") || n.StartsWith("COL_A1A_LotSlab_") ||
+                        n is "COL_Walk" or "COL_Apron" or "COL_RearApron" or "COL_LobbyWalkway" or "COL_TunnelSlab"))continue;
+                    if(boxes.Count==0)region=bounds;else region.Encapsulate(bounds);
+                    boxes.Add(box);lowEdges.Add(box);
+                }
+                if(boxes.Count==0)continue;
+                region.Expand(.7f);
+                pavements.Add((region,boxes));
+            }
+        }
+
+        // The circular tyre reaches a kerb before its centre crosses the edge.
+        // Project onto the real, sometimes rotated, box rather than its AABB.
+        static float Support(Vector3 p,float radius)
+        {
+            float y=BaseHeight(p);
+            p.y=0;
+            foreach(var site in pavements)
+            {
+                if(!site.area.Contains(p))continue;
+                foreach(var box in site.boxes)
+                {
+                    var bounds=box.bounds;
+                    float top=bounds.max.y;
+                    if(top<=y)continue;
+                    p.y=top;
+                    if(bounds.SqrDistance(p)>radius*radius+.000001f)continue;
+                    float d2=(box.ClosestPoint(p)-p).sqrMagnitude;
+                    if(d2<=radius*radius+.000001f)
+                        y=Mathf.Max(y,top-radius+Mathf.Sqrt(Mathf.Max(0,radius*radius-d2)));
+                }
+                break;
+            }
+            return y;
+        }
 
         static bool In(float value,float low,float high)=>value>=low && value<=high;
         static bool Neighbor(Vector3 p,float x,float front)=>Mathf.Abs(p.x-x)<=7.2f && In(p.z,front,front+8);
         static bool SideDrive(Vector3 p,float x,float z)=>In(p.x,x-6.64f,x-1.42f) && In(p.z,WalkFront,z);
 
-        internal static float Height(Vector3 p)
+        internal static bool IsRamp(Vector3 p)=>In(p.x,LaunchStart,LaunchEnd) && In(p.z,LaunchZ-LaunchHalfWidth,LaunchZ+LaunchHalfWidth);
+        internal static float Height(Vector3 p)=>Support(p,0);
+        internal static bool RampSurface(Vector3 p,out float height,out Vector3 uphill)=>LaunchRamp.Surface(p,out height,out uphill);
+        internal static float WheelHeight(Vector3 p)=>Support(p,.335f);
+        static float BaseHeight(Vector3 p)
         {
+            if(RampSurface(p,out float deck,out _))return deck;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
             if(p.z<Far)return -.022f;                             // opposite sidewalk
@@ -115,6 +181,7 @@ namespace ABQ
 
         internal static bool IsDustSurface(Vector3 p,bool includeShoulders)
         {
+            if(IsRamp(p))return false;
             if(!In(p.x,-Limit,Limit) || !In(p.z,-Limit,Limit))return false;
             if(CityBuildings.IsPavedLandmark(p))return false;
             if(includeShoulders?RoadNetwork.TryHeight(p,out _):RoadNetwork.IsPaved(p))return false;
@@ -159,6 +226,8 @@ namespace ABQ
 
             roads=new RoadNetwork();
             buildings=new CityBuildings();
+            CachePavement(buildings.Root);
+            launch=new LaunchRamp(ground.transform);
 
             var chunks=new Dictionary<(int x,int z),DesertChunk>();
             void Slab(float x0,float x1,float z0,float z1,float y)
@@ -333,14 +402,15 @@ namespace ABQ
             for(int i=0;i<count;i++)
             {
                 var other=list[i];
-                if(other.gameObject==ground)continue; // driving follows the authored grade
+                if(other.gameObject==ground || lowEdges.Contains(other))continue;
+                if(other==launch.Deck && !LaunchRamp.ApproachingWall(from,to))continue;
                 other.transform.GetPositionAndRotation(out var pos,out var rot);
                 foreach(var hull in hulls)
                 {
                     if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
                     if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth)
                         && depth<=oldDepth)continue; // allow backing out of contact
-                    hitPoint=other.ClosestPoint(to+next*hull.center);
+                    hitPoint=other==launch.Deck?other.ClosestPointOnBounds(to+next*hull.center):other.ClosestPoint(to+next*hull.center);
                     hitNormal=normal;
                     return true;
                 }
@@ -372,6 +442,8 @@ namespace ABQ
 
         public void Dispose()
         {
+            lowEdges.Clear();pavements.Clear();
+            launch?.Dispose();
             buildings?.Dispose();
             roads?.Dispose();
             foreach(var col in disabled)if(col)col.enabled=true;

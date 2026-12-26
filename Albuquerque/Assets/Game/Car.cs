@@ -263,6 +263,7 @@ namespace ABQ
 
         void Leave()
         {
+            if(Airborne)return;
             if(Mathf.Abs(speed)>WalkOffLimit)
             {
                 state=State.MovingLeaving;
@@ -345,7 +346,7 @@ namespace ABQ
             walk.menu.HandsBusy=true;walk.menu.MovementHint=walk.menu.HatchHint=null;
             if(walk.menu.Phone.Open)walk.menu.Phone.Toggle();
             audio.Horn(false);
-            unattended=closing==0 && Mathf.Abs(speed)>.1f;
+            unattended=Airborne || closing==0 && Mathf.Abs(speed)>.1f;
             Power(false);
             walk.Fall.Start(velocity,closing,fallback);
         }
@@ -364,7 +365,7 @@ namespace ABQ
             }
             if(!unattended)return;
             Dynamics(Vector2.zero,false,dt);
-            if(Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
+            if(!Airborne && Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
         }
 
         static float Ease(float a,float b,float value)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
@@ -484,7 +485,7 @@ namespace ABQ
                 walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
                 float longitudinal=Mathf.Clamp((speed-previousDriverSpeed)/Mathf.Max(.008f,dt),-9f,8f);
                 previousDriverSpeed=speed;
-                var load=new Vector2(Mathf.Clamp(turnRate*speed/9f,-1,1),longitudinal/9f);
+                var load=Airborne?Vector2.zero:new Vector2(Mathf.Clamp(turnRate*speed/9f,-1,1),longitudinal/9f);
                 pose.DriverLoad=Vector2.Lerp(pose.DriverLoad,load,1-Mathf.Exp(-dt*9.5f));
                 pose.Motorist(1,steer,gas-brake,dt,model.SeatRig);
                 if(notice>0)walk.menu.MovementHint=message;
@@ -516,10 +517,11 @@ namespace ABQ
             }
             model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running,
                 hazards || signal<0,hazards || signal>0);
-            audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt);
+            audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt,direction*gear,
+                Airborne,!Airborne && speed!=0 && Street.IsDustSurface(Position));
             model.Grime.Apply(model.Wheelbase);
             if(Seated && model.Grime.Washing)dust.Rinse(dt);
-            if(Seated) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
+            if(Seated && !Airborne) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
             else dust.Tick(dt);
             exhaust.Tick(speed,Rpm,Running,dt);
         }
@@ -529,7 +531,7 @@ namespace ABQ
         void ApproachImpactView(float dt)
         {
             float wanted=0;
-            if(Seated && !Inside && lookDelay<=0 && speed>=EjectClosing)
+            if(Seated && !Airborne && !Inside && lookDelay<=0 && speed>=EjectClosing)
             {
                 var root=model.Root;
                 float range=Mathf.Clamp(speed*.98f,8f,36f);
@@ -580,16 +582,19 @@ namespace ABQ
             // Look over the open door during the transfer, then settle behind the axle.
             ApproachImpactView(dt);
             float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
-            var pivot=Position+Vector3.up*.92f;
+            // Keep the horizon level and give the driver a view of the landing.
+            float descent=Airborne?Mathf.Clamp(-verticalSpeed*.64f,-5,9):0;
+            landingBlend=Mathf.Lerp(landingBlend,descent,1-Mathf.Exp(-6*dt));
+            var pivot=model.Body.position+Vector3.up*.92f;
             float yaw=followYaw+orbit+side;
-            var rotation=Quaternion.Euler(17+lookPitch,yaw,0);
+            var rotation=Quaternion.Euler(17+lookPitch+landingBlend,yaw,0);
             Vector3 back=rotation*Vector3.back;
             float range=6.55f+.76f*pace;
             if(Physics.SphereCast(pivot,.18f,back,out var wall,range,1<<Revolver.TargetLayer,QueryTriggerInteraction.Ignore))
                 range=Mathf.Max(2.62f,wall.distance-.06f);
             reach=Mathf.Min(range,Mathf.MoveTowards(reach,range,dt*4.8f));
             float close=Ease(6.3f,3.8f,reach);
-            rotation=Quaternion.Euler(17+lookPitch+close*9,yaw,0);
+            rotation=Quaternion.Euler(17+lookPitch+landingBlend+close*9,yaw,0);
             back=rotation*Vector3.back;
             camera.fieldOfView=Mathf.Lerp(ExitingAtSpeed?exitFov:walkFov,57+6*pace+close*13,blend);
             if(ExitingAtSpeed)camera.nearClipPlane=Mathf.Lerp(exitNear,walkNear,blend);
@@ -623,7 +628,8 @@ namespace ABQ
         {
             if(!Occupied)return;
             if(IsJesse && Inside)walk.view.nearClipPlane=walkNear;
-            state=State.Parked;Inside=hazards=cancelArmed=Handbrake=unattended=false;
+            state=State.Parked;Inside=hazards=cancelArmed=Handbrake=false;
+            unattended=Airborne;
             signal=0;manualLight=null;releasedDoor=phase=notice=0;
             speed=slip=turnRate=steer=wheelAngle=gas=brake=0;
             Power(false);audio.Horn(false);model.Door(0);hood?.Enable(false);

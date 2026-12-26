@@ -104,6 +104,78 @@ def shots():
             export(f'LCR/{room}_{i}', .77 * unit(edge(x, 65)))
 
 
+def level(x, rms=.165):
+    return x * min(.88/peak(x), rms/np.sqrt(np.mean(x*x)))
+
+
+def seam(x, seconds=.19):
+    # Pair matching phases, then overlap the tail onto the head. The last
+    # sample and first sample remain immediate neighbours in the original take.
+    width, scan = round(SR*seconds), round(.070*SR)
+    start = x[:width]
+    end = x[-width-scan:]
+    scores = signal.correlate(end, start, mode='valid', method='fft')
+    n = len(x) - width - scan + int(scores.argmax())
+    a, b = x[:width], x[n:n+width]
+    t = .5 - .5*np.cos(np.linspace(0, np.pi, width))
+    # Compensate for the lower correlation of noise than of sustained tones.
+    rho = np.clip(np.corrcoef(a, b)[0,1], 0, 1)
+    cross = (a*t + b*(1-t)) / np.sqrt(1-2*(1-rho)*t*(1-t))
+    return np.concatenate((x[width:n], cross))
+
+
+def vehicle():
+    def loop(name, source, t0, t1, lo=31, hi=12500, blend=None):
+        raw = cut(load(source,lo,hi),t0,t1)
+        if blend:
+            path, start, mix = blend
+            extra = load(path,lo,hi)[round(start*SR):][:len(raw)]
+            raw = level(raw) + level(extra)*mix
+        x = level(seam(raw))
+        export('Vehicle/'+name, x)
+
+    # Keep the original Mesa cockpit as a bed under the new close exhaust.
+    loop('engine_idle','Mesa_Exhaust',3.3,5.25,24,6800,('MesaOriginal_idle',1,.67))
+    loop('engine_cruise','Mesa_Throttle',.65,5.35,37,9800,('MesaOriginal_cruise',.5,.28))
+    loop('engine_high','Mesa_Intake',1.1,3.98,50,11800)
+    loop('el_idle','ElCamino_Pipes',2.03,4.92,36,4500,('ElCamino_Idle',3.93,.55))
+    loop('el_cruise','ElCamino_High',.88,2.52,46,8500)
+    loop('el_high','ElCamino_Load',.42,6.6,47,10500)
+    loop('road_exterior','Vehicle_Roll',3.95,6.7,100,10000)
+    loop('loose','Vehicle_Dirt',.75,2.75,135,11800)
+    loop('wind','Vehicle_Wind',1.35,4.69,240,10000)
+    loop('scrub','Vehicle_Skid',1.32,3.6,190,7400)
+    loop('horn','Vehicle_Horn',.38,3.81,90,8500)
+    loop('el_horn','ElCamino_AirHorn',.64,3.83,90,8500)
+
+    def effect(name, src, t, end, duration, ratio=1):
+        x = single(cut(load(src,45), t, end), duration, threshold=.035)
+        if ratio!=1:
+            x = signal.resample_poly(x, round(100*ratio), 100)
+        export('Vehicle/'+name, .81*unit(edge(x, 24)))
+
+    effect('open','Vehicle_Door',.34,1.3,.77)
+    effect('close','Vehicle_Door',3,4,.72)
+    effect('lock','Vehicle_Switch',.61,1.51,.74)
+    effect('selector','Vehicle_Shift',1.65,2.25,.44)
+    effect('land','Vehicle_Impact',0,1.4,.84)
+    effect('crash','Vehicle_Impact',2.35,3.8,1.15)
+    effect('relay_on','Vehicle_Relay',.4,.8,.16)
+    effect('relay_off','Vehicle_Relay',.91,1.22,.16)
+    effect('el_start','ElCamino_Start',.06,2.2,1.76,.81)
+    # Starter release and the engine catch overlap slightly. The driving
+    # controller supplies torque at 1.05 seconds.
+    crank = single(cut(load('Vehicle_Ignition',55),1.45,2.7),.68)
+    catch = single(cut(load('Mesa_Start',42),1.45,2.36),.48)
+    rumble = level(cut(load('Mesa_Exhaust'),.55,1.21))
+    x = np.zeros(round(SR*1.27))
+    for src, t, gain in [(unit(crank),0,.64),(unit(catch),.43,.34),(rumble,.61,.8)]:
+        pos = round(SR*t)
+        x[pos:pos+len(src)] += edge(src, 120)*gain
+    export('Vehicle/start', .8*unit(x))
+
+
 if __name__ == '__main__':
     steps()
     shots()
+    vehicle()

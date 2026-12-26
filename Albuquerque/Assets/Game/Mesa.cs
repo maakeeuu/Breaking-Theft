@@ -203,6 +203,28 @@ namespace ABQ
 
         static readonly Quaternion RightWheelFlip=Quaternion.Euler(0,180,0);
 
+        Quaternion axlePlane=Quaternion.identity;
+        bool followDeck;
+        float droop;
+        internal void SetAxlePlane(float pitch,float roll,float extension)
+        {
+            followDeck=extension>0 || pitch!=0 || roll!=0;
+            axlePlane=followDeck?Quaternion.Euler(pitch,0,roll):Quaternion.identity;
+            droop=extension;
+        }
+
+        Vector3 WheelCentre(Vector3 hub,float radius)
+        {
+            if(followDeck)
+            {
+                hub.y=radius-droop;
+                return axlePlane*hub;
+            }
+            float offset=Street.WheelHeight(Root.TransformPoint(hub))-Root.position.y;
+            hub.y=radius+(offset>.24f?0:Mathf.Clamp(offset,-.19f,.19f));
+            return hub;
+        }
+
         internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
         {
             if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt);return;}
@@ -210,17 +232,16 @@ namespace ABQ
             speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
             float tanAngle=Mathf.Tan(angle);
-            float rootY=Root.position.y;
             for(int i=0;i<4;i++)
             {
                 bool right=i%2==1;
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
                 float radius=.355f-MesaTires.RadiusLoss*Tires.Loss(i);
-                hub.y=radius+Street.Height(Root.TransformPoint(hub))-rootY;
+                hub=WheelCentre(hub,radius);
                 float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
                 turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
-                var rotation=Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
+                var rotation=axlePlane*Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);
                 Tires.Place(i,hub,toe,rotation);
             }

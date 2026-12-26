@@ -9,6 +9,7 @@ namespace ABQ
     internal sealed class CityBuildings : System.IDisposable
     {
         readonly GameObject root = new("Albuquerque landmarks");
+        internal Transform Root => root.transform;
         readonly List<GameObject> generated = new();
         readonly List<Material> materials = new();
         readonly Material wall, roof, glass, asphalt, pavement, accent;
