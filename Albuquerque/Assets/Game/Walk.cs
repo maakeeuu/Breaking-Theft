@@ -430,7 +430,7 @@ namespace ABQ
         void Update()
         {
             Quality();
-            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame)
+            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame || menu.BatchClosedThisFrame)
             {
                 if(ambienceActive){ambience.Reset();ambienceActive=false;}
                 return;

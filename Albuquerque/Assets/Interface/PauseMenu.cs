@@ -270,7 +270,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
-            if(!value){workshopOpen=false;workshopVehicle=null;}
+            if(!value){workshopOpen=false;workshopVehicle=null;EndBatch();}
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
@@ -294,6 +294,7 @@ namespace ABQ
         void OnApplicationFocus(bool value)
         {
             if (Probe.Active) return;
+            if (batch != null && !value) SuspendBatch();
             if (!value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
@@ -301,6 +302,7 @@ namespace ABQ
 
         void OnDisable()
         {
+            if(batch!=null)SetPaused(false);
             if(walker)walker.AbortSwitchFlight();
             Wheel?.Cancel();
             Selector?.Cancel();
@@ -313,6 +315,8 @@ namespace ABQ
 
         void OnDestroy()
         {
+            mixingAudio?.Dispose();
+            Destroy(mixingMaterial);
             if (Ledger!=null) Ledger.Changed -= Transaction;
             Wheel?.Dispose();
             Selector?.Dispose();
@@ -450,7 +454,8 @@ namespace ABQ
         internal void Submit() => Adjust(focus, 1);
         internal void Back()
         {
-            if (exitPrompt) { exitPrompt=false; cues.Back(); }
+            if (batch!=null) BackFromBatch();
+            else if (exitPrompt) { exitPrompt=false; cues.Back(); }
             else if(workshopOpen)CloseWorkshop();
             else SetPaused(!Paused);
         }
@@ -469,6 +474,7 @@ namespace ABQ
             AdvanceFps(Time.unscaledDeltaTime);
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
+            if(batch!=null){UpdateBatch();return;}
             if(HandleSwitchInput(probeKey))return;
             if(AdvanceDevelopmentTeleport(probeKey))return;
             if(!Paused&&player)
@@ -511,6 +517,7 @@ namespace ABQ
                 if (Wheel.HandleKeys() || Selector.HandleKeys()) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
+            if (!Paused && !probe && Hit(KeyCode.K)) { TryBeginBatch(); return; }
             if (!Paused && !probe && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
             if (probe ? probeKey==KeyCode.Escape :
                 Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
@@ -638,6 +645,7 @@ namespace ABQ
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
+            else if (batch!=null) DrawBatch();
             else if (Paused && workshopOpen) DrawWorkshop();
             else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
@@ -764,6 +772,7 @@ namespace ABQ
             ("Лечь спать или выйти по лестнице бассейна", "E"),
             ("Пройти через люк в подсобке без телефона", "E"),
             ("Кошелёк и лечение в ITEMS", "Tab   +   E"),
+            ("Пробная партия за Уолтера", "K"),
             ("Вращать камеру", "Мышь"),
             ("Дистанция камеры", "Колесо мыши"),
             ("Скрыть или показать интерфейс", "H"),
@@ -822,7 +831,7 @@ namespace ABQ
                 }
                 if(tab==2)
                 {
-                    const float rowHeight = 41;
+                    float rowHeight = 656f / Controls.Length;
                     for (int i = 0; i < Controls.Length; i++)
                     {
                         float py = y + i * rowHeight;
@@ -1030,7 +1039,9 @@ namespace ABQ
                 Box(mini.x,mini.y-39,180,36,Opacity(Color.black,.76f));
                 Text(mini.x+13,mini.y-39,164,36,"Тихий шаг",20,Lime,true);
             }
-            string prompt=MovementHint??HatchHint;
+            if(Time.unscaledTime<noticeUntil)
+                Strong(sw*.5f-365,y-63,730,56,tableNotice,23,Gold,Centre);
+            string prompt=Time.unscaledTime<noticeUntil ? null : MovementHint??HatchHint;
             if(prompt!=null && !Phone.Visible)
             {
                 float middle=sw*.5f;

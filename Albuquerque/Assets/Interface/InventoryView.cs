@@ -43,6 +43,7 @@ namespace ABQ
             Gear.Pills => "ОБЕЗБОЛИВАЮЩЕЕ",
             Gear.Keys => "КЛЮЧИ ОТ ДОМА",
             Gear.Wallet => "КОШЕЛЁК",
+            Gear.Samples => "ОБРАЗЦЫ",
             _ => "ПУСТО"
         };
 
@@ -53,6 +54,7 @@ namespace ABQ
             Gear.Vela or Gear.Star => "ТЕЛЕФОН",
             Gear.Kit or Gear.Pills => "ЛЕЧЕНИЕ",
             Gear.Keys or Gear.Wallet => "ЛИЧНЫЕ ВЕЩИ",
+            Gear.Samples => "ЖУРНАЛ ПАРТИЙ",
             _ => ""
         };
 
@@ -125,13 +127,19 @@ namespace ABQ
             {
                 bool weapon=gear==Gear.Lcr;
                 bool phone=gear is Gear.Vela or Gear.Star;
-                bool band=weapon || gear is Gear.Keys or Gear.Kit or Gear.Pills;
+                bool band=weapon || gear is Gear.Keys or Gear.Kit or Gear.Pills or Gear.Samples;
                 float bar=band?32:0;
                 Color light=gear==Gear.Hands?Pink:Mint;
                 Patch(new Rect(r.x,r.yMax-bar-61,w,61),1200,1760,400,268,light,true);
                 var rect=new Rect(r.x+14,r.y+9,w-28,h-bar-18);
                 if (gear==Gear.Hands) rect=new Rect(x-58,y-38,116,76);
                 Patch(new Rect(x-74,rect.yMax-19,148,34),1600,1760,400,268,Color.white);
+                if (gear==Gear.Samples)
+                {
+                    // The cutout in the case shows the selected sample without rebuilding the texture.
+                    float unit=rect.height/256;
+                    Box(x-102*unit,rect.center.y-44*unit,204*unit,88*unit,Wheel.Sample.Tint);
+                }
                 GUI.color=Color.white;
                 GUI.DrawTexture(Pixels(rect),Wheel.Icon(gear),ScaleMode.ScaleToFit,true);
                 if (phone)
@@ -151,7 +159,11 @@ namespace ABQ
                         Box(x-1,r.yMax-23,2,15,Muted);
                         Text(x+11,r.yMax-bar-2,67,34,gun.Reserve.ToString(),25,Muted,true);
                     }
-                    else Text(r.x,r.yMax-bar-1,w,bar,gear==Gear.Keys?"1":Health.Count(gear==Gear.Pills).ToString(),23,Ivory,true,Centre);
+                    else
+                    {
+                        int count=gear switch { Gear.Keys=>1, Gear.Samples=>Wheel.SampleCount, _=>Health.Count(gear==Gear.Pills) };
+                        Text(r.x,r.yMax-bar-1,w,bar,count.ToString(),23,Ivory,true,Centre);
+                    }
                 }
             }
             if (!selected) return;
@@ -168,6 +180,16 @@ namespace ABQ
             Box(x,y,420,h,new Color(.035f,.04f,.05f,.64f));
             Box(x,y,420,81,Panel);
             Text(x+17,y+5,385,37,GearName(gear),26,accent,true);
+            if(gear==Gear.Samples)
+            {
+                var sample=Wheel.Sample;
+                Text(x+17,y+40,385,34,$"ПАРТИЯ № {sample.Number:000}",21,Ivory,true);
+                Box(x+18,y+96,20,20,sample.Tint);
+                Text(x+51,y+88,352,34,"Чистота    "+sample.Purity,21,Ivory);
+                if(Wheel.SampleCount>1)
+                    Text(x+17,y+127,386,30,"PgUp / PgDn    Листать партии",18,Muted);
+                return;
+            }
             string type=gear switch
             {
                 Gear.Lcr=>"РЕВОЛЬВЕР   /   .38 SPECIAL",

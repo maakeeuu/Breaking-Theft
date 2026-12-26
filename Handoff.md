@@ -295,3 +295,9 @@ Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `sta
 ### 2026-12-26 | Airborne bailout
 
 `Car.Leave()` now branches before the old airborne guard. It samples the current sprung pose, passes the car trajectory into `DriverFall.Start`, keeps `Airborne` and marks the car unattended. This is intentionally a small focused fix and does not change ordinary ground exits or the camera system.
+
+### 27 декабря 2026 · Пробная партия
+
+Вход через `PauseMenu.TryBeginBatch()` по K при свободном управлении Уолтером. Обычная пауза останавливает мир и часы. Стол использует unscaledDeltaTime. `MixingSession` отвечает за ввод и точность, `FrozenSheet` за карту ударов. Чистота хранится целым числом десятых долей процента от 400 до 991. Только Cue.Seal вызывает InventoryWheel.RecordSample. Хранилище существует на время сеанса. В игре один вымышленный состав, без названий реальных веществ и физических параметров.
+
+Стенд запускается отдельно от миссии «Старый знакомый». Материалы сцены и генератор дома менять для входа не требуется. Исходники изображений в SourceArt/MixingTable.py, MixingProps.py и Mallet.py. Для лотка у MixingTable.py есть флаг `-- --tray`. У друга прежняя ветка astra/dev и свой журнал Astra-Handoff.md.

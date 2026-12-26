@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ABQ
 {
-    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet, Kit, Pills }
+    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet, Kit, Pills, Samples }
 
     internal sealed class InventoryWheel
     {
@@ -31,7 +32,11 @@ namespace ABQ
         readonly MenuAudio cues;
         readonly Cast cast;
         internal readonly FocusBackdrop Focus;
-        readonly Texture2D[] icons = new Texture2D[(int)Gear.Pills+1];
+        readonly Texture2D[] icons = new Texture2D[(int)Gear.Samples+1];
+        readonly List<MixingSample> samples = new();
+        int sampleIndex;
+        internal int SampleCount => samples.Count;
+        internal MixingSample Sample => samples[sampleIndex];
         float previousSpeed, started;
         Vector2 cursor;
         int consumedFrame = -1;
@@ -77,10 +82,19 @@ namespace ABQ
 
         internal void FreeHand() => Owner.Weapon = 2;
 
+        internal void RecordSample(int number,int quality)
+        {
+            if(samples.Count==0) icons[(int)Gear.Samples]=MixingSample.CreateIcon();
+            samples.Add(new MixingSample(number,quality));
+            sampleIndex=samples.Count-1;
+            walter.Items[4]=Gear.Samples;
+        }
+
         internal void Begin()
         {
             if (Active || menu.Health.Dead || keys.Busy || menu.Cash.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
             menu.Selector.Cancel();
+            sampleIndex=samples.Count-1;
             Owner.Items[6] = keys.Owned ? Gear.Keys : Gear.None;
             if (Owner.Items[Owner.Item] == Gear.None) Owner.Item = 0;
             previousSpeed = Time.timeScale;
@@ -154,7 +168,7 @@ namespace ABQ
                 if(apply)cues.Accept(); else cues.Back();
                 return;
             }
-            if (!apply || Selected == Gear.None) { cues.Back(); return; }
+            if (!apply || Selected is Gear.None or Gear.Samples) { cues.Back(); return; }
             if(Selected is Gear.Kit or Gear.Pills)
             {
                 if(menu.Health.Treat(Selected==Gear.Pills))Owner.Item=Index;
@@ -188,6 +202,13 @@ namespace ABQ
             if (Input.GetKeyDown(KeyCode.Escape)) { End(false); return true; }
             if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.E))
                 SwitchTab();
+            else if (Selected==Gear.Samples && samples.Count>1 &&
+                     (Input.GetKeyDown(KeyCode.PageUp) || Input.GetKeyDown(KeyCode.PageDown)))
+            {
+                int step=Input.GetKeyDown(KeyCode.PageUp)?-1:1;
+                sampleIndex=(sampleIndex+samples.Count+step)%samples.Count;
+                cues.Tick();
+            }
             else if (Input.mouseScrollDelta.y > 0 || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.UpArrow))
                 Cycle(-1);
             else if (Input.mouseScrollDelta.y < 0 || Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.DownArrow))
@@ -214,6 +235,7 @@ namespace ABQ
             Cancel();
             Object.Destroy(icons[(int)Gear.Kit]);
             Object.Destroy(icons[(int)Gear.Pills]);
+            Object.Destroy(icons[(int)Gear.Samples]);
             Focus.Dispose();
         }
     }
