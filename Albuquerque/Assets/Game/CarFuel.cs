@@ -72,7 +72,8 @@ namespace ABQ
             }
             if(FuelProgress==0)
             {
-                speed=slip=turnRate=0;
+                speed=0;
+                tyres.ClearMotion();
                 Power(false);
             }
             FuelProgress=Mathf.Min(1,FuelProgress+dt/3f);

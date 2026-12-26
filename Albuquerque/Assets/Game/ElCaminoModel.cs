@@ -198,7 +198,7 @@ namespace ABQ
             }
         }
 
-        void ElCaminoAxles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
+        void ElCaminoAxles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked)
         {
             steering.localRotation=steeringRest*Quaternion.AngleAxis(-steer*94,Vector3.forward);
             // The authored period OEM dial ends at 85 mph; it reaches its end
@@ -212,7 +212,7 @@ namespace ABQ
                 var hub=wheelHubs[i];float radius=WheelRadius-MesaTires.RadiusLoss*Tires.Loss(i);
                 hub=WheelCentre(hub,radius);
                 float toe=i<2?Mathf.Atan2(Wheelbase*tanAngle,Wheelbase-hub.x*tanAngle):0;
-                turn[i]=(turn[i]+(speed-hub.x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
+                if(i<2 || !rearLocked)turn[i]=(turn[i]+(speed-hub.x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
                 var rotation=axlePlane*Quaternion.Euler(0,toe*Mathf.Rad2Deg,0)*Quaternion.AngleAxis(turn[i],Vector3.right)*wheelRest[i];
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);Tires.Place(i,hub,toe,rotation);
             }
