@@ -66,6 +66,8 @@ namespace ABQ
             return closest;
         }
         internal DesertDust dust;
+        CityAmbience ambience;
+        bool ambienceActive;
         internal DayNight Sky { get; private set; }
         internal DynamicEnvironment Environment { get; private set; }
         internal WorldInterior Interior { get; private set; }
@@ -159,6 +161,7 @@ namespace ABQ
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
+            ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
@@ -168,6 +171,7 @@ namespace ABQ
         void OnDisable()
         {
             AbortSwitchFlight();
+            ambience?.Reset();
             Fuel?.Cancel();
             if(windowActive)EndWindowVault(false);
         }
@@ -188,6 +192,7 @@ namespace ABQ
             MesaCar?.World?.Dispose();
             Sky?.Dispose();
             Environment?.Dispose();
+            ambience?.Dispose();
             Health?.Dispose();
             Cash?.Dispose();
             Keys?.Dispose();
@@ -419,7 +424,11 @@ namespace ABQ
         void Update()
         {
             Quality();
-            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame)return;
+            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame)
+            {
+                if(ambienceActive){ambience.Reset();ambienceActive=false;}
+                return;
+            }
             // ReleaseDriver sets Parked before starting the fall; retain that
             // one driver reference until the next complete on-foot frame.
             if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
@@ -428,6 +437,8 @@ namespace ABQ
             Weapon.AdvanceDrop(active?elapsed:0f);
             if(active)
             {
+                ambience.Advance(this,elapsed);
+                ambienceActive=true;
                 MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
                 Cash.AdvanceWorld(elapsed);
