@@ -291,3 +291,7 @@ Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `sta
 `CarService.cs` хранит сессионные уровни двигателя, тормозов и подвески. `WorkshopMenu.cs` рисует F1-меню через существующий IMGUI-путь `PauseMenu`. Ремонт возвращает двигатель, кузов, отдельные детали, шины и стёкла к исходной геометрии, сбрасывает развал и отключает накопленный пар из-под капота. Тюнинг доступен только при полном здоровье и стоит 0 $.
 
 Следующий отдельный шаг после этой точки — разрешить добровольный выход из машины в воздухе. Не смешивать его с будущей системой сохранений уровней.
+
+### 2026-12-26 | Airborne bailout
+
+`Car.Leave()` now branches before the old airborne guard. It samples the current sprung pose, passes the car trajectory into `DriverFall.Start`, keeps `Airborne` and marks the car unattended. This is intentionally a small focused fix and does not change ordinary ground exits or the camera system.

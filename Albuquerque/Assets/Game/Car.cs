@@ -265,7 +265,20 @@ namespace ABQ
 
         void Leave()
         {
-            if(Airborne)return;
+            if(Airborne)
+            {
+                // E in flight is a voluntary bailout. Keep the vehicle's actual
+                // trajectory and hand the driver to the same physical fall rig
+                // used by a moving exit, instead of silently ignoring the input.
+                walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
+                pose.Motorist(1,steer,gas-brake,.016f,model.SeatRig);
+                var root=model.Root;
+                var fallback=root.TransformPoint(threshold);
+                releasedDoor=1;model.Door(1);audio.Door(true);
+                Vector3 velocity=airVelocity+Vector3.up*verticalSpeed-root.right*2.35f+Vector3.up*1.15f;
+                ReleaseDriver(velocity,0,fallback);
+                return;
+            }
             if(Mathf.Abs(speed)>WalkOffLimit)
             {
                 state=State.MovingLeaving;
