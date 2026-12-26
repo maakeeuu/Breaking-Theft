@@ -85,7 +85,23 @@ namespace ABQ
         {
             var pose=GetComponent<WalterMotion>();
             var body=GetComponent<CharacterController>();
+            var wheel=walker.menu.Wheel;
+            var weapon=walker.Weapon;
+            foreach(string panel in new[]{"Front hinge","Garage hinge","Utility hinge","Patio slider","Springboard","Floor hatch"})
+            {
+                var pivot=GameObject.Find(panel);
+                var targets=pivot.GetComponentsInChildren<MeshCollider>();
+                Check(targets.Length>0 && targets.Length==pivot.GetComponentsInChildren<MeshRenderer>().Length,
+                    $"{panel} moving hit surfaces={targets.Length}");
+            }
             yield return Place(6.6f,-14.5f,0);
+            wheel.Begin();
+            wheel.Point(Vector2.one*4);
+            yield return new WaitForSecondsRealtime(.32f);
+            yield return Shot("YardWheel");
+            wheel.End(true);
+            yield return null;
+            Check(weapon.Drawn,"weapon equipped outdoors");
             ToggleQuiet=true;
             yield return null;
             ToggleQuiet=false;
@@ -103,10 +119,24 @@ namespace ABQ
             yield return PressJump();
             yield return Hold(Vector2.up,.25f);
             Check(walker.Jumping && transform.position.y>.46f,"outdoor jump");
+            wheel.Begin();
+            Check(!wheel.Active && !weapon.Drawn,"jump suspends weapon and wheel");
+            wheel.End(false);
             yield return Shot("Jump");
             yield return PressJump();
             yield return Hold(Vector2.zero,.49f);
             Check(!walker.Jumping && body.isGrounded && transform.position.y<.05f,"single landing");
+            Check(weapon.Drawn,"weapon restored after landing");
+            yield return Place(1.7f,-2.98f,90);
+            walker.SetOrbit(90,4,1.67f);
+            walker.TestAim=true;
+            yield return Hold(Vector2.zero,.45f);
+            walker.TestFire=true;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Check(weapon.Loaded==4 && weapon.LastSurface?.StartsWith("EntryLeaf__")==true,
+                $"front door hit {weapon.LastSurface}");
+            walker.TestAim=false;
             yield return Place(2.07f,-3.43f,90);
             yield return PressJump();
             yield return Hold(Vector2.zero,.19f);
@@ -161,6 +191,12 @@ namespace ABQ
             yield return Hold(Vector2.left,1.19f);
             Check(transform.position.x<3.76f && walker.Doors.GarageAngle< -126,
                 $"garage hinge turn {transform.position}");
+            yield return Place(16.87f,1.84f,90,.13f);
+            yield return CrossHatch(true);
+            Check(!weapon.Drawn,"weapon hidden in crawl space");
+            yield return CrossHatch(false);
+            if(blocked)yield break;
+            Check(weapon.Drawn && weapon.Loaded==4,"weapon restored after hatch");
             yield return CrossSlider(1);
             // Leave the track unobstructed long enough for the panel to close.
             yield return Place(.96f,8.05f,180);
@@ -195,6 +231,9 @@ namespace ABQ
             Check(pose.Stroke>.75f && pose.Swim>.90f,"active stroke");
             yield return Shot("Stroke");
             yield return Hold(Vector2.down,.32f);
+            wheel.Begin();
+            Check(!wheel.Active && !weapon.Drawn,"swimming suspends weapon and wheel");
+            wheel.End(false);
             yield return Shot("Swim");
             walker.SetOrbit(0,12,2.29f);
             yield return Hold(Vector2.zero,.64f);
@@ -213,6 +252,7 @@ namespace ABQ
             Check(!walker.Pool.Wet && body.enabled && body.isGrounded && transform.position.z>15.4f,
                 "ladder exit");
             if(walker.Pool.Wet)yield break;
+            Check(weapon.Drawn && weapon.Loaded==4,"weapon restored after ladder");
             yield return Shot("Out");
             var selector=walker.menu.Selector;
             selector.Begin();
@@ -225,6 +265,7 @@ namespace ABQ
             walker.SetOrbit(46,27,2.4f);
             yield return Hold(LocalInput(Vector2.up,46),.56f);
             Check(GetComponent<Cast>().IsJesse && pose.Stroke>.72f && pose.Swim>.90f,"Jesse swimming");
+            Check(!weapon.Drawn && !wheel.Equipped,"Jesse keeps separate equipment");
             yield return Shot("JesseSwim");
             walker.SetOrbit(0,12,2.29f);
             yield return SwimTo(8.9f,12.475f);

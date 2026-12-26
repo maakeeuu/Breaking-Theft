@@ -102,13 +102,22 @@ public static class Residence
                 m.SetFloat("_UseEmissiveIntensity",0);
                 m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
-            if(s.name is "WindowFilm" or "YWater")
+            if(s.name is "WindowFilm" or "Sheer" or "YWater")
             {
                 m.SetFloat("_SurfaceType",1);
                 m.SetFloat("_BlendMode",0);
                 m.SetFloat("_ZWrite",0);
                 m.SetFloat("_DoubleSidedEnable",1);
-                c.a=s.name=="YWater"?.87f:.16f;
+                c.a=s.name=="YWater"?.87f:s.name=="Sheer"?.33f:.16f;
+                if(s.name=="Sheer")
+                {
+                    // A woven veil, not a luminous window card. Retain its authored weave,
+                    // colour and roughness; the existing room/window lights light it.
+                    m.SetTexture("_EmissiveColorMap",null);
+                    m.SetColor("_EmissiveColor",Color.black);
+                    m.SetFloat("_EnableBlendModePreserveSpecularLighting",0);
+                    m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                }
                 m.SetColor("_BaseColor",c);
                 if(s.name=="YWater")
                 {
@@ -117,7 +126,7 @@ public static class Residence
                 }
             }
             HDMaterial.ValidateMaterial(m);
-            if(s.name is "WindowFilm" or "YWater")m.renderQueue=3000;
+            if(s.name is "WindowFilm" or "Sheer" or "YWater")m.renderQueue=3000;
             if(create)AssetDatabase.CreateAsset(m,file);
             else EditorUtility.SetDirty(m);
             dict.Add(s.name,m);
@@ -181,7 +190,7 @@ public static class Residence
             new Surface { name="VelaMetal", color="#b1bac8", smoothness=.74f, metallic=.7f },
             new Surface { name="VelaKeys", color="#ffffff", smoothness=.57f, texture="Vela.png", glow=3.5f },
             new Surface { name="VelaLCD", color="#ffffff", smoothness=.38f, texture="Lcd.png", glow=32f });
-        SavePhone("Vela", "Handset", materials);
+        SaveProp("Vela", "Handset", materials);
     }
 
     [MenuItem("ABQ/Rebuild Somsoung Star")]
@@ -200,10 +209,10 @@ public static class Residence
             new Surface { name="StarDark", color="#261b26", smoothness=.54f, metallic=.17f },
             new Surface { name="StarLens", color="#14203a", smoothness=.89f, metallic=.4f },
             new Surface { name="StarLCD", color="#ffffff", smoothness=.38f, texture="StarLcd.png", glow=28f });
-        SavePhone("Star", "StarHandset", materials);
+        SaveProp("Star", "StarHandset", materials);
     }
 
-    static void SavePhone(string model, string prefab, Dictionary<string, Material> materials)
+    static void SaveProp(string model, string prefab, Dictionary<string, Material> materials)
     {
         var prop = Spawn("Assets/Art/"+model+".abq");
         try
@@ -216,6 +225,71 @@ public static class Residence
             AssetDatabase.SaveAssets();
         }
         finally { Object.DestroyImmediate(prop); }
+    }
+
+    [MenuItem("ABQ/Rebuild house keys")]
+    public static void PrepareKeys()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        var materials = Load(folder,
+            new Surface { name="KeyNickel", color="#D1D6DE", metallic=.94f, smoothness=.68f },
+            new Surface { name="KeyBrass", color="#DDA558", metallic=.88f, smoothness=.61f },
+            new Surface { name="KeyTag", color="#119C98", metallic=.08f, smoothness=.38f },
+            new Surface { name="KeyEnamel", color="#F4F1D9", metallic=.02f, smoothness=.44f });
+        SaveProp("HouseKeys", "HouseKeys", materials);
+    }
+
+    [MenuItem("ABQ/Rebuild revolver and impact surfaces")]
+    public static void PrepareRevolver()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        foreach (var icon in new[] { "WheelSkin", "LCR", "WheelKeys", "WheelFist" })
+        {
+            var ti = (TextureImporter)AssetImporter.GetAtPath(folder + icon + ".png");
+            ti.npotScale = TextureImporterNPOTScale.None;
+            ti.alphaIsTransparency = true;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+            ti.mipmapEnabled = false;
+            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.SaveAndReimport();
+        }
+        var materials = Load(folder,
+            new Surface { name="LCRFrame", color="#424853", metallic=.72f, smoothness=.62f },
+            new Surface { name="LCRPolymer", color="#34383e", metallic=.08f, smoothness=.43f },
+            new Surface { name="LCRRubber", color="#202328", smoothness=.30f },
+            new Surface { name="LCRSteel", color="#c3c4c6", metallic=.86f, smoothness=.62f },
+            new Surface { name="LCRPolish", color="#dedee4", metallic=.88f, smoothness=.78f },
+            new Surface { name="LCRDark", color="#0d1016", metallic=.12f, smoothness=.36f });
+        SaveProp("LCR", "Revolver", materials);
+
+        PrepareShotTargets();
+    }
+
+    [MenuItem("ABQ/Rebuild impact surfaces only")]
+    public static void PrepareShotTargets()
+    {
+        const string folder = "Assets/Interface/Resources/NM/";
+        // Separate query meshes keep the existing movement boxes and camera intact.
+        // Bake the collider data with the player, never cook the house on the first shot.
+        var room = Spawn("Assets/Art/WhiteHouse.abq");
+        try
+        {
+            room.name = "ShotTargets";
+            foreach (var filter in room.GetComponentsInChildren<MeshFilter>())
+            {
+                var obj = filter.gameObject;
+                obj.layer = Revolver.TargetLayer;
+                Object.DestroyImmediate(obj.GetComponent<MeshRenderer>());
+                var collider = obj.AddComponent<MeshCollider>();
+                collider.excludeLayers = ~0;
+                collider.sharedMesh = filter.sharedMesh;
+                Object.DestroyImmediate(filter);
+            }
+            PrefabUtility.SaveAsPrefabAsset(room,folder+"ShotTargets.prefab",out bool success);
+            if (!success) throw new Exception("Could not save impact surfaces");
+            AssetDatabase.SaveAssets();
+        }
+        finally { Object.DestroyImmediate(room); }
     }
 
     static void Architecture()
@@ -244,7 +318,12 @@ public static class Residence
         {
             int suffix=mr.name.IndexOf("__",StringComparison.Ordinal);
             var surface=suffix<0?mr.name:mr.name.Substring(suffix+2);
-            mr.sharedMaterial=surfaces[surface];
+            // Ten real wall openings used an indoor emission card + exterior fake glass.
+            // Keep the frame/collision and put the existing clear film on the actual pane.
+            // The bath "sheer" is a flat transom pane, unlike the shaped room curtains.
+            bool pane=surface=="BronzeGlass" || mr.name=="Ensuite__Sheer";
+            mr.sharedMaterial=surfaces[pane?"WindowFilm":surface];
+            if(surface=="Day")mr.enabled=false;
             if(surface=="YWater")mr.gameObject.AddComponent<PoolSurface>();
             if(NoShade.Contains(surface))
             {
@@ -467,7 +546,8 @@ public static class Residence
         var hero=Walter();
         var rig=new GameObject("Shoulder camera",typeof(Camera),typeof(AudioListener));
         rig.tag="MainCamera";
-        var cam=rig.GetComponent<Camera>();cam.fieldOfView=61;cam.nearClipPlane=.042f;cam.farClipPlane=52;
+        // Cover both ends of the street and its scenery from the full chase-camera range.
+        var cam=rig.GetComponent<Camera>();cam.fieldOfView=61;cam.nearClipPlane=.042f;cam.farClipPlane=150;
         rig.transform.SetPositionAndRotation(new Vector3(2.29f,1.725f,-3.76f),Quaternion.Euler(9,-28,0));
         var additional=rig.AddComponent<HDAdditionalCameraData>();
         additional.antialiasing=HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;

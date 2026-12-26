@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace ABQ
+{
+    // Private cosmetic mesh copies. Never modify archive geometry, glass, wheels,
+    // chassis colliders or the cabin. The driver's door keeps its own pivot.
+    internal sealed class MesaDents : System.IDisposable
+    {
+        const int MaxParts=40, MaxPartVertices=24576, MaxTotalVertices=65536;
+        readonly List<Panel> panels=new();
+        int registeredVertices;
+        internal int AlteredParts { get; private set; }
+
+        sealed class Panel
+        {
+            internal MeshFilter Filter;
+            internal Mesh Original, Copy;
+            internal Vector3[] Rest, Positions, BaseNormals, Normals;
+            internal Vector4[] BaseTangents, Tangents;
+        }
+
+        internal void Register(MeshRenderer renderer,string section,string finish)
+        {
+            if(section!="Body" && section!="Door")return;
+            if(finish is not ("Pearl" or "Edge" or "Pale" or "Sill" or "Trim" or "Seal" or
+                "Black" or "Gap" or "Alloy" or "Chrome" or "Steel" or "Plate" or "Print" or
+                "Logo" or "Red" or "Stop" or "SignalL" or "SignalR" or "Reverse" or "Beam"))return;
+            var filter=renderer.GetComponent<MeshFilter>();
+            var mesh=filter.sharedMesh;
+            if(!mesh || !mesh.isReadable || mesh.vertexCount>MaxPartVertices ||
+                panels.Count>=MaxParts || registeredVertices+mesh.vertexCount>MaxTotalVertices)return;
+            registeredVertices+=mesh.vertexCount;
+            panels.Add(new Panel{Filter=filter,Original=mesh});
+        }
+
+        // A struck assembly may take faces out of an already dented panel. Keep one owner of
+        // the live mesh so the next cosmetic dent cannot silently put the missing faces back.
+        internal bool Owns(MeshFilter filter,Mesh live)
+        {
+            foreach(var p in panels)if(p.Filter==filter)return live && live==p.Copy;
+            return false;
+        }
+        internal bool Adopt(MeshFilter filter,Mesh before,Mesh after)
+        {
+            foreach(var p in panels)if(p.Filter==filter && before==(p.Copy?p.Copy:p.Original))
+            {
+                var old=p.Copy;p.Copy=after;p.Filter.sharedMesh=after;
+                if(old)Object.Destroy(old);
+                return true;
+            }
+            return false;
+        }
+
+        internal void Stamp(Vector3 worldPoint,Vector3 worldInward,float strength)
+        {
+            float radius=Mathf.Lerp(.48f,.94f,strength);
+            float peak=Mathf.Lerp(.048f,.238f,strength);
+            float r2=radius*radius;
+            foreach(var p in panels)
+            {
+                var t=p.Filter.transform;
+                var centre=t.InverseTransformPoint(worldPoint);
+                if(p.Original.bounds.SqrDistance(centre)>=r2)continue;
+                var inward=t.InverseTransformDirection(worldInward).normalized;
+                // Fetch CPU data on first relevant collision, not during startup or driving.
+                p.Rest??=p.Original.vertices;
+                bool changed=false;
+                for(int i=0;i<p.Rest.Length;i++)
+                {
+                    Vector3 rad=p.Rest[i]-centre;
+                    float dist2=rad.sqrMagnitude;
+                    if(dist2>=r2)continue;
+                    float w=1-dist2/r2, depth=peak*w*w;
+                    if(depth<.0002f || (p.Positions!=null && (p.Positions[i]-p.Rest[i]).sqrMagnitude>=depth*depth))continue;
+                    if(p.Positions==null)
+                    {
+                        if(!p.Copy)
+                        {
+                            p.Copy=Object.Instantiate(p.Original);
+                            p.Copy.name=p.Original.name+" (dented)";
+                        }
+                        p.Positions=(Vector3[])p.Rest.Clone();
+                        p.BaseNormals=p.Original.normals;
+                        p.Normals=(Vector3[])p.BaseNormals.Clone();
+                        p.BaseTangents=p.Original.tangents;
+                        p.Tangents=(Vector4[])p.BaseTangents.Clone();
+                        AlteredParts++;
+                    }
+                    // Strongest impression wins per vertex; repeated hits cannot
+                    // collapse a mesh indefinitely. UVs and hard shading seams stay intact.
+                    p.Positions[i]=p.Rest[i]+inward*depth;
+                    Vector3 gradient=rad*(-4f*peak*w/r2);
+                    // J = I + inward*gradient^T. Transform original split normals
+                    // by J^-T and tangents by J, without regenerating remote shading.
+                    if(p.Normals.Length==p.Rest.Length)
+                    {
+                        var n=p.BaseNormals[i];
+                        p.Normals[i]=(n-gradient*(Vector3.Dot(inward,n)/(1+Vector3.Dot(inward,gradient)))).normalized;
+                    }
+                    if(p.Tangents.Length==p.Rest.Length)
+                    {
+                        var original=p.BaseTangents[i];
+                        Vector3 tangent=original;
+                        tangent=(tangent+inward*Vector3.Dot(gradient,tangent)).normalized;
+                        p.Tangents[i]=new Vector4(tangent.x,tangent.y,tangent.z,original.w);
+                    }
+                    changed=true;
+                }
+                if(!changed)continue;
+                p.Copy.vertices=p.Positions;
+                if(p.Normals.Length==p.Rest.Length)p.Copy.normals=p.Normals;
+                if(p.Tangents.Length==p.Rest.Length)p.Copy.tangents=p.Tangents;
+                p.Copy.RecalculateBounds();
+                p.Filter.sharedMesh=p.Copy;
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach(var p in panels)if(p.Copy)
+            {
+                if(p.Filter)p.Filter.sharedMesh=p.Original;
+                Object.Destroy(p.Copy);
+            }
+            panels.Clear();
+        }
+    }
+}

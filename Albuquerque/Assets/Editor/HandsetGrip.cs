@@ -9,6 +9,8 @@ using ABQ;
 public sealed class HandsetGrip : AssetPostprocessor
 {
     const string Shape = "Assets/Editor/HandsetGrip.bytes";
+    const string RevolverShape = "Assets/Editor/LcrGrip.bytes";
+    public override uint GetVersion() => 3;
 
     struct Sample
     {
@@ -21,16 +23,21 @@ public sealed class HandsetGrip : AssetPostprocessor
         if (!jesse && assetPath != "Assets/Actor/Walter.fbx") return;
         string shape = jesse ? "Assets/Editor/JesseGrip.bytes" : Shape;
         context.DependsOnSourceAsset(shape);
+        string steering = jesse ? "Assets/Editor/JesseWheel.bytes" : "Assets/Editor/WalterWheel.bytes";
+        context.DependsOnSourceAsset(steering);
+        if (!jesse) context.DependsOnSourceAsset(RevolverShape);
         foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             if (renderer.name != (jesse ? "JP_Hands" : "Tailoring")) continue;
-            AddGrip(renderer.sharedMesh, shape);
+            AddGrip(renderer.sharedMesh, shape, WalterMotion.GripName);
+            if (!jesse) AddGrip(renderer.sharedMesh, RevolverShape, WalterMotion.RevolverGripName);
+            AddGrip(renderer.sharedMesh, steering, WalterMotion.SteeringGrip);
             return;
         }
         throw new InvalidDataException($"No hand mesh found in {assetPath}.");
     }
 
-    static void AddGrip(Mesh mesh, string shape)
+    static void AddGrip(Mesh mesh, string shape, string name)
     {
         // SourceArt/Recipes/handset_grip.py stores three XYZ vectors per vertex.
         using var reader = new BinaryReader(File.OpenRead(shape));
@@ -72,8 +79,19 @@ public sealed class HandsetGrip : AssetPostprocessor
             }
         }
         if (matched != samples.Length)
-            throw new InvalidDataException($"Handset grip matched {matched}/{samples.Length} vertices. Regenerate it against the current {mesh.name} mesh.");
-        mesh.AddBlendShapeFrame(WalterMotion.GripName, 100f, delta, deltaNormal, null);
-        Debug.Log($"ABQ handset grip: {matched} source vertices on {mesh.name}.");
+            throw new InvalidDataException($"{name} matched {matched}/{samples.Length} vertices. Regenerate it against the current {mesh.name} mesh.");
+        mesh.AddBlendShapeFrame(name, 100f, delta, deltaNormal, null);
+        if (name == WalterMotion.SteeringGrip)
+        {
+            // The authored wheel shape curls both hands. The phone shape curls only
+            // the right. Reuse the exact left-hand deltas on the imported mesh so
+            // we can keep that hand gripping the wheel without stacking right grips.
+            // These rigs' left-hand bind positions are x < 0 (over 21 cm from zero).
+            for (int i = 0; i < vertices.Length; i++)
+                if (vertices[i].x >= 0) delta[i] = deltaNormal[i] = Vector3.zero;
+            mesh.AddBlendShapeFrame(WalterMotion.LeftSteeringGrip, 100f, delta, deltaNormal, null);
+        }
+        string label = name == WalterMotion.GripName ? "handset" : name == WalterMotion.SteeringGrip ? "wheel" : "LCR";
+        Debug.Log($"ABQ {label} grip: {matched} source vertices on {mesh.name}.");
     }
 }

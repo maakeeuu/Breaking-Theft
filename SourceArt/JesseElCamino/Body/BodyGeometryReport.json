@@ -1,0 +1,2830 @@
+{
+  "axes": "Blender X right; -Y front; Z up, metres, ground midpoint",
+  "wheelCenters": {
+    "FL": [
+      -0.732,
+      -1.487,
+      0.335
+    ],
+    "FR": [
+      0.732,
+      -1.487,
+      0.335
+    ],
+    "RL": [
+      -0.735,
+      1.487,
+      0.335
+    ],
+    "RR": [
+      0.735,
+      1.487,
+      0.335
+    ]
+  },
+  "body_nominal": {
+    "length": 5.121,
+    "width": 1.826,
+    "height": 1.409
+  },
+  "roofStripes": false,
+  "triangles": 72094,
+  "meshCount": 215,
+  "meshes": [
+    {
+      "name": "SM_EC_Fender_L",
+      "vertices": 968,
+      "triangles": 1932,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Door_L",
+      "vertices": 434,
+      "triangles": 864,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Quarter_L",
+      "vertices": 1012,
+      "triangles": 2020,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RockerChrome_L_Door",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RockerChrome_L_Front",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RockerChrome_L_Rear",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_SideSS_L",
+      "vertices": 392,
+      "triangles": 776,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ArchLip_L_Front",
+      "vertices": 264,
+      "triangles": 524,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ArchLip_L_Rear",
+      "vertices": 264,
+      "triangles": 524,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Fender_R",
+      "vertices": 968,
+      "triangles": 1932,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Door_R",
+      "vertices": 434,
+      "triangles": 864,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Quarter_R",
+      "vertices": 1012,
+      "triangles": 2020,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RockerChrome_R_Door",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RockerChrome_R_Front",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RockerChrome_R_Rear",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_SideSS_R",
+      "vertices": 392,
+      "triangles": 776,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ArchLip_R_Front",
+      "vertices": 264,
+      "triangles": 524,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ArchLip_R_Rear",
+      "vertices": 264,
+      "triangles": 524,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Hood",
+      "vertices": 3264,
+      "triangles": 6524,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FenderTop_L",
+      "vertices": 758,
+      "triangles": 1512,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FenderTop_R",
+      "vertices": 758,
+      "triangles": 1512,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodStripe_L",
+      "vertices": 145,
+      "triangles": 224,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPinInner_L",
+      "vertices": 145,
+      "triangles": 224,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPinOuter_L",
+      "vertices": 145,
+      "triangles": 224,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPin_L_Nose",
+      "vertices": 8,
+      "triangles": 6,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPin_L_Cowl",
+      "vertices": 8,
+      "triangles": 6,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodStripe_R",
+      "vertices": 145,
+      "triangles": 224,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPinInner_R",
+      "vertices": 145,
+      "triangles": 224,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPinOuter_R",
+      "vertices": 145,
+      "triangles": 224,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPin_R_Nose",
+      "vertices": 8,
+      "triangles": 6,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodPin_R_Cowl",
+      "vertices": 8,
+      "triangles": 6,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Hood",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Cowl",
+      "vertices": 110,
+      "triangles": 216,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_CowlVents",
+      "vertices": 232,
+      "triangles": 348,
+      "material": "JEC_Body_Grille",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HandleRecess_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Handle_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Lock_L",
+      "vertices": 224,
+      "triangles": 444,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        -0.9031108021736145,
+        0.5130000114440918,
+        0.8700000047683716
+      ]
+    },
+    {
+      "name": "SM_EC_HandleRecess_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Handle_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Lock_R",
+      "vertices": 224,
+      "triangles": 444,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.9031108021736145,
+        0.5130000114440918,
+        0.8700000047683716
+      ]
+    },
+    {
+      "name": "JEC_Glass_Windshield",
+      "vertices": 99,
+      "triangles": 160,
+      "material": "JEC_Body_Glass",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WindshieldGasket",
+      "vertices": 288,
+      "triangles": 576,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WindshieldChrome",
+      "vertices": 216,
+      "triangles": 432,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Roof",
+      "vertices": 392,
+      "triangles": 780,
+      "material": "JEC_Body_RoofVinyl",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Glass_Rear",
+      "vertices": 99,
+      "triangles": 160,
+      "material": "JEC_Body_Glass",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearGlassGasket",
+      "vertices": 288,
+      "triangles": 576,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearGlassChrome",
+      "vertices": 288,
+      "triangles": 576,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WindshieldHeader",
+      "vertices": 368,
+      "triangles": 732,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearRoofHeader",
+      "vertices": 224,
+      "triangles": 444,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Glass_Driver",
+      "vertices": 72,
+      "triangles": 112,
+      "material": "JEC_Body_Glass",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_DoorWindowSeal_L",
+      "vertices": 156,
+      "triangles": 312,
+      "material": "JEC_Body_Rubber",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_DoorWindowChrome_L",
+      "vertices": 156,
+      "triangles": 312,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_APillar_L",
+      "vertices": 192,
+      "triangles": 380,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RoofDripChrome_L",
+      "vertices": 48,
+      "triangles": 68,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_SailPanel_L",
+      "vertices": 270,
+      "triangles": 536,
+      "material": "JEC_Body_RoofVinyl",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Glass_Quarter_L",
+      "vertices": 45,
+      "triangles": 64,
+      "material": "JEC_Body_Glass",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_QuarterChrome_L",
+      "vertices": 120,
+      "triangles": 240,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_SailFoot_L",
+      "vertices": 144,
+      "triangles": 284,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorMount_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Mirror_L",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorStem_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_Mirror_L",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorHousing_L",
+      "vertices": 360,
+      "triangles": 716,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_Mirror_L",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorGlass_L",
+      "vertices": 160,
+      "triangles": 316,
+      "material": "JEC_Body_Mirror",
+      "parent": "SM_EC_Mirror_L",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Glass_Passenger",
+      "vertices": 72,
+      "triangles": 112,
+      "material": "JEC_Body_Glass",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_DoorWindowSeal_R",
+      "vertices": 156,
+      "triangles": 312,
+      "material": "JEC_Body_Rubber",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_DoorWindowChrome_R",
+      "vertices": 156,
+      "triangles": 312,
+      "material": "JEC_Body_Chrome",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_APillar_R",
+      "vertices": 192,
+      "triangles": 380,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RoofDripChrome_R",
+      "vertices": 48,
+      "triangles": 68,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_SailPanel_R",
+      "vertices": 270,
+      "triangles": 536,
+      "material": "JEC_Body_RoofVinyl",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Glass_Quarter_R",
+      "vertices": 45,
+      "triangles": 64,
+      "material": "JEC_Body_Glass",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_QuarterChrome_R",
+      "vertices": 120,
+      "triangles": 240,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_SailFoot_R",
+      "vertices": 144,
+      "triangles": 284,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorMount_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Mirror_R",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorStem_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_Mirror_R",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorHousing_R",
+      "vertices": 360,
+      "triangles": 716,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_Mirror_R",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MirrorGlass_R",
+      "vertices": 160,
+      "triangles": 316,
+      "material": "JEC_Body_Mirror",
+      "parent": "SM_EC_Mirror_R",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_DoorBeltReturn_L",
+      "vertices": 182,
+      "triangles": 360,
+      "material": "JEC_Body_Rubber",
+      "parent": "JEC_DriverDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_InnerSill_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RoofUnderReturn_L",
+      "vertices": 164,
+      "triangles": 324,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_DoorBeltReturn_R",
+      "vertices": 182,
+      "triangles": 360,
+      "material": "JEC_Body_Rubber",
+      "parent": "JEC_PassengerDoor",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_InnerSill_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RoofUnderReturn_R",
+      "vertices": 164,
+      "triangles": 324,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WiperArm_L",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Grille",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WiperBlade_L",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WiperArm_R",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Grille",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WiperBlade_R",
+      "vertices": 30,
+      "triangles": 32,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedCorrugatedFloor",
+      "vertices": 560,
+      "triangles": 1116,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedRail_L",
+      "vertices": 200,
+      "triangles": 396,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedChromeLip_L",
+      "vertices": 60,
+      "triangles": 92,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedInnerWall_L",
+      "vertices": 248,
+      "triangles": 492,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedWallRib_L_0",
+      "vertices": 48,
+      "triangles": 68,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedWallRib_L_1",
+      "vertices": 48,
+      "triangles": 68,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedWheelTub_L",
+      "vertices": 754,
+      "triangles": 1504,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedTubCap_L",
+      "vertices": 220,
+      "triangles": 436,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedRail_R",
+      "vertices": 200,
+      "triangles": 396,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedChromeLip_R",
+      "vertices": 60,
+      "triangles": 92,
+      "material": "JEC_Body_Chrome",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedInnerWall_R",
+      "vertices": 248,
+      "triangles": 492,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedWallRib_R_0",
+      "vertices": 48,
+      "triangles": 68,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedWallRib_R_1",
+      "vertices": 48,
+      "triangles": 68,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedWheelTub_R",
+      "vertices": 754,
+      "triangles": 1504,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedTubCap_R",
+      "vertices": 220,
+      "triangles": 436,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedBulkhead",
+      "vertices": 204,
+      "triangles": 404,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedBulkheadRib_0",
+      "vertices": 36,
+      "triangles": 44,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedBulkheadRib_1",
+      "vertices": 36,
+      "triangles": 44,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_BedBulkheadRib_2",
+      "vertices": 36,
+      "triangles": 44,
+      "material": "JEC_Body_BedPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateInside",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_BedPaint",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateRib_0",
+      "vertices": 36,
+      "triangles": 44,
+      "material": "JEC_Body_BedPaint",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateRib_1",
+      "vertices": 36,
+      "triangles": 44,
+      "material": "JEC_Body_BedPaint",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateRib_2",
+      "vertices": 36,
+      "triangles": 44,
+      "material": "JEC_Body_BedPaint",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_GrilleBack",
+      "vertices": 68,
+      "triangles": 132,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_GrilleSlats",
+      "vertices": 816,
+      "triangles": 1584,
+      "material": "JEC_Body_GrilleSlat",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_GrilleTop",
+      "vertices": 116,
+      "triangles": 228,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_GrilleLower",
+      "vertices": 116,
+      "triangles": 228,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_GrilleRidge",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontValance",
+      "vertices": 116,
+      "triangles": 228,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HoodHeader",
+      "vertices": 408,
+      "triangles": 812,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeaderStripe_L_Main",
+      "vertices": 16,
+      "triangles": 18,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeaderStripe_L_Inner",
+      "vertices": 16,
+      "triangles": 18,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeaderStripe_L_Outer",
+      "vertices": 16,
+      "triangles": 18,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeaderStripe_R_Main",
+      "vertices": 16,
+      "triangles": 18,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeaderStripe_R_Inner",
+      "vertices": 16,
+      "triangles": 18,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeaderStripe_R_Outer",
+      "vertices": 16,
+      "triangles": 18,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeadHousing_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeadBezel_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_SatinMetal",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Head_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Head",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeadLensFlutes_L",
+      "vertices": 136,
+      "triangles": 204,
+      "material": "JEC_Light_Reverse",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_IndicatorBezel_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Amber_Front_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_FrontSignal",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontSignalFlutes_L",
+      "vertices": 56,
+      "triangles": 84,
+      "material": "JEC_Light_Reverse",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MarkerGasket_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Amber_Marker_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Amber",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_CornerFlutes_L",
+      "vertices": 40,
+      "triangles": 60,
+      "material": "JEC_Light_Amber",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontFenderCorner_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeadHousing_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeadBezel_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_SatinMetal",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Head_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Head",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_HeadLensFlutes_R",
+      "vertices": 136,
+      "triangles": 204,
+      "material": "JEC_Light_Reverse",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_IndicatorBezel_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Amber_Front_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_FrontSignal",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontSignalFlutes_R",
+      "vertices": 56,
+      "triangles": 84,
+      "material": "JEC_Light_Reverse",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_MarkerGasket_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Amber_Marker_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Amber",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_CornerFlutes_R",
+      "vertices": 40,
+      "triangles": 60,
+      "material": "JEC_Light_Amber",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontFenderCorner_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_BlackPaint",
+      "parent": "SM_EC_FrontFascia",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontChrome",
+      "vertices": 480,
+      "triangles": 956,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Front",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontRubberStrip",
+      "vertices": 384,
+      "triangles": 764,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Bumper_Front",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontGuardChrome_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Front",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontGuardRubber_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Bumper_Front",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontGuardChrome_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Front",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrontGuardRubber_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Bumper_Front",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearMarkerFrame_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_RearMarker_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Red",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearMarkerFrame_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_RearMarker_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Red",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Tailgate",
+      "vertices": 902,
+      "triangles": 1800,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateStripe_L_Main",
+      "vertices": 48,
+      "triangles": 66,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateStripe_L_Inner",
+      "vertices": 48,
+      "triangles": 66,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateStripe_L_Outer",
+      "vertices": 48,
+      "triangles": 66,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateStripe_R_Main",
+      "vertices": 48,
+      "triangles": 66,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateStripe_R_Inner",
+      "vertices": 48,
+      "triangles": 66,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateStripe_R_Outer",
+      "vertices": 48,
+      "triangles": 66,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_TailgateTopChrome",
+      "vertices": 104,
+      "triangles": 172,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_PlatePocket",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_PlateChrome",
+      "vertices": 256,
+      "triangles": 512,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_PlateBacking",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Plate_Back",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Plate",
+      "vertices": 4,
+      "triangles": 2,
+      "material": "JEC_Plate_Base",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_PlateScrew_-0.125",
+      "vertices": 168,
+      "triangles": 332,
+      "material": "JEC_Body_SatinMetal",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        -0.125,
+        2.5608415603637695,
+        0.7200000286102295
+      ]
+    },
+    {
+      "name": "SM_EC_PlateScrew_0.125",
+      "vertices": 168,
+      "triangles": 332,
+      "material": "JEC_Body_SatinMetal",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.125,
+        2.5608415603637695,
+        0.7200000286102295
+      ]
+    },
+    {
+      "name": "SM_EC_RearSS",
+      "vertices": 392,
+      "triangles": 776,
+      "material": "JEC_Body_RedStripe",
+      "parent": "SM_EC_Tailgate",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearCornerReturn_L",
+      "vertices": 218,
+      "triangles": 432,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearCornerReturn_R",
+      "vertices": 218,
+      "triangles": 432,
+      "material": "JEC_Body_BlackPaint",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearChromeTop",
+      "vertices": 364,
+      "triangles": 724,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearChromeBottom",
+      "vertices": 368,
+      "triangles": 732,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearChrome_L_End",
+      "vertices": 76,
+      "triangles": 148,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearChrome_Center",
+      "vertices": 68,
+      "triangles": 132,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearChrome_R_End",
+      "vertices": 76,
+      "triangles": 148,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearLampGasket_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Brake_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Red",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Reverse_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Reverse",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearLampChrome_L",
+      "vertices": 192,
+      "triangles": 384,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearLensFacets_L",
+      "vertices": 104,
+      "triangles": 156,
+      "material": "JEC_Light_Red",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearGuardChrome_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearGuardRubber_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearLampGasket_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Grille",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Brake_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Red",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_Light_Reverse_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Light_Reverse",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearLampChrome_R",
+      "vertices": 192,
+      "triangles": 384,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearLensFacets_R",
+      "vertices": 104,
+      "triangles": 156,
+      "material": "JEC_Light_Red",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearGuardChrome_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Chrome",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_RearGuardRubber_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_Rubber",
+      "parent": "SM_EC_Bumper_Rear",
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelWell_L_Front",
+      "vertices": 330,
+      "triangles": 656,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelHouseBacking_L_Front",
+      "vertices": 72,
+      "triangles": 140,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelWell_L_Rear",
+      "vertices": 330,
+      "triangles": 656,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelHouseBacking_L_Rear",
+      "vertices": 72,
+      "triangles": 140,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelWell_R_Front",
+      "vertices": 330,
+      "triangles": 656,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelHouseBacking_R_Front",
+      "vertices": 72,
+      "triangles": 140,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelWell_R_Rear",
+      "vertices": 330,
+      "triangles": 656,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_WheelHouseBacking_R_Rear",
+      "vertices": 72,
+      "triangles": 140,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Underfloor",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_FrameRail_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ExhaustPipe_L",
+      "vertices": 48,
+      "triangles": 60,
+      "material": "JEC_Body_SatinMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ExhaustDark_L",
+      "vertices": 280,
+      "triangles": 556,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        -0.7049999833106995,
+        2.489589214324951,
+        0.22499999403953552
+      ]
+    },
+    {
+      "name": "SM_EC_FrameRail_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ExhaustPipe_R",
+      "vertices": 48,
+      "triangles": 60,
+      "material": "JEC_Body_SatinMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_ExhaustDark_R",
+      "vertices": 280,
+      "triangles": 556,
+      "material": "JEC_Body_Rubber",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.7049999833106995,
+        2.489589214324951,
+        0.22499999403953552
+      ]
+    },
+    {
+      "name": "SM_EC_EngineBayFloor",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Firewall",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_EngineInnerFender_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_EngineInnerFender_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_InnerMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_Radiator",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_EngineBlock",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_EngineIron",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_EngineValveCover_L",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_SatinMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_EngineValveCover_R",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_SatinMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "SM_EC_EngineAirCleaner",
+      "vertices": 240,
+      "triangles": 476,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        -1.5729999542236328,
+        0.9269999861717224
+      ]
+    },
+    {
+      "name": "SM_EC_EngineAirCleanerTrim",
+      "vertices": 240,
+      "triangles": 476,
+      "material": "JEC_Body_SatinMetal",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        -1.5729999542236328,
+        0.9679999947547913
+      ]
+    },
+    {
+      "name": "SM_EC_Battery",
+      "vertices": 56,
+      "triangles": 108,
+      "material": "JEC_Body_EngineBlack",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "JEC_CrashHoodHull",
+      "vertices": 8,
+      "triangles": 12,
+      "material": "JEC_Body_Proxy",
+      "parent": null,
+      "submeshes": 1,
+      "loc_metres": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using System.Collections;
 using System.IO;
@@ -11,6 +12,7 @@ namespace ABQ
     public sealed partial class Probe:MonoBehaviour
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
+        internal static readonly bool Comms=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqComms")>=0;
         static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
         static readonly bool Outside=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqOutside")>=0;
         public static bool UseHatch, Jump, ToggleQuiet;
@@ -22,6 +24,7 @@ namespace ABQ
         Pose gameplayPose;
         bool failed;
         string folder;
+        static bool FrameMetrics => Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqFrameMetrics")>=0;
 
         void OnEnable() => Application.logMessageReceived += RecordError;
         void OnDisable() => Application.logMessageReceived -= RecordError;
@@ -95,9 +98,29 @@ namespace ABQ
             }
             try
             {
-                Check(HasPicture(tex), name+" rendering");
+                bool visible=HasPicture(tex);
+                Check(visible, name+" rendering");
+                if(!visible)
+                {
+                    WriteUniqueFrame(name+".invalid.png",tex);
+                    return;
+                }
                 if(name is "Start" or "Cast")CheckBackdrop(tex,name=="Start");
-                File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
+                if(name is "Weapons" or "Items" or "JesseItems")
+                {
+                    // Ignore cards, labels and portraits. A black capture with bright UI
+                    // passes HasPicture even if no part of the actual room is visible.
+                    float min = 1, max = 0;
+                    for (int row = 2; row <= 8; row++)
+                        foreach (int x in new[] {1, 2, 3, 4, 5, 6})
+                        {
+                            float light = tex.GetPixel(tex.width*x/24, tex.height*row/10).grayscale;
+                            min = Mathf.Min(min, light);
+                            max = Mathf.Max(max, light);
+                        }
+                    Check(max-min > .08f, $"{name} scene visible behind wheel, contrast={max-min:F2}");
+                }
+                WriteUniqueFrame(name+".png",tex);
             }
             catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -107,27 +130,178 @@ namespace ABQ
             Debug.Log($"ABQ TEST {name} avatar={transform.position} camera={walker.view.transform.position} frame={Time.frameCount}");
         }
 
-        IEnumerator Measure(string name)
+        void WriteUniqueFrame(string filename,Texture2D frame)
         {
-            yield return Snap(name);
-            // Exclude the screenshot readback and PNG encoding from the sample.
-            yield return null;
-            var ms=new float[360];
-            int n=0;
-            float sum=0;
-            while(n<ms.Length && (sum<2000f || n<12))
+            byte[] png=frame.EncodeToPNG();
+            if(png==null || png.Length==0)throw new IOException("Empty encoded QA frame: "+filename);
+            // Never replace a successful screenshot from another run or test.
+            using var file=new FileStream(Path.Combine(folder,filename),FileMode.CreateNew,FileAccess.Write);
+            file.Write(png,0,png.Length);
+        }
+
+        IEnumerator CaptureActualCamera(string name)
+        {
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+            { Check(false,name+" cannot capture Null graphics device"); yield break; }
+            var cam=walker.view;
+            var rt=RenderTexture.GetTemporary(Mathf.Max(640,Screen.width),Mathf.Max(360,Screen.height),
+                24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var prior=RenderTexture.active;
+            Texture2D frame=null;
+            try
             {
+                var request=new RenderPipeline.StandardRequest{destination=rt};
+                if(!RenderPipeline.SupportsRenderRequest(cam,request))
+                { Check(false,name+" HDRP player camera render request unavailable"); yield break; }
+                bool rendered=true;
+                for(int sample=0;sample<6;sample++)
+                {
+                    yield return null;
+                    try { RenderPipeline.SubmitRenderRequest(cam,request); }
+                    catch(Exception ex) { Check(false,name+" camera request: "+ex.Message); rendered=false; }
+                    if(!rendered)break;
+                }
+                if(!rendered)yield break;
+                try
+                {
+                    RenderTexture.active=rt;
+                    frame=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                    frame.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);frame.Apply(false);
+                    bool picture=HasPicture(frame);
+                    Check(picture,name+" actual HDRP player camera rendering (UI excluded)");
+                    WriteUniqueFrame(name+(picture?".camera.png":".camera.invalid.png"),frame);
+                    Debug.Log($"ABQ CAMERA CAPTURE {name} eye={cam.transform.position} rotation={cam.transform.rotation} "+
+                        $"size={rt.width}x{rt.height} fov={cam.fieldOfView} UI excluded");
+                }
+                catch(Exception ex) { Check(false,name+" camera readback/file: "+ex.Message); }
+            }
+            finally
+            {
+                RenderTexture.active=prior;
+                if(frame)Destroy(frame);
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+
+        static string P95(double[] samples,int n)
+        {
+            if(n<12)return "unavailable";
+            Array.Sort(samples,0,n);
+            return samples[Mathf.CeilToInt(.95f*n)-1].ToString("F2",System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        static void TakeTiming(double value,double[] samples,ref int count)
+        {
+            if(value>0 && !double.IsNaN(value) && !double.IsInfinity(value) && count<samples.Length)
+                samples[count++]=value;
+        }
+
+        IEnumerator SampleFrames(string name,float durationMs,int maxSamples)
+        {
+            // FrameTimingStats is enabled only on the opt-in QA build. This
+            // captures actual CPU/GPU timings if the active backend exposes them.
+            bool timing=FrameMetrics && FrameTimingManager.IsFeatureEnabled() &&
+                SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null;
+            var ms=new float[maxSamples];
+            double[] cpu=timing?new double[maxSamples]:null, main=timing?new double[maxSamples]:null,
+                render=timing?new double[maxSamples]:null, gpu=timing?new double[maxSamples]:null;
+            var latest=timing?new FrameTiming[1]:null;
+            int n=0, cn=0, mn=0, rn=0, gn=0;
+            ulong lastStamp=0;
+            float sum=0;
+            // Do not include an immediately preceding screenshot readback.
+            yield return null;
+            while(n<ms.Length && (sum<durationMs || n<12))
+            {
+                if(timing)FrameTimingManager.CaptureFrameTimings();
                 yield return null;
                 ms[n]=1000f*Time.unscaledDeltaTime;
                 sum+=ms[n++];
+                if(!timing || FrameTimingManager.GetLatestTimings(1,latest)==0)continue;
+                var ft=latest[0];
+                // The driver can return the same completed frame more than once.
+                // Count only fresh, nonzero timestamps rather than inventing data.
+                if(ft.frameStartTimestamp==0 || ft.frameStartTimestamp==lastStamp)continue;
+                lastStamp=ft.frameStartTimestamp;
+                TakeTiming(ft.cpuFrameTime,cpu,ref cn);
+                TakeTiming(ft.cpuMainThreadFrameTime,main,ref mn);
+                TakeTiming(ft.cpuRenderThreadFrameTime,render,ref rn);
+                TakeTiming(ft.gpuFrameTime,gpu,ref gn);
             }
             Array.Sort(ms,0,n);
-            Debug.Log($"ABQ TEST frames {name} quality={walker.menu.GraphicsLevel} DXR={walker.menu.RayTracing} "+
-                $"n={n} mean={sum/n:F2}ms p95={ms[Mathf.CeilToInt(.95f*n)-1]:F2}ms");
+            Debug.Log(FormattableString.Invariant($"ABQ TEST frames {name} quality={walker.menu.GraphicsLevel} DXR={walker.menu.RayTracing} n={n} mean={sum/n:F2}ms p95={ms[Mathf.CeilToInt(.95f*n)-1]:F2}ms elapsed={sum:F0}ms"));
+            if(FrameMetrics)
+            {
+                if(!timing)Debug.Log("ABQ PERF "+name+" CPU/GPU timings unavailable");
+                else Debug.Log($"ABQ PERF {name} cpuFrameP95={P95(cpu,cn)} nCpu={cn} "+
+                    $"mainP95={P95(main,mn)} nMain={mn} renderP95={P95(render,rn)} nRender={rn} "+
+                    $"gpuP95={P95(gpu,gn)} nGpu={gn}");
+            }
         }
 
-        // Match Walk's step cap, but time out even if a broken menu leaves timeScale at zero.
-        static float Step => Mathf.Min(.05f,Time.unscaledDeltaTime);
+        IEnumerator Measure(string name)
+        {
+            yield return Snap(name);
+            yield return SampleFrames(name,FrameMetrics?6000f:2000f,FrameMetrics?3600:360);
+        }
+
+        // Controlled renderer A/B only: real in-player cameras and complete
+        // geometry, but no walking/vehicle variability between comparisons.
+        IEnumerator FixedPerformance()
+        {
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+            { Check(false,"fixed performance requires a real GPU");Application.Quit(1);yield break; }
+            var cam=walker.view;
+            var original=new Pose(cam.transform.position,cam.transform.rotation);
+            float fov=cam.fieldOfView;
+            bool walking=walker.enabled, head=CapturingHead;
+            int vSync=QualitySettings.vSyncCount, target=Application.targetFrameRate;
+            var stations=new[]{
+                (name:"PerfHouse",eye:new Vector3(2.29f,1.725f,-3.76f),angles:new Vector3(9,-28,0)),
+                (name:"PerfStreetEast",eye:new Vector3(0,1.75f,-22),angles:new Vector3(0,90,0)),
+                (name:"PerfStreetWest",eye:new Vector3(18,1.75f,-22),angles:new Vector3(0,-90,0)),
+                (name:"PerfStreetNorth",eye:new Vector3(0,1.75f,-22),angles:Vector3.zero),
+                (name:"PerfYardEast",eye:new Vector3(10,1.75f,11),angles:new Vector3(0,90,0)),
+                (name:"PerfYardSouth",eye:new Vector3(10,1.75f,17),angles:new Vector3(0,180,0))
+            };
+            try
+            {
+                // Both A/B builds use the same in-game day/time and the same
+                // exact sky input, independently of startup/frame-time drift.
+                var fixedTime=walker.menu.Clock.Now.Date.AddDays(1).AddHours(14);
+                walker.menu.Clock.SkipTo(fixedTime);
+                yield return Hold(Vector2.zero,2f);
+                walker.enabled=false;CapturingHead=true;
+                walker.Sky.Advance(14*60,transform.position,1f);
+                if(RenderPipelineManager.currentPipeline is HDRenderPipeline pipeline)
+                    pipeline.RequestSkyEnvironmentUpdate();
+                Debug.Log($"ABQ FIXED PERF clock={fixedTime:O} skyMinutes=840 actualClock={walker.menu.Clock.Now:O}");
+                QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
+                cam.fieldOfView=61;
+                foreach(var station in stations)
+                {
+                    cam.transform.SetPositionAndRotation(station.eye,Quaternion.Euler(station.angles));
+                    HDCamera.GetOrCreate(cam).Reset();
+                    yield return new WaitForSecondsRealtime(2.5f);
+                    yield return CaptureActualCamera(station.name);
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    yield return SampleFrames(station.name,8000f,6000);
+                }
+            }
+            finally
+            {
+                cam.transform.SetPositionAndRotation(original.position,original.rotation);
+                cam.fieldOfView=fov;HDCamera.GetOrCreate(cam).Reset();
+                walker.enabled=walking;CapturingHead=head;
+                QualitySettings.vSyncCount=vSync;Application.targetFrameRate=target;
+            }
+            Debug.Log($"ABQ FIXED PERF complete. Passed = {!failed}");
+            Application.Quit(failed?1:0);
+        }
+
+        // Probe timers consume true elapsed time, not Walk's integration step cap.
+        // Slow frames must not silently stretch a QA deadline.
+        static float Step => Time.unscaledDeltaTime;
 
         IEnumerator Hold(Vector2 input,float seconds)
         {
@@ -255,26 +429,37 @@ namespace ABQ
             try { yield return Snap("CrawlMap"); }
             finally { walker.menu.SetPaused(false); }
             var selector=walker.menu.Selector;
+            var crawl=walker.CurrentCheckpoint;
             selector.Begin();
             selector.Move(1);
             selector.End(true);
-            Check(GetComponent<Cast>().IsJesse,"crawl character change");
+            Check(GetComponent<Cast>().IsJesse && !walker.CurrentCheckpoint.Below &&
+                Vector3.Distance(transform.position,crawl.Position)>1000f,"crawl character change enters Jesse's home");
+            yield return Hold(Vector2.zero,.4f);
+            selector.Begin();selector.Move(-1);selector.End(true);
+            yield return Hold(Vector2.zero,.4f);
+            Check(!GetComponent<Cast>().IsJesse && walker.CurrentCheckpoint.Below &&
+                Vector3.Distance(transform.position,crawl.Position)<.09f,"Walter returns to exact crawl checkpoint");
             yield return Visit(15.7f,2,"Crawl",-90,6);
             walker.SetOrbit(-90,8,1.56f);
             yield return Snap("LowPassage");
             walker.SetOrbit(0,8,2.31f);
             yield return Visit(17.39f,2,"Vent",0,3);
             yield return CrossHatch(false);
-            selector.Begin();
-            selector.Move(-1);
-            selector.End(true);
-            Check(!GetComponent<Cast>().IsJesse,"hall character change");
+            Check(!GetComponent<Cast>().IsJesse && !walker.CurrentCheckpoint.Below,
+                "Walter exits crawlspace after returning from Jesse");
             yield return Visit(15.36f,1.84f);
             // Complete the loop in the other direction, along the bedroom side.
             yield return Visit(1.81f,1.84f);
             yield return Visit(1.81f,-3.45f);
             yield return Visit(3.96f,-3.45f);
             yield return Visit(3.96f,-10.65f);
+            // The original straight route now intersects the legitimately
+            // parked Mesa (x7.33,z-12.52). Walk around its rear via the
+            // existing clear frontage instead of bypassing the real hull.
+            yield return Visit(4.09f,-16.3f);
+            yield return Visit(9.23f,-16.3f);
+            yield return Visit(9.23f,-10.65f);
             yield return Visit(19.98f,-10.65f);
             yield return Visit(19.98f,9.20f);
             yield return Visit(2.84f,9.20f);
@@ -462,7 +647,6 @@ namespace ABQ
             phone.Navigate(0,0);
             for (int i=1;i<=12;i++)
             {
-                phone.Navigate(0,0);
                 Check(StarPage(i), $"Star app {i}");
                 phone.Navigate(1,0);
                 if (i%3==0) phone.Navigate(0,1);
@@ -606,16 +790,200 @@ namespace ABQ
             Application.Quit(failed?1:0);
         }
 
+        IEnumerator InventoryOnly()
+        {
+            var menu = walker.menu;
+            var wheel = menu.Wheel;
+            var gun = walker.Weapon;
+            var phone = menu.Phone;
+            var cast = GetComponent<Cast>();
+            var actor = GetComponent<WalterMotion>();
+            float speed = Time.timeScale;
+            wheel.Begin();
+            wheel.Point(Vector2.one * 4);
+            menu.Selector.Begin();
+            Check(wheel.Selected == Gear.Lcr && !menu.Selector.Active && Time.timeScale < speed, "Walter weapon slot and focus");
+            yield return new WaitForSecondsRealtime(.48f);
+            yield return Snap("Weapons");
+            wheel.SwitchTab();
+            wheel.Cycle(1);
+            Check(wheel.Selected == Gear.Wallet && Array.IndexOf(wheel.Slots, Gear.Keys) < 0 &&
+                Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "wallet before picking up the keys");
+            wheel.Cycle(-1);
+            Check(wheel.Selected==Gear.Vela,"phone and wallet available");
+            yield return Snap("Items");
+            wheel.SwitchTab();
+            wheel.Cycle(-1);
+            wheel.End(true);
+            yield return new WaitForSeconds(.3f);
+            bool grip = false;
+            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                int i = skin.sharedMesh.GetBlendShapeIndex(WalterMotion.RevolverGripName);
+                if (i >= 0 && skin.GetBlendShapeWeight(i) > 90) grip = true;
+            }
+            Check(grip && gun.Drawn && Time.timeScale == speed, "LCR grip and unfreeze");
+            walker.SetOrbit(-65,4,1.86f);
+            walker.TestAim = true;
+            yield return new WaitForSeconds(.48f);
+            yield return Snap("Aim");
+            walker.TestFire = true;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveFrame("Shot");
+            Check(gun.Hits == 1 && gun.Loaded == 4 && gun.Recoil > .9f, "impact and recoil on " + gun.LastSurface);
+            // The PNG readback can consume a large part of a game frame.
+            yield return null;
+            yield return new WaitForSeconds(.34f);
+            walker.enabled = false;
+            CapturingHead = true;
+            float fov = walker.view.fieldOfView;
+            walker.view.fieldOfView = 32;
+            FrameDetail(actor.Revolver.localPosition + new Vector3(0,.036f,.042f),90,12,.49f);
+            yield return Snap("LCRGrip");
+            walker.view.fieldOfView = fov;
+            CapturingHead = false;
+            walker.enabled = true;
+            yield return null;
+            for (int i = 0; i < 4; i++)
+            {
+                walker.SetOrbit(-65 + (i+1)*3,6,1.86f);
+                walker.TestFire = true;
+                yield return new WaitForSeconds(.36f);
+                Check(gun.Loaded == 3-i && gun.Hits == i+2,
+                    $"shot {i+2}, loaded={gun.Loaded}, hits={gun.Hits}, surface={gun.LastSurface}");
+            }
+            int hits = gun.Hits;
+            walker.TestFire = true;
+            yield return new WaitForSeconds(.25f);
+            Check(gun.Loaded == 0 && gun.Hits == hits && hits == 5 && gun.Reserve == 20, "five shots then dry fire");
+            walker.TestReload = true;
+            yield return new WaitForSeconds(.56f);
+            Check(gun.Reloading && gun.Loaded == 0, "reload started");
+            yield return Snap("Reload");
+            yield return new WaitForSeconds(1.85f);
+            Check(!gun.Reloading && gun.Loaded == 5 && gun.Reserve == 15, "reload 5 + 15");
+            walker.TestAim = false;
+            yield return new WaitForSeconds(.4f);
+            wheel.Begin();
+            wheel.SwitchTab();
+            Check(wheel.Selected == Gear.Vela, "Walter phone in items");
+            wheel.End(true);
+            yield return new WaitForSeconds(.75f);
+            wheel.Begin();
+            menu.Selector.Begin();
+            Check(phone.Raised && !gun.Drawn && !wheel.Active && !menu.Selector.Active, "phone excludes weapon and selectors");
+            phone.Toggle();
+            yield return new WaitForSeconds(.6f);
+            Check(gun.Drawn, "return weapon");
+            cast.SwitchTo(true);
+            yield return null;
+            wheel.Begin();
+            Check(!gun.Drawn && wheel.Selected == Gear.Hands && Array.IndexOf(wheel.Slots, Gear.Lcr) < 0, "Jesse loadout");
+            wheel.SwitchTab();
+            Check(wheel.Selected == Gear.Star, "Jesse phone in items");
+            yield return new WaitForSecondsRealtime(.26f);
+            yield return Snap("JesseItems");
+            wheel.End(false);
+            cast.SwitchTo(false);
+            yield return null;
+            wheel.Begin();
+            wheel.Point(Vector2.down * 4);
+            Check(wheel.Selected == Gear.None, "empty sector");
+            wheel.End(true);
+            yield return null;
+            wheel.Begin();
+            wheel.Cycle(1);
+            wheel.End(false);
+            yield return null;
+            Check(gun.Drawn && gun.Reserve == 15 && Time.timeScale == speed, "empty slot and cancel preserve loadout");
+            wheel.Begin();
+            wheel.Cycle(1);
+            wheel.End(true);
+            yield return null;
+            Check(!gun.Drawn, "holster");
+            // Run via the same interaction path as F/G. Keep the original loadout
+            // checks above intact; the extended sequence now transfers the same item.
+            yield return Place(1.09f,-2.36f,-28);
+            wheel.Begin();
+            wheel.Point(Vector2.one * 4);
+            wheel.End(true);
+            yield return new WaitForSeconds(.32f);
+            var unique=actor.Revolver;
+            walker.TestFire=true;
+            yield return new WaitForSeconds(.72f);
+            int beforeDrop=gun.Loaded, beforeReserve=gun.Reserve;
+            Check(unique && beforeDrop==4 && beforeReserve==15,"partial ammo before transfer");
+            walker.TestReload=true;
+            yield return null;
+            Check(gun.Reloading,"reload in progress at drop");
+            walker.TestDropWeapon=walker.TestFire=true;
+            yield return null;
+            yield return new WaitForSeconds(.76f);
+            Check(unique && unique.parent==null && unique.gameObject.activeSelf && !gun.Drawn &&
+                  !gun.OwnedBy(false) && !gun.OwnedBy(true) && !gun.Reloading &&
+                  gun.Loaded==beforeDrop && gun.Reserve==beforeReserve,"single world item; drop cancels fire/reload without refund");
+            yield return Snap("LcrDropped");
+            cast.SwitchTo(true);
+            yield return Place(4.56f,.23f,0);
+            walker.TestTakeWeapon=true;
+            yield return null;
+            Check(!gun.OwnedBy(true) && !gun.Drawn && unique.parent==null,"cannot pick up from another room");
+            yield return Place(1.09f,-2.36f,-28);
+            Check(gun.CanTake,"nearby Jesse sees pickup prompt");
+            walker.TestTakeWeapon=walker.TestFire=walker.TestReload=true;
+            yield return null;
+            yield return new WaitForSeconds(.4f);
+            bool jesseGrasp=false;
+            foreach(var skin in GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if(!skin.enabled || !skin.sharedMesh)continue;
+                int morph=skin.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName);
+                if(morph>=0 && skin.GetBlendShapeWeight(morph)>90f)jesseGrasp=true;
+            }
+            Check(gun.OwnedBy(true) && !gun.OwnedBy(false) && gun.Drawn && jesseGrasp &&
+                  actor.Revolver==unique && unique.parent==actor.transform && gun.Loaded==beforeDrop &&
+                  gun.Reserve==beforeReserve && !gun.Reloading,"Jesse picks up same instance without firing; visible grasp");
+            yield return Snap("JesseLcrPickup");
+            cast.SwitchTo(false);
+            yield return null;
+            wheel.Begin();
+            Check(!gun.Drawn && Array.IndexOf(wheel.Slots,Gear.Lcr)<0,"old owner has no duplicate");
+            wheel.End(false);
+            cast.SwitchTo(true);
+            yield return new WaitForSeconds(.32f);
+            Check(gun.Drawn && actor.Revolver==unique && gun.Loaded==beforeDrop,"ownership persists through character switches");
+            walker.TestReload=true;
+            yield return new WaitForSeconds(2.45f);
+            Check(!gun.Reloading && gun.Loaded==5 && gun.Reserve==beforeReserve-(5-beforeDrop),"new owner's reload uses the original reserve");
+            Debug.Log($"ABQ INVENTORY complete. Passed = {!failed}");
+            Application.Quit(failed ? 1 : 0);
+        }
+
         IEnumerator Start()
         {
-            folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../..","work","check"));
-            try { Directory.CreateDirectory(folder); }
-            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+            if(!Active)yield break;
+            var args=Environment.GetCommandLineArgs();
+            int output=Array.IndexOf(args,"-abqOutput");
+            try
+            {
+                if(output>=0 && output+1>=args.Length)throw new IOException("Missing -abqOutput path");
+                folder=output>=0?Path.GetFullPath(args[output+1]):
+                    Path.Combine(Application.persistentDataPath,"QA",DateTime.UtcNow.ToString("yyyyMMddTHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+                if(Directory.Exists(folder))
+                {
+                    using var entries=Directory.EnumerateFileSystemEntries(folder).GetEnumerator();
+                    if(entries.MoveNext())throw new IOException("QA output directory must be empty: "+folder);
+                }
+                Directory.CreateDirectory(folder);
+            }
+            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
                 Check(false,ex.Message);
                 Application.Quit(1);
                 yield break;
             }
+            Debug.Log("ABQ QA OUTPUT "+folder+" product="+Application.productName+" buildGuid="+Application.buildGUID);
             walker=GetComponent<Walk>();
             var menu=walker.menu;
             bool live=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqLiveShadows")>=0;
@@ -627,6 +995,123 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            int seed=Array.IndexOf(args,"-abqSeedRecovery");
+            if(seed>=0)
+            {
+                bool seeded=seed+1<args.Length && menu.ProbeSeedRecovery(args[seed+1]);
+                Check(seeded,"recovery marker seeded only in isolated QA profile");
+                Application.Quit(failed?1:0);yield break;
+            }
+            if(Array.IndexOf(args,"-abqPerfFixed")>=0)
+            {
+                yield return FixedPerformance();
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqMapPerf")>=0)
+            {yield return MapPerformanceOnly();yield break;}
+            if(Array.IndexOf(args,"-abqMap")>=0)
+            {
+                yield return MapRuntimeOnly();
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqCinematicSwitch")>=0)
+            {yield return CinematicSwitchOnly();yield break;}
+            if(Array.IndexOf(args,"-abqHeroSession")>=0)
+            {yield return CharacterSessionOnly();yield break;}
+            if(Array.IndexOf(args,"-abqElCamino")>=0)
+            {yield return ElCaminoVehicleTest();yield break;}
+            if(Array.IndexOf(args,"-abqElCaminoVisual")>=0)
+            {yield return ElCaminoVisualTest();yield break;}
+            if(Array.IndexOf(args,"-abqGameplayRegression")>=0)
+            {
+                yield return GameplayRegressionTest();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqJesseHouse")>=0)
+            {
+                yield return JesseHouseOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqA1ACarWash")>=0)
+            {
+                yield return A1ACarWashOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSaulOffice")>=0)
+            {
+                yield return SaulOfficeOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSampling")>=0)
+            {
+                yield return GraphicsSamplingOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTires")>=0)
+            {
+                yield return TireDamageOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouseWindows")>=0)
+            {
+                yield return HouseWindowsOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqVehicleGlass")>=0)
+            {
+                yield return VehicleGlassOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPlayerHits")>=0)
+            {
+                yield return PlayerHitsOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqProps")>=0)
+            {
+                yield return Alpha4Props();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqCar")>=0)
+            {
+                yield return CarOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqFsrScaling")>=0)
+            {
+                yield return FsrScalingOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSky")>=0)
+            {
+                yield return SkyOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSleep")>=0)
+            {
+                yield return SleepOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHealth")>=0)
+            {
+                yield return HealthOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqWallet")>=0)
+            {
+                yield return WalletOnly();
+                yield break;
+            }
+            if(Comms)
+            {
+                yield return CommsOnly();
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-abqInventory") >= 0)
+            {
+                yield return InventoryOnly();
+                yield break;
+            }
             if(Movement || Outside)
             {
                 if(Movement)yield return MovementTour();
@@ -664,8 +1149,9 @@ namespace ABQ
             menu.Navigate(1,0);
             Check(menu.GraphicsLevel==(before+1)%3,"change quality");
             menu.Navigate(-1,0);
-            // Cycle back to the last setting, with or without DXR.
-            for(int i=0;i<3;i++) menu.Navigate(0,-1);
+            // Settings rows evolve; exercise real navigation to the named HUD
+            // row instead of accidentally toggling AA/AF/High FPS.
+            Check(menu.ProbeNavigateTo("Hud"),"navigate to HUD setting");
             bool hud=menu.HudVisible;
             menu.Submit();
             Check(menu.HudVisible!=hud,"map toggle");
@@ -708,7 +1194,6 @@ namespace ABQ
             phone.Navigate(0,0);
             for (int i = 1; i <= 9; i++)
             {
-                phone.Navigate(0,0);
                 if (phone.Page != i) Debug.LogError($"ABQ TEST invalid app tile {i}");
                 phone.Navigate(1,0);
                 if (i % 3 == 0) phone.Navigate(0,1);
@@ -876,8 +1361,8 @@ namespace ABQ
             selector.Move(1);
             selector.End(true);
             if(!cast.IsJesse || !Visible("Jesse") || Visible("Walter") || Time.timeScale!=speed ||
-                Vector3.Distance(home,transform.position)>.0001f || Quaternion.Angle(facing,transform.rotation)>.001f)
-                Debug.LogError("ABQ TEST Jesse switch failed");
+                Vector3.Distance(home,transform.position)<1000f || walker.Interior.At(transform.position)!=InteriorKind.Jesse)
+                Debug.LogError("ABQ TEST Jesse session home switch failed");
             yield return Snap("JesseBack");
             walker.menu.SetPaused(true);
             yield return Snap("JesseMenu");
@@ -909,23 +1394,28 @@ namespace ABQ
                 walker.enabled=true;
             }
             yield return CheckStar();
+            // Measure actual walking from Jesse's own starting location.
+            var jesseStart=transform.position;
             walker.SetOrbit(0,12,2.34f);
             InputVector=Vector2.up;
             yield return new WaitForSeconds(.56f);
             yield return new WaitForEndOfFrame();
             SaveFrame("JesseStride");
             InputVector=Vector2.zero;
-            if(transform.position.z-home.z<.26f)Debug.LogError("ABQ TEST Jesse failed to advance");
+            if(Vector2.Distance(Position,new Vector2(jesseStart.x,jesseStart.z))<.26f)
+                Debug.LogError("ABQ TEST Jesse failed to advance");
             selector.Begin();
             selector.Move(-1);
             selector.End(true);
-            if(cast.IsJesse || !Visible("Walter") || Visible("Jesse"))Debug.LogError("ABQ TEST Walter switch failed");
+            if(cast.IsJesse || !Visible("Walter") || Visible("Jesse") ||
+                Vector3.Distance(transform.position,home)>.09f || Quaternion.Angle(facing,transform.rotation)>.18f)
+                Debug.LogError("ABQ TEST Walter session checkpoint switch failed");
             yield return CheckVelaReturn();
-            Debug.Log($"ABQ CAST complete grips={grips} advance={transform.position.z-home.z:F3}m");
+            Debug.Log($"ABQ CAST complete grips={grips}, Walter checkpoint returned at {transform.position}");
             // Check the portrait under the existing window light after the return test.
-            cast.SwitchTo(true);
-            transform.rotation=Quaternion.Euler(0,-133,0);
-            yield return new WaitForSeconds(.65f);
+            Check(cast.SwitchTo(true),"Jesse return before portrait fixture");
+            yield return Place(home.x,home.z,-133,home.y-.015f);
+            yield return new WaitForSeconds(.25f);
             walker.enabled=false;
             CapturingHead=true;
             camera.fieldOfView=33;

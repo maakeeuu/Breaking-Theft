@@ -2,6 +2,23 @@
 
 **Рабочая ветка друга — [astra/dev](https://github.com/maakeeuu/Breaking-Theft/tree/astra/dev).** Ветка `main` принадлежит владельцу и его основной команде. Все изменения друга, включая изменения от Unity и агента, должны оставаться в отдельной ветке. Решение о слиянии принимает владелец.
 
+## Cernado Mesa
+
+У машины своя [сцена Blender](SourceArt/Mesa.blend). Для повторной генерации запустите из корня репозитория в PowerShell
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python .\SourceArt\Recipes\aztek.py
+```
+
+[Рецепт кузова](SourceArt/Recipes/aztek.py) вызывает [сборку салона](SourceArt/Recipes/aztek_cabin.py). Команда перезаписывает Mesa.blend, Mesa.abq и MesaFinish.json. Сохраните ручные правки перед запуском. Unity импортирует геометрию через HouseImporter. Для работы с машиной пересобирать дом не требуется.
+
+- `Walk` создаёт `Car` после DayNight. При входе управление передаётся машине, CharacterController выключен до выхода. `HouseKeys.Owned` проверяет владельца единственной связки. Управление руками блокирует выбор героя, телефон и инвентарь. Обновление времени и пауза остаются общими.
+- `Mesa.cs` собирает узлы по именам группа__материал и применяет палитру к копиям HDRP-материалов Woven и Outside__WindowFilm. Поворот двери, стрелок и руля зависит от центров в конце aztek.py. В `WalterMotion.Motorist` задана посадка на общей арматуре. При изменении кресла проверьте высоту головы, опору ног и хват руля.
+- Для повторной генерации хвата запустите той же командой [aztek_grip.py](SourceArt/Recipes/aztek_grip.py) вместо aztek.py. Скрипт читает обе сцены персонажей и формы кистей HandsetGrip.bytes и JesseGrip.bytes. Перезаписывает только WalterWheel.bytes и JesseWheel.bytes. При импорте FBX скрипт HandsetGrip.cs добавляет форму MesaWheel для двух кистей. В журнале импорта ожидаются 4124 вершины Tailoring и 7260 вершин JP_Hands.
+- `CarDynamics.cs` моделирует велосипедную схему с базой 2,75 м, четырьмя высотами контакта и пружинами кузова. Максимальный подшаг 1/120 с. Угол руля зависит от скорости, ручник уменьшает поперечное сцепление. `CarAudio.cs` синтезирует двигатель, качение, скольжение и звуки органов управления.
+- Границы заданы в `Street.cs` для существующей дороги от x = −45 до 50 и выезда на z = −17,5. На время игры выключается исходная стенка Overhead Plot front. Взамен добавляются опора под асфальтом и внешний периметр. Слой 9 используется для машины и пешей камеры. При расширении улицы синхронизируйте Street, отдельную группу Course в aztek.py и карту в `Interface/CarView.cs`. Замените ограничение контура на столкновения со сценой до добавления другого транспорта.
+- После правок запустите [проверку машины](Testing.md#cernado-mesa). В своей ветке запишите изменения, результаты и выявленные ограничения в Progress.md, а новые зависимости и порядок передачи в Handoff.md.
+
 ## Джесси в ветке владельца
 
 Игровые ресурсы уже собраны. В [Jesse.blend](SourceArt/Jesse.blend) редактируется полная сетка. Для её текстур оставьте относительное расположение папок SourceArt и Albuquerque. В игре используется упрощённый FBX. Исходная геометрия Tripo недоступна, имеющаяся развёртка сделана вручную под отдельные участки предоставленных карт. Лицо, волосы, одежда и кисти созданы заново. Волосы и складки одежды закреплены весами на скелете. В Cast.cs подключены моргание и горизонтальное движение глаз. Формы JPFocus и JPBreath управляют лицом и волосками синхронно. WalterMotion передаёт в Cast.DriveFace дыхание грудной клетки, скорость поворота, подъём телефона и интенсивность шага. При замене FBX сохраните обе формы на двух сетках, а также JPBlink, JPLookLeft и JPLookRight на глазах. Симуляции ткани пока нет.
@@ -68,11 +85,71 @@ git status --short --branch
 
 В Git есть [Walter.blend](SourceArt/Walter.blend), готовая геометрия комнаты в `Albuquerque/Assets/Art/WhiteHouse.abq` и [скрипты Blender](SourceArt/Recipes). Отдельные файлы мебели и комнаты восстанавливаются по [инструкции](README.md#исходники). Генератор комнаты заменяет геометрию и House.json. Качалка сделана в Blender по превью Tripo, экспорт GLB был недоступен. Повторно заказывать модель не нужно.
 
+## Двор и подпол
+
+Версия [astra/dev до 8eecdb8](https://github.com/maakeeuu/Breaking-Theft/tree/8eecdb8565a905cbbe650123dffb09150786acce) вошла в main. В следующей передаче ориентируйтесь на историю слияний, чтобы не переносить эти изменения повторно. Продолжайте работу и отчёт в своей ветке. Сцену, WhiteHouse.abq и House.json из этой передачи сохранили вместе. [Описание участка](Interiors.md) и [отчёт друга](Astra-Handoff.md) содержат детали реконструкции.
+
+Walk объединяет движение во дворе, положение камеры при прицеливании и автоматическое освобождение рук. При замене движений сохраните проверку RightHandBusy в WalterMotion и Passage. Сценарий `-abqTest -abqMovement` проверяет взаимодействие новых движений с экипировкой, включая спуск через люк и открытие дверей.
+
+## Здоровье и травмы
+
+[Walk.cs](Albuquerque/Assets/Game/Walk.cs) создаёт [VitalSigns](Albuquerque/Assets/Game/VitalSigns.cs) для обоих героев. Храните здоровье, время отдыха и лечения, запасы и следы на одежде отдельно для каждого героя. Пока всё действует в пределах текущей сессии. Ввод лечения идёт через секторы 3 и 5 в ITEMS. В [HealthView.cs](Albuquerque/Assets/Interface/HealthView.cs) находятся шкалы и экран гибели. Звук и следы удара реализованы в HealthAudio и InjuryMarks.
+
+Вход в воду обрабатывается до проверки скорости приземления. Для новых высот учитывайте порог 7 м/с и предел скорости падения 13 м/с. При возрождении Walk.Revive возвращает контроллер в стартовую позу и сбрасывает состояние бассейна. При добавлении точек возрождения меняйте эту позу. Штраф проводится один раз через Finances.SpendCash. Команда для [проверки здоровья](Testing.md#здоровье-и-травмы) обходит остальные сценарии.
+
+## Кошелёк и деньги
+
+[Finances.cs](Albuquerque/Assets/Game/Finances.cs) хранит наличные, банковский остаток, долг и последние 64 операции отдельно для каждого героя. Стартовые суммы и [расписание](README.md#деньги) заданы в целых долларах. Advance обрабатывает часы между предыдущей и новой датой GameClock. Если позже школьная мини-игра начнёт платить за смену, согласуйте её с автоматической выплатой по пятницам, чтобы избежать двойной зарплаты. Earn зачисляет доход на счёт и гасит долг. AddCash и SpendCash меняют только наличные. Transfer меняет оба баланса до отправки событий Changed.
+
+[WalletView.cs](Albuquerque/Assets/Interface/WalletView.cs) использует фон и блокировку ввода колеса. При выборе правого сектора ITEMS InventoryWheel оставляет фокус до подтверждения или отмены. За жесты и размещение отвечает [CashCarry.cs](Albuquerque/Assets/Game/CashCarry.cs). Деньги в руке входят в баланс до момента отпускания. С началом падения или при размещении на поверхности сумма переходит из кошелька в отдельный объект. Подбор зачисляет её текущему герою. Ключи и пачки делят проверку опоры, досягаемости и правую руку. Реквизит рисует [CashArt.cs](Albuquerque/Assets/Game/CashArt.cs) с общим материалом и двумя сетками на 12 и 20 треугольников.
+
+При добавлении сохранений запишите оба счёта вместе с долгами, историей, последним обработанным игровым часом и оставленными пачками. Не прибавляйте к сохранённому балансу сумму в руке. Для проверки используйте [сценарий кошелька](Testing.md#кошелёк-и-наличные).
+
+## Ключи от дома
+
+В [HouseKeys.cs](Albuquerque/Assets/Game/HouseKeys.cs) хранится одна связка. Владелец определяется при подборе. Вкладка ITEMS получает ключи только у текущего владельца при открытии колеса. При смене героя ключи уходят в карман прежнего владельца. Состояние хранится до выхода из игры. Связка не отпирает двери. Подсказки появляются только для самой связки и подходящих мест для неё.
+
+Координаты Home соответствуют краю дорожки на журнальном столике из furniture.py. Если стол передвинут, обновите точку и ориентацию. Walk передаёт цель в WalterMotion и после расчёта позы берёт положение пальцев. В полёте связка использует гравитацию и проверяет отрезки движения через SphereCast на том же слое 30, что и попадания. При попадании в воду или вылете за границу участка ключи возвращаются на стол. В KeyAudio.cs синтезируется звук подбора и столкновений.
+
+[HouseKeys.blend](SourceArt/HouseKeys.blend) и HouseKeys.abq создаёт [house_keys.py](SourceArt/Recipes/house_keys.py) в Blender 5.3. Скрипт перезапишет оба файла. После изменения модели или материалов выполните **ABQ → Rebuild house keys**, затем соберите игру. Готовый префаб хранится в Resources/NM. Модель не требует правок WhiteResidence.unity.
+
+## Инвентарь и стрельба в ветке владельца
+
+[InventoryWheel.cs](Albuquerque/Assets/Interface/InventoryWheel.cs) хранит отдельные наборы Уолтера и Джесси. На каждой вкладке восемь секторов по часовой стрелке, начиная сверху. Оружие добавляйте в Weapons, остальные вещи в Items. Описание и отрисовка находятся в [InventoryView.cs](Albuquerque/Assets/Interface/InventoryView.cs). Управление описано в [README](README.md#запуск). Пока открыт телефон, колесо недоступно.
+
+[Revolver.cs](Albuquerque/Assets/Game/Revolver.cs) хранит боезапас Уолтера до выхода из игры. Walk определяет попадание после обновления позы и камеры. При смене героя и подъёме телефона револьвер скрывается. WalterMotion управляет хватом LCRGrip, подъёмом руки и отдачей. За следы попаданий и вспышку отвечает ShotEffects, за звуки отвечает RevolverAudio. Движение внутренних деталей, урон персонажам и разрушение мебели пока не реализованы.
+
+**При изменении дома** учтите, что попадания используют отдельный префаб `Resources/NM/ShotTargets` на слое 30. После изменения геометрии пересоберите его из WhiteHouse.abq через **ABQ → Rebuild impact surfaces only** (`Residence.PrepareShotTargets`). Эта команда обновляет только поверхности для попаданий. При старте Revolver привязывает их к шести подвижным объектам сцены по именам дочерних сеток. При переименовании дверей, люка или трамплина обновите привязку в Revolver.cs и проверку в MovementProbe.cs. Сохраните исходную модель [LCR.blend](SourceArt/LCR.blend) без изменений. Для новых мелких предметов, которые видны только издалека, подбирайте минимальную детализацию, при которой сохраняется силуэт с игровой камеры.
+
+Для точечной проверки в видимом окне используйте `-abqTest -abqInventory` в 1920×1080. Друг и его агент фиксируют изменения и результаты проверок в `Astra-Handoff.md` с каждым коммитом своей ветки `astra/dev`.
+
+## Сон и будильники
+
+[SleepView.cs](Albuquerque/Assets/Interface/SleepView.cs) обрабатывает выбор часов, переходы и итог сна. Точки взаимодействия привязаны к доступным краям Master bed и South sofa. Если переносите мебель, обновите BesideBed, RestNearby, опорные точки таза в WalterMotion.Recline и расположение камеры сна в Walk.LateUpdate. Коллайдер героя остаётся на месте, чтобы избежать попадания внутрь мебели при подъёме.
+
+Разовый [PhoneAlarm](Albuquerque/Assets/Interface/PhoneAlarm.cs) привязан к телефону. На Vela это страница 7, на Star страница 11. При сохранении прогресса в будущем храните абсолютный срок сигнала каждого героя вместе с общими часами.
+
+Во время перехода обычный ход часов и обработка входящих остановлены. На втором затемнении GameClock.SkipTo переводит время по общей кривой суток. Затем один раз вызываются Ledger.Advance, Mobile.SleepThrough, VitalSigns.Recover и Handset.CheckAlarm. Время на экране до этого момента служит только для анимации. При добавлении новых событий учитывайте всё время до минуты подъёма включительно. [Точечная проверка сна](Testing.md#сон-и-будильники) запускается отдельно.
+
 ## Общие часы
 
-[GameClock.cs](Albuquerque/Assets/Game/GameClock.cs) отсчитывает активные секунды от старта сессии. Один экземпляр хранится в PauseMenu. Оба телефона читают Clock.Now. Когда игра на паузе или открыт выбор героя, отсчёт стоит. Новый запуск возвращает 9 июня 2009 года, 17:04. Дата меняется в полночь. День с 06:00 до 22:00 занимает 96 реальных минут, ночь до 06:00 занимает 24 минуты. За минуту до границы и минуту после неё скорость плавно меняется, сохраняя длительность обоих периодов. Сохранение времени между запусками, рабочие смены и управление светом пока не реализованы.
+[GameClock.cs](Albuquerque/Assets/Game/GameClock.cs) отсчитывает активные секунды от старта сессии. Один экземпляр хранится в PauseMenu. Оба телефона читают Clock.Now. Пауза, выбор героя и колесо инвентаря останавливают отсчёт. Новый запуск возвращает 9 июня 2009 года, 17:04. Дата меняется в полночь. День с 06:00 до 22:00 занимает 96 реальных минут, ночь до 06:00 занимает 24 минуты. За минуту до границы и минуту после неё скорость плавно меняется, сохраняя длительность обоих периодов. Сохранение времени между запусками и рабочие смены пока не реализованы.
 
 [PhoneDisplay.cs](Albuquerque/Assets/Interface/PhoneDisplay.cs) копирует фон при смене страницы. Цифры обновляются при смене минуты, календарь при смене даты. HUD и обе карты HDRP на дисплее получают одну текстуру устройства. Для Windows у Lcd.png, StarLcd.png и ClockFaces.png оставьте RGBA32 без mip-уровней. Для StarLcd нужен лимит 4096. Не забудьте файлы .meta. Для пересборки цифр используйте `python -B .\SourceArt\Recipes\clock_faces.py` из корня репозитория с Pillow, NumPy и шрифтами Windows. Проверка только часов описана в [Testing.md](Testing.md).
+
+## Смена дня и ночи
+
+[GameClock.cs](Albuquerque/Assets/Game/GameClock.cs) рассчитывает дробные минуты для освещения и целые для телефона. Во время сна PauseMenu.SkyMinutes использует долю перехода до подъёма. Игровые события по-прежнему обрабатываются один раз. В [DayNight.cs](Albuquerque/Assets/Game/DayNight.cs) настроены траектории, цвет, мощность света, адаптация камеры при входе в дом и плавное включение уличных фонарей. Начало и конец дня фиксированы круглый год. Один направленный источник отбрасывает тени и от солнца, и от луны. Направление меняется на горизонте при нулевой яркости.
+
+[SandiaSky.cs](Albuquerque/Assets/Game/SandiaSky.cs) и [шейдер](Albuquerque/Assets/Interface/Resources/NM/SandiaSky.shader) рисуют небо HDRP и формируют окружение для отражений. Небо отрисовывается при каждом обновлении кадра. Окружение обновляется отдельно, раз в две секунды и дополнительно при скачках времени. В Windows перечень типов задаёт глобальный DefaultSettingsVolumeProfile. Сохраняйте его компонент SandiaSky вместе с исходником и .meta. Production.Build восстанавливает регистрацию после пересоздания профиля.
+
+При изменениях дома сверяйте имена окон, излучающих материалов и источников дневного света в DayNight, а также координаты ламп у крыльца, террасы и дорожки. Ночной рассеянный свет настраивается в проходе Cube шейдера и через nightFill в DayNight. Эти параметры позволяют осветить тени, сохранив тёмное небо. Материалы сцены на диске не меняются. [Проверка смены суток](Testing.md#смена-дня-и-ночи) запускается отдельно.
+
+## Контакты, SMS и вызовы
+
+В [PhoneBook.cs](Albuquerque/Assets/Game/PhoneBook.cs) хранятся имена, вымышленные номера, реплики и три варианта ответа каждому контакту. Первая запись каждой книжки ведёт ко второму герою. [Mobile.cs](Albuquerque/Assets/Interface/Mobile.cs) хранит два набора переписок и журналов до выхода из игры. При изменении порядка контактов обновите индексы событий в Events, начальную переписку и [сценарий связи](Testing.md#связь-на-обоих-телефонах). Время поступает из GameClock. В 08:05, 17:07 и 20:20 приходят сообщения, в 17:14 и 01:15 звонит телефон активного героя. При пропуске времени старые вызовы отмечаются пропущенными. Звонок длится до 16 секунд, соединение до 20 секунд, затем следует отбой. Звук и вибрацию имитирует PhoneAudio. Голосовых записей и доступа к реальным телефонным службам нет.
+
+Handset открывает верхний ряд приложений и будильник. PhoneCanvas рисует строки и общий силуэт в размерах LCD, PhoneDisplay переносит экран на материал в руке и в HUD. После замены Sans.ttf или добавления символов запустите `python SourceArt/Recipes/phone_type.py` из корня репозитория с установленным Pillow. Скрипт перезапишет только PhoneType.bytes. В Git передавайте эти данные вместе с .meta и исходным скриптом. При обновлении диалогов на русском регенерация не нужна.
 
 ## Телефон Джесси
 
@@ -117,3 +194,32 @@ git push -u origin HEAD:astra/dev
 ```
 
 Замените пример сообщения коммита описанием фактических изменений. При работе через форк замените `origin` в последней команде на `fork`. Передайте владельцу ссылку на коммит или pull request из своей ветки в `main`. Оставьте слияние владельцу.
+
+## 2026-12-24 | Saul Goodman office | start here
+
+Development branch: `dot-dev-optimization-vex`, post-merge baseline `e1b4539`. The owner's one-off approval for `781941f` in main applied **only** before office development. For office work, publish to VEX only. Keep the existing city, road layout, player, cars and rendering settings. The old Saul placeholder sits on the frontage road centerline (420, 0, 320). Proposed site (420, 0, 344) retains its approach and faces south; verify the exact final values at runtime. A1A, Jesse's house and Los Pollos are separate landmarks.
+
+See [QA matrix and visual reference anchors](SourceArt/SaulOffice/QA.md) before signing off. The source of truth for runtime evidence will be the new player and its office-only log and screenshots, not the pre-office build. No live pass is claimed at this checkpoint.
+
+### Office source handoff: assets and reproducible checks
+
+- Editable scenes: `SourceArt/SaulOffice/{SaulArchitecture,SaulBranding,OfficeProps}.blend`. Blender outputs: `Albuquerque/Assets/Art/SaulOffice/{Architecture,SaulBranding,Environment,Interior}.fbx`. Sign plates, deterministic surface generator, source proof and licensing notes: `SourceArt/SaulOffice/Branding/`. Game texture import table: `Albuquerque/Assets/Art/SaulOffice/SaulMaterialCatalog.json`; texture files in `Textures/` next to it.
+- Original architectural comparison: [References.md](SourceArt/SaulOffice/References.md). Active operating-office period from *Breaking Bad*, following the second-season introduction. Reported room and parking dimensions are game reconstructions; no licensed location survey is claimed. No reference still, bundled font binary or prebuilt office model is used as game art.
+- Visual workstreams: the shell artist corrected the left-hand red kick panels and bevel errors found during review; the props artist completed both reception and executive office as well as an inflatable Liberty and the parking environment; the branding/material artist supplied original raster plates and the shared PBR catalog. See [QA.md](SourceArt/SaulOffice/QA.md) for counts, visual observations and known limitations.
+- Unity integration is scoped to the existing landmark hook in `Assets/Game/CityBuildings.cs`, an editor importer/baker, prefab and office-specific player probe. A subsequent dated entry will record the actual build, results and evidence. Do not equate the Blender pass below with an in-player sign-off.
+
+### 2026-12-24 | VEX office: final compiled source and visual sign-off
+
+**Source:** `74a7762b4b4ca588810eac88d940984eff2040a6` authored the Blender models, art and catalog; `e5f63b29823bdede54eaef7a967fd2c3478f0534` integrates the playable location. Both follow `e1b4539` on `dot-dev-optimization-vex`. The latter integration commit is the exact compiled source, not a pre-fix build. The separate pre-office main merge did not contain the new office.
+
+**Find it:** from the White residence, take the existing road east to the northbound spine (x≈330), then east on the office frontage (z≈320) for roughly 90 m. The single replacement is north of that road at **(420, 0, 344)**, facing local/world **-Z**, 24 m north of the old placeholder center. The parking apron reaches the north shoulder. The front opening and inner door are usable by the normal walker.
+
+**Files:** Unity project `Albuquerque/`; runtime prefab `Albuquerque/Assets/Resources/Landmarks/SaulOffice.prefab`; location hook `Albuquerque/Assets/Game/CityBuildings.cs`; office-only QA hook `Game/Probe.cs` and `Game/SaulOfficeProbe.cs` under Assets; editor `Assets/Editor/SaulOffice{Bake,Importer}.cs`. Baked HDRP materials/meshes in `Albuquerque/Assets/Art/SaulOffice/Baked/{Materials,Meshes}/`; four original FBX and 37 textures under the same SaulOffice art folder. Editable .blend and authoring scripts are listed above and in [QA](SourceArt/SaulOffice/QA.md). [Complete compiled/source change inventory](SourceArt/SaulOffice/QA/CompiledFiles.txt).
+
+**Acceptance:** build03 succeeded with zero errors; final RX 580/D3D11 test returned `Passed = True`. Ten distinct native 1920x1080 game-camera captures were independently viewed, including street, sign, roof, physical threshold, separate rooms and nighttime. The visible striped rooftop base and readable parchment behind the desk are verified fixes. [Four-view sheet](SourceArt/SaulOffice/QA/Evidence/SaulOffice_Review.jpg) and three unmodified captures are in `SourceArt/SaulOffice/QA/Evidence/`; full set on the owner PC: `C:\Users\Walter\Breaking-Theft-Vex\SaulOfficeQA\Player03`. Rerun only the office probe (`-abqTest -abqSaulOffice -saulOutput <folder>`) if this landmark changes.
+
+**Limits:** footage of a driving player is not part of this test; the car-sized path and tire support were measured, and the player walked the interior. No FPS or runtime GPU memory benchmark was performed. The hero suite is accessible; adjoining retail units and rear doors are not additional playable interiors. No new quest, NPC or global graphics/upscaling change. Filename/hash details of the published Windows folder are handled by the build owner.
+
+## Target branch QA handoff
+
+The target branch keeps its existing A1A QA gate and evidence requirements from `dev-optimization-alpha-test`. The VEX landmark updates above are merged for review; Unity import/build remains subject to the target branch QA gates.

@@ -14,6 +14,24 @@ namespace ABQ
         public Light sun;
         CharacterController body;
         WalterMotion motion;
+        internal VitalSigns Health { get; private set; }
+        Pose spawn;
+        readonly HeroSession heroSession=new();
+        SwitchFlight flight;
+        int flightReleaseFrame=-1;
+        internal bool SwitchFlightRunning=>flight?.Running==true;
+        internal bool SwitchInputLocked=>SwitchFlightRunning || flightReleaseFrame==Time.frameCount;
+        internal float SwitchFlightProgress=>flight?.Progress??0f;
+        internal string SwitchFlightPhase=>flight?.Phase??"Idle";
+        internal bool BeginSwitchFlight(bool jesse)=>flight!=null && flight.Begin(jesse);
+        internal void SkipSwitchFlight(){if(SwitchFlightRunning){flight.Stop(true);flightReleaseFrame=Time.frameCount;}}
+        internal void AbortSwitchFlight(){if(SwitchFlightRunning){flight.Stop(false);flightReleaseFrame=Time.frameCount;}}
+        internal void DrawSwitchFlight()=>flight?.Draw();
+        internal CashCarry Cash { get; private set; }
+        internal HouseKeys Keys { get; private set; }
+        internal Revolver Weapon { get; private set; }
+        internal bool TestAim, TestFire, TestReload, TestDropWeapon, TestTakeWeapon;
+        internal Vector2 TestLook; // QA mouse axes, consumed once through normal orbit controls.
         YardAccess access;
         internal PoolTravel Pool { get; private set; }
         internal Passage Doors { get; private set; }
@@ -22,34 +40,93 @@ namespace ABQ
         float vertical, launchSpeed, impactCooldown;
         bool quiet, boardJump;
         float groundStep;
-        Exposure exposure;
-        IndirectLightingController indirect;
-        float daylight;
-        float indoorEV;
+        internal DriverFall Fall {get;private set;}
+        Cast actorCast;
+        Car driver;
+        Car[] vehicles;
+        internal Car MesaCar { get; private set; }
+        internal Car JesseCar { get; private set; }
+        internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
+        internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
+        internal bool CanSwitchHero => !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
+            Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
+            !menu.Paused && !menu.SleepBusy && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
+            !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
+        internal HeroCheckpoint CurrentCheckpoint => new(transform.position,transform.rotation,yaw,pitch,distance,access.Below);
+        internal Car NearbyVehicle(float range)
+        {
+            Car closest=null;float best=range*range;
+            if(vehicles==null)return null;
+            foreach(var vehicle in vehicles)
+            {
+                float d=(vehicle.Position-transform.position).sqrMagnitude;
+                if(d<best){best=d;closest=vehicle;}
+            }
+            return closest;
+        }
+        internal DesertDust dust;
+        internal DayNight Sky { get; private set; }
+        internal WorldInterior Interior { get; private set; }
         HDAdditionalCameraData hd;
         Vector3 velocity;
         float turnRate;
         float yaw=-28, pitch=9, distance=1.86f, boom=1.86f;
         int previous=-1;
-        const int World=1<<0;
+        const int World=(1<<0)|(1<<9);
 
         void Awake()
         {
-            if (!TryGetComponent<Cast>(out _)) gameObject.AddComponent<Cast>();
+            if (!TryGetComponent<Cast>(out actorCast)) actorCast=gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
+            Weapon = new Revolver(this,motion);
+            Keys = new HouseKeys(this,motion);
+            Cash = new CashCarry(this,motion,menu.Ledger);
             body=GetComponent<CharacterController>();
             hd=view.GetComponent<HDAdditionalCameraData>();
+            menu.Upscaler.Attach(view);
+            menu.ApplyUpscalerPreference();
             motion.OnStep+=sound.Step;
+            dust=new DesertDust(transform,view.transform);
+            motion.OnStep+=dust.Step;
             access=new YardAccess(this,body,motion);
             Pool=new PoolTravel(this,body,motion);
+            spawn=new Pose(transform.position,transform.rotation);
+            Health=new VitalSigns(this);
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
-            lighting.profile.TryGet(out exposure);
-            lighting.profile.TryGet(out indirect);
-            indoorEV=exposure.fixedExposure.value;
+            Sky=new DayNight(this);
+            Fall=new DriverFall(this);
+            MesaCar=new Car(this,motion,body);
+            JesseCar=new Car(this,motion,body,MesaCar.World,VehicleWorldPolicy.JesseParking,
+                Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
+            vehicles=new[]{MesaCar,JesseCar};
+            Interior=new WorldInterior();
+            flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
             if(Probe.Active) gameObject.AddComponent<Probe>();
+        }
+
+        void OnDisable()=>AbortSwitchFlight();
+
+        void OnDestroy()
+        {
+            flight?.Dispose();
+            Fall?.Dispose();
+            if(motion && sound)motion.OnStep-=sound.Step;
+            if(dust!=null)
+            {
+                motion.OnStep-=dust.Step;
+                dust.Dispose();
+            }
+            JesseCar?.Dispose();
+            MesaCar?.Dispose();
+            MesaCar?.World?.Dispose();
+            Sky?.Dispose();
+            Health?.Dispose();
+            Cash?.Dispose();
+            Keys?.Dispose();
+            Weapon?.Dispose();
         }
 
         void Quality()
@@ -72,50 +149,314 @@ namespace ABQ
             gi.enable.Override(g==2);
             p.TryGet<ContactShadows>(out var cs);
             cs.enable.Override(g>0);
-            hd.antialiasing=g==0?HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing:HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
             hd.customRenderingSettings=true;
             hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing]=true;
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
             sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
-            QualitySettings.anisotropicFiltering=g==0?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
+            menu.ApplySamplingQuality(hd);
+            menu.Upscaler.Apply();
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
+        }
+
+        bool SupportedCheckpoint(HeroCheckpoint checkpoint)
+        {
+            Vector3 p=checkpoint.Position;
+            if(!float.IsFinite(p.x) || !float.IsFinite(p.y) || !float.IsFinite(p.z) ||
+               Mathf.Abs(p.x)>Street.Limit-.36f || Mathf.Abs(p.z)>Street.Limit-.36f)return false;
+            // Use the physical floor at these feet, never a coarse terrain
+            // height: Jesse has three floors and Walter has a crawlspace.
+            if(!Physics.Raycast(p+Vector3.up*.18f,Vector3.down,out var floor,.40f,1,QueryTriggerInteraction.Ignore) ||
+                floor.normal.y<.65f)return false;
+            if(checkpoint.Below && (p.y>-.6f || Interior.At(p)!=InteriorKind.Walter))return false;
+            float radius=checkpoint.Below?.34f:.241f;
+            float height=checkpoint.Below?1.05f:1.79f;
+            // Match normal controller skin tolerance and allow contact with
+            // sloping floors, but reject solids above and other vehicles.
+            float inset=Mathf.Min(.035f,body.skinWidth);
+            return !Physics.CheckCapsule(p+Vector3.up*(radius+.07f),p+Vector3.up*(height-radius),
+                radius-inset,World,QueryTriggerInteraction.Ignore);
+        }
+
+        HeroCheckpoint? FindHome(bool jesse)
+        {
+            // Actual clear floor endpoints from JesseHouseProbe's staircase
+            // traversal and Walter's authored starting point. Use a short ray
+            // to settle each candidate onto its own floor, never another storey.
+            Vector3[] candidates=jesse?new[]{JesseHouseSite.Centre+new Vector3(.4f,.32f,-.92f),
+                JesseHouseSite.Centre+new Vector3(4.91f,.32f,-3.43f),
+                JesseHouseSite.Centre+new Vector3(-1.64f,.77f,-.92f)}:
+                new[]{spawn.position,spawn.position+Vector3.right*.65f,spawn.position+Vector3.left*.65f,
+                    spawn.position+Vector3.forward*.65f,spawn.position+Vector3.back*.65f};
+            foreach(Vector3 estimate in candidates)
+            {
+                if(!Physics.Raycast(estimate+Vector3.up*.18f,Vector3.down,out var floor,.40f,1,QueryTriggerInteraction.Ignore) ||
+                    floor.normal.y<.65f)continue;
+                // Preserve Walter's established authored spawn exactly when it
+                // remains clear. Jesse's indoor anchors are floor references.
+                Vector3 point=!jesse && estimate==spawn.position?spawn.position:floor.point+Vector3.up*.016f;
+                if(Interior.At(point)!=(jesse?InteriorKind.Jesse:InteriorKind.Walter))continue;
+                var candidate=new HeroCheckpoint(point,jesse?JesseHouseSite.Facing:spawn.rotation,
+                    jesse?180f:-28f,9f,1.86f,false);
+                if(SupportedCheckpoint(candidate))return candidate;
+            }
+            return null;
+        }
+
+        internal bool PrepareHeroSwitch(out HeroCheckpoint incoming)
+        {
+            incoming=default;
+            if(!CanSwitchHero)return false;
+            Physics.SyncTransforms();
+            if(!heroSession.TrySwitch(actorCast.IsJesse,CurrentCheckpoint,SupportedCheckpoint,FindHome,out incoming))return false;
+            // Stow the old hero's hand props before changing ownership. The
+            // world copies, physical key ring and ignition state never move.
+            Keys.Advance(0,false,false);
+            Cash.Advance(0,false,false);
+            Weapon.Show(false);
+            return true;
+        }
+
+        internal bool RevalidateFlight(bool jesse,ref HeroCheckpoint target)
+        {
+            Physics.SyncTransforms();
+            if(SupportedCheckpoint(target))return true;
+            var fallback=FindHome(jesse);
+            if(!fallback.HasValue)return false;
+            target=fallback.Value;return true;
+        }
+
+        internal void CompleteHeroSwitch(HeroCheckpoint incoming,bool resetHistory=true)
+        {
+            driver=null;
+            Relocate(incoming,resetHistory);
+            Health.HeroRelocated();
+            menu.Phone.SyncOwner();
+            menu.HeroMapRelocated(actorCast.IsJesse,true);
+        }
+
+        void Relocate(HeroCheckpoint checkpoint,bool resetHistory=true)
+        {
+            Pool.Reset();
+            body.enabled=false;
+            access.SetStance(checkpoint.Below);
+            transform.SetPositionAndRotation(checkpoint.Position,checkpoint.Rotation);
+            if(!checkpoint.Below)body.stepOffset=groundStep;
+            body.enabled=true;
+            Physics.SyncTransforms();
+            velocity=Vector3.zero;
+            vertical=turnRate=impactCooldown=launchSpeed=0;
+            quiet=boardJump=Jumping=menu.HandsBusy=menu.Quiet=menu.UsingHatch=false;
+            menu.MovementHint=menu.HatchHint=null;
+            TestLook=Vector2.zero;
+            TestAim=TestFire=TestReload=TestDropWeapon=TestTakeWeapon=false;
+            Doors.ResetActorContact();
+            motion.Air=-1;
+            motion.Injury=Health.Injury;
+            motion.Sneak=motion.Bump=motion.Land=motion.Reach=motion.KeyReach=motion.KeyThrow=0;
+            motion.Crouch=checkpoint.Below?1f:0f;
+            sound.HeroRelocated();
+            SetOrbit(checkpoint.Yaw,checkpoint.Pitch,checkpoint.Distance);
+            motion.ResetLocomotion();
+            motion.Drive(0,.05f);
+            Sky.Advance(menu.SkyMinutes,checkpoint.Position,1f);
+            DisplayOrbit(0f);
+            if(resetHistory)HDCamera.GetOrCreate(view).Reset();
+        }
+
+        void Revive()
+        {
+            Fall?.Clear();
+            if(driver!=null){driver.AbortForRespawn();driver=null;}
+            Physics.SyncTransforms();
+            var home=FindHome(actorCast.IsJesse);
+            if(!home.HasValue)
+            {
+                // If every indoor candidate is physically obstructed, use
+                // a supported nearby exterior point rather than embedding
+                // the live capsule inside an obstruction.
+                Vector3 origin=actorCast.IsJesse?VehicleWorldPolicy.JesseRespawn:spawn.position;
+                float heading=actorCast.IsJesse?180f:-28f;
+                for(int i=0;i<96 && !home.HasValue;i++)
+                {
+                    Vector3 p=origin+(i==0?Vector3.zero:Quaternion.Euler(0,i*45f,0)*Vector3.forward*(i<24?1.5f*(1+i/8):6f*(1+i/8)));
+                    if(!Physics.Raycast(p+Vector3.up*1.2f,Vector3.down,out var floor,2.4f,1,QueryTriggerInteraction.Ignore))continue;
+                    var candidate=new HeroCheckpoint(floor.point+Vector3.up*.016f,Quaternion.Euler(0,heading,0),heading,9,1.86f,false);
+                    if(SupportedCheckpoint(candidate))home=candidate;
+                }
+            }
+            // Only if every verified nearby point failed (for example a broken
+            // world collider fixture), retain the emergency point by this
+            // hero's own house rather than teleporting to the other hero.
+            var safe=home??(actorCast.IsJesse?new HeroCheckpoint(VehicleWorldPolicy.JesseRespawn,JesseHouseSite.Facing,180,9,1.86f,false):
+                new HeroCheckpoint(spawn.position,spawn.rotation,-28,9,1.86f,false));
+            Relocate(safe);
+            heroSession.Remember(actorCast.IsJesse,safe);
+            menu.HeroMapRelocated(actorCast.IsJesse,false);
         }
 
         void Update()
         {
             Quality();
-            float dt=Mathf.Min(.05f,Time.deltaTime);
+            if(SwitchInputLocked)return;
+            // ReleaseDriver sets Parked before starting the fall; retain that
+            // one driver reference until the next complete on-foot frame.
+            if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
+            float elapsed=Time.deltaTime;
+            bool active=!menu.Paused && !menu.Choosing && elapsed>0;
+            Weapon.AdvanceDrop(active?elapsed:0f);
+            if(active)
+            {
+                foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
+                Cash.AdvanceWorld(elapsed);
+                Keys.AdvanceWorld(elapsed);
+            }
+            try
+            {
+                SimulateFrame(elapsed);
+            }
+            finally
+            {
+                if(active)foreach(var vehicle in vehicles)vehicle.WorldFeedback(elapsed);
+            }
+        }
+
+        void SimulateFrame(float elapsed)
+        {
+            if(Health.Dead)
+            {
+                if(menu.Paused)return;
+                if(Health.DeathFrame(Time.unscaledDeltaTime))Revive();
+                else if(!Fall.Active)
+                {
+                    if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
+                    motion.Drive(0,elapsed);
+                }
+                return;
+            }
+            if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,elapsed);
+            if(Fall.Active)
+            {
+                if(!menu.Paused && !menu.Choosing && elapsed>0)Health.Advance(elapsed,false);
+                if(!menu.Paused && !menu.Choosing && elapsed>0 && Fall.Step(elapsed,out var feet))
+                {
+                    Fall.Clear();
+                    transform.position=feet;
+                    velocity=Vector3.zero;vertical=-1.5f;turnRate=0;
+                    quiet=Jumping=boardJump=menu.HandsBusy=menu.Quiet=false;
+                    motion.Injury=Health.Injury;motion.Crouch=motion.Sneak=motion.Land=0;
+                    body.enabled=true;
+                    SetOrbit(transform.eulerAngles.y,10,2.1f);
+                    motion.Drive(0,elapsed);
+                }
+                return;
+            }
+            if(menu.SleepBusy)
+            {
+                velocity=Vector3.zero;
+                turnRate=0;
+                if(menu.Paused || menu.SleepPicking)return;
+                menu.Quiet=quiet=false;
+                motion.Sneak=motion.Bump=0;
+                if(menu.LyingDown)motion.Recline(menu.OnSofa,elapsed);
+                else motion.Drive(0,elapsed);
+                return;
+            }
+            if(Car.Occupied)
+            {
+                if(menu.Paused || menu.Choosing || elapsed<=0)return;
+                Health.Advance(elapsed,false);
+                // CarDynamics already subdivides its own physics at 120 Hz.
+                Car.Advance(elapsed,elapsed);
+                return;
+            }
+            if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
+            if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
+            Weapon.Show(!Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
+                !Jumping && !Pool.Wet && motion.Swim <= 0 && !access.Moving && !access.Below);
             if (menu.Choosing)
             {
                 velocity = Vector3.zero;
                 turnRate = 0;
                 return;
             }
-            if(menu.Paused||dt<=0)return;
-            var position=transform.position;
-            // The global sky probe also reaches rooms behind the exterior walls.
-            // Fade its contribution while the camera adapts to crossing a threshold.
-            bool outside=HousePlan.Outside(position.x,position.z);
-            daylight=Mathf.MoveTowards(daylight,outside?1:0,dt*1.45f);
-            float level=Mathf.SmoothStep(0,1,daylight);
-            float sky=Mathf.Lerp(.066f,1,level);
-            indirect.indirectDiffuseLightingMultiplier.value=sky;
-            indirect.reflectionLightingMultiplier.value=sky;
-            exposure.fixedExposure.value=indoorEV+1.16f*level-
-                (outside?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,position.y));
+            if(menu.Paused||elapsed<=0)return;
+            // Keep the old collision/stability step limit without discarding time.
+            // Button edges and mouse deltas belong to the rendered frame exactly
+            // once; continuous input, movement and timers consume every substep.
+            int steps=Mathf.CeilToInt(elapsed/.05f);
+            float dt=elapsed/steps;
+            for(int i=0;i<steps;i++)
+            {
+                if(Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active)break;
+                StepWalking(dt,i==0,elapsed);
+            }
+        }
 
-            bool use=Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
-            bool jump=Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space);
-            bool toggle=Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl);
+        void StepWalking(float dt,bool edges,float elapsed)
+        {
+            Health.Advance(dt,body.enabled && body.isGrounded && !Jumping && !access.Moving &&
+                !Keys.Busy && !Cash.Busy && velocity.sqrMagnitude<.001f && !Weapon.Aiming && !Weapon.Reloading);
+            if(Health.Dead)return;
+            motion.Injury=Health.Injury;
+            var position=transform.position;
+            bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
+            Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
+            // F/G already belong to cash or keys when one of those controls is active.
+            if(edges)
+            {
+                Weapon.WorldInput(free && !access.Below && !menu.HandsBusy && body.isGrounded &&
+                    !Keys.Busy && !Keys.InHand && !Cash.Busy && !Cash.InHand,
+                    Probe.Active ? TestDropWeapon : Input.GetKeyDown(KeyCode.G),
+                    Probe.Active ? TestTakeWeapon : Input.GetKeyDown(KeyCode.F));
+                TestDropWeapon = TestTakeWeapon = false;
+            }
+            if (Keys.Busy || Cash.Busy)
+            {
+                velocity = Vector3.zero;
+                turnRate = 0;
+                if(edges)Weapon.Advance(elapsed,pitch,false,false,false);
+                Doors.Tick(velocity,dt);
+                motion.Drive(0,dt);
+                Keys.AfterPose();
+                Cash.AfterPose();
+                return;
+            }
+            bool use=edges && (Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E));
+            if (use && menu.HatchHint != null) Keys.Pocket();
+            bool jump=edges && (Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space));
+            bool toggle=edges && (Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl));
             menu.MovementHint=null;
             Pool.Flex(dt,body.enabled && body.isGrounded);
             if(!Pool.Wet && access.Tick(dt,use))
             {
+                Keys.Pocket();
+                Cash.Pocket();
+                Weapon.Show(false);
+                if(edges)Weapon.Advance(elapsed,pitch,false,false,false);
                 menu.UsingHatch=access.Moving;
                 menu.Quiet=quiet=false;
                 motion.Sneak=vertical=turnRate=0;
                 velocity=Vector3.zero;
                 Doors.Tick(velocity,dt);
+                return;
+            }
+            bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
+            int approach=canEnter?VehicleWorldPolicy.PickApproach(MesaCar.ApproachPriority(position),
+                JesseCar.ApproachPriority(position),actorCast.IsJesse):-1;
+            if(approach>=0 && vehicles[approach].Approach(canEnter,dt,edges))
+            {
+                driver=vehicles[approach];
+                velocity=Vector3.zero;
+                motion.Sneak=motion.Land=motion.Bump=vertical=turnRate=0;
+                menu.Quiet=quiet=false;
+                return;
+            }
+            if(canEnter &&
+                menu.RestNearby(position,use))
+            {
+                velocity=Vector3.zero;
+                turnRate=0;
                 return;
             }
             if(toggle && !access.Below && !Pool.Wet && !Jumping)quiet=!quiet;
@@ -126,15 +467,39 @@ namespace ABQ
 
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-            if(!Probe.Active)
+            bool aimHeld=Probe.Active ? TestAim : Input.GetMouseButton(1);
+            if(!Probe.Active || (edges && TestLook!=Vector2.zero))
             {
-                yaw+=Input.GetAxisRaw("Mouse X")*2.35f*menu.Sensitivity;
-                pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.93f*menu.Sensitivity,-25,54);
-                distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
+                Vector2 look=edges ? (Probe.Active ? TestLook :
+                    new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))) : Vector2.zero;
+                if(edges)TestLook=Vector2.zero;
+                float sensitivity=menu.Sensitivity*Mathf.Lerp(1,.58f,Weapon.Raised);
+                yaw+=look.x*2.35f*sensitivity;
+                // At normal pickup reach the shoulder camera needs ~66 degrees
+                // to centre the low coffee table. Retain the walking limit.
+                float maxDown=Weapon.Drawn && aimHeld ? 77f : Mathf.MoveTowards(Mathf.Max(54f,pitch),54f,dt*96f);
+                pitch=Mathf.Clamp(pitch-look.y*1.93f*sensitivity,-25,maxDown);
+                if(edges && !Probe.Active)distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*.16f,.92f,2.48f);
             }
-            else input=Probe.InputVector;
+            if(Probe.Active)input=Probe.InputVector;
+            // Keep the original frame-level item timers and input edges; only
+            // the continuous locomotion below is subdivided.
+            if(edges)
+            {
+                Weapon.Advance(elapsed,pitch,aimHeld,
+                    Probe.Active ? TestFire : Input.GetMouseButtonDown(0),
+                    Probe.Active ? TestReload : Input.GetKeyDown(KeyCode.R));
+                TestFire = TestReload = false;
+            }
             Vector3 desired=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y).normalized;
-            if(desired.sqrMagnitude>.01f && !Pool.Climbing && !boardJump)
+            if (Weapon.Aiming || Weapon.Raised > 0)
+            {
+                float facing = Mathf.MoveTowardsAngle(transform.eulerAngles.y, yaw, 1000f*dt);
+                transform.rotation = Quaternion.Euler(0,facing,0);
+                turnRate = 0;
+                desired *= .63f;
+            }
+            else if(desired.sqrMagnitude>.01f && !Pool.Climbing && !boardJump)
             {
                 float target=Mathf.Atan2(desired.x,desired.z)*Mathf.Rad2Deg;
                 float facing=Mathf.SmoothDampAngle(transform.eulerAngles.y,target,ref turnRate,
@@ -154,8 +519,11 @@ namespace ABQ
 
             // Only a supported outdoor stance can initiate a jump. Preserve
             // momentum in flight, with limited steering and no second takeoff.
-            if(jump && outside && !access.Below && !Jumping && body.isGrounded)
+            if(jump && Interior.At(position)==InteriorKind.Outside && !access.Below && !Jumping && body.isGrounded)
             {
+                Keys.Pocket();
+                Cash.Pocket();
+                Weapon.Show(false);
                 Jumping=true;
                 boardJump=Pool.OnBoard;
                 launchSpeed=vertical=boardJump?5.65f:3.98f;
@@ -177,6 +545,7 @@ namespace ABQ
             if(!Jumping)
             {
                 float speed=access.Below?.64f:Mathf.Lerp(1.39f,.76f,motion.Sneak);
+                speed*=1-.43f*Health.Injury;
                 velocity=Vector3.MoveTowards(velocity,desired*speed,dt*(desired==Vector3.zero?9:6.4f));
             }
             else if(!boardJump && desired.sqrMagnitude>.01f)
@@ -200,6 +569,9 @@ namespace ABQ
                 vertical=turnRate=motion.Sneak=0;
                 menu.Quiet=quiet=Jumping=boardJump=false;
                 menu.HandsBusy=true;
+                Keys.Pocket();
+                Cash.Pocket();
+                Weapon.Show(false);
                 motion.Drive(0,dt);
                 return;
             }
@@ -209,6 +581,7 @@ namespace ABQ
                 {
                     motion.Land=Mathf.Clamp01(-vertical/5);
                     sound.Land(motion.Land);
+                    if(!access.Below)Health.Land(-vertical);
                     velocity*=.72f;
                 }
                 Jumping=boardJump=false;
@@ -219,26 +592,63 @@ namespace ABQ
             var delta=transform.position-position;
             delta.y=0;
             motion.Drive(Jumping?0:Mathf.Min(1.39f,delta.magnitude/dt),dt);
+            Keys.AfterPose();
+            Cash.AfterPose();
         }
 
         void LateUpdate()
         {
+            if(SwitchFlightRunning)
+            {
+                flight.Advance(Time.unscaledDeltaTime);
+                if(!flight.Running)flightReleaseFrame=Time.frameCount;
+                return;
+            }
             if(menu.Paused || menu.Choosing)return;
+            dust?.Tick(Time.deltaTime);
+            if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
+            if(Health.Dead)return;
+            if(Car.Occupied)
+            {
+                Car.View(Time.deltaTime);
+                return;
+            }
+            if(menu.LyingDown)
+            {
+                bool sofa=menu.OnSofa;
+                Vector3 centre=sofa?new Vector3(0,.71f,-4.17f):new Vector3(13.31f,.92f,5.77f);
+                Vector3 offset=sofa?new Vector3(-.48f,1.24f,1.76f):new Vector3(-1.39f,1.33f,-1.15f);
+                view.transform.SetPositionAndRotation(centre+offset*(1-.055f*menu.SleepProgress),
+                    Quaternion.LookRotation(-offset));
+                view.cullingMask=~0;
+                return;
+            }
+            if(menu.SleepPicking)return;
             if(access.Moving)
             {
                 access.View();
+                Weapon.ResolveShot(view);
                 return;
             }
-            // Keep the eye above water even when the swimmer dips under a wave.
-            var rot=Quaternion.Euler(Pool.Wet?Mathf.Max(6,pitch):pitch,yaw,0);
-            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f);
+            DisplayOrbit(Time.deltaTime);
+            Weapon.ResolveShot(view);
+        }
+
+        void DisplayOrbit(float dt)
+        {
+            // Merge the shoulder camera with the lower stance and waterline.
+            float raised=Mathf.SmoothStep(0,1,Weapon.Raised);
+            float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
+            var rot=Quaternion.Euler(elevation,yaw,0);
+            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
             pivot.y-=motion.Sneak*.14f+motion.Land*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
-            Vector3 ray=rot*new Vector3(access.Below?.25f:.38f,0,access.Below?-Mathf.Min(distance,1.42f):-distance);
+            float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
+            Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
             float reach=ray.magnitude;
             if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
-            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,Time.deltaTime*3.3f));
+            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,dt*3.3f));
             view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);
             view.cullingMask=boom<.45f?~(1<<8):~0;
         }

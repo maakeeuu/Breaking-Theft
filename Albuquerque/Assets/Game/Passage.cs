@@ -35,6 +35,13 @@ namespace ABQ
             shut=slider.position;
         }
 
+        internal void ResetActorContact()
+        {
+            Deflection=Vector3.zero;
+            bumpRate=0;
+            motion.Bump=motion.Reach=0;
+        }
+
         internal void Tick(Vector3 desiredVelocity,float dt)
         {
             desiredVelocity.y=0;
@@ -42,6 +49,7 @@ namespace ABQ
             bool moved=front.Swing(p,desiredVelocity,radius,dt);
             moved|=garage.Swing(p,desiredVelocity,radius,dt);
             moved|=utility.Swing(p,desiredVelocity,radius,dt);
+            moved|=SaulOfficeDoor.TickAll(p,desiredVelocity,radius,dt);
             moved|=SlidePanel(p,desiredVelocity,dt);
             if(moved)Physics.SyncTransforms();
             Shoulders(p,desiredVelocity,dt);
@@ -142,7 +150,7 @@ namespace ABQ
                 // The handle is on the free edge. A crossing nearer the fixed
                 // pane uses a palm against the glass instead of stretching an arm.
                 approach=side;
-                handSign=motion.PhonePose>.01f?-1:side;
+                handSign=motion.RightHandBusy?-1:side;
                 handOffset=Mathf.Min(.765f,lane+(handSign==side?.41f:.04f));
                 // Give a wide push more lead time than a narrow one. Finish
                 // the stroke on momentum after the hand leaves the panel.
@@ -197,9 +205,10 @@ namespace ABQ
             for(int i=0;i<count;i++)
             {
                 var c=contacts[i];
-                if(c.transform==slider || c.transform==front.Panel || c.transform==garage.Panel ||
-                   c.transform==utility.Panel)continue;
+                var t=c.transform;
+                if(t==slider || t==front.Panel || t==garage.Panel || t==utility.Panel || SaulOfficeDoor.Owns(c))continue;
                 nearest=Mathf.Min(nearest,(point-c.ClosestPoint(point)).sqrMagnitude);
+                if(nearest==0f)return 1f; // Already at maximum pressure; later contacts cannot reduce it.
             }
             return Mathf.Clamp01((width-Mathf.Sqrt(nearest))/.071f);
         }

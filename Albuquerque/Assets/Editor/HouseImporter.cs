@@ -6,16 +6,63 @@ using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[ScriptedImporter(2,"abq")]
+[ScriptedImporter(4,"abq")]
 public class HouseImporter:ScriptedImporter
 {
+    // A single buffer for the entire import avoids an extra full-size byte[] for every mesh.
+    static void ReadIndices(BinaryReader src,int[] indices,byte[] buffer)
+    {
+        int bytes=checked(indices.Length*sizeof(int));
+        for(int offset=0;offset<bytes;)
+        {
+            int read=src.Read(buffer,0,System.Math.Min(buffer.Length,bytes-offset));
+            if(read==0)throw new EndOfStreamException();
+            System.Buffer.BlockCopy(buffer,0,indices,offset,read);
+            offset+=read;
+        }
+    }
+
+    // Only repeated *indices*: do not collapse coincident positions, seams or skinny faces.
+    // Preserve the optimizer's original triangle order, tangents, and vertex remapping.
+    static void DropCollapsedTriangles(Mesh mesh,int[] source)
+    {
+        bool candidate=false;
+        for(int i=0;i<source.Length;i+=3)
+        {
+            if(source[i]==source[i+1] || source[i+1]==source[i+2] || source[i]==source[i+2])
+            {
+                candidate=true;
+                break;
+            }
+        }
+        if(!candidate)return;
+        // Only the few affected meshes need a copy. Never write pre-optimization indices back.
+        var indices=mesh.GetTriangles(0);
+        int write=0;
+        for(int i=0;i<indices.Length;i+=3)
+        {
+            int a=indices[i],b=indices[i+1],c=indices[i+2];
+            if(a==b || b==c || c==a)continue;
+            if(write!=i)
+            {
+                indices[write]=a;
+                indices[write+1]=b;
+                indices[write+2]=c;
+            }
+            write+=3;
+        }
+        if(write!=indices.Length)mesh.SetTriangles(indices,0,write,0,false);
+    }
+
     // Geometry is split by room and surface in Blender. Corner normals and UV seams stay intact.
     public override void OnImportAsset(AssetImportContext ctx)
     {
         using var f=File.OpenRead(ctx.assetPath);
         using var stream=new GZipStream(f,CompressionMode.Decompress);
         using var src=new BinaryReader(stream);
+        var openings=HouseOpenings.Read(ctx);
         int count=src.ReadInt32();
+        var indexBuffer=new byte[64*1024];
         var root=new GameObject("White Residence");
         ctx.AddObjectToAsset("House",root);
         ctx.SetMainObject(root);
@@ -31,12 +78,15 @@ public class HouseImporter:ScriptedImporter
                 normals[j]=new Vector3(src.ReadSingle(),src.ReadSingle(),src.ReadSingle());
                 uv[j]=new Vector2(src.ReadSingle(),src.ReadSingle());
             }
-            System.Buffer.BlockCopy(src.ReadBytes(m*4),0,indices,0,m*4);
-            var mesh=new Mesh{name=key,indexFormat=n>65534?IndexFormat.UInt32:IndexFormat.UInt16,
+            ReadIndices(src,indices,indexBuffer);
+            if (openings!=null && openings.TryGetValue(key,out var opening))
+                HouseOpenings.Apply(opening,ref pos,ref normals,ref uv,ref indices);
+            var mesh=new Mesh{name=key,indexFormat=pos.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16,
                 vertices=pos,normals=normals,uv=uv,triangles=indices};
             mesh.RecalculateTangents(); mesh.RecalculateBounds();
             // The archive sorts vertices by position. Restore locality for the GPU vertex cache.
             mesh.Optimize();
+            DropCollapsedTriangles(mesh,indices);
             ctx.AddObjectToAsset("geo"+key,mesh);
             var child=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));
             child.transform.SetParent(root.transform,false);
