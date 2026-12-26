@@ -111,10 +111,13 @@ namespace ABQ
         // Dry dust is reserved for the open desert and gravel shoulders. The
         // authored street, sidewalk, residence lot, pool and neighboring driveways
         // stay clean, so the effect never reads as a road/indoor fog layer.
-        internal static bool IsDustSurface(Vector3 p)
+        internal static bool IsDustSurface(Vector3 p)=>IsDustSurface(p,false);
+
+        internal static bool IsDustSurface(Vector3 p,bool includeShoulders)
         {
             if(!In(p.x,-Limit,Limit) || !In(p.z,-Limit,Limit))return false;
-            if(RoadNetwork.IsPaved(p) || CityBuildings.IsPavedLandmark(p))return false;
+            if(CityBuildings.IsPavedLandmark(p))return false;
+            if(includeShoulders?RoadNetwork.TryHeight(p,out _):RoadNetwork.IsPaved(p))return false;
             if(JesseHouseSite.AuthoredParcel(p))return false; // no desert dust on this real house, lawn and paving
             if(In(p.x,West,East) && In(p.z,-29.65f,WalkFront))return false;
             if(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN))return false;

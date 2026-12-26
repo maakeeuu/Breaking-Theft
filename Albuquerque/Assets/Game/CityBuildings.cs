@@ -28,11 +28,14 @@ namespace ABQ
             Within(point, LosPollosCentre, -LosPollosWidth * .5f, LosPollosWidth * .5f,
                 -LosPollosDepth * .5f, LosPollosDepth * .5f);
 
+        internal static bool CarWashLot(Vector3 point) =>
+            Within(point, CarWashCentre, -38f, 38f, -19f, 19f);
+
         // These are the existing landmark pavement bounds, not building
         // trigger volumes. Shared with the surface/dust classification.
         internal static bool IsPavedLandmark(Vector3 point) =>
             LosPollosParking(point) ||
-            Within(point, CarWashCentre, -38f, 38f, -19f, 19f) ||
+            CarWashLot(point) ||
             Within(point, SaulOfficeCentre, -20.9f, 20.9f, -18.9f, 11.8f);
 
         static bool Within(Vector3 point, Vector3 centre, float minX, float maxX, float minZ, float maxZ)

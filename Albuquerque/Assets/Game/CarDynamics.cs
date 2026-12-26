@@ -183,6 +183,7 @@ namespace ABQ
         // stay consistent even if HDRP drops a frame.
         void Dynamics(Vector2 input,bool hand,float dt)
         {
+            var startPosition=Position;
             Handbrake=hand;
             int steps=Mathf.CeilToInt(dt*120);
             // The higher-speed car advances no more than about 30 cm in a
@@ -205,6 +206,7 @@ namespace ABQ
                 }
             }
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
+            model.Grime.Travel(startPosition,model);
         }
 
         // The recorded starter follows scaled game time, not the capped drive substeps.

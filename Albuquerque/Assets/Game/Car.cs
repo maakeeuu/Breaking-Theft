@@ -38,6 +38,7 @@ namespace ABQ
         internal bool HasIgnitionKey=>IsJesse?jesseIgnition:walk.Keys.InIgnition;
         internal Street World=>street;
         internal Transform Root=>model.Root;
+        internal float Dirt=>model.Grime.Amount;
         internal Vector3 DriverThresholdWorld=>model.Root.TransformPoint(threshold);
         internal float HalfLength=>IsJesse?2.63f:2.45f;
         internal float HalfWidth=>IsJesse?.98f:1.02f;
@@ -516,6 +517,8 @@ namespace ABQ
             model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running,
                 hazards || signal<0,hazards || signal>0);
             audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt);
+            model.Grime.Apply(model.Wheelbase);
+            if(Seated && model.Grime.Washing)dust.Rinse(dt);
             if(Seated) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
             else dust.Tick(dt);
             exhaust.Tick(speed,Rpm,Running,dt);
