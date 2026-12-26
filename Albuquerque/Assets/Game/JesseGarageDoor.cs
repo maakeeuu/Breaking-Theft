@@ -37,36 +37,34 @@ namespace ABQ
             if(!actor)actor=FindAnyObjectByType<Walk>();
             if(!actor || actor.menu.Paused || actor.menu.Choosing || Time.deltaTime<=0)return;
             var p=At(actor.transform.position);
-            if(p.sqrMagnitude>2500f && actor.Car!=null)
+            if(p.sqrMagnitude>2500f && Fraction==0 && hold==0)
             {
-                // A just-ejected/unattended moving car can still be in the bay.
-                // Keep using its actual pose rather than only the avatar.
-                var farCar=At(actor.Car.Position);
-                if(farCar.sqrMagnitude>2500f && Fraction==0 && hold==0)return;
+                bool nearVehicle=false;
+                foreach(var vehicle in actor.Vehicles)
+                    if(At(vehicle.Position).sqrMagnitude<=2500f){nearVehicle=true;break;}
+                if(!nearVehicle)return;
             }
-            else if(p.sqrMagnitude>2500f && Fraction==0 && hold==0)return;
 
             // Person approaches either face or stands under the panel sweep.
             bool person=p.y>-height-1.0f && p.y<.45f && Mathf.Abs(p.x)<width*.5f+.31f
                 && p.z>-1.55f && p.z<height+.42f;
             bool approach=false,occupied=false;
-            var car=actor.Car;
-            if(car!=null)
+            foreach(var car in actor.Vehicles)
             {
                 var c=At(car.Position);
                 if(c.y>-height-1.3f && c.y<.6f)
                 {
-                    // Local projection of the real Mesa's conservative hull:
+                    // Local projection of each real vehicle's conservative hull:
                     // ensure its full length/width has left the inward sweep
                     // before initiating a close, even if it is parked or coasting.
                     Vector3 f=Quaternion.Inverse(closed)*transform.parent.InverseTransformDirection(
                         Quaternion.Euler(0,car.Heading,0)*Vector3.forward);
-                    float spanX=Mathf.Abs(f.x)*2.45f+Mathf.Abs(f.z)*1.02f;
-                    float spanZ=Mathf.Abs(f.z)*2.45f+Mathf.Abs(f.x)*1.02f;
-                    occupied=Mathf.Abs(c.x)<width*.5f+spanX+.1f &&
+                    float spanX=Mathf.Abs(f.x)*car.HalfLength+Mathf.Abs(f.z)*car.HalfWidth;
+                    float spanZ=Mathf.Abs(f.z)*car.HalfLength+Mathf.Abs(f.x)*car.HalfWidth;
+                    occupied|=Mathf.Abs(c.x)<width*.5f+spanX+.1f &&
                         c.z+spanZ>-.20f && c.z-spanZ<height+.15f;
                     float lead=Mathf.Clamp(5.5f+Mathf.Abs(car.Speed)*1.1f,5.5f,14f);
-                    approach=(car.Occupied || Mathf.Abs(car.Speed)>.2f) &&
+                    approach|=(car.Occupied || Mathf.Abs(car.Speed)>.2f) &&
                         Mathf.Abs(c.x)<width*.5f+.12f && c.z>-lead-spanZ && c.z<lead;
                 }
             }

@@ -22,15 +22,17 @@ class PhysicalIgnition(unittest.TestCase):
         self.assertIn("if(spinUp==0)Running=true",dyn)
         self.assertIn("if(!Running)input.y=0",dyn)
         self.assertNotIn("if(input.y!=0 && !Running)Power(true);",car)
-        self.assertIn("keys || (!locked && walk.Keys.InIgnition)",car)
+        self.assertIn("OwnsActor && (keys || (!locked && HasIgnitionKey))",car)
     def test_crank_clock_uses_full_frame_not_bounded_drive_substep(self):
         walk=src("Game/Walk.cs"); car=src("Game/Car.cs"); dyn=src("Game/CarDynamics.cs")
-        self.assertIn("Car.Advance(dt,Time.deltaTime)",walk)
+        self.assertIn("float elapsed=Time.deltaTime;",walk)
+        self.assertIn("Car.Advance(elapsed,elapsed)",walk)
         self.assertIn("AdvanceIgnition(elapsed)",car)
         self.assertIn("spinUp=Mathf.Max(0,spinUp-elapsed)",dyn)
         step=dyn.split("void Integrate(",1)[1]
         self.assertNotIn("spinUp=Mathf.Max(0,spinUp-h)",step)
-        self.assertIn("Mathf.Min(.05f,Time.deltaTime)",walk)
+        self.assertIn("Mathf.CeilToInt(elapsed/.05f)",walk)
+        self.assertIn("Mathf.CeilToInt(dt*120)",dyn)
     def test_runtime_acceptance_on_both_heroes(self):
         probe=src("Game/CarProbe.cs")
         self.assertIn('"-abqIgnition"',probe)

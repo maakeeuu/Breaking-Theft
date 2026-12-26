@@ -6,12 +6,20 @@
 
 ## Текущая передача
 
-- База — `b2db4bf` из astra/dev и `2a3db15` из main.
+- База — `930aeee`.
 - Ветка — `astra/dev`.
-- Состояние — объединены обновления Джесси, Star и игровых часов с механиками двора и бассейна. Обе проверки телефонов и часов прошли на Windows.
-- Следующий шаг — оценить мимику и положение телефона в руке при ручном управлении на втором ПК. Решение о слиянии принимает владелец.
+- Состояние — загрязнение машин и мойка A1A в сборке Windows. [Маршрут Mesa](Testing.md#загрязнение-и-мойка-a1a) пройден на RX 580 с D3D11.
+- Ограничения — отдельного заезда на El Camino и замеров FPS не было. Решение о слиянии принимает владелец.
 
 ## Журнал изменений
+
+### 26 декабря 2026 · Загрязнение кузова и автомойка A1A
+
+У Mesa и El Camino раздельное состояние на время игровой сессии. Путь по грунту, песку и обочинам учитывается по четырём колёсам. При старте с чистым кузовом до полного загрязнения требуется 245 м по грунту или 7 км по асфальту. Выход из автомобиля сохраняет накопленный слой. На стоянке интенсивность не растёт.
+
+Маска пыли, потёков и брызг вычисляется один раз на машину и накладывается на собственные копии внешних материалов HDRP/Lit. Цветовые карты обновляются при смене видимой интенсивности. Привязка в координатах кузова сохраняется при открытии двери. Между первой и последней водяными арками A1A грязь сходит по мере движения в любую сторону. Форсунки используют имеющийся пул частиц у машины. Коллизии, свет, исходные модели, параметры физики и глобальные настройки графики не изменялись.
+
+Unity 6000.7.1f1, `Production.Build`, Windows x64, 0 ошибок. Один проезд в собранном `Windows/Breaking Theft.exe` на Radeon RX 580, D3D11, 1920×1080 с `-abqTest -abqA1ACarWash -a1aRinse` завершился с кодом 0 и `ABQ RINSE complete. Passed = True`. Mesa начала с 0 %, после 215,75 м по грунту достигла 88,1 %, сохранила уровень при выходе и повторной посадке, у третьей водяной арки осталось 38,3 %, на выезде 0 %. El Camino оставалась чистой. В этом заезде машиной управлял тестовый ввод. Сохранены четыре кадра камеры игры вне Git.
 
 ### Подготовка к совместной работе
 
@@ -130,6 +138,12 @@ Windows x64 собрана в Unity 6000.7.1f1 с HDRP 17.7.0. Сначала в
 
 Готовая сцена собрана через Production.Build в Unity 6000.7.1f1, HDRP 17.7.0. Для проверки запустить Windows x64 отдельно с `-abqTest -abqClock` и `-abqTest -abqPhone` по Testing.md. На Radeon RX 580, D3D11, 1920 × 1080 оба прогона завершились с Passed = True и кодом 0. Проверены смена даты, пауза, дисплеи, переход от Star к Vela. Старые маршруты, физический ввод и RTX не проверялись. Все 186 файлов локального архива проверены по CRC и совпадают со сборкой.
 
+### 26 декабря 2026 · Проверка объединения веток · Codex
+
+Локальная ветка обновлена до `b428264`. Предыдущие локальные настройки Unity и неотслеживаемые файлы сохранены в stash `Local Unity settings before merged branch update`. В автоматическом прогоне бассейна после смены героя добавлено завершение перелёта до установки Джесси у бассейна. Изменён только тест `MovementProbe.cs`.
+
+Сборка `Production.Build` выполнена в Unity 6000.7.1f1, HDRP 17.7.0. Повторная сборка после исправления теста прошла с `PLAYER BUILD: Succeeded errors: 0`. Первичная сборка завершилась успешно, но во время импорта Unity записал `DirectoryNotFoundException` для нескольких файлов кэша пакетов HDRP. При повторной сборке этих ошибок в журнале нет. На Radeon RX 580, Direct3D 11, 1920 × 1080 прошли отдельные `-abqTest -abqMovement`, `-abqTest -abqCar`, `-abqTest -abqPhone`, все с кодом 0 и `Passed = True`. Проверены бассейн и смена героя, двери и люк, машина и телефоны. Полный ручной маршрут, RTX 2060 SUPER и физический ввод не проверены. Сборка находится в `work/merge-all/Windows` вне Git.
+
 ### Шаблон записи
 
 - Дата, задача и автор.
@@ -150,3 +164,10 @@ Windows x64 собрана в Unity 6000.7.1f1 с HDRP 17.7.0. Сначала в
 > Следующий шаг для основного агента — …
 
 Основному агенту следует сверить отчёт с фактическим списком изменений от общей базы. Для исходного репозитория выполните `git fetch origin` и `git diff --stat origin/main...origin/astra/dev`. Сначала проверьте сцены, материалы, скрипты генерации и связанные .meta. Решение о слиянии оставьте владельцу.
+
+
+## Merge dot-dev-optimization-vex 5d2fd0f into astra/dev
+
+Merged the VEX animation, body dynamics, F6 and landmark updates while retaining Astra's two-vehicle and hero-switch integration. Resolve overlapping animation, controls and interaction code with VEX behaviour and the vehicle seat rigs. Restore the VEX body-dynamics lifecycle, gait controls, car interaction poses and focused probe entry points. Keep both audited foliage layouts and partition the revised White House exterior archive into the same native culling groups; the Los Pollos F6 checks follow the retained relocated site.
+
+Validation: Unity 6000.7.1f1 isolated QA Windows build `vexmerge202612f` succeeded with 0 errors; all five revised foliage packets partitioned. On Radeon RX 580 / D3D11 at 1280x720, focused body-dynamics, gait-stairs, car, El Camino seating and handling, movement/swimming, phone and F6 probes passed. Earlier El Camino runs exposed roof and knee clearance regressions; the vehicle-specific fit was corrected and the complete final run passed. Python interaction, gait, teleport, foliage and phone checks: 18 passed. These checks do not constitute a manual visual review or RTX 2060 SUPER performance test.

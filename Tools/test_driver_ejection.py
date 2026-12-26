@@ -37,7 +37,7 @@ class DriverEjection(unittest.TestCase):
     def test_moving_exit_and_standup_delay_controls(self):
         car=(GAME/'Car.cs').read_text()
         self.assertIn('state=State.MovingLeaving',car)
-        self.assertIn('pose.Bailout(phase,dt)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
+        self.assertIn('pose.Bailout(phase,dt,model.SeatRig)',car.split('void MovingExit(',1)[1].split('void Eject(',1)[0])
         rig=(GAME/'DriverFall.cs').read_text()
         self.assertIn('BeginRecovery(',rig)
         self.assertIn('GettingUp',rig)
@@ -61,7 +61,7 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('parts[3].Body.transform.position',rig)
         self.assertIn('AdvanceCrashView(dt)',rig)
         self.assertIn('Time.timeScale=.075f',rig)
-        self.assertIn('ApproachImpactView()', (GAME/'Car.cs').read_text())
+        self.assertIn('ApproachImpactView(dt)', (GAME/'Car.cs').read_text())
         self.assertIn('Time.fixedDeltaTime=savedFixed',rig)
         self.assertIn('Vector3.MoveTowards(cam.position',rig)
         self.assertIn('Quaternion.Slerp(cam.rotation',rig)
@@ -75,7 +75,9 @@ class DriverEjection(unittest.TestCase):
         self.assertIn('collider.excludeLayers=~(1<<2)',hood)
         self.assertIn('Dynamics(Vector2.zero,false,dt);',car.split('internal void Coast(',1)[1])
         self.assertIn('speed*.94f',car)
-        self.assertIn('Car.Coast(Time.deltaTime)',(GAME/'Walk.cs').read_text())
+        walk=(GAME/'Walk.cs').read_text()
+        self.assertIn('float elapsed=Time.deltaTime;',walk)
+        self.assertIn('foreach(var vehicle in vehicles)vehicle.Coast(elapsed)',walk)
         self.assertIn('PhysicsMaterialCombine.Maximum',(GAME/'DriverFall.cs').read_text())
     def test_airborne_impulse_and_heavy_contact_are_separate(self):
         car=(GAME/'Car.cs').read_text()

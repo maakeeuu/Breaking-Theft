@@ -330,7 +330,7 @@ namespace ABQ
                 else ReachPalm(new Vector3(-.325f,.91f,-.062f),new Vector3(.24f,-1,0),1);
             }
 
-            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal,Transform handset,float phone,int parkedTransfer)
+            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal,Transform handset,float phone,VehicleSeatRig rig=null,int parkedTransfer=0)
             {
                 // Bring the right shoe across the sill first. The left stays on
                 // the pavement until the driver's weight moves to the cushion.
@@ -342,18 +342,32 @@ namespace ABQ
                     ? new Vector3(-.287f-.147f*brake,.547f,.639f-.022f*brake)
                     : new Vector3(-.548f,.531f,.637f);
                 Vector3 ground=new(-1.47f,.10f,.15f-foot.Rest.x);
+                if(rig!=null)
+                {
+                    // Artist targets are pedal/foot-rest contact surfaces, not
+                    // anatomical ankles. Add the measured shoe height and
+                    // retreat the right ankle so its sole stays above the mat.
+                    shoe=right?Vector3.Lerp(rig.Gas,rig.Brake,brake)+new Vector3(0,.061f-.006f*brake,-.10f)
+                        :rig.FootRest+new Vector3(0,.110f,-.09f);
+                    ground=rig.Threshold+new Vector3(0,.10f,-foot.Rest.x);
+                }
                 Vector3 heel=Vector3.Lerp(ground,shoe,step);
                 heel.y+=lift*(right?.221f:.298f);
                 heel.z+=lift*(right?.044f:.091f);
                 Vector3 pole=new(Side*.37f+brake*.27f,.84f*step,1);
+                if(rig!=null)
+                {
+                    // Independent knee bend for the lower dashboard and
+                    // narrow cabin. Retain the outside step while boarding.
+                    // Preserve real limb lengths. The lowered footwell and
+                    // rearward H-point now permit lower, separated knees.
+                    Vector3 compact=right?new Vector3(.36f+.30f*brake,.85f-.05f*brake,.24f+.05f*brake):
+                        new Vector3(-.54f,.91f,.20f);
+                    pole=Vector3.Lerp(pole,compact,step);
+                }
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,
                     cabin.position+cabin.rotation*heel,pole,1);
-                float pitch=right?-20+5*Mathf.Abs(pedal):-4;
-                // The outside planted shoe must not pivot through a right
-                // angle during load. Rotate through the doorway chiefly while
-                // the foot is clear of the pavement/sill, not on both ends.
-                // Keep stationary driving and the separate high-speed exit
-                // on their existing pose trajectory.
+                float pitch=rig==null?(right?-20+5*Mathf.Abs(pedal):-4):(right?-23+3*brake:-15);
                 float soleTurn=parkedTransfer==0?step:SmoothBand(.09f,.89f,step);
                 float search=parkedTransfer<0 && !right?SmoothBand(.10f,.40f,step)*(1-SmoothBand(.43f,.73f,step)):0;
                 foot.Rotate(cabin.rotation*Quaternion.Euler(pitch*step-9*lift+4*search,90*(1-soleTurn),0));
@@ -364,9 +378,16 @@ namespace ABQ
                 var wheel=rim*Quaternion.Euler(20.05f,0,Side*28);
                 // Wrist offset and curled fingers are baked together in aztek_grip.py.
                 var wrist=new Vector3(-.39f,1.043f,.61f)+wheel*new Vector3(Side*.196016f,-.04f,-.067509f);
+                Vector3 pull=new(-1.32f,.824f,.54f);
+                if(rig!=null)
+                {
+                    wrist=rig.Wheel+rim*((right?rig.GripR:rig.GripL)-rig.Wheel);
+                    wheel=rim*rig.WheelOrientation*Quaternion.Euler(0,0,Side*28);
+                    pull=rig.DoorPull;
+                }
                 float grasp=right?1:Ease((seat-.43f)/.46f);
                 float strength=right?Ease((seat-.19f)/.52f):Ease(seat/.22f);
-                var target=cabin.position+cabin.rotation*Vector3.Lerp(new Vector3(-1.32f,.824f,.54f),wrist,grasp);
+                var target=cabin.position+cabin.rotation*Vector3.Lerp(pull,wrist,grasp);
                 bool reading=right && phone>0;
                 Quaternion deviceAngle=Quaternion.identity;
                 if(reading)
@@ -374,7 +395,7 @@ namespace ABQ
                     // In car coordinates: above and right of the rim, in front of the
                     // cockpit near plane, screen toward the driver's eyes, not the dash.
                     deviceAngle=cabin.rotation*Quaternion.Euler(22,27,-4);
-                    var centre=cabin.position+cabin.rotation*new Vector3(-.175f,1.235f,.555f);
+                    var centre=cabin.position+cabin.rotation*(rig==null?new Vector3(-.175f,1.235f,.555f):rig.Wheel+new Vector3(.20f,.19f,-.055f));
                     target=Vector3.Lerp(target,centre+deviceAngle*Wrist,phone);
                     // Retract toward the driver before the handset becomes visible;
                     // a straight wheel-to-screen blend cuts through the tilted rim.
@@ -419,17 +440,29 @@ namespace ABQ
 
             // Moving exit: the left foot and palm find the sill/frame while the
             // right leg stays bent to push; neither foot goes to a standing pose.
-            public void BailoutBrace(float gather,float push)
+            public void BailoutBrace(float gather,float push,VehicleSeatRig rig=null)
             {
                 bool left=Side<0;
                 var footTarget=Vector3.Lerp(left?new Vector3(-.90f,.29f,.08f):new Vector3(-.53f,.22f,.46f),
                     left?new Vector3(-1.32f,.58f,.06f):new Vector3(-.94f,.54f,.40f),push);
+                if(rig!=null)
+                {
+                    var inner=left?Vector3.Lerp(rig.Seat,rig.Threshold,.48f):rig.FootRest;
+                    inner.y=left?.29f:Mathf.Min(.32f,inner.y);
+                    var outer=rig.Threshold+new Vector3(left?.12f:.49f,.55f,left?-.09f:.25f);
+                    footTarget=Vector3.Lerp(inner,outer,push);
+                }
                 float blend=Mathf.Clamp01(gather*1.4f);
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,footTarget,
                     new Vector3(-.75f,.23f,left?.65f:.95f),blend);
                 foot.Mix(Quaternion.Euler(12f*push,-40f*push,Side*9f),blend);
                 var brace=left?new Vector3(-.80f,1.12f,.36f):new Vector3(-.63f,.99f,.47f);
                 var release=left?new Vector3(-1.64f,1.04f,.19f):new Vector3(-1.08f,1.15f,.47f);
+                if(rig!=null)
+                {
+                    brace=left?rig.DoorPull:rig.Wheel+new Vector3(-.16f,-.04f,0);
+                    release=rig.Threshold+new Vector3(left?-.14f:.40f,left?1.04f:1.15f,left?.04f:.32f);
+                }
                 var palm=Vector3.Lerp(brace,release,push);
                 ReachPalm(palm,left?Vector3.left:new Vector3(-.5f,-.6f,.6f),blend);
             }
@@ -756,7 +789,15 @@ namespace ABQ
                 Quaternion.LookRotation(Vector3.up,sofa?Vector3.right:Vector3.forward));
         }
 
-        internal void Motorist(float seat,float steer,float pedal,float dt,int parkedTransfer=0)
+        // Absolute joint pitches fit the measured compact El Camino seat.
+        // Keep the head almost level, let the pelvis slide forward on the
+        // cushion and settle the back into a low seated slouch. No bone scale
+        // or model visibility change; all limb IK contacts remain authored.
+        const float ElCaminoHipPitch=20f,ElCaminoSpinePitch=-64f,ElCaminoChestPitch=-58f,
+            ElCaminoNeckPitch=30f,ElCaminoHeadPitch=-12f;
+        static float ElCaminoSeatFit(float seat,VehicleSeatRig rig)=>rig==null?0:Ease((seat-.38f)/.42f);
+
+        internal void Motorist(float seat,float steer,float pedal,float dt,VehicleSeatRig rig=null,int parkedTransfer=0)
         {
             holdWheel=100*Ease((seat-.38f)/.48f);
             Drive(0,dt);
@@ -766,47 +807,64 @@ namespace ABQ
             // Car moves the controller from the doorstep to the vehicle origin.
             // Express the fixed contact points in this moving skeletal frame.
             var rotation=Quaternion.Euler(0,90*(seat-1),0);
-            var cabin=new Pose(rotation*(new Vector3(1.47f,0,-.15f)*(1-seat)),rotation);
+            var cabin=new Pose(rotation*((rig==null?new Vector3(1.47f,0,-.15f):-rig.Threshold)*(1-seat)),rotation);
             float duck=Ease(seat/.32f)*(1-Ease((seat-.37f)/.54f));
             float breath=Mathf.Sin(seconds*1.35f);
             // Lower the hips before the crown passes under the door frame.
-            float height=Mathf.SmoothStep(hips.Rest.y,.695f,seat/.34f);
-            hips.Position=rotation*new Vector3(-.39f*seat,height,.155f*seat);
-            hips.Rotate(Quaternion.Euler(12*duck-6*seat,0,-6*duck));
-            spine.Rotate(Quaternion.Euler(34*duck+5*seat,0,-17*duck));
-            chest.Rotate(Quaternion.Euler(35*duck+seat*(4+.65f*breath),-8*duck+steer*3,-16*duck));
+            float fit=ElCaminoSeatFit(seat,rig);
+            Vector3 seated=rig==null?new Vector3(-.39f,.695f,.155f):Vector3.Lerp(rig.Seat,rig.Pelvis,fit);
+            float height=Mathf.SmoothStep(hips.Rest.y,seated.y,seat/.34f);
+            hips.Position=rotation*new Vector3(seated.x*seat,height,seated.z*seat);
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(12*duck-6*seat,ElCaminoHipPitch,fit),0,-6*duck*(1-fit)));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(34*duck+5*seat,ElCaminoSpinePitch,fit),0,-17*duck*(1-fit)));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(35*duck+seat*(4+.65f*breath),ElCaminoChestPitch+.35f*breath,fit),
+                -8*duck+steer*3,-16*duck*(1-fit)));
             float phone=seat==1f && Handset ? Ease(PhonePose) : 0f;
-            neck.Rotate(Quaternion.Euler(28*duck+11*seat+3*phone,steer*7+3*phone,-12*duck));
-            head.Rotate(Quaternion.Euler(17*duck+seat*(2+.4f*breath)+6*phone,steer*14-14*duck+5*phone,-6*duck));
+            neck.Rotate(Quaternion.Euler(Mathf.Lerp(28*duck+11*seat,ElCaminoNeckPitch,fit)+3*phone,
+                steer*7+3*phone,-12*duck*(1-fit)));
+            head.Rotate(Quaternion.Euler(Mathf.Lerp(17*duck+seat*(2+.4f*breath),ElCaminoHeadPitch+.4f*breath,fit)+6*phone,
+                steer*14-14*duck+5*phone,-6*duck*(1-fit)));
             float cabinW=4f*seat*(1f-seat);
             if(cabinW>.001f)ApplyActionStudy(seat>=lastCabinSeat?StudyAction.CarIn:StudyAction.CarOut,seat>=lastCabinSeat?seat:1-seat,.30f*cabinW);
             lastCabinSeat=seat;
-            Quaternion rim=Quaternion.AngleAxis(-94*steer,new Vector3(0,-.343f,.939f));
-            ApplyDriverInertia(seat);
-            first.TakeSeat(cabin,rim,seat,pedal,Handset,phone,parkedTransfer);
-            second.TakeSeat(cabin,rim,seat,pedal,Handset,phone,parkedTransfer);
+            // The compact El Camino has an independently fitted low cabin.
+            // VEX's Mesa torso targets would raise the head into its roof; keep
+            // those targets for Mesa and retain grip anatomy in both vehicles.
+            if(rig==null)ApplyDriverInertia(seat);
+            else if(cast && seat>.78f)
+            {
+                float grip=Ease((seat-.78f)/.22f);
+                cast.SetAnatomyGrip(true,AnatomyGrip.Wheel,grip);
+                if(PhonePose<.2f)cast.SetAnatomyGrip(false,AnatomyGrip.Wheel,grip);
+            }
+            Quaternion rim=Quaternion.AngleAxis(-94*steer,rig==null?new Vector3(0,-.343f,.939f):rig.WheelAxis);
+            first.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig,parkedTransfer);
+            second.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig,parkedTransfer);
             FinishInteractionPose(true);
         }
 
         // A separate quick dismount, not reverse playback of the parked exit.
         // Root follows the sprung car throughout; the rig braces, gathers its
         // feet on the threshold and pushes out laterally from a crouched seat.
-        internal void Bailout(float progress,float dt)
+        internal void Bailout(float progress,float dt,VehicleSeatRig rig=null)
         {
             float gather=Ease((progress-.08f)/.47f);
             float push=Mathf.Pow(Mathf.Clamp01((progress-.54f)/.46f),1.65f);
-            Motorist(Mathf.Lerp(1f,.20f,gather),0,0,dt);
+            Motorist(Mathf.Lerp(1f,.20f,gather),0,0,dt,rig);
             if(hips==null)return;
             poseRotation=transform.rotation;
             var braced=new Vector3(-.39f-.43f*gather-.43f*push,
                 .695f+.09f*gather+.075f*push,.155f+.04f*push);
+            if(rig!=null)braced=Vector3.Lerp(rig.Pelvis,rig.Seat,gather)+new Vector3((rig.Threshold.x-rig.Seat.x)*.40f*(gather+push),
+                .09f*gather+.075f*push,.04f*push);
+            float fit=rig==null?0:1-gather;
             hips.Position=braced;
-            hips.Rotate(Quaternion.Euler(-6f+11f*gather,-38f*gather,23f*gather+32f*push));
-            spine.Rotate(Quaternion.Euler(5f+17f*gather,-34f*gather,32f*gather+39f*push));
-            chest.Rotate(Quaternion.Euler(4f+15f*gather,-28f*gather,31f*gather+42f*push));
-            neck.Rotate(Quaternion.Euler(11f-4f*gather,-22f*gather,21f*gather+36f*push));
-            head.Rotate(Quaternion.Euler(2f,-22f*gather,12f*gather+35f*push));
-            first.BailoutBrace(gather,push);second.BailoutBrace(gather,push);
+            hips.Rotate(Quaternion.Euler(Mathf.Lerp(-6f+11f*gather,ElCaminoHipPitch,fit),-38f*gather,23f*gather+32f*push));
+            spine.Rotate(Quaternion.Euler(Mathf.Lerp(5f+17f*gather,ElCaminoSpinePitch,fit),-34f*gather,32f*gather+39f*push));
+            chest.Rotate(Quaternion.Euler(Mathf.Lerp(4f+15f*gather,ElCaminoChestPitch,fit),-28f*gather,31f*gather+42f*push));
+            neck.Rotate(Quaternion.Euler(Mathf.Lerp(11f-4f*gather,ElCaminoNeckPitch,fit),-22f*gather,21f*gather+36f*push));
+            head.Rotate(Quaternion.Euler(Mathf.Lerp(2f,ElCaminoHeadPitch,fit),-22f*gather,12f*gather+35f*push));
+            first.BailoutBrace(gather,push,rig);second.BailoutBrace(gather,push,rig);
             // During the final push (not at the physics hand-off), lift any
             // unusually low bent limb clear of the sill/road. The pelvis and
             // dependent bones remain a continuous animated pose.
@@ -834,6 +892,14 @@ namespace ABQ
             neck.Rotate(Quaternion.Euler(Mathf.Lerp(24f*Crouch,faceUp?32f:34f,brace),0,0));
             head.Rotate(Quaternion.Euler(Mathf.Lerp(7f*Crouch,faceUp?20f:16f,brace),0,0));
             first.RiseBrace(faceUp,brace);second.RiseBrace(faceUp,brace);
+        }
+
+        internal void ResetLocomotion()
+        {
+            lastYaw=transform.eulerAngles.y;
+            walk=turn=effort=0;
+            phase=.25f;
+            jumping=false;
         }
 
         public void Drive(float actualSpeed, float deltaTime)

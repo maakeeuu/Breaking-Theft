@@ -4,12 +4,13 @@ using Random = System.Random;
 
 namespace ABQ
 {
-    // Baked once at startup. No samples or allocations on the firing path.
+    // Shared PCM reports. Only runtime fallback clips are owned by this instance.
     internal sealed class RevolverAudio : IDisposable
     {
         const int Rate = 48000;
         readonly AudioSource action, handling;
-        readonly AudioClip[] shots = new AudioClip[3];
+        readonly AudioClip[] shots = new AudioClip[6];
+        readonly AudioClip[] fallback = new AudioClip[3];
         readonly AudioClip empty, reload;
         int next;
         bool disposed;
@@ -18,7 +19,12 @@ namespace ABQ
         {
             action = Source(host);
             handling = Source(host);
-            for (int i = 0; i < shots.Length; i++) shots[i] = Report(i);
+            for (int i = 0; i < shots.Length; i++)
+            {
+                string room = i < 3 ? "out" : "in";
+                shots[i] = Resources.Load<AudioClip>($"LCR/{room}_{i%3}");
+                if (!shots[i]) shots[i] = fallback[i%3] ??= Report(i%3);
+            }
             empty = Mechanics(false);
             reload = Mechanics(true);
         }
@@ -34,11 +40,11 @@ namespace ABQ
             return s;
         }
 
-        public void Shot()
+        public void Shot(bool indoors)
         {
             if (disposed || !action || !action.isActiveAndEnabled) return;
-            action.PlayOneShot(shots[next]);
-            next = (next + 1) % shots.Length;
+            action.PlayOneShot(shots[next + (indoors ? 3 : 0)]);
+            next = (next + 1) % 3;
         }
 
         public void Click()
@@ -189,7 +195,7 @@ namespace ABQ
                 s.Stop();
                 UnityEngine.Object.Destroy(s);
             }
-            foreach (var clip in shots) UnityEngine.Object.Destroy(clip);
+            foreach (var clip in fallback) if (clip) UnityEngine.Object.Destroy(clip);
             UnityEngine.Object.Destroy(empty);
             UnityEngine.Object.Destroy(reload);
         }

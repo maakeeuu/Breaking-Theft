@@ -20,12 +20,14 @@ namespace ABQ
         };
 
         readonly Transform body, view;
+        readonly Vector3[] outlets,hoodOutlets;
+        readonly string vehicleLabel;
         readonly GameObject root;
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
         readonly Material material;
         readonly Puff[] puffs = new Puff[Capacity];
-        readonly float[] budget = new float[2];
+        readonly float[] budget;
         float startup;
         bool lastRunning;
         readonly List<Vector3> vertices = new(Capacity * 4);
@@ -45,13 +47,16 @@ namespace ABQ
         static float Roll(System.Random random, float low, float high)
             => Mathf.Lerp(low, high, (float)random.NextDouble());
 
-        internal CarExhaustVfx(Transform body, Transform camera = null)
+        internal CarExhaustVfx(Transform body, Transform camera = null,Vector3[] outlets=null,
+            Vector3[] hoodOutlets=null,string vehicleLabel="Mesa")
         {
             this.body = body;
+            this.outlets=outlets??Outlet;this.hoodOutlets=hoodOutlets;this.vehicleLabel=vehicleLabel;
+            budget=new float[this.outlets.Length];
             view = camera ? camera : (Camera.main ? Camera.main.transform : body);
-            root = new GameObject("Mesa exhaust gas", typeof(MeshFilter), typeof(MeshRenderer));
+            root = new GameObject(vehicleLabel+" exhaust gas", typeof(MeshFilter), typeof(MeshRenderer));
             root.layer = body.gameObject.layer;
-            mesh = new Mesh { name = "Mesa exhaust gas billboards" };
+            mesh = new Mesh { name = vehicleLabel+" exhaust gas billboards" };
             mesh.MarkDynamic();
             root.GetComponent<MeshFilter>().sharedMesh = mesh;
             renderer = root.GetComponent<MeshRenderer>();
@@ -60,7 +65,7 @@ namespace ABQ
             // is required and the renderer never writes depth or casts shadows.
             var shader = Resources.Load<Shader>("NM/ShotFx") ?? Shader.Find("Hidden/ABQ/ShotFx");
             material = shader ? new Material(shader) : null;
-            if (material) material.name = "Mesa exhaust gas";
+            if (material) material.name = vehicleLabel+" exhaust gas";
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
@@ -84,21 +89,20 @@ namespace ABQ
                 float revs = Mathf.InverseLerp(760f, 5800f, Mathf.Max(760f, rpm));
                 float road = Mathf.InverseLerp(1.5f, 50f, Mathf.Abs(speed));
                 float rate = 2.45f + revs * 4.1f + road * 3.1f + startup * 11f;
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < outlets.Length; i++)
                 {
                     budget[i] += dt * rate * (i == 0 ? .98f : 1.02f);
-                    while (budget[i] >= 1f)
+                    while (budget[i] >= 1f && count < Capacity)
                     {
                         budget[i] -= 1f;
                         Emit(i, speed, revs);
-                        if (count == Capacity) break;
                     }
+                    if (count == Capacity) budget[i] = Mathf.Repeat(budget[i], 1f);
                 }
             }
             else
             {
-                budget[0] = Mathf.MoveTowards(budget[0], 0f, dt * 5f);
-                budget[1] = Mathf.MoveTowards(budget[1], 0f, dt * 5f);
+                for(int i=0;i<budget.Length;i++)budget[i]=Mathf.MoveTowards(budget[i],0f,dt*5f);
             }
             Advance(dt);
         }
@@ -108,7 +112,7 @@ namespace ABQ
             if (count == Capacity) return;
             Vector3 back = -body.forward;
             Vector3 side = body.right;
-            Vector3 point = body.TransformPoint(Outlet[outlet]) + back * .12f + body.up * .015f;
+            Vector3 point = body.TransformPoint(outlets[outlet]) + back * .12f + body.up * .015f;
             float drift = Mathf.Clamp(Mathf.Abs(speed) * .012f, 0f, .55f);
             Vector3 velocity = back * Roll(random, .42f + drift, 1.20f + drift)
                 + body.up * Roll(random, .16f, .42f + .16f * revs)
@@ -186,7 +190,6 @@ namespace ABQ
             mesh.SetColors(colors);
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(indices, 0, true);
-            mesh.RecalculateBounds();
             renderer.enabled = true;
         }
 

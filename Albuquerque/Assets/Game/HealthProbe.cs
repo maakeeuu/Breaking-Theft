@@ -21,7 +21,10 @@ namespace ABQ
                 wheel.Point(new Vector2(pills?-3:3,-3));
             }
             Check(h.Hp==100 && !h.Treat(false) && !h.Treat(true) && h.Count(true)==3 && h.Count(false)==2,"full health preserves supplies");
-            yield return Place(6.6f,-14.5f,0,4.35f);
+            // Clear frontage, away from the newly parked Mesa's solid roof.
+            // Preserve a real injurious ground landing rather than staging
+            // on a vehicle collider that is not a valid walking checkpoint.
+            yield return Place(4.09f,-16.3f,0,4.65f);
             walker.SetOrbit(0,12,1.65f);
             yield return Hold(Vector2.zero,.88f);
             int afterFall=h.Hp;

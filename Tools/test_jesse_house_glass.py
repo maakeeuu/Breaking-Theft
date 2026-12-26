@@ -81,7 +81,7 @@ class JesseGlassAuthoring(unittest.TestCase):
             self.assertIn(written,src)
         for written in ("glass.TryBreak(hit.house)", "windows.TryBreak(hit.house,direction)",
                         "officeGlass.TryBreak(hit.house,direction)", "jesseGlass.TryBreak(hit.house,direction)",
-                        "walk.Car.StrikeSurface(hit.car"):
+                        "hit.vehicleOwner.StrikeSurface(hit.car"):
             self.assertIn(written,gun)
         self.assertIn("jesseGlass.Dispose();",gun)
         self.assertIn("jesseGlass.Broken",gun)

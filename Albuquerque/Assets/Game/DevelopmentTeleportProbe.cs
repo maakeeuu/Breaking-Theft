@@ -27,7 +27,7 @@ namespace ABQ
                 new Vector2(415.12f,336.45f),
                 new Vector2(96.45f,-1781.15f),
                 new Vector2(-10611,-3866.1f),
-                new Vector2(-12260,-11161)
+                new Vector2(CityBuildings.LosPollosCentre.x,CityBuildings.LosPollosCentre.z-11f)
             };
             var names=new [] {"Walter","Saul","A1A","Jesse","LosPollos"};
 

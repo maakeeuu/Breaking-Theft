@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace ABQ
@@ -7,9 +9,10 @@ namespace ABQ
     {
         enum State { Parked, Entering, Driving, Leaving, MovingLeaving }
         readonly Walk walk;
+        readonly Cast actorCast;
         readonly WalterMotion pose;
         readonly CharacterController controller;
-        readonly Mesa model=new();
+        readonly Mesa model;
         readonly Street street;
         readonly CarAudio audio;
         readonly DesertDust dust;
@@ -19,7 +22,7 @@ namespace ABQ
         internal float OnFootNear=>walkNear;
         Vector3 exitViewCar;
         float exitFov,exitNear;
-        readonly Vector3 threshold=new(-1.47f,0,.15f);
+        readonly Vector3 threshold;
         State state;
         Pose start,viewStart;
         float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach,crashOrbit;
@@ -27,11 +30,24 @@ namespace ABQ
         int signal;
         bool cancelArmed,hazards,shut,locked=true;
         bool? manualLight;
+        bool jesseIgnition;
+
+        internal bool IsJesse { get; }
+        internal bool OwnsActor=>!IsJesse || actorCast.IsJesse;
+        internal bool CanUseKey=>IsJesse?OwnsActor && !jesseIgnition:walk.Keys.Owned;
+        internal bool HasIgnitionKey=>IsJesse?jesseIgnition:walk.Keys.InIgnition;
+        internal Street World=>street;
+        internal Transform Root=>model.Root;
+        internal float Dirt=>model.Grime.Amount;
+        internal Vector3 DriverThresholdWorld=>model.Root.TransformPoint(threshold);
+        internal float HalfLength=>IsJesse?2.63f:2.45f;
+        internal float HalfWidth=>IsJesse?.98f:1.02f;
+        internal string DisplayName=>IsJesse?"El Camino":"Cernado Mesa";
 
         internal bool Occupied=>state!=State.Parked;
         internal bool Seated=>state==State.Driving;
         internal bool ExitingAtSpeed=>state==State.MovingLeaving;
-        internal Vector3 WindshieldFocus=>model.Body.TransformPoint(new Vector3(-.39f,1.37f,.73f));
+        internal Vector3 WindshieldFocus=>model.Body.TransformPoint(IsJesse?model.FrontGlassCentre:new Vector3(-.39f,1.37f,.73f));
         // Probe-only geometric visibility: a real windshield/near side glass is
         // transmissive, whereas a rear panel, roof, dashboard or solid wall is not.
         internal bool WindshieldReadable(Camera camera)=>ViewPoint(camera,WindshieldFocus,true);
@@ -63,36 +79,133 @@ namespace ABQ
         MesaHood hood;
         internal void EnableHoodContact()
         {
-            hood??=new MesaHood(model.Body);
+            hood??=IsJesse?new MesaHood(model.Body,model.CrashHood):new MesaHood(model.Body);
             hood.Enable(true);
         }
         internal void DisableHoodContact()=>hood?.Enable(false);
         internal float HoodDepth(Vector3 point)=>hood?.Depth(point)??0;
         internal float ExitProgress=>ExitingAtSpeed?phase:0;
         internal bool Locked=>locked;
-        internal bool Inside {get; private set;}
+        bool inside;
+        Renderer[] cabinHead;
+        List<(Renderer surface,ShadowCastingMode shadows,bool forceOff)> cabinHeadState;
+        internal bool Inside
+        {
+            get=>inside;
+            private set
+            {
+                if(inside==value)return;
+                inside=value;
+                if(IsJesse)SetCabinHeadHidden(value);
+            }
+        }
+
+        // First-person eyes are inside/near the animated head. Mask only the
+        // six separate Jesse head surfaces, retaining hands, clothing, shadows
+        // and the original Mesa driver's camera path.
+        void SetCabinHeadHidden(bool hide)
+        {
+            if(hide)
+            {
+                if(cabinHead==null)
+                {
+                    var jesse=actorCast?actorCast.transform.Find("Jesse"):null;
+                    if(!jesse)return;
+                    cabinHead=System.Array.FindAll(jesse.GetComponentsInChildren<Renderer>(true),
+                        surface=>surface.name is "JP • Face" or "JP • Eyes" or "JP • Ear L" or "JP • Ear R"
+                            or "JP • Expression" or "JP_SweptHair");
+                }
+                cabinHeadState??=new(cabinHead.Length);
+                foreach(var surface in cabinHead)
+                {
+                    if(!surface)continue;
+                    cabinHeadState.Add((surface,surface.shadowCastingMode,surface.forceRenderingOff));
+                    // Expression does not originally cast shadows. Do not
+                    // introduce any new shadow merely to hide that layer.
+                    if(surface.shadowCastingMode==ShadowCastingMode.Off)surface.forceRenderingOff=true;
+                    else surface.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+                }
+            }
+            else if(cabinHeadState!=null)
+            {
+                foreach(var saved in cabinHeadState)
+                {
+                    if(!saved.surface)continue;
+                    saved.surface.shadowCastingMode=saved.shadows;
+                    saved.surface.forceRenderingOff=saved.forceOff;
+                }
+                cabinHeadState.Clear();
+            }
+        }
         internal bool Lights=>Running && (manualLight??(walk.Sky.Sun.y<.13f));
         internal bool LeftBlink=>flash>0 || (hazards || signal<0) && blink<.38f;
         internal bool RightBlink=>flash>0 || (hazards || signal>0) && blink<.38f;
         internal KeyCode TestKey;
-        internal bool TestBrake;
+        internal bool TestBrake,TestHorn;
         bool Down(KeyCode k)=>Probe.Active?TestKey==k:Input.GetKeyDown(k);
         bool Use=>Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
 
-        internal Car(Walk owner,WalterMotion actor,CharacterController body)
+        internal Car(Walk owner,WalterMotion actor,CharacterController body) :
+            this(owner,actor,body,false,null,new Vector3(7.33f,0,-12.52f),Quaternion.Euler(0,180,0)) { }
+
+        internal Car(Walk owner,WalterMotion actor,CharacterController body,Street sharedStreet,Vector3 spawn,Quaternion heading) :
+            this(owner,actor,body,true,sharedStreet,spawn,heading) { }
+
+        Car(Walk owner,WalterMotion actor,CharacterController body,bool jesse,Street sharedStreet,Vector3 spawn,Quaternion heading)
         {
-            street=new Street(model.Root);
+            IsJesse=jesse;
+            model=jesse?new Mesa(true):new Mesa();
+            street=sharedStreet??new Street(model.Root);
+            if(sharedStreet!=null)sharedStreet.RegisterVehicle(model.Root);
             walk=owner;
+            actorCast=owner.GetComponent<Cast>();
             pose=actor;
             controller=body;
             walkFov=walk.view.fieldOfView;
             walkNear=walk.view.nearClipPlane;
-            model.Root.SetPositionAndRotation(new Vector3(7.33f,0,-12.52f),Quaternion.Euler(0,180,0));
+            var standing=jesse?model.SeatRig.Threshold:new Vector3(-1.47f,0,.15f);
+            if(jesse)
+            {
+                // The authored sill anchor is close to the car body; the
+                // controller must land beyond the hull with capsule clearance.
+                standing.x=Mathf.Min(standing.x,-HalfWidth-body.radius-.08f);
+                model.SeatRig.Threshold=standing;
+            }
+            threshold=standing;
+            model.Root.SetPositionAndRotation(spawn,heading);
             model.Axles(0,0,0,0,0,0);
-            audio=new CarAudio(model.Root.gameObject);
-            dust=new DesertDust(model.Root,walk.view.transform);
-            exhaust=new CarExhaustVfx(model.Body,walk.view.transform);
+            audio=new CarAudio(model.Root.gameObject,jesse);
+            dust=new DesertDust(model.Root,walk.view.transform,model.HalfTrack,model.Wheelbase*.5f);
+            exhaust=new CarExhaustVfx(model.Body,walk.view.transform,model.ExhaustOutlets,model.HoodOutlets,jesse?"El Camino":"Mesa");
             Feedback(.01f);
+        }
+
+        bool AtDriverDoor(Vector3 local)=>IsJesse?Mathf.Abs(local.x-threshold.x)<.75f &&
+            Mathf.Abs(local.z-threshold.z)<1.17f && Mathf.Abs(local.y-threshold.y)<.45f:
+            local.x<-.8f && local.x> -2.35f && Mathf.Abs(local.z-.24f)<1.17f && Mathf.Abs(local.y)<.45f;
+
+        // Walk arbitrates the physical E/U input once for both cars. At-door
+        // priority wins over another car merely within remote-lock distance.
+        internal float ApproachPriority(Vector3 actorPos)
+        {
+            if(Occupied || unattended)return float.PositiveInfinity;
+            var local=model.Root.InverseTransformPoint(actorPos);
+            float sq=local.sqrMagnitude;
+            return sq>100?float.PositiveInfinity:AtDriverDoor(local)?sq:100+sq;
+        }
+
+        bool InsertIgnition()
+        {
+            if(!IsJesse)return walk.Keys.InsertIntoIgnition(model.Body);
+            if(!OwnsActor || jesseIgnition)return false;
+            jesseIgnition=true;if(model.IgnitionKey)model.IgnitionKey.SetActive(true);audio.Click();return true;
+        }
+
+        bool RemoveIgnition()
+        {
+            if(!IsJesse)return walk.Keys.RemoveFromIgnition();
+            if(!OwnsActor || !jesseIgnition)return false;
+            jesseIgnition=false;if(model.IgnitionKey)model.IgnitionKey.SetActive(false);audio.Click();return true;
         }
 
         void Lock(bool value)
@@ -108,29 +221,28 @@ namespace ABQ
             message=text;
         }
 
-        internal bool Approach(bool available,float dt)
+        internal bool Approach(bool available,float dt,bool edges=true)
         {
-            if(flash>0 || Rpm>0 || notice>0)
-            {
-                Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
-                Feedback(dt);
-            }
             if(!available || unattended)return false;
             Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
             if(local.sqrMagnitude>100)return false;
-            bool keys=walk.Keys.Owned;
-            bool canBoard=keys || (!locked && walk.Keys.InIgnition);
-            if(Down(KeyCode.U))
+            bool keys=CanUseKey;
+            bool canBoard=OwnsActor && (keys || (!locked && HasIgnitionKey));
+            bool byDoor=AtDriverDoor(local);
+            if(!OwnsActor)
+            {
+                if(byDoor)walk.menu.MovementHint="Эта машина Джесси";
+                return false;
+            }
+            if(edges && Down(KeyCode.U))
             {
                 if(keys)Lock(!locked);
                 Tell(!keys?"Нужна связка ключей":locked?"Машина заперта":"Машина открыта");
             }
-            bool byDoor=local.x<-.8f && local.x> -2.35f && Mathf.Abs(local.z-.24f)<1.17f && Mathf.Abs(local.y)<.45f;
             if(notice>0)walk.menu.MovementHint=message;
             else if(byDoor)walk.menu.MovementHint=!canBoard?"Нужны ключи со столика":
                 locked?"E   Отпереть и сесть":"E   Сесть за руль";
-            if(!byDoor || !canBoard || !Use)return false;
-            if(!model.DoorSweepClear()){Tell("Дверь заблокирована");return false;}
+            if(!byDoor || !canBoard || !edges || !Use)return false;
             if(locked)Lock(false);
             walk.Keys.Pocket();
             walk.Cash.Pocket();
@@ -151,6 +263,7 @@ namespace ABQ
 
         void Leave()
         {
+            if(Airborne)return;
             if(Mathf.Abs(speed)>WalkOffLimit)
             {
                 state=State.MovingLeaving;
@@ -194,7 +307,7 @@ namespace ABQ
             doorstep.y=Street.Height(doorstep);
             model.Door(Ease(0,.40f,phase));
             walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
-            pose.Bailout(phase,dt);
+            pose.Bailout(phase,dt,model.SeatRig);
             if(phase<1)return;
             Vector3 velocity=root.rotation*new Vector3(slip,0,speed*.94f);
             // Follow the accelerating lateral push at the end of the animation.
@@ -212,7 +325,7 @@ namespace ABQ
             // Match the last actual driver seat before exchanging animation for physics.
             // No walking pose, side teleport, or new artificial windshield geometry.
             walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
-            pose.Motorist(1,steer,gas-brake,.016f);
+            pose.Motorist(1,steer,gas-brake,.016f,model.SeatRig);
             var root=model.Root;
             var fallback=root.TransformPoint(threshold);
             fallback.y=Street.Height(fallback);
@@ -233,7 +346,7 @@ namespace ABQ
             walk.menu.HandsBusy=true;walk.menu.MovementHint=walk.menu.HatchHint=null;
             if(walk.menu.Phone.Open)walk.menu.Phone.Toggle();
             audio.Horn(false);
-            unattended=closing==0 && Mathf.Abs(speed)>.1f;
+            unattended=Airborne || closing==0 && Mathf.Abs(speed)>.1f;
             Power(false);
             walk.Fall.Start(velocity,closing,fallback);
         }
@@ -244,7 +357,6 @@ namespace ABQ
             if(dt<=0)return;
             if(model.Tires.Mask!=0 && model.Tires.Advance(dt) && !Occupied && !unattended)
                 model.Axles(steer,wheelAngle,speed,turnRate,Rpm,0);
-            hoodSteam?.TickHood(dt,model.Root.forward*speed);
             if(releasedDoor>0)
             {
                 releasedDoor=Mathf.MoveTowards(releasedDoor,0,dt*1.45f);
@@ -253,8 +365,7 @@ namespace ABQ
             }
             if(!unattended)return;
             Dynamics(Vector2.zero,false,dt);
-            if(Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
-            Feedback(dt);
+            if(!Airborne && Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
         }
 
         static float Ease(float a,float b,float value)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
@@ -279,10 +390,10 @@ namespace ABQ
             var rotation=Quaternion.Slerp(start.rotation,root.rotation*Quaternion.Euler(0,90,0),align);
             walk.transform.SetPositionAndRotation(Vector3.Lerp(point,root.position,seat),Quaternion.Slerp(rotation,root.rotation,seat));
             pose.DriverLoad=Vector2.zero;
-            pose.Motorist(seat,0,0,dt,parkedTransfer:enter?1:-1);
+            pose.Motorist(seat,0,0,dt,model.SeatRig,enter?1:-1);
             float outside=Ease(.01f,.145f,progress)*(1-Ease(.24f,.37f,progress));
             float inside=Ease(.56f,.71f,progress)*(1-Ease(.85f,.97f,progress));
-            if(Mathf.Max(outside,inside)>.001f)
+            if(!IsJesse && Mathf.Max(outside,inside)>.001f)
                 pose.ApplyCarHandle(model.HandleWorld(inside>outside),outside>=inside?1:-1,Mathf.Max(outside,inside));
             Dynamics(Vector2.zero,false,dt);
             if(phase<1)return;
@@ -291,7 +402,7 @@ namespace ABQ
             state=enter?State.Driving:State.Parked;
             if(enter)
             {
-                if(walk.Keys.InIgnition || walk.Keys.InsertIntoIgnition(model.Body))Power(true);
+                if(HasIgnitionKey || InsertIgnition())Power(true);
             }
             else
             {
@@ -333,12 +444,12 @@ namespace ABQ
                 if(changeKey)
                 {
                     if(Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");
-                    else if(walk.Keys.RemoveFromIgnition())
+                    else if(RemoveIgnition())
                     {
                         Power(false);
                         Tell("Ключи в кармане");
                     }
-                    else if(walk.Keys.InsertIntoIgnition(model.Body))Power(true);
+                    else if(InsertIgnition())Power(true);
                 }
                 if(Down(KeyCode.L))manualLight=!Lights;
                 if(Down(KeyCode.X))
@@ -363,7 +474,6 @@ namespace ABQ
                 {
                     Eject(crashVelocity,crashClosing);
                     crashClosing=0;
-                    Feedback(dt);
                     return;
                 }
                 if(signal!=0)
@@ -371,16 +481,27 @@ namespace ABQ
                     if(signal*steer>.51f)cancelArmed=true;
                     if(cancelArmed && signal*steer<.17f)signal=0;
                 }
-                audio.Horn(!Probe.Active && Input.GetKey(KeyCode.B));
+                audio.Horn(Probe.Active?TestHorn:Input.GetKey(KeyCode.B));
                 walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
                 float longitudinal=Mathf.Clamp((speed-previousDriverSpeed)/Mathf.Max(.008f,dt),-9f,8f);
                 previousDriverSpeed=speed;
-                // Spring response gradually transfers the driver's weight into the seat.
-                var load=new Vector2(Mathf.Clamp(turnRate*speed/9f,-1,1),longitudinal/9f);
+                var load=Airborne?Vector2.zero:new Vector2(Mathf.Clamp(turnRate*speed/9f,-1,1),longitudinal/9f);
                 pose.DriverLoad=Vector2.Lerp(pose.DriverLoad,load,1-Mathf.Exp(-dt*9.5f));
-                pose.Motorist(1,steer,gas-brake,dt);
+                pose.Motorist(1,steer,gas-brake,dt,model.SeatRig);
                 if(notice>0)walk.menu.MovementHint=message;
             }
+        }
+
+        // One authoritative tick per active world frame, after movement. This
+        // also ages detached VFX and audio fades while the player is falling,
+        // driving, sleeping or walking away from the parked car.
+        internal void WorldFeedback(float dt)
+        {
+            if(dt<=0)return;
+            pairCooldown=Mathf.Max(0,pairCooldown-dt);
+            if(!Occupied && !unattended && Rpm>0)
+                Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
+            hoodSteam?.TickHood(dt,model.Root.forward*speed);
             Feedback(dt);
         }
 
@@ -394,19 +515,23 @@ namespace ABQ
                 blink=(blink+dt)%.76f;
                 if(wasOn!=(blink<.38f))audio.Click();
             }
-            model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running);
-            audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt);
-            if(Seated) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
+            model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running,
+                hazards || signal<0,hazards || signal>0);
+            audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt,direction*gear,
+                Airborne,!Airborne && speed!=0 && Street.IsDustSurface(Position));
+            model.Grime.Apply(model.Wheelbase);
+            if(Seated && model.Grime.Washing)dust.Rinse(dt);
+            if(Seated && !Airborne) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
             else dust.Tick(dt);
             exhaust.Tick(speed,Rpm,Running,dt);
         }
 
         // A modest continuous driver-side bias only when a real solid obstacle
         // lies in a high-closing-speed forward path. Avoid hidden camera cuts.
-        void ApproachImpactView()
+        void ApproachImpactView(float dt)
         {
             float wanted=0;
-            if(Seated && !Inside && lookDelay<=0 && speed>=EjectClosing)
+            if(Seated && !Airborne && !Inside && lookDelay<=0 && speed>=EjectClosing)
             {
                 var root=model.Root;
                 float range=Mathf.Clamp(speed*.98f,8f,36f);
@@ -416,7 +541,7 @@ namespace ABQ
                     Mathf.Abs(hit.normal.y)<.55f && -Vector3.Dot(root.forward*speed,hit.normal)>=EjectClosing)
                     wanted=100f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(range,range*.36f,hit.distance));
             }
-            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,Mathf.Min(Time.unscaledDeltaTime,.08f)*140f);
+            crashOrbit=Mathf.MoveTowards(crashOrbit,wanted,dt*140f);
         }
 
         internal void View(float dt)
@@ -438,14 +563,15 @@ namespace ABQ
                 orbit=Mathf.LerpAngle(orbit,0,k);
                 lookPitch=Mathf.Lerp(lookPitch,0,k);
             }
-            // Clip just past the driver's head. The animated hands stay on the wheel.
+            // Keep Mesa's established clip. El Camino needs the smaller cabin
+            // plane; its driver's separately masked head will not obstruct it.
             camera.cullingMask=~0;
-            camera.nearClipPlane=Inside?.225f:walkNear;
+            camera.nearClipPlane=Inside?(IsJesse?.05f:.225f):walkNear;
             if(Inside)
             {
                 orbit=Mathf.Clamp(orbit,-117,117);
                 camera.fieldOfView=70;
-                camera.transform.SetPositionAndRotation(model.Body.TransformPoint(new Vector3(-.39f,1.425f,.155f)),
+                camera.transform.SetPositionAndRotation(model.Body.TransformPoint(IsJesse?model.SeatRig.Eye:new Vector3(-.39f,1.425f,.155f)),
                     model.Body.rotation*Quaternion.Euler(9+lookPitch,orbit,0));
                 return;
             }
@@ -454,18 +580,21 @@ namespace ABQ
             float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
             followYaw=Mathf.LerpAngle(followYaw,Heading,1-Mathf.Exp(-6.8f*dt));
             // Look over the open door during the transfer, then settle behind the axle.
-            ApproachImpactView();
+            ApproachImpactView(dt);
             float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
-            var pivot=Position+Vector3.up*.92f;
+            // Keep the horizon level and give the driver a view of the landing.
+            float descent=Airborne?Mathf.Clamp(-verticalSpeed*.64f,-5,9):0;
+            landingBlend=Mathf.Lerp(landingBlend,descent,1-Mathf.Exp(-6*dt));
+            var pivot=model.Body.position+Vector3.up*.92f;
             float yaw=followYaw+orbit+side;
-            var rotation=Quaternion.Euler(17+lookPitch,yaw,0);
+            var rotation=Quaternion.Euler(17+lookPitch+landingBlend,yaw,0);
             Vector3 back=rotation*Vector3.back;
             float range=6.55f+.76f*pace;
             if(Physics.SphereCast(pivot,.18f,back,out var wall,range,1<<Revolver.TargetLayer,QueryTriggerInteraction.Ignore))
                 range=Mathf.Max(2.62f,wall.distance-.06f);
             reach=Mathf.Min(range,Mathf.MoveTowards(reach,range,dt*4.8f));
             float close=Ease(6.3f,3.8f,reach);
-            rotation=Quaternion.Euler(17+lookPitch+close*9,yaw,0);
+            rotation=Quaternion.Euler(17+lookPitch+landingBlend+close*9,yaw,0);
             back=rotation*Vector3.back;
             camera.fieldOfView=Mathf.Lerp(ExitingAtSpeed?exitFov:walkFov,57+6*pace+close*13,blend);
             if(ExitingAtSpeed)camera.nearClipPlane=Mathf.Lerp(exitNear,walkNear,blend);
@@ -485,13 +614,25 @@ namespace ABQ
 
         public void Dispose()
         {
+            if(IsJesse && Inside && walk && walk.view)walk.view.nearClipPlane=walkNear;
+            Inside=false;
             dust?.Dispose();
             exhaust?.Dispose();
             hoodSteam?.Dispose();
             audio.Dispose();
             hood?.Dispose();
             model.Dispose();
-            street.Dispose();
+        }
+
+        internal void AbortForRespawn()
+        {
+            if(!Occupied)return;
+            if(IsJesse && Inside)walk.view.nearClipPlane=walkNear;
+            state=State.Parked;Inside=hazards=cancelArmed=Handbrake=false;
+            unattended=Airborne;
+            signal=0;manualLight=null;releasedDoor=phase=notice=0;
+            speed=slip=turnRate=steer=wheelAngle=gas=brake=0;
+            Power(false);audio.Horn(false);model.Door(0);hood?.Enable(false);
         }
     }
 }

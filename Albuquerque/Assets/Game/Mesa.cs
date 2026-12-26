@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 namespace ABQ
 {
     // The Blender archive stores each batch in its moving part's local frame.
-    internal sealed class Mesa : System.IDisposable
+    internal sealed partial class Mesa : System.IDisposable
     {
         [System.Serializable] sealed class Palette { public Finish[] finishes=null; }
         [System.Serializable] sealed class Finish
@@ -21,9 +21,14 @@ namespace ABQ
         readonly Light[] beams=new Light[2];
         readonly Dictionary<string,Material> paint=new();
         readonly float[] turn=new float[4];
-        readonly MesaDents dents=new();
+        readonly MesaDents dents=new MesaDents();
+        internal readonly VehicleGrime Grime=new();
         internal readonly MesaWindows Windows;
         internal readonly MesaTires Tires;
+        internal BoxCollider[] Hulls { get; private set; }
+        internal float Wheelbase=>elCamino?authoredWheelbase:2.75f;
+        internal float HalfTrack=>elCamino?authoredHalfTrack:.794f;
+        internal float WheelRadius=>elCamino?.335f:.355f;
         float sprungY,sprungPitch,sprungRoll;
         readonly MesaDetach detach;
         internal int DetachedParts=>detach.Count;
@@ -78,9 +83,13 @@ namespace ABQ
             {
                 var id=renderer.name.Split("__");
                 if(!parts.TryGetValue(id[0],out var part))
+                {
                     parts.Add(id[0],part=Part(id[0],id[0] is "Wheel" or "Spare"?Root:Body));
+                    if(id[0]=="Door")part.localPosition=new Vector3(-.865f,0,.926f);
+                }
                 renderer.transform.SetParent(part,false);
                 renderer.sharedMaterial=paint[id[1]];
+                if(id[0] is "Body" or "Door")Grime.Register(renderer,Body);
                 dents.Register(renderer,id[0],id[1]);
                 if(id[1] is "Windshield" or "DarkGlass" or "RoadPaint")renderer.shadowCastingMode=ShadowCastingMode.Off;
             }
@@ -88,7 +97,6 @@ namespace ABQ
             course=parts["Course"];
             course.SetParent(null,false);
             door=parts["Door"];
-            door.localPosition=new Vector3(-.865f,0,.926f);
             steering=parts["Steering"];
             steering.localPosition=new Vector3(-.39f,1.043f,.61f);
             speedNeedle=parts["SpeedNeedle"];
@@ -124,6 +132,7 @@ namespace ABQ
             }
             Hull(new Vector3(0,.55f,0),new Vector3(1.86f,.91f,4.52f));
             Hull(new Vector3(0,1.31f,-.41f),new Vector3(1.61f,.72f,2.95f));
+            Hulls=Root.GetComponents<BoxCollider>();
             // Register only after the door, axles and duplicated wheels have their final parents.
             Tires=new MesaTires(Root,wheels);
             Windows=new MesaWindows(Root);
@@ -150,13 +159,19 @@ namespace ABQ
             return true;
         }
 
-        internal void Door(float amount)=>door.localRotation=Quaternion.Euler(0,63*amount,0);
+        internal void Door(float amount)
+        {
+            if(elCamino)door.localRotation=doorRest*Quaternion.Euler(0,63*amount,0);
+            else door.localRotation=Quaternion.Euler(0,63*amount,0);
+        }
 
-        internal void Lamps(bool heads,bool brake,bool left,bool right,bool reverse,bool power)
+        internal void Lamps(bool heads,bool brake,bool left,bool right,bool reverse,bool power,bool leftTurn=false,bool rightTurn=false)
         {
             int state=(heads?1:0)|(brake?2:0)|(left?4:0)|(right?8:0)|(reverse?16:0)|(power?32:0);
+            if(elCamino)state|=(leftTurn?64:0)|(rightTurn?128:0);
             if(lampState==state)return;
             lampState=state;
+            if(elCamino){ElCaminoLamps(heads,brake,left,right,reverse,power,leftTurn,rightTurn);return;}
             void Glow(string name,float value)
             {
                 var m=paint[name];
@@ -188,23 +203,45 @@ namespace ABQ
 
         static readonly Quaternion RightWheelFlip=Quaternion.Euler(0,180,0);
 
+        Quaternion axlePlane=Quaternion.identity;
+        bool followDeck;
+        float droop;
+        internal void SetAxlePlane(float pitch,float roll,float extension)
+        {
+            followDeck=extension>0 || pitch!=0 || roll!=0;
+            axlePlane=followDeck?Quaternion.Euler(pitch,0,roll):Quaternion.identity;
+            droop=extension;
+        }
+
+        Vector3 WheelCentre(Vector3 hub,float radius)
+        {
+            if(followDeck)
+            {
+                hub.y=radius-droop;
+                return axlePlane*hub;
+            }
+            float offset=Street.WheelHeight(Root.TransformPoint(hub))-Root.position.y;
+            hub.y=radius+(offset>.24f?0:Mathf.Clamp(offset,-.19f,.19f));
+            return hub;
+        }
+
         internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
         {
+            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt);return;}
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
             speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
             float tanAngle=Mathf.Tan(angle);
-            float rootY=Root.position.y;
             for(int i=0;i<4;i++)
             {
                 bool right=i%2==1;
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
                 float radius=.355f-MesaTires.RadiusLoss*Tires.Loss(i);
-                hub.y=radius+Street.Height(Root.TransformPoint(hub))-rootY;
+                hub=WheelCentre(hub,radius);
                 float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
                 turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
-                var rotation=Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
+                var rotation=axlePlane*Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);
                 Tires.Place(i,hub,toe,rotation);
             }
@@ -216,6 +253,7 @@ namespace ABQ
             detach.Dispose();
             Windows.Dispose();
             dents.Dispose();
+            Grime.Dispose();
             foreach(var m in paint.Values)Object.Destroy(m);
             if(course)Object.Destroy(course.gameObject);
             if(Root)Object.Destroy(Root.gameObject);

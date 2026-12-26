@@ -1,0 +1,117 @@
+{
+  "fbxSha256": "2C3DB05827847205868953FBB81323AC3D15BC65CF4D7E9763631201615C356A",
+  "meshCount": 215,
+  "triangleCount": 72094,
+  "boundsExcludingMirrors": [
+    -0.9160000085830688,
+    -2.7190001010894775,
+    0.17199969291687012,
+    0.9160000085830688,
+    2.4019999504089355,
+    1.4089374542236328
+  ],
+  "meshMaterialCount": 22,
+  "degenerateTriangleCountsBelow1e-11Cross": [],
+  "allPolygonsExplicitTriangles": true,
+  "unitPositiveTransforms": true,
+  "requiredAnchorsAndParents": "PASS",
+  "glass": {
+    "JEC_Glass_Windshield": {
+      "vertices": 99,
+      "boundaryEdges": 36,
+      "nonmanifoldNotBoundary": 0,
+      "normalCoherence": 0.9995322614250808,
+      "normal": [
+        -1.612447730892086e-09,
+        0.5511155128479004,
+        0.8344289064407349
+      ]
+    },
+    "JEC_Glass_Rear": {
+      "vertices": 99,
+      "boundaryEdges": 36,
+      "nonmanifoldNotBoundary": 0,
+      "normalCoherence": 0.999615870018201,
+      "normal": [
+        -1.3866076342683442e-10,
+        -0.8242887258529663,
+        0.5661696195602417
+      ]
+    },
+    "JEC_Glass_Driver": {
+      "vertices": 72,
+      "boundaryEdges": 30,
+      "nonmanifoldNotBoundary": 0,
+      "normalCoherence": 0.9999194226991133,
+      "normal": [
+        -0.8662225008010864,
+        -0.0025360300205647945,
+        0.49965202808380127
+      ]
+    },
+    "JEC_Glass_Passenger": {
+      "vertices": 72,
+      "boundaryEdges": 30,
+      "nonmanifoldNotBoundary": 0,
+      "normalCoherence": 0.9999228269237608,
+      "normal": [
+        0.8662224411964417,
+        -0.0025360300205647945,
+        0.4996521770954132
+      ]
+    },
+    "JEC_Glass_Quarter_L": {
+      "vertices": 45,
+      "boundaryEdges": 24,
+      "nonmanifoldNotBoundary": 0,
+      "normalCoherence": 0.9984679112111013,
+      "normal": [
+        -0.8810475468635559,
+        0.07061780244112015,
+        0.46772679686546326
+      ]
+    },
+    "JEC_Glass_Quarter_R": {
+      "vertices": 45,
+      "boundaryEdges": 24,
+      "nonmanifoldNotBoundary": 0,
+      "normalCoherence": 0.9983160157180156,
+      "normal": [
+        0.8810475468635559,
+        0.07061779499053955,
+        0.46772679686546326
+      ]
+    }
+  },
+  "closedMeshes": {
+    "JEC_CrashHoodHull": {
+      "volume": 0.10854775350221418,
+      "nonmanifoldEdges": 0,
+      "nonAdjacentOverlap": 0
+    },
+    "SM_EC_Fender_L": {
+      "volume": 0.0032485653285197324,
+      "nonmanifoldEdges": 0,
+      "nonAdjacentOverlap": 0
+    },
+    "SM_EC_Fender_R": {
+      "volume": 0.00323872613691467,
+      "nonmanifoldEdges": 0,
+      "nonAdjacentOverlap": 0
+    },
+    "SM_EC_Quarter_L": {
+      "volume": 0.004329307434637424,
+      "nonmanifoldEdges": 0,
+      "nonAdjacentOverlap": 0
+    },
+    "SM_EC_Quarter_R": {
+      "volume": 0.004368603151734967,
+      "nonmanifoldEdges": 0,
+      "nonAdjacentOverlap": 0
+    }
+  },
+  "textureReferences": "PASS",
+  "noPreviewMeshes": "PASS",
+  "reflectedSemanticForward": "+Y Blender / +Z Unity",
+  "perMeshTriangleCounts": "PASS"
+}

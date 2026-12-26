@@ -22,7 +22,7 @@ namespace ABQ
             var car=walker.Car;int hp=walker.Health.Hp;bool protagonist=GetComponent<Cast>().IsJesse;var originalCar=car.Position;
             var sites=new[]{"Walter White exterior site","Saul Goodman office site","A1A Car Wash site","Jesse Pinkman house site","Los Pollos Hermanos site"};
             var labels=new[]{"Walter","Saul","A1A","Jesse","LosPollos"};
-            var expected=new[]{new Vector2(0,-16.3f),new Vector2(415.12f,336.45f),new Vector2(96.45f,-1781.15f),new Vector2(-10611,-3866.1f),new Vector2(-12260,-11161)};
+            var expected=new[]{new Vector2(0,-16.3f),new Vector2(415.12f,336.45f),new Vector2(96.45f,-1781.15f),new Vector2(-10611,-3866.1f),new Vector2(CityBuildings.LosPollosCentre.x,CityBuildings.LosPollosCentre.z-11f)};
             var roots=sites.Select(GameObject.Find).ToArray();
             Check(roots.All(r=>r),"all four authored exterior sites and unchanged Los Pollos exist");
             if(roots.Any(r=>!r)){Application.Quit(1);yield break;}

@@ -12,6 +12,7 @@ namespace ABQ
         const float Limit = 12500f;
         const float Tile = 2500f;
         const float Surface = -.045f;
+        const float ShoulderExtraWidth = 2.2f;
         const float BlockMinX = -7.0f;
         const float BlockMaxX = 22.2f;
         const float BlockMinZ = -18.0f;
@@ -23,6 +24,9 @@ namespace ABQ
 
         readonly GameObject root = new("Open road network");
         readonly List<GameObject> generated = new();
+        // MeshFilter/MeshCollider do not own their sharedMesh. Dispose only
+        // these runtime meshes, never the imported street materials.
+        readonly List<Mesh> meshes = new();
         readonly Material asphalt;
         readonly Material shoulder;
         readonly Material marking;
@@ -81,6 +85,16 @@ namespace ABQ
             return result.ToArray();
         }
 
+        // Return value copies so HUD/navigation can share the same surveyed
+        // road segments without being able to reorder or mutate our arrays.
+        internal static IEnumerable<(bool vertical, float coordinate, float start, float end, float width, bool major)> Segments()
+        {
+            foreach (var line in Horizontal)
+                yield return (false, line.coordinate, line.start, line.end, line.width, line.major);
+            foreach (var line in Vertical)
+                yield return (true, line.coordinate, line.start, line.end, line.width, line.major);
+        }
+
         static Material FindMaterial(string name)
         {
             var renderer = GameObject.Find(name)?.GetComponent<Renderer>();
@@ -100,15 +114,22 @@ namespace ABQ
         internal static bool TryHeight(Vector3 point, out float height)
         {
             height = Surface;
+            return Covers(point, 0f);
+        }
+
+        // Visual pavement includes the slightly wider asphalt shoulder. This
+        // query affects surface effects, not the existing road height/collider.
+        internal static bool IsPaved(Vector3 point) => Covers(point, ShoulderExtraWidth);
+
+        static bool Covers(Vector3 point, float extraWidth)
+        {
             if (IsBlocked(point)) return false;
-            if (point.x >= OldStreetMinX && point.x <= OldStreetMaxX &&
-                point.z >= OldStreetMinZ && point.z <= OldStreetMaxZ) return false;
             foreach (var line in Horizontal)
                 if (point.x >= line.start && point.x <= line.end &&
-                    Mathf.Abs(point.z - line.coordinate) <= line.width * .5f) return true;
+                    Mathf.Abs(point.z - line.coordinate) <= (line.width + extraWidth) * .5f) return true;
             foreach (var line in Vertical)
                 if (point.z >= line.start && point.z <= line.end &&
-                    Mathf.Abs(point.x - line.coordinate) <= line.width * .5f) return true;
+                    Mathf.Abs(point.x - line.coordinate) <= (line.width + extraWidth) * .5f) return true;
             return false;
         }
 
@@ -198,7 +219,7 @@ namespace ABQ
                 // Keep physics triangles comfortably below PhysX's 500-unit
                 // warning threshold while preserving a single tile collider.
                 AddStrip(vertical, coordinate, range.x, range.y, line.width, Surface, road, roadIndices);
-                AddStrip(vertical, coordinate, range.x, range.y, line.width + 2.2f, Surface + .002f, edge, edgeIndices);
+                AddStrip(vertical, coordinate, range.x, range.y, line.width + ShoulderExtraWidth, Surface + .002f, edge, edgeIndices);
                 colliders.Add((vertical, coordinate, range.x, range.y, line.width));
                 if (!line.major) continue;
                 float cursor = range.x + 8f;
@@ -260,10 +281,19 @@ namespace ABQ
             var obj = new GameObject(name);
             obj.transform.SetParent(root.transform, false);
             var mesh = new Mesh { name = name };
+            meshes.Add(mesh);
             mesh.indexFormat = vertices.Count > 65534 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
             mesh.SetVertices(vertices);
+            // Continue the authored Street__FtTar projection in world metres.
+            // These offsets come from the mesh's UV0, not the material tiling.
+            // Each tile and shoulder samples the same phase at shared positions.
+            var uv = new List<Vector2>(vertices.Count);
+            foreach (var v in vertices)
+                uv.Add(new Vector2((float)(v.x / .89 - 3.12172656), (float)(v.z / .89 + 26.29775416)));
+            mesh.SetUVs(0, uv);
             mesh.SetTriangles(indices, 0, true);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
             obj.AddComponent<MeshRenderer>().sharedMaterial = material;
@@ -277,6 +307,9 @@ namespace ABQ
             foreach (var obj in generated)
                 if (obj) UnityEngine.Object.Destroy(obj);
             generated.Clear();
+            foreach (var mesh in meshes)
+                if (mesh) UnityEngine.Object.Destroy(mesh);
+            meshes.Clear();
         }
     }
 }

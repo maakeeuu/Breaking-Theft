@@ -260,6 +260,10 @@ namespace ABQ
             selector.Begin();
             selector.Move(1);
             selector.End(true);
+            // Finish the hero transition before placing Jesse for the pool check.
+            walker.SkipSwitchFlight();
+            yield return null;
+            Check(GetComponent<Cast>().IsJesse,"switch to Jesse for pool");
             yield return Place(9.86f,9.23f,0);
             yield return Hold(Vector2.up,1.78f);
             Check(walker.Pool.Wet,"walk into pool");

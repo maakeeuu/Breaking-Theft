@@ -50,6 +50,9 @@ namespace ABQ
             "MesaGlass/FrontDriver","MesaGlass/RearSideLeft","MesaGlass/RearSideRight",
             "MesaGlass/QuarterLeft","MesaGlass/QuarterRight","MesaGlass/RearHatchUpper",
             "MesaGlass/RearHatchLower" };
+        static readonly string[] ElCaminoNames={"JEC_Glass_Windshield","JEC_Glass_Passenger","JEC_Glass_Driver","JEC_Glass_Rear",
+            "JEC_Glass_Quarter_L","JEC_Glass_Quarter_R"};
+        readonly string[] names;
         const int ChunkSize = 48;
         readonly List<Part> parts = new();
         readonly Part[] byPane = new Part[9];
@@ -60,7 +63,8 @@ namespace ABQ
         readonly WindshieldFilm[] films=new WindshieldFilm[9];
         internal float GlassFraction=>Fraction(0);
         internal int CrackVertices=>Cracks(0);
-        internal string PaneName(int id)=>Names[id];
+        internal string PaneName(int id)=>id>=0 && id<names.Length?names[id]:null;
+        internal int PaneCount=>names.Length;
         internal int Impacts(int id)=>films[id]?.Impacts??0;
         internal int Holes(int id)=>films[id]?.Holes??0;
         internal float Fraction(int id)=>films[id]?.Fraction??1;
@@ -123,9 +127,9 @@ namespace ABQ
             }
         }
 
-        internal MesaWindows(Transform car)
+        internal MesaWindows(Transform car,bool elCamino=false)
         {
-            root=car;
+            root=car;names=elCamino?ElCaminoNames:Names;
             var shared=new Dictionary<Mesh,Data>();
             foreach(var view in car.GetComponentsInChildren<MeshRenderer>())
             {
@@ -135,7 +139,8 @@ namespace ABQ
                 if(!shared.TryGetValue(m,out var data))shared.Add(m,data=new Data(m));
                 var part=new Part{Pose=view.transform,View=view,Filter=filter,Original=m,Name=view.name,Geometry=data};
                 parts.Add(part);
-                if(TryIdentify(view.name,data,out var ids))
+                int[] ids;
+                if(elCamino?TryIdentifyAuthored(view.name,data,out ids):TryIdentify(view.name,data,out ids))
                 {
                     part.PerFace=ids;
                     var normals=m.normals;
@@ -151,8 +156,21 @@ namespace ABQ
             }
             chime=MesaGlassBurst.MakeChime();
             for(int i=0;i<bursts.Length;i++)bursts[i]=MesaGlassBurst.Make();
+            if(elCamino)for(int id=0;id<4;id++)if(byPane[id]==null)
+                throw new System.InvalidOperationException("Missing readable El Camino pane: "+names[id]);
         }
         internal void GeometryChanged() => ++damageVersion;
+
+        // Each El Camino pane is a separately authored mesh, not a guessed
+        // component of Mesa's combined material groups. All its real triangles
+        // get the same pane identity, so cracking/shatter and occlusion share
+        // the same proven runtime code and private mesh copies.
+        static bool TryIdentifyAuthored(string key,Data data,out int[] ids)
+        {
+            ids=null;int id=System.Array.IndexOf(ElCaminoNames,key);
+            if(id<0 || data.Index.Length<3)return false;
+            ids=new int[data.Index.Length/3];System.Array.Fill(ids,id);return true;
+        }
 
         // Components use shared indices, not index ranges, so importer vertex/triangle
         // optimization may reorder them freely. Fail closed if a future mesh revision disagrees.
@@ -261,7 +279,7 @@ namespace ABQ
                                 last,out float t,out var norm))continue;
                         last=t;best=t/scale;found=true;
                         hit=new MesaSurface { Point=ray.GetPoint(best),Normal=inverse.transpose.MultiplyVector(norm).normalized,
-                            Distance=best,Pane=id,SurfacePose=p.Pose,Name=id<0?p.Name:Names[id] };
+                            Distance=best,Pane=id,SurfacePose=p.Pose,Name=id<0?p.Name:names[id] };
                     }
                 }
             }
@@ -293,7 +311,7 @@ namespace ABQ
             if(!found)return false;
             var point=p.Pose.TransformPoint(ray.GetPoint(best));
             Release(new MesaSurface{Pane=0,Point=point,Normal=inverse.transpose.MultiplyVector(normal).normalized,
-                Name=Names[0]},incoming,incoming*.32f);
+                Name=names[0]},incoming,incoming*.32f);
             return true; // includes a previously shattered windshield
         }
 

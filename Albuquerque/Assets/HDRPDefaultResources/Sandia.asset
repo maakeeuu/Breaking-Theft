@@ -375,7 +375,7 @@ MonoBehaviour:
       - amd.fsr4
       - amd.fsr3
       - STP
-      DLSSPerfQualitySetting: 0
+      DLSSPerfQualitySetting: 2
       DLSSInjectionPoint: 0
       TAAUInjectionPoint: 0
       STPInjectionPoint: 0

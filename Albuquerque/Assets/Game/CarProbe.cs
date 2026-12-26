@@ -366,7 +366,13 @@ namespace ABQ
                 Check(!car.Occupied && cc.enabled && Mounted() && !car.Running && !car.Locked,"parked exit leaves the same ring in the lock");
                 yield return Press(KeyCode.U);
                 Check(!car.Locked,"cannot remotely lock keys inside");
-                cast.SwitchTo(true);
+                // The shared physical ring/parked Mesa remain in place while
+                // the selected actor moves to his own home. This local
+                // interaction fixture stages Jesse at the original door.
+                var borrowSpot=transform.position;float borrowFacing=transform.eulerAngles.y;
+                Check(cast.SwitchTo(true),"Jesse switch before shared Mesa fixture");
+                yield return Place(borrowSpot.x,borrowSpot.z,borrowFacing,borrowSpot.y-.015f);
+                walker.SetOrbit(car.Heading+90,10,2.38f);
                 yield return Hold(Vector2.zero,.15f);
                 yield return ParkedDoor();
                 Check(cast.IsJesse && car.Seated && Mounted() && car.Cranking && !car.Running,"Jesse boards unlocked car using ring left by Walter");

@@ -241,7 +241,7 @@ namespace ABQ
             return true;
         }
 
-        void SyncOwner()
+        internal void SyncOwner()
         {
             if (!owner) owner=actor.GetComponent<Cast>();
             if(owner && owner.IsJesse!=Comms.Star)

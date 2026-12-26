@@ -47,6 +47,13 @@
 
 При следующей передаче добавьте дату, ветку, проверенный коммит, результаты прогона и оставшиеся проблемы.
 
+## 24 декабря 2026 · слияние VEX и новые звуки машины
+
+- `main` обновлён до `781941f`, затем влиты `origin/dot-dev-optimization-vex` и `origin/agent/carwash-materials-palette`. Отправлены отдельными merge-коммитами `b585279` и `aa44bfc`. В проекте сохранены новые здания, A1A Car Wash, офис Сола, материалы и существующие изменения машины.
+- В `Albuquerque/Assets/Audio/Resources/Vehicle/` добавлены четыре оригинальных клипа Sound AudioGen и соответствующие `.dat`: `engine_idle`, `engine_cruise`, `engine_high`, `road_exterior`. Короткий тестовый клип шин генератор пометил почти беззвучным, поэтому в игру он не добавлен.
+- `CarAudio.cs` теперь загружает эти петли через `Resources`, плавно смешивает холостой, средний и высокий диапазоны по оборотам и сохраняет процедурный откат, если ассеты ещё не импортированы. Физика автомобиля и настройки DLSS/FSR не менялись.
+- Проверка ограничена изменёнными файлами и структурой ассетов. Player не запускался, полноценный прогон и прослушивание на железе остаются за владельцем.
+
 ## Передача между ветками · 19 декабря 2026 года
 
 Введено правило вести документацию в каждом коммите. Владелец записывает правки здесь, друг и GPT-6.3 Astra — в [отчёте своей ветки](https://github.com/maakeeuu/Breaking-Theft/blob/astra/dev/Astra-Handoff.md). Передача включает ссылку, SHA, результаты проверок и риск конфликтов. Обновлены AGENTS.md, Handoff.md и Testing.md. Рабочие файлы Unity этим изменением не затронуты.
@@ -389,6 +396,13 @@ The asset checkpoint is `74a7762b4b4ca588810eac88d940984eff2040a6`; the compiled
 
 `build03.log`: `PLAYER BUILD: Succeeded errors: 0`. `player03.log`: RX 580, D3D11, 1920x1080, `SAUL OFFICE PLAYER complete. Passed = True`. The walk through both doors and back, the road clearance/vehicle envelope, floor and glass/solid checks all passed. Independent QA inspected all ten actual frames and compared the two corrected views to the 2013 reference. See [visual report and limitations](SourceArt/SaulOffice/QA.md), [four-view sheet](SourceArt/SaulOffice/QA/Evidence/SaulOffice_Review.jpg) and [full change inventory](SourceArt/SaulOffice/QA/CompiledFiles.txt). This is landmark-only QA, not an FPS benchmark or unrelated regression run.
 
+## Target branch QA checkpoint after VEX merge
+
+- Existing target QA gate remains authoritative (`Tools/CarWashQA.md`, `Tools/test_carwash_qa.py`).
+- VEX landmarks and city updates are merged for review; no claim of runtime regression pass is made by this merge alone.
+- Unity build/visual QA must be run on the merged target branch before delivery.
+
+
 ## 2026-12-25 | VEX character animation & physics overhaul
 
 Final Candidate6 built locally and targeted real-player verification passed (StairLab06 18/18 including 64/64 stair levels, Body06 13/13). Previous world assets and F6 retained, no branch transfers. See [architecture](SourceArt/CharacterAnimation/Architecture.md), [progress](SourceArt/CharacterAnimation/Progress.md), [handoff](SourceArt/CharacterAnimation/Handoff.md), [Russian final report](SourceArt/CharacterAnimation/FinalReport.ru.md) and [QA](Tools/CharacterAnimationQA.md). Exact build commit is in the delivered Windows package VEX-build.json.
@@ -401,3 +415,27 @@ Final 35 films independently fully decoded (20,183 genuine frames; 651.62s); fil
 
 ## 2026-12-26 | VEX physical swing doors
 Universal body-contact-driven double-sided pedestrian hinges. D01 native 30 real hinges, 62/62 crossings, 139 PASS / 0 FAIL; all returns settle. Animation and other door types preserved. See Tools/DoorSwingPlan.md.
+
+## 26 декабря 2026 · Объединение веток в main
+
+Сохранён звук Mesa из 01cf672. Локальная initial-local содержала исходную версию проекта. Все её файлы уже присутствовали в 9568dc8 с тем же содержимым при сравнении без различий CRLF. Присоединили историю, сохранив актуальные настройки Unity.
+
+В main вошла astra/dev (930aeee), включая Alpha (3eb0d8a), VEX (5d2fd0f) и палитру (8c623f5). Конфликты в двух журналах и CarAudio разрешены с сохранением обоих автомобилей. Четыре WAV и четыре DAT совпадают с 01cf672. CarAudio.cs скомпилирован отдельно с библиотеками Unity 6000.7.1f1. За пределами звука машины и двух журналов дерево совпадает с astra/dev. Сборку и игру не запускали.
+
+Во время интеграции поступил 4f1ca2b из astra/dev. Добавлены накопление грязи отдельно для каждой машины и смывание в тоннеле A1A. Проверено совпадение аудиофайлов и микшера с 814d312. Игровую проверку не проводили.
+
+## 26 декабря 2026 · Шаги и выстрел
+
+Для обоих героев RoomSound определяет покрытие по контакту опорной стопы. При отсутствии контакта используется короткий луч к полу. Подготовлены 32 варианта шагов для ковра, дерева, плитки, бетона, асфальта, гравия, травы и металла. У револьвера по три выстрела для улицы и помещений. Модель оружия сохранена.
+
+Исходники Sound и парные DAT хранятся в SourceArt/Sound. Для нарезки нужен Python с NumPy, SciPy и SoundFile. Проверены восемь типов поверхности на 26 модельных точках и выбор без немедленного повтора. Прослушаны по одному примеру каждого покрытия и обе акустики выстрела. Игру не запускали.
+
+## 26 декабря 2026 · Mesa и El Camino, звук и физика
+
+У каждого автомобиля свой запуск, сигнал и три диапазона звука двигателя из Sound. Для Mesa сохранены исходные записи в SourceArt/Sound/MesaOriginal. Двигатели реагируют на газ, обороты и переключения. В салоне приглушены верхние частоты. Ветер зависит от скорости, шум колёс от контакта и покрытия. Есть отдельные звуки замка, дверей, реле, переключения, столкновения и приземления.
+
+Перенастроены отклик руля, перенос нагрузки, боковое скольжение и ход подвески. Колёса учитывают высоты низких бордюров и парковочных ограничителей. На вылете с тестовой рампы машина сохраняет инерцию и поворот, в воздухе действует гравитация. Камера следует за кузовом, на посадке работает подвеска. Это управляемая модель движения с отдельным расчётом полёта, полноценной симуляции переворотов нет.
+
+В автономной модели при заходе на 90 км/ч на полном газу Mesa летела 2,05 с и 46,15 м, El Camino 2,15 с и 52,09 м. В Unity 6000.7.1f1 проверка LaunchRampCheck подтвердила профиль коллайдера, проход нижних габаритов обеих машин у дома и на подъезде с зоной посадки, импорт 22 автомобильных клипов, 32 шагов и 6 выстрелов. Измерения полёта получены вне Player. Вождение и баланс громкости в игре требуют оценки на слух и за рулём.
+
+Итоговая сборка Production.Build с согласованным переходом оборотов V8 завершилась успешно, ошибок 0. Запускать Windows/Breaking Theft.exe вместе с содержимым папки Windows. В журнале есть предупреждения из существующих скриптов редактора и проверок. Player не запускался.

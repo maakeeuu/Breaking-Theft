@@ -14,11 +14,43 @@ namespace ABQ
     {
         IEnumerator JesseHouseOnly()
         {
-            var args=Environment.GetCommandLineArgs();int o=Array.IndexOf(args,"-jesseOutput");
-            if(o>=0&&o+1<args.Length){folder=Path.GetFullPath(args[o+1]);Directory.CreateDirectory(folder);}
-            int i=Array.IndexOf(args,"-jessePhase");string phase=i>=0&&i+1<args.Length?args[i+1]:"all";
+            var args=Environment.GetCommandLineArgs();
+            int i=Array.IndexOf(args,"-jessePhase");
+            string phase=i<0?"all":i+1<args.Length?args[i+1]:"";
+            var validPhases=new[]{"all","visual","revision","geometry","stairs","doors","garage","glass","polish","polishFix","deep","polishNook"};
+            if(!validPhases.Contains(phase))
+            {
+                Check(false,"unknown or missing -jessePhase: "+phase+"; expected "+string.Join(", ",validPhases));
+                Application.Quit(1);yield break;
+            }
+            int o=Array.IndexOf(args,"-jesseOutput");
+            if(o>=0)
+            {
+                bool valid=true;
+                try
+                {
+                    if(o+1>=args.Length)throw new IOException("Missing -jesseOutput path");
+                    var output=Path.GetFullPath(args[o+1]);
+                    if(Directory.Exists(output)&&Directory.EnumerateFileSystemEntries(output).Any())
+                        throw new IOException("Jesse QA output must be empty: "+output);
+                    Directory.CreateDirectory(output);folder=output;
+                }
+                catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+                {Check(false,ex.Message);valid=false;}
+                if(!valid){Application.Quit(1);yield break;}
+            }
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+            {Check(false,"Jesse house QA requires a real GPU");Application.Quit(1);yield break;}
+            var completedScenarios=new HashSet<string>();
+            int successfulCaptures=0;
+            void Complete(string tag)
+            {
+                completedScenarios.Add(tag);
+                Debug.Log("JESSE QA scenario complete: "+tag);
+            }
             bool polish=phase=="polish"||phase=="polishFix";
-            bool deep=phase=="deep"||polish; bool nookOnly=phase=="polishNook"; bool Run(string tag)=>phase=="all"||(polish&&tag!="visual")||phase==tag;
+            bool deep=phase=="deep"||polish, nookOnly=phase=="polishNook";
+            bool Run(string tag)=>phase=="all"||(polish&&tag!="visual")||phase==tag;
             var site=GameObject.Find("Jesse Pinkman house site");
             Check(site&&!GameObject.Find("Jesse residence")&&!GameObject.Find("Jesse roof"),"unique authored Jesse house replaces placeholder");
             if(!site){Application.Quit(1);yield break;}
@@ -91,8 +123,15 @@ namespace ABQ
                         bool ok=RenderPipeline.SupportsRenderRequest(cam,req);Check(ok,"HDRP actual player camera supports "+label);if(!ok)yield break;
                         for(int sample=0;sample<6;sample++){yield return null;RenderPipeline.SubmitRenderRequest(cam,req);}
                         RenderTexture.active=imageRT;frame=new Texture2D(width,height,TextureFormat.RGB24,false);frame.ReadPixels(new Rect(0,0,width,height),0,0);frame.Apply(false);
-                        Check(HasPicture(frame),label+" actual rendered frame 1920x1080");
-                        File.WriteAllBytes(Path.Combine(folder,label+".png"),frame.EncodeToPNG());
+                        bool picture=HasPicture(frame);
+                        Check(picture,label+" actual rendered frame 1920x1080");
+                        try
+                        {
+                            WriteUniqueFrame(label+(picture?".png":".invalid.png"),frame);
+                            if(picture)successfulCaptures++;
+                        }
+                        catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+                        {Check(false,label+" capture file: "+ex.Message);}
                         Debug.Log($"JESSE CAMERA {label} eye={L(eye)}, aim={L(aim)}, fov={fov}");
                     }finally{RenderTexture.active=prior;if(frame)Destroy(frame);RenderTexture.ReleaseTemporary(imageRT);}
                 }finally{cam.transform.SetPositionAndRotation(pose.position,pose.rotation);cam.fieldOfView=fo;cam.cullingMask=layers;HDCamera.GetOrCreate(cam).Reset();walker.enabled=was;CapturingHead=false;}
@@ -133,6 +172,7 @@ namespace ABQ
                 yield return V("26_Porch_Night",-3.2f,1.7f,-7.65f,-1.5f,2.1f,-3.05f,72);
                 yield return V("27_Living_Night",1.17f,2.4f,2.38f,-4,2.5f,2,72);
                 walker.menu.Clock.SkipTo(date.AddDays(1).AddHours(14));yield return Hold(Vector2.zero,1f);
+                Complete("visual");
             }
             if(phase=="revision")
             {
@@ -159,6 +199,7 @@ namespace ABQ
                 var leafMaterial=renderers.SelectMany(r=>r.sharedMaterials).FirstOrDefault(m=>m&&m.name=="JHL_LeafCluster");
                 Check(leafMaterial&&leafMaterial.GetFloat("_AlphaCutoffEnable")>.5f&&leafMaterial.IsKeywordEnabled("_ALPHATEST_ON")&&leafMaterial.GetTexture("_BaseColorMap"),
                     "local canopy atlas uses actual HDRP alpha-cutout material (visual silhouette independently inspected)");
+                Complete("revision");
             }
             if(Run("geometry"))
             {
@@ -177,6 +218,7 @@ namespace ABQ
                     var h=Physics.RaycastAll(p+Vector3.up*.055f,Vector3.down,.24f,1,QueryTriggerInteraction.Ignore).Where(k=>k.collider!=c&&k.collider.transform.IsChildOf(rt)&&k.normal.y>.65f).OrderBy(k=>k.distance).FirstOrDefault();
                     Check(h.collider&&Mathf.Abs(h.point.y-p.y)<.13f,name+" physical furniture support, gap="+(h.collider?Mathf.Abs(h.point.y-p.y).ToString("F3"):"none"));
                 }
+                Complete("geometry");
             }
             if(Run("stairs"))
             {
@@ -210,6 +252,7 @@ namespace ABQ
                     yield return WalkTo(W(stair.x,.77f,stair.z-.75f),stair.name+" actual raised landing through rear door",null,.25f,.26f);
                     yield return WalkTo(W(stair.x,-.045f,stair.z+1.94f),stair.name+" actual back down to garden",null,.27f,.26f);
                 }
+                Complete("stairs");
             }
 
 
@@ -270,6 +313,7 @@ namespace ABQ
                     Check(Mathf.Abs(d.Angle)<.35f,d.DoorId+" closes when sweep is vacated");Physics.SyncTransforms();
                     if(moving.Length>0)Check(moving.Select((p,n)=>Vector3.Distance(p.AimPoint,before[n])<.025f&&Intact(p)).All(x=>x),d.DoorId+" exact moving glass returns intact");
                 }
+                Complete("doors");
             }
             if(Run("garage")&&gates.Length==2)
             {
@@ -339,6 +383,7 @@ namespace ABQ
                         }finally{InputVector=Vector2.zero;TakeKeys=UseHatch=car.TestBrake=false;car.TestKey=KeyCode.None;}
                     }
                 }
+                Complete("garage");
             }
             if(Run("glass")||phase=="revision")
             {
@@ -393,8 +438,15 @@ namespace ABQ
                     if(phase!="revision") yield return ShootCategory("MovingDoor",panes.Where(p=>doors.Any(d=>p.Query.transform.IsChildOf(d.transform))).OrderBy(p=>p.AimPoint.y),"JESSE_FAMILY_A_L_C01_R02");
                     int expectedShots=phase=="revision"?1:3; Check(fired.Count==expectedShots&&panes.Count(p=>p.IsBroken)==expectedShots,phase=="revision"?"radial retry: one actual game hit broke its convex section only; other 168 panes remain intact":"three real distinct gameplay shots broke rectangular, radial and moving-door panes only");
                 }finally{walker.TestAim=walker.TestFire=walker.TestReload=false;walker.TestLook=InputVector=Vector2.zero;wheel.FreeHand();}
+                Complete("glass");
             }
-            Debug.Log($"JESSE HOUSE PLAYER complete. Phase={phase}. Passed = {!failed}; evidence={folder}");Application.Quit(failed?1:0);
+            string[] requiredScenarios=phase=="all"?new[]{"visual","geometry","stairs","doors","garage","glass","polish","polishFix","deep","polishNook"}:
+                phase=="revision"?new[]{"revision","doors","glass"}:new[]{phase};
+            Check(requiredScenarios.All(completedScenarios.Contains),
+                "all requested Jesse scenarios executed: "+string.Join(", ",completedScenarios));
+            if(Run("visual"))Check(successfulCaptures>=27,"all 27 visual stations produced real frames");
+            if(phase=="revision")Check(successfulCaptures>=13,"all 13 revision stations produced real frames");
+            Debug.Log($"JESSE HOUSE PLAYER complete. Phase={phase}. Scenarios={completedScenarios.Count}; captures={successfulCaptures}; Passed = {!failed}; evidence={folder}");Application.Quit(failed?1:0);
         }
     }
 }
