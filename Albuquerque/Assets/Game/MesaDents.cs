@@ -117,6 +117,20 @@ namespace ABQ
             }
         }
 
+        // Return every cosmetic panel to the imported mesh. This is deliberately
+        // separate from Dispose so a service bay can repair the car in-session.
+        internal void Restore()
+        {
+            foreach(var p in panels)
+            {
+                if(p.Filter)p.Filter.sharedMesh=p.Original;
+                if(p.Copy)Object.Destroy(p.Copy);
+                p.Copy=null;p.Rest=null;p.Positions=null;p.BaseNormals=null;
+                p.Normals=null;p.BaseTangents=null;p.Tangents=null;
+            }
+            AlteredParts=0;
+        }
+
         public void Dispose()
         {
             foreach(var p in panels)if(p.Copy)

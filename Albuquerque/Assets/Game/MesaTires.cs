@@ -93,5 +93,17 @@ namespace ABQ
             Shake=.0028f*Mathf.InverseLerp(6,19,Mathf.Abs(speed))*wave/Mathf.Max(1f,Total);
             y+=Shake;
         }
+
+        internal void Restore()
+        {
+            for(int i=0;i<4;i++)
+            {
+                foreach(var t in rubber[i])if(t)t.SetParent(axles[i],false);
+                if(spin[i])Object.Destroy(spin[i].gameObject);
+                if(flatten[i])Object.Destroy(flatten[i].gameObject);
+                spin[i]=flatten[i]=null;flat[i]=0;
+            }
+            Mask=0;Total=Pull=Shake=0;
+        }
     }
 }

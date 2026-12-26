@@ -270,6 +270,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
+            if(!value){workshopOpen=false;workshopVehicle=null;}
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
@@ -450,6 +451,7 @@ namespace ABQ
         internal void Back()
         {
             if (exitPrompt) { exitPrompt=false; cues.Back(); }
+            else if(workshopOpen)CloseWorkshop();
             else SetPaused(!Paused);
         }
 
@@ -509,6 +511,7 @@ namespace ABQ
                 if (Wheel.HandleKeys() || Selector.HandleKeys()) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
+            if (!Paused && !probe && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
             if (probe ? probeKey==KeyCode.Escape :
                 Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
@@ -524,6 +527,8 @@ namespace ABQ
                 if (Hit(KeyCode.H)) { Adjust(Row.Hud, 1); Save(); }
                 return;
             }
+
+            if(workshopOpen){UpdateWorkshopInput();return;}
 
             Measure();
             Vector2 raw = Input.mousePosition;
@@ -633,6 +638,7 @@ namespace ABQ
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
+            else if (Paused && workshopOpen) DrawWorkshop();
             else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
             else if (SleepBusy) DrawSleep();

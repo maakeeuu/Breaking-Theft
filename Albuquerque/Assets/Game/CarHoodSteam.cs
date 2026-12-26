@@ -47,5 +47,7 @@ namespace ABQ
             }
             Advance(dt);
         }
+
+        internal void RepairHood(){leakTime=leakBudget=0;}
     }
 }
