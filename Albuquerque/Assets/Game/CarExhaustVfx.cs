@@ -20,6 +20,9 @@ namespace ABQ
         };
 
         readonly Transform body, view;
+        readonly Camera observer;
+        Quaternion drawnRotation;
+        bool dirty;
         readonly Vector3[] outlets,hoodOutlets;
         readonly string vehicleLabel;
         readonly GameObject root;
@@ -71,6 +74,8 @@ namespace ABQ
             renderer.receiveShadows = false;
             renderer.rayTracingMode = UnityEngine.Experimental.Rendering.RayTracingMode.Off;
             renderer.enabled = false;
+            observer = view.GetComponent<Camera>();
+            if (observer) RenderPipelineManager.beginCameraRendering += Prepare;
         }
 
         // rpm > 0 is the car's existing running signal (Rpm is zero whenever
@@ -133,6 +138,8 @@ namespace ABQ
 
         void Advance(float dt)
         {
+            if (count == 0) return;
+            float drag = Mathf.Exp(-dt * 1.28f);
             for (int i = count - 1; i >= 0; i--)
             {
                 ref Puff p = ref puffs[i];
@@ -142,14 +149,41 @@ namespace ABQ
                     p = puffs[--count];
                     continue;
                 }
-                p.velocity *= Mathf.Exp(-dt * 1.28f);
+                p.velocity *= drag;
                 float swirl = p.age * 3.2f + p.angle;
-                p.velocity += new Vector3(Mathf.Sin(swirl), .25f * Mathf.Cos(swirl), Mathf.Cos(swirl)) * (dt * .075f);
+                float c = Mathf.Cos(swirl);
+                p.velocity += new Vector3(Mathf.Sin(swirl), .25f * c, c) * (dt * .075f);
                 p.velocity.y += dt * .34f;
                 p.point += p.velocity * dt;
                 p.angle += p.angular * dt;
             }
-            Rebuild();
+            dirty = true;
+            if (count == 0) renderer.enabled = false;
+            else if (!observer) Rebuild();
+        }
+
+        // Camera cuts and orbit happen after simulation in Walk.LateUpdate.
+        // Use the final eye pose before HDRP culls this frame, never last
+        // frame's visibility. Both exhaust and steam still age out of sight.
+        void Prepare(ScriptableRenderContext context, Camera camera)
+        {
+            if (count == 0 || camera != observer || !view || !renderer) return;
+            view.GetPositionAndRotation(out var eye, out var rotation);
+            var forward = rotation * Vector3.forward;
+            for (int i = 0; i < count; i++)
+            {
+                // Furthest possible corner is size * 2.10 * sqrt(2).
+                if (Vector3.Dot(puffs[i].point - eye, forward) < -3f * puffs[i].size) continue;
+                if (dirty || !drawnRotation.Equals(rotation))
+                {
+                    drawnRotation = rotation;
+                    Rebuild();
+                    dirty = false;
+                }
+                return;
+            }
+            if (renderer.enabled) renderer.enabled = false;
+            dirty = true;
         }
 
         void Rebuild()
@@ -167,8 +201,9 @@ namespace ABQ
                 float t = Mathf.Clamp01(p.age / p.lifetime);
                 float radius = p.size * Mathf.Lerp(.65f, 2.10f, t);
                 float fade = 1f - Mathf.SmoothStep(.50f, 1f, t);
-                Vector3 x = (side * Mathf.Cos(p.angle) + up * Mathf.Sin(p.angle)) * radius;
-                Vector3 y = (side * -Mathf.Sin(p.angle) + up * Mathf.Cos(p.angle)) * radius;
+                float c = Mathf.Cos(p.angle), s = Mathf.Sin(p.angle);
+                Vector3 x = (side * c + up * s) * radius;
+                Vector3 y = (side * -s + up * c) * radius;
                 int at = vertices.Count;
                 vertices.Add(p.point - x - y);
                 vertices.Add(p.point - x + y);
@@ -195,6 +230,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            RenderPipelineManager.beginCameraRendering -= Prepare;
             if (material) Object.Destroy(material);
             if (mesh) Object.Destroy(mesh);
             if (root) Object.Destroy(root);

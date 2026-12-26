@@ -203,8 +203,10 @@ namespace ABQ
         {
             int g=menu.GraphicsLevel;
             bool dxr=menu.RayTracing;
-            int k=g+(dxr?4:0);
+            var budget=menu.Budget;
+            int k=budget.Key | (dxr?4:0);
             if(k==previous)return;
+            bool baseChanged=previous<0 || (previous&7)!=(k&7);
             previous=k;
             var p=lighting.profile;
             p.TryGet<ScreenSpaceAmbientOcclusion>(out var ao);
@@ -214,17 +216,21 @@ namespace ABQ
             // Sandia's first ray-traced preset uses one sample per pixel.
             ao.quality.Override(dxr?0:g);
             p.TryGet<ScreenSpaceReflection>(out var reflections);
-            reflections.enabled.Override(g>0);
+            reflections.enabled.Override(budget.Reflections);
             p.TryGet<GlobalIllumination>(out var gi);
-            gi.enable.Override(g==2);
+            gi.enable.Override(budget.Indirect);
             p.TryGet<ContactShadows>(out var cs);
-            cs.enable.Override(g>0);
+            cs.enable.Override(budget.Contacts);
+            if(p.TryGet<SandiaSky>(out var sky))sky.updatePeriod.Override(budget.SkyPeriod);
             hd.customRenderingSettings=true;
             hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing]=true;
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
-            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
-            menu.ApplySamplingQuality(hd);
-            menu.Upscaler.Apply();
+            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(budget.ShadowResolution);
+            if(baseChanged)
+            {
+                menu.ApplySamplingQuality(hd);
+                menu.Upscaler.Apply();
+            }
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
 
@@ -817,6 +823,13 @@ namespace ABQ
             return WorldSeatActive && seatFurniture && facing.sqrMagnitude>.8f;
         }
         void LateUpdate()
+        {
+            bool flying=SwitchFlightRunning;
+            UpdateView();
+            MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,flying);
+        }
+
+        void UpdateView()
         {
             if(SwitchFlightRunning)
             {

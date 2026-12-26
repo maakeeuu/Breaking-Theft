@@ -13,7 +13,7 @@ namespace ABQ
         [SerializeField] Vector3 alongClosed;
         [SerializeField] float width, thickness, openAngle;
         Quaternion closed;
-        float rate, hold;
+        float rate, hold, idleRadiusSquared;
         public string DoorId => doorId;
         public float Angle { get; private set; }
         public float OpenAngle => openAngle;
@@ -25,7 +25,14 @@ namespace ABQ
         {
             doorId=id; alongClosed=along.normalized; width=leafWidth; thickness=leafThickness; openAngle=swing;
         }
-        void Awake(){closed=transform.localRotation;}
+        void Awake()
+        {
+            closed=transform.localRotation;
+            // All authored hinge parents are fixed. Bound the existing local
+            // four-metre test in world space even for a scaled parent.
+            var scale=transform.parent.lossyScale;
+            idleRadiusSquared=16.01f*Mathf.Max(scale.x*scale.x,Mathf.Max(scale.y*scale.y,scale.z*scale.z));
+        }
         void OnEnable(){if(!active.Contains(this))active.Add(this);}
         void OnDisable(){active.Remove(this);}
 
@@ -67,7 +74,9 @@ namespace ABQ
         // the avatar reaches its inward sweep. Walking parallel never triggers.
         bool Tick(Vector3 world,Vector3 travel,float radius,float dt)
         {
-            Vector3 p=Quaternion.Inverse(closed)*transform.parent.InverseTransformVector(world-transform.position);
+            Vector3 delta=world-transform.position;
+            if(Angle==0 && hold==0 && delta.sqrMagnitude>idleRadiusSquared)return false;
+            Vector3 p=Quaternion.Inverse(closed)*transform.parent.InverseTransformVector(delta);
             Vector3 v=Quaternion.Inverse(closed)*transform.parent.InverseTransformVector(travel);
             if(Mathf.Abs(p.y)>1.3f || p.sqrMagnitude>16f)
             {

@@ -96,12 +96,9 @@ namespace ABQ
                 source.wrapMode = row.wrapMode = TextureWrapMode.Clamp;
                 source.filterMode = row.filterMode = FilterMode.Bilinear;
                 ScreenCapture.CaptureScreenshotIntoRenderTexture(source);
-                backdrop = new RenderTexture(row.width, row.height, 0, RenderTextureFormat.ARGB32)
-                {
-                    wrapMode = TextureWrapMode.Clamp,
-                    filterMode = FilterMode.Bilinear,
-                    name = "Selection focus"
-                };
+                backdrop = RenderTexture.GetTemporary(row.width, row.height, 0, RenderTextureFormat.ARGB32);
+                backdrop.wrapMode = TextureWrapMode.Clamp;
+                backdrop.filterMode = FilterMode.Bilinear;
                 lens.SetFloat("_AspectScale", (float)h / w);
                 Graphics.Blit(source, row, lens, 0);
                 Graphics.Blit(row, backdrop, lens, 1);
@@ -134,8 +131,7 @@ namespace ABQ
         void ReleaseBackdrop()
         {
             if (!backdrop) return;
-            backdrop.Release();
-            Object.Destroy(backdrop);
+            RenderTexture.ReleaseTemporary(backdrop);
             backdrop = null;
         }
 

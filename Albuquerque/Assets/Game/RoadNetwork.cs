@@ -23,12 +23,10 @@ namespace ABQ
         const float OldStreetMaxZ = -17.92f;
 
         readonly GameObject root = new("Open road network");
-        readonly List<GameObject> generated = new();
-        // MeshFilter/MeshCollider do not own their sharedMesh. Dispose only
+        // MeshFilters do not own their sharedMesh. Dispose only
         // these runtime meshes, never the imported street materials.
         readonly List<Mesh> meshes = new();
         readonly Material asphalt;
-        readonly Material shoulder;
         readonly Material marking;
 
         readonly struct Line
@@ -137,12 +135,6 @@ namespace ABQ
         {
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             asphalt = FindMaterial("Street__FtTar");
-            // FtPave is the bright concrete used by the residence paths. It
-            // covered most of the new carriageway and made the open-world
-            // roads read as white. Keep the same dark tar finish as the
-            // authored street for both layers. The second layer still keeps
-            // the road edge slightly wider without a material seam.
-            shoulder = asphalt;
             marking = FindMaterial("Street__FtCement");
             for (int ix = 0; ix < 10; ix++)
                 for (int iz = 0; iz < 10; iz++) BuildTile(ix, iz);
@@ -156,8 +148,6 @@ namespace ABQ
             float z1 = z0 + Tile;
             var road = new List<Vector3>();
             var roadIndices = new List<int>();
-            var edge = new List<Vector3>();
-            var edgeIndices = new List<int>();
             var paint = new List<Vector3>();
             var paintIndices = new List<int>();
             var colliders = new List<(bool vertical, float coordinate, float start, float end, float width)>();
@@ -169,19 +159,18 @@ namespace ABQ
                 if (line.coordinate < z0 || line.coordinate > z1 ||
                     (line.coordinate == z1 && iz != 9)) continue;
                 float start = Mathf.Max(x0, line.start), end = Mathf.Min(x1, line.end);
-                if (end > start) AddParts(ix, iz, false, line.coordinate, start, end, line, road, roadIndices, edge, edgeIndices, paint, paintIndices, colliders);
+                if (end > start) AddParts(false, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices, colliders);
             }
             foreach (var line in Vertical)
             {
                 if (line.coordinate < x0 || line.coordinate > x1 ||
                     (line.coordinate == x1 && ix != 9)) continue;
                 float start = Mathf.Max(z0, line.start), end = Mathf.Min(z1, line.end);
-                if (end > start) AddParts(ix, iz, true, line.coordinate, start, end, line, road, roadIndices, edge, edgeIndices, paint, paintIndices, colliders);
+                if (end > start) AddParts(true, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices, colliders);
             }
 
-            CreateSurface($"Road asphalt {ix},{iz}", road, roadIndices, asphalt, true);
-            CreateSurface($"Road shoulders {ix},{iz}", edge, edgeIndices, shoulder, false);
-            CreateSurface($"Road markings {ix},{iz}", paint, paintIndices, marking, false);
+            CreateSurface($"Road asphalt {ix},{iz}", road, roadIndices, asphalt);
+            CreateSurface($"Road markings {ix},{iz}", paint, paintIndices, marking);
             foreach (var segment in colliders)
             {
                 var obj = new GameObject("Road collision");
@@ -193,12 +182,11 @@ namespace ABQ
                 box.size = segment.vertical
                     ? new Vector3(segment.width, .5f, segment.end - segment.start)
                     : new Vector3(segment.end - segment.start, .5f, segment.width);
-                generated.Add(obj);
             }
         }
 
-        void AddParts(int ix, int iz, bool vertical, float coordinate, float start, float end, Line line,
-                      List<Vector3> road, List<int> roadIndices, List<Vector3> edge, List<int> edgeIndices,
+        static void AddParts(bool vertical, float coordinate, float start, float end, Line line,
+                      List<Vector3> road, List<int> roadIndices,
                       List<Vector3> paint, List<int> paintIndices,
                       List<(bool vertical, float coordinate, float start, float end, float width)> colliders)
         {
@@ -216,10 +204,11 @@ namespace ABQ
             foreach (var range in ranges)
             {
                 if (range.y - range.x < 2f) continue;
-                // Keep physics triangles comfortably below PhysX's 500-unit
-                // warning threshold while preserving a single tile collider.
-                AddStrip(vertical, coordinate, range.x, range.y, line.width, Surface, road, roadIndices);
-                AddStrip(vertical, coordinate, range.x, range.y, line.width + ShoulderExtraWidth, Surface + .002f, edge, edgeIndices);
+                // The old shoulder covered the entire lane with the identical
+                // UV projection and material. Keep its exact top surface and
+                // the original lane-width box, without a second asphalt pass
+                // or an overlapping mesh collider at the very same height.
+                AddStrip(vertical, coordinate, range.x, range.y, line.width + ShoulderExtraWidth, Surface + .002f, road, roadIndices);
                 colliders.Add((vertical, coordinate, range.x, range.y, line.width));
                 if (!line.major) continue;
                 float cursor = range.x + 8f;
@@ -275,7 +264,7 @@ namespace ABQ
                 AddQuad(vertical, coordinate, cursor, Mathf.Min(cursor + MaxSegment, end), width, y, vertices, indices);
         }
 
-        void CreateSurface(string name, List<Vector3> vertices, List<int> indices, Material material, bool collider)
+        void CreateSurface(string name, List<Vector3> vertices, List<int> indices, Material material)
         {
             if (vertices.Count == 0 || !material) return;
             var obj = new GameObject(name);
@@ -294,19 +283,14 @@ namespace ABQ
             mesh.SetTriangles(indices, 0, true);
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
             obj.AddComponent<MeshRenderer>().sharedMaterial = material;
-            if (collider) obj.AddComponent<MeshCollider>().sharedMesh = mesh;
-            generated.Add(obj);
+            mesh.UploadMeshData(true);
         }
 
         public void Dispose()
         {
             if (root) UnityEngine.Object.Destroy(root);
-            foreach (var obj in generated)
-                if (obj) UnityEngine.Object.Destroy(obj);
-            generated.Clear();
             foreach (var mesh in meshes)
                 if (mesh) UnityEngine.Object.Destroy(mesh);
             meshes.Clear();

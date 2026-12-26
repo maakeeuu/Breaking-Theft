@@ -367,7 +367,8 @@ namespace ABQ
 
         int quoteCentilitres,quoteCash=-1,quoteBank,quoteDebt;
         bool quoteDelivery;
-        string volumeText,paymentText;
+        string volumeText,paymentText,priceText,dispensedText,fillPercentText;
+        int shownPercent=-1,shownCentilitres=-1;
         void FuelPrompt(float x,float y,FuelTank.Offer offer)
         {
             int volume=(int)System.Math.Round(offer.Volume*100);
@@ -381,15 +382,32 @@ namespace ABQ
                 if(quoteBank>0)paymentText+=(paymentText.Length>0?"   ":"")+"Счёт "+Dollars(quoteBank);
                 if(quoteDebt>0)paymentText+=(paymentText.Length>0?"   ":"")+"Долг "+Dollars(quoteDebt);
                 if(offer.Total==0)paymentText="Из аванса на бензин";
+                priceText=offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"$0,65/л     К оплате  $"+offer.Total;
             }
             float progress=offer.Delivery?car.FuelProgress:walker.Fuel.Fraction;
+            bool pumping=progress>0 && !offer.Delivery;
+            if(pumping)
+            {
+                int percent=Mathf.RoundToInt(progress*100);
+                if(percent!=shownPercent)
+                {
+                    shownPercent=percent;
+                    fillPercentText="$0,65/л     "+percent+"%";
+                }
+                int dispensed=(int)System.Math.Round(offer.Volume*progress*100);
+                if(dispensed!=shownCentilitres)
+                {
+                    shownCentilitres=dispensed;
+                    dispensedText=$"{dispensed/100},{dispensed%100:00} л";
+                }
+            }
             var accent=offer.Debt>0?Gold:Lime;
             Box(x,y,291,102,Black);
             Box(x+16,y+14,26,26,accent);
             Text(x+16,y+13,26,26,offer.Delivery?"Y":"S",18,Ink,true,Centre);
             Text(x+51,y+9,148,34,offer.Delivery?(progress>0?"Не отпускайте":"Удерживайте"):"SOL MESA",18,Ivory,true);
-            Text(x+183,y+8,92,35,progress>0 && !offer.Delivery?$"{offer.Volume*progress:0.00} л":volumeText,18,accent,true,Right);
-            Text(x+16,y+41,260,26,offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"$0,65/л     "+(progress>0?$"{progress*100:0}%":"К оплате  $"+offer.Total),16,Muted);
+            Text(x+183,y+8,92,35,pumping?dispensedText:volumeText,18,accent,true,Right);
+            Text(x+16,y+41,260,26,pumping?fillPercentText:priceText,16,Muted);
             Text(x+16,y+65,260,27,paymentText,17,offer.Debt>0?Gold:Ivory,true);
             Box(x,y+98,291,4,Rule);
             if(progress>0)Box(x,y+98,291*progress,4,accent);
