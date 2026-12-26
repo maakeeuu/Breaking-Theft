@@ -316,7 +316,7 @@ namespace ABQ
         void OnDestroy()
         {
             mixingAudio?.Dispose();
-            Destroy(mixingMaterial);
+            bench?.Dispose();
             if (Ledger!=null) Ledger.Changed -= Transaction;
             Wheel?.Dispose();
             Selector?.Dispose();

@@ -3,57 +3,11 @@ using Stage = ABQ.MixingSession.Stage;
 
 namespace ABQ
 {
-    // One static Blender plate and a pose atlas. Only the live table owns a render target.
-    internal static class MixingTable
-    {
-        internal static Material Create()
-        {
-            var shader=Resources.Load<Shader>("NM/Mixing");
-            var plate=Resources.Load<Texture2D>("NM/MixingTable");
-            var glass=Resources.Load<Texture2D>("NM/MixingProps");
-            var tray=Resources.Load<Texture2D>("NM/FreezingTray");
-            var hammer=Resources.Load<Texture2D>("NM/Mallet");
-            var chips=Resources.Load<Texture2D>("NM/Shards");
-            var pouch=Resources.Load<Texture2D>("NM/SamplePouch");
-            if(!shader || !shader.isSupported || !plate || !glass || !tray || !hammer || !chips || !pouch)return null;
-            var result=new Material(shader) { mainTexture=plate };
-            result.SetTexture("_Props",glass);
-            result.SetTexture("_Tray",tray);
-            result.SetTexture("_Mallet",hammer);
-            result.SetTexture("_Shards",chips);
-            result.SetTexture("_Pouch",pouch);
-            return result;
-        }
-
-        internal static void Draw(Material mat,RenderTexture output,MixingSession s)
-        {
-            var pose=s.Prop(s.Bottle);
-            mat.SetVector("_Pose",new Vector4(pose.x,pose.y,s.Lift,Mathf.Round(7*s.Tilt)));
-            mat.SetVector("_Flow",new Vector4(s.Powder,s.Liquid,s.Blend,s.Heat));
-            mat.SetVector("_TimeMix",new Vector4(s.Elapsed,(int)s.Phase,s.Stream,s.Rested));
-            float decay=s.Phase==Stage.SwitchOn ? 1-Mathf.Exp(-3*s.Age) : s.Phase>Stage.SwitchOn ? 1 : 0;
-            mat.SetVector("_Spoon",new Vector4(s.Tip.x,s.Tip.y,s.Swirl+s.Spin*decay/3,s.Spin*(1-decay)));
-            // Preview the final shade during the settling animation, while the result is still hidden.
-            float clarity=Mathf.InverseLerp(MixingSession.Floor,MixingSession.Ceiling,s.PreviewQuality);
-            mat.SetVector("_Finish",new Vector4(clarity,s.Age,s.Closure,s.Number%4));
-            if(s.Phase>=Stage.Freeze)
-            {
-                var sheet=s.Sheet;
-                mat.SetVectorArray("_Marks",sheet.Marks);
-                mat.SetVector("_Frost",new Vector4(s.Frozen,sheet.Count,sheet.Complete?1:0,s.Elapsed-sheet.LastStrike));
-                mat.SetVector("_Hammer",new Vector4(sheet.Hammer.x,sheet.Hammer.y,sheet.NextSpot.x,sheet.NextSpot.y));
-            }
-            var previous=RenderTexture.active;
-            try { Graphics.Blit(mat.mainTexture,output,mat); }
-            finally { RenderTexture.active=previous; }
-        }
-    }
-
     public sealed partial class PauseMenu
     {
         MixingSession batch;
         MixingAudio mixingAudio;
-        Material mixingMaterial;
+        MixingTable bench;
         RenderTexture tableImage;
         bool batchSuspended;
         int batchClosed=-1;
@@ -72,9 +26,11 @@ namespace ABQ
                 noticeUntil=Time.unscaledTime+2.5f;
                 return false;
             }
-            if(!mixingMaterial)mixingMaterial=MixingTable.Create();
-            if(!mixingMaterial)
+            bench??=new MixingTable();
+            if(!bench.Ready)
             {
+                bench.Dispose();
+                bench=null;
                 Debug.LogError("ABQ: missing table assets or unsupported mixing shader");
                 return false;
             }
@@ -90,7 +46,7 @@ namespace ABQ
             batch=new MixingSession(Wheel.SampleCount+1,System.Environment.TickCount);
             batchSuspended=false;
             noticeUntil=0;
-            MixingTable.Draw(mixingMaterial,tableImage,batch);
+            bench.Draw(tableImage,batch);
         }
 
         void SuspendBatch()
@@ -118,6 +74,8 @@ namespace ABQ
             tableImage.Release();
             Destroy(tableImage);
             tableImage=null;
+            bench?.Dispose();
+            bench=null;
         }
 
         static float TableScale => Mathf.Min(Screen.width/1920f,Screen.height/1080f);
@@ -140,7 +98,10 @@ namespace ABQ
             }
             Vector3 raw=Input.mousePosition;
             var input=new MixingSession.InputFrame {
-                Pointer=new Vector2(960,540)+new Vector2(raw.x-Screen.width*.5f,Screen.height*.5f-raw.y)/TableScale,
+                Pointer=bench.Pointer(batch,new Vector2(960,540)+
+                    new Vector2(raw.x-Screen.width*.5f,Screen.height*.5f-raw.y)/TableScale),
+                Edge=(Hit(KeyCode.D)||Hit(KeyCode.RightArrow)?1:0)-(Hit(KeyCode.A)||Hit(KeyCode.LeftArrow)?1:0),
+                Nudge=Input.mouseScrollDelta.y*.021f,
                 Press=Input.GetMouseButtonDown(0), Held=Input.GetMouseButton(0),
                 Assist=Input.GetKey(KeyCode.Space), AssistPressed=Hit(KeyCode.Space),
                 Turn=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)
@@ -150,6 +111,7 @@ namespace ABQ
             switch(cue)
             {
                 case MixingSession.Cue.Glass: mixingAudio.Glass();break;
+                case MixingSession.Cue.Fault:
                 case MixingSession.Cue.Switch: mixingAudio.Click();break;
                 case MixingSession.Cue.Strike: mixingAudio.Strike(batch.Sheet.Count);break;
                 case MixingSession.Cue.Seal:
@@ -161,42 +123,123 @@ namespace ABQ
                 case Stage.Powder:
                 case Stage.Pour: mixingAudio.Run(batch.Bottle?2:1,batch.Stream);break;
                 case Stage.Stir: mixingAudio.Run(3,Mathf.Abs(batch.Spin)/6);break;
-                case Stage.Warm: mixingAudio.Run(4,batch.Bubbling?1:batch.Heat*.55f);break;
+                case Stage.Warm: mixingAudio.Run(4,batch.Repair?0:batch.Bubbling?1:batch.Heat*.55f);break;
                 case Stage.Rest: mixingAudio.Run(4,1-batch.Rested);break;
                 case Stage.Freeze: mixingAudio.Run(5,1-batch.Frozen*.54f);break;
                 default: mixingAudio.Run(0,0);break;
             }
-            MixingTable.Draw(mixingMaterial,tableImage,batch);
+            bench.Draw(tableImage,batch);
         }
 
         string TableTip()
         {
             if(batchSuspended)return "Enter   Продолжить                       Backspace   Выйти без образца";
-            if(batch.Phase<=Stage.Pour)
+            if(batch.Repair)return "Пропал контакт!   Верни стрелку к зелёной метке";
+            switch(batch.Phase)
             {
-                if(batch.Returning)return "";
-                if(batch.Gripped)return batch.Enough?"Отпусти!":batch.Stream>0?"На звон стекла отпусти кнопку":"Поднеси к центру";
-                if(batch.Amount>0)return "Ещё немного. Возьми ёмкость снова";
-                return batch.Bottle ? "Зажми ЛКМ на бутылке справа и поднеси к центру" :
-                    "Зажми ЛКМ на стакане слева и поднеси к центру";
+                case Stage.Inspect:return batch.Warning>0?"На дне остались пятна. Выбери другой стакан":"Выбери чистый стакан";
+                case Stage.Zero:return "Совмести стрелку с зелёной меткой и удержи её";
+                case Stage.Powder:
+                case Stage.Pour:
+                    if(batch.Returning)return "";
+                    if(batch.Gripped)return batch.Fill>=.9935f?"Отпусти!":batch.Stream>0?"Отпусти на зелёной метке":"Поднеси к центру";
+                    return batch.Bottle?"Зажми ЛКМ на бутылке справа и поднеси к центру":"Зажми ЛКМ на стакане слева и поднеси к центру";
+                case Stage.Stir:
+                    string direction=batch.Direction>0?"по часовой стрелке":"против часовой стрелки";
+                    return batch.Reverse?"Смени направление. Веди "+direction :
+                        batch.Warning>0?"Веди ровнее, держи темп в зелёной зоне":"Зажми ЛКМ в чаше и веди "+direction;
+                case Stage.SwitchOn:return "Нажми красный выключатель справа";
+                case Stage.Warm:return batch.Bubbling?"Выключай!":batch.Warning>0?"Рано. Дождись сигнала":"Нажми выключатель, когда загорится зелёная лампа";
+                case Stage.Rest:return "Дай смеси осесть";
+                case Stage.Freeze:return "Пласт застывает";
+                case Stage.Crack:return batch.Sheet.Complete?"":batch.Warning>0?"Выбери целый участок":
+                    batch.Charging?"Отпусти в зелёной зоне":"Наведи на целый участок. Удерживай ЛКМ для замаха";
+                case Stage.Assay:return "Проверка образца";
+                case Stage.Wrap:return batch.Closure>0?"Удерживай, пока пакет не закроется":"Зажми ЛКМ над лотком, чтобы собрать осколки";
+                default:return "Enter   Закончить                       R   Новая партия";
             }
+        }
+
+        string TableKeys()
+        {
+            if(batch.Repair || batch.Phase==Stage.Zero)return "Колесо мыши  /  A и D   Повернуть регулятор";
             return batch.Phase switch {
-                Stage.Stir => batch.Warning>0 ? "Ровнее. Держи круг между центром и краем" :
-                    "Зажми ЛКМ в чаше и плавно води мышью по кругу",
-                Stage.SwitchOn => "Нажми на выключатель справа внизу",
-                Stage.Warm => batch.Bubbling ? "Выключай!" : batch.Warning>0 ? "Ещё рано" : "Выключи плитку, как появятся крупные пузыри",
-                Stage.Rest => "Подожди, пока смесь осядет",
-                Stage.Freeze => "Дождись, пока пласт полностью застынет",
-                Stage.Crack => batch.Sheet.Complete?"":batch.Warning>0?"Ударь по целому участку":"Разбей пласт молотком   /   ЛКМ по целым участкам",
-                Stage.Wrap => batch.Closure>0 ? "Удерживай, пока пакет не закроется" : "Зажми ЛКМ над лотком, чтобы собрать осколки",
-                _ => "Enter   Закончить                       R   Новая партия"
+                Stage.Inspect=>"ЛКМ   Выбрать        A / D   Переключить        Пробел   Взять",
+                Stage.Stir=>batch.Direction>0?"Или нажимай D в ритм":"Или нажимай A в ритм",
+                Stage.Crack=>"Пробел   Замах с автоприцелом",
+                Stage.SwitchOn or Stage.Warm=>"Пробел   Выключатель",
+                Stage.Powder or Stage.Pour or Stage.Wrap=>"Пробел   Удерживать",
+                _=>""
             };
+        }
+
+        // A single short gauge, shared only by actions that need timing or feedback.
+        void TableGauge()
+        {
+            float value=0,target=-1,margin=0;
+            string label="";
+            if(batch.Repair || batch.Phase==Stage.Zero)
+            {
+                value=batch.Lock/(batch.Repair?.85f:1.55f);
+                label=batch.Repair?"КОНТАКТ":"ВЕСЫ    "+(batch.Pass+1)+" / 3";
+            }
+            else switch(batch.Phase)
+            {
+                case Stage.Inspect:
+                    var spot=bench.PickSpot(batch.Pick);
+                    Box(spot.x-28,spot.y-3,56,7,Black);
+                    Box(spot.x-26,spot.y-2,52,4,Gold);
+                    return;
+                case Stage.Stir:
+                    value=batch.Spin*batch.Direction/7;
+                    target=batch.Speed/7; margin=.98f/7;
+                    label="ТЕМП    "+(batch.Pass+1)+" / 3";
+                    break;
+                case Stage.Warm:value=batch.Heat;label="ЦИКЛ";break;
+                case Stage.Freeze:value=batch.Frozen;break;
+                case Stage.Crack:
+                    if(batch.Charging){value=batch.Force;target=.775f;margin=.091f;label="СИЛА";}
+                    else
+                    {
+                        value=batch.Sheet.Coverage;
+                        if(!batch.Sheet.Complete)
+                        {
+                            var p=bench.PatchSpot(batch.Sheet.NextSpot);
+                            for(int i=-1;i<=1;i+=2)
+                            {
+                                Box(p.x+11*i-6,p.y-2,12,4,Black);
+                                Box(p.x+11*i-5,p.y-1,10,2,Ivory);
+                            }
+                        }
+                    }
+                    break;
+                case Stage.Assay:value=batch.Age/3; break;
+                case Stage.Done:
+                    if(batch.Worst!=null)Strong(80,793,1760,46,"Больше всего очков потеряно  /  "+batch.Worst,23,Gold,Centre);
+                    return;
+                default:return;
+            }
+            const float x=792,w=336;
+            float y=batch.Phase==Stage.Zero || batch.Phase==Stage.Warm ? 126:921;
+            value=Mathf.Clamp01(value);
+            if(label.Length>0)Strong(600,y-43,720,36,label,20,Ivory,Centre);
+            Box(x-2,y-2,w+4,11,Black);
+            Box(x,y,w,7,Opacity(Ivory,.35f));
+            if(target<0)Box(x,y,value*w,7,Gold);
+            else
+            {
+                Box(x+(target-margin)*w,y-1,w*margin*2,9,Lime);
+                Box(x+target*w-1,y-2,2,11,Ivory);
+                Box(x+value*w-4,y-8,8,23,Black);
+                Box(x+value*w-2,y-6,4,19,Ivory);
+                if(batch.Phase==Stage.Stir)Box(x,y+15,batch.Blend*w,3,Gold);
+            }
         }
 
         string TableSubtitle()
         {
             if(batchSuspended)return "Работа приостановлена";
-            if(batch.Phase<=Stage.Pour && batch.Enough || batch.Phase==Stage.Warm && batch.Bubbling)return null;
+            if(batch.Repair || batch.Enough && (batch.Phase is Stage.Powder or Stage.Pour) || batch.Phase==Stage.Warm && batch.Bubbling)return null;
             return batch.Phase switch {
                 Stage.Powder when batch.Age<4 => "Джесси    Мистер Уайт, может, я подержу?",
                 Stage.Pour when batch.Age<3 => "Уолтер    Лучше убери локоть со стола.",
@@ -239,16 +282,16 @@ namespace ABQ
                     GUI.matrix=prior;
                 }
                 if(batchSuspended)Box(0,0,1920,1080,Opacity(Color.black,.54f));
+                else TableGauge();
                 string line=TableSubtitle();
-                if(line!=null)Strong(40,863,1840,62,line,32,Ivory,Centre);
-                bool urgent=batch.Phase<=Stage.Pour && batch.Enough || batch.Phase==Stage.Warm && batch.Bubbling;
-                Strong(180,933,1560,65,TableTip(),urgent?39:28,urgent?Gold:Ivory,Centre);
+                if(line!=null)Strong(40,828,1840,53,line,31,Ivory,Centre);
+                bool urgent=!batchSuspended && (batch.Repair || (batch.Phase is Stage.Powder or Stage.Pour) &&
+                    batch.Fill>=.9935f || batch.Phase==Stage.Warm && batch.Bubbling);
+                Strong(180,941,1560,65,TableTip(),urgent?35:28,urgent?Gold:Ivory,Centre);
                 if(!batch.Scored && !batchSuspended)
                 {
-                    string alt=batch.Phase==Stage.Stir?"A / D   Крутить с перерывами":batch.Phase is Stage.Rest or Stage.Freeze?"":
-                        batch.Phase==Stage.Crack?"Пробел   Удар":
-                        batch.Phase is Stage.SwitchOn or Stage.Warm?"Пробел   Выключатель":"Пробел   Удерживать";
-                    Strong(550,1004,820,38,alt+"       Esc   Пауза",19,Muted,Centre);
+                    var alt=TableKeys();
+                    Strong(300,1004,1320,38,alt.Length==0?"Esc   Пауза":alt+"       Esc   Пауза",19,Ivory,Centre);
                 }
             }
             finally { scale=before; GUI.matrix=saved; }
