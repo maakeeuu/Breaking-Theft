@@ -614,7 +614,8 @@ namespace ABQ
         {
             if (Probe.CapturingHead) return;
             if(!Paused && walker && walker.SwitchFlightRunning){walker.DrawSwitchFlight();return;}
-            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible)) return;
+            bool showFuelPayment=!HudVisible && car!=null && car.Seated && car.FuelProgress>0;
+            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
@@ -628,6 +629,7 @@ namespace ABQ
             else
             {
                 if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); DrawWakeNote(); }
+                else if(showFuelPayment)FuelPrompt(sw-354,sh-157,car.FuelOffer);
                 if (Phone.Visible) Phone.Draw();
             }
             if (fpsVisible) DrawFps();

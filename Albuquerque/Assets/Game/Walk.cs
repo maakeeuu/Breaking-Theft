@@ -160,7 +160,11 @@ namespace ABQ
             if(Probe.Active) gameObject.AddComponent<Probe>();
         }
 
-        void OnDisable()=>AbortSwitchFlight();
+        void OnDisable()
+        {
+            AbortSwitchFlight();
+            if(windowActive)EndWindowVault(false);
+        }
 
         void OnDestroy()
         {
@@ -433,6 +437,7 @@ namespace ABQ
 
         void SimulateFrame(float elapsed)
         {
+            if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -445,6 +450,11 @@ namespace ABQ
                 return;
             }
             if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,elapsed);
+            if(windowActive)
+            {
+                if(!menu.Paused && !menu.Choosing && elapsed>0)AdvanceWindowVault(elapsed);
+                return;
+            }
             if(Fall.Active)
             {
                 if(!menu.Paused && !menu.Choosing && elapsed>0)Health.Advance(elapsed,false);
@@ -498,7 +508,7 @@ namespace ABQ
             float dt=elapsed/steps;
             for(int i=0;i<steps;i++)
             {
-                if(Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active)break;
+                if(Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active || windowActive)break;
                 StepWalking(dt,i==0,elapsed);
             }
         }
@@ -554,6 +564,7 @@ namespace ABQ
                 return;
             }
             bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
+            if(canEnter && edges && TryWindowVault(jump))return;
             int approach=canEnter?VehicleWorldPolicy.PickApproach(MesaCar.ApproachPriority(position),
                 JesseCar.ApproachPriority(position),actorCast.IsJesse):-1;
             if(approach>=0 && vehicles[approach].Approach(canEnter,dt,edges))
@@ -812,10 +823,12 @@ namespace ABQ
             Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
             pivot.y-=motion.Sneak*.14f+motion.VisualLandingImpact*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
+            if(windowActive)pivot=WindowPivot(pivot);
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
             float reach=ray.magnitude;
-            if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
+            if(windowActive)reach=WindowCameraReach(pivot,ray.normalized,reach);
+            else if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
             boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,dt*3.3f));
             view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);

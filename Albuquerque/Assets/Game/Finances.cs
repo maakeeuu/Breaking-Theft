@@ -30,6 +30,7 @@ namespace ABQ
             internal int Cash { get; private set; }
             internal int Bank { get; private set; }
             internal int Due { get; private set; }
+            internal double FuelCredit { get; set; }
 
             internal Account(DateTime time, int cash, int bank)
             {
@@ -67,6 +68,20 @@ namespace ABQ
         {
             For(jesse).Record(entry, debtChange);
             Changed?.Invoke(jesse, entry);
+        }
+
+        internal void PayForFuel(bool jesse,FuelTank.Offer offer)
+        {
+            Account buyer=For(jesse);
+            buyer.FuelCredit=offer.Change;
+            string title=offer.Delivery?"Подвоз бензина":"Sol Mesa";
+            if(offer.Debt>0)title+=" (долг $"+offer.Debt+")";
+            var cash=new Entry(clock.Now,title,-offer.Cash,false);
+            var bank=new Entry(clock.Now,title,-offer.Bank,true);
+            if(offer.Cash>0)buyer.Record(cash);
+            if(offer.Bank>0 || offer.Debt>0)buyer.Record(bank,offer.Debt);
+            if(offer.Cash>0)Changed?.Invoke(jesse,cash);
+            if(offer.Bank>0 || offer.Debt>0)Changed?.Invoke(jesse,bank);
         }
 
         internal bool SpendCash(bool jesse, int amount, string title)

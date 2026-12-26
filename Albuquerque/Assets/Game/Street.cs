@@ -161,6 +161,7 @@ namespace ABQ
         static float BaseHeight(Vector3 p)
         {
             if(RampSurface(p,out float deck,out _))return deck;
+            if(FuelStations.OnLot(p))return -.039f;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
             if(p.z<Far)return -.022f;                             // opposite sidewalk

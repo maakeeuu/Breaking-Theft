@@ -204,16 +204,16 @@ namespace ABQ
                 traversalCorrection=selected;target=original+selected;
             }
             internal void TraverseShoe(WalterMotion actor,float p,Vector3 start,Vector3 finish,
-                Vector3 lip,Vector3 horizontal,float depth,bool mantle,bool leading)
+                Vector3 lip,Vector3 horizontal,float depth,bool mantle,bool leading,bool window)
             {
                 Vector3 right=Vector3.Cross(Vector3.up,horizontal);
                 float carry=SmoothBand(leading?(mantle?.13f:.18f):.34f,leading?(mantle?.65f:.73f):.89f,p);
                 float tucked=SmoothBand(leading?.05f:.17f,leading?.34f:.43f,p)*
                     (1-SmoothBand(leading?.65f:.70f,leading?.87f:.96f,p));
                 float bounce=tucked*(1-SmoothBand(.4f,.78f,p));
-                float spread=mantle?.045f:.15f;
+                float spread=window?.022f:mantle?.045f:.15f;
                 Vector3 point=Vector3.Lerp(start,finish,carry)+right*(Side*.106f+
-                    (mantle?Side:1f)*spread*tucked)+horizontal*((leading?.075f:-.060f)*tucked);
+                    (mantle || window?Side:1f)*spread*tucked)+horizontal*((leading?.075f:-.060f)*tucked);
                 float along=Vector3.Dot(point-lip,horizontal);
                 // Raise the actual shoe *before* its toe reaches the near nose;
                 // keep its heel above the far edge. The powered capsule path is
@@ -225,7 +225,7 @@ namespace ABQ
                 point.y=Mathf.Lerp(plane,obstacle,above)+.101f+
                     tucked*(mantle?.135f:.134f)+(leading?.056f:.025f)*bounce;
                 var target=actor.transform.InverseTransformPoint(point);
-                var preferred=new Vector3((mantle?Side*.24f:.61f+Side*.19f),.10f,1);
+                var preferred=new Vector3(window?Side*.16f:mantle?Side*.24f:.61f+Side*.19f,.10f,1);
                 var pole=preferred;
                 ClearTraversalLeg(actor,p,ref target,ref pole,preferred,lip,horizontal,depth,mantle);
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,target,pole,1);
@@ -315,25 +315,27 @@ namespace ABQ
                 (!dual || right.CanReachTraversalEnvelope(inv*(secondPalm-rootPoint),hips.Rest,mantle,jesse));
         }
         internal void VaultPose(float p,Vector3 palm,Vector3 otherPalm,bool doubleSupport,Vector3 start,
-            Vector3 finish,Vector3 lip,Vector3 forward,float obstacleDepth,bool mantle,float dt)
+            Vector3 finish,Vector3 lip,Vector3 forward,float obstacleDepth,bool mantle,float dt,bool window=false)
         {
             Drive(0,dt);
             if(first==null || second==null)return;
             var near=first.Side<0?first:second;var free=first.Side>0?first:second;
             float gather=SmoothBand(0,.17f,p)*(1-SmoothBand(.69f,.95f,p));
             float hand=SmoothBand(.07f,.22f,p)*(1-SmoothBand(mantle?.65f:.52f,mantle?.84f:.75f,p));
-            float rightContact=mantle && doubleSupport?SmoothBand(.16f,.32f,p)*(1-SmoothBand(.57f,.78f,p)):0;
+            bool brace=window || (mantle && doubleSupport);
+            float rightContact=window?SmoothBand(.11f,.27f,p)*(1-SmoothBand(.46f,.65f,p)):
+                brace?SmoothBand(.16f,.32f,p)*(1-SmoothBand(.57f,.78f,p)):0;
             float support=Mathf.Max(hand*.92f,SmoothBand(.09f,.27f,p)*(1-SmoothBand(mantle?.61f:.52f,mantle?.83f:.74f,p)));
             float absorb=SmoothBand(.69f,.87f,p)*(1-SmoothBand(.87f,1,p));
             var target=transform.InverseTransformPoint(palm);
             float effort=Mathf.Clamp01((palm.y-start.y-.28f)/.72f);
             var torso=hips.Rest;
-            torso.z+=.105f*gather+.06f*support;
-            torso.x+=mantle?-.018f*support:-.061f*support;
+            torso.z+=.105f*gather+(window?-.08f:.06f)*support;
+            torso.x+=window?-.028f*support:mantle?-.018f*support:-.061f*support;
             torso.y-=.088f*gather+.085f*absorb;
             // Palm supports part of the actual body mass near the crest. In the
             // old path the rooted standing hips rose *above* the palm by >1m.
-            float supported=Mathf.Clamp(target.y+(mantle?.40f:.34f),.19f,hips.Rest.y-.04f);
+            float supported=Mathf.Clamp(target.y+(window?.29f:mantle?.40f:.34f),.19f,hips.Rest.y-.04f);
             torso.y=Mathf.Lerp(torso.y,supported,support);
             hips.Position=torso;
             float low=mantle?43:49, twist=mantle?7:22, bank=mantle?4:20;
@@ -343,6 +345,17 @@ namespace ABQ
             neck.Rotate(Quaternion.Euler(12*gather+17*support,-twist*support*.35f,-bank*support*.5f));
             head.Rotate(Quaternion.Euler(5*gather+8*support,-twist*support*.18f,-bank*support*.26f));
             ApplyActionStudy(mantle?StudyAction.Mantle:StudyAction.Vault,p,.48f*gather);
+            if(window)
+            {
+                // Lead with the head under the transom. Delay unfolding until the
+                // rear knee clears the sill, even after the leading hand lets go.
+                float tuck=SmoothBand(.015f,.19f,p)*(1-SmoothBand(.57f,.81f,p));
+                hips.Mix(Quaternion.Euler(54,-10,-6),tuck);
+                spine.Mix(Quaternion.Euler(74,-14,-9),tuck);
+                chest.Mix(Quaternion.Euler(78,-12,-11),tuck);
+                neck.Mix(Quaternion.Euler(58,-5,-5),tuck);
+                head.Mix(Quaternion.Euler(32,-2,-3),tuck);
+            }
             // Bring the shoulder girdle to the edge instead of stretching an
             // arm. The second hand is only used if a real coplanar surface exists.
             bool jesse=cast && cast.IsJesse;
@@ -372,14 +385,14 @@ namespace ABQ
             TraversalPalmLoad=hand;TraversalPalmError=near.PalmDown(target,fwd,hand,jesse,this,lip,forward,obstacleDepth,mantle);
             TraversalSecondPalmLoad=TraversalSecondPalmError=0;
             free.CounterVaultArm(gather,1-effort);
-            if(mantle && doubleSupport){
+            if(brace){
                 TraversalSecondPalmLoad=rightContact;
                 TraversalSecondPalmError=free.PalmDown(farTarget,fwd,rightContact,jesse,this,lip,forward,obstacleDepth,mantle);
                 if(cast)cast.SetAnatomyGrip(false,AnatomyGrip.Support,rightContact);
             }
             if(cast)cast.SetAnatomyGrip(true,AnatomyGrip.Support,hand);
-            near.TraverseShoe(this,p,start,finish,lip,forward,obstacleDepth,mantle,false);
-            free.TraverseShoe(this,p,start,finish,lip,forward,obstacleDepth,mantle,true);
+            near.TraverseShoe(this,p,start,finish,lip,forward,obstacleDepth,mantle,false,window);
+            free.TraverseShoe(this,p,start,finish,lip,forward,obstacleDepth,mantle,true,window);
         }
     }
 }

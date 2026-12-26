@@ -248,3 +248,11 @@ Car передаёт флаг jesse в CarAudio. Mesa использует тр�
 Текущий CarAudio загружает общие WAV из Audio/Resources/Vehicle. Синтезатор двигателя заменён на три диапазона для каждого автомобиля. Исходные пары WAV и DAT для всех звуков находятся в [SourceArt/Sound](SourceArt/Sound), включая прежние записи Mesa. Игровые клипы можно восстановить командой `py SourceArt/Sound/bake.py` из корня с NumPy, SciPy и SoundFile. Данные DAT не нужны при запуске. За шаг отвечает Footsteps, за выбор отражений выстрела отвечает WorldInterior.
 
 Профиль и геометрия трамплина заданы в LaunchRamp.cs. Для перемещения меняйте LaunchStart, LaunchEnd и LaunchZ в Street.cs вместе с разметкой и проверкой. Высоты опоры и выбор проезжаемых поверхностей находятся в Street, подвеска и вылет в CarDynamics. Добавляя проезжаемое покрытие в префаб, проверяйте высоту и имя коллайдера в CachePavement. [Маршрут и ограничения проверки](Testing.md#трамплин-и-звук).
+
+## 26 декабря 2026 · Текущий handoff: vault, fuel, Sol Mesa
+
+Новые файлы `Assets/Game/WindowVault.cs`, `WindowVaultCheck.cs` и их `.meta` реализуют перелезание только через зарегистрированные разбитые окна. Переход поддерживает вход и возврат, двухручную опору, сгиб ног, движение камеры и отказ при занятой зоне приземления. `Walk.cs` и `Actor/WalterInteractionPose.cs` подключают анимационный путь. Рекомендуемая точечная проверка — `ABQ.WindowVaultCheck.Run`.
+
+`CarFuel.cs`, `FuelTank.cs` и `FuelStations.cs` задают бак 50 л и расход 6–20 л на 30 реальных минут с интерполяцией по скорости. Пауза и time skip расход не считают. T у насоса запускает заправку после показа цены и способа оплаты, HUD находится в `Interface/CarView.cs`, а скрытый HUD-путь — в `PauseMenu.cs`. Не забудьте добавить `FuelTank.Litres` и `FuelCredit` в будущий save/load.
+
+Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `station.py`. FBX и текстуры находятся в `Assets/Art/SolMesa/`. `FuelStations.cs` ожидает prefab `Resources/Landmarks/SolMesa`. Создание prefab, HDRP/Lit-материалов, прозрачного стекла, эмиссии вывесок и не заграждающих коллайдеров выполняется editor bake-скриптами `SolMesaBake.cs` и `SolMesaImporter.cs`, которые ещё нужно проверить после появления. Не запускайте Player и не изменяйте GPS, DLSS/FSR или уже закоммиченный reload LCR без отдельного запроса.

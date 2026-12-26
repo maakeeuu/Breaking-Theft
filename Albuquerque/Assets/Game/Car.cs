@@ -437,13 +437,17 @@ namespace ABQ
             else if(!Seated)Board(dt);
             else
             {
+                float powered=Running?elapsed:Cranking?Mathf.Max(0,elapsed-spinUp):0;
                 AdvanceIgnition(elapsed);
+                ConsumeFuel(powered);
                 var input=Probe.Active?Probe.InputVector:new Vector2(
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+                FuelService(elapsed,changeKey || input!=Vector2.zero);
                 if(changeKey)
                 {
                     if(Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");
+                    else if(HasIgnitionKey && !Running && !Cranking && !OutOfFuel)Power(true);
                     else if(RemoveIgnition())
                     {
                         Power(false);
