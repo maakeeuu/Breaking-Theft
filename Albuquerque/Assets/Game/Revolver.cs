@@ -250,7 +250,7 @@ namespace ABQ
                 }
             }
             fx.Flash(blocked?hit.Point+hit.Normal*.045f:muzzle,barrel.forward);
-            audio.Shot();
+            audio.Shot(walk.Interior.At(walk.transform.position) != InteriorKind.Outside);
             pose.Kick=1;
         }
 
