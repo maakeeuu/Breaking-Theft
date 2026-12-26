@@ -244,9 +244,15 @@ namespace ABQ
                 {
                     LastSurface=hit.house.collider.name;
                     var direction = blocked ? arm.normalized : path.direction;
-                    if(!glass.TryBreak(hit.house) && !windows.TryBreak(hit.house,direction) &&
-                        !officeGlass.TryBreak(hit.house,direction) &&
-                        !jesseGlass.TryBreak(hit.house,direction))fx.Impact(hit.house);
+                    if(!glass.TryBreak(hit.house))
+                    {
+                        // The shot proxy has empty bounds once Shatter disables it.
+                        var pane=hit.house.collider;
+                        var bounds=pane.bounds;
+                        if(windows.TryBreak(hit.house,direction) || officeGlass.TryBreak(hit.house,direction) ||
+                            jesseGlass.TryBreak(hit.house,direction))walk.RememberWindow(pane,bounds);
+                        else fx.Impact(hit.house);
+                    }
                 }
             }
             fx.Flash(blocked?hit.Point+hit.Normal*.045f:muzzle,barrel.forward);

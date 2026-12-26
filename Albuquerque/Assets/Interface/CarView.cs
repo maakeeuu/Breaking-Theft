@@ -120,7 +120,8 @@ namespace ABQ
             ("Поворотники", "Q  /  R"),
             ("Аварийка", "X"),
             ("Гудок", "B"),
-            ("Телефон", "P / ↑")
+            ("Телефон", "P / ↑"),
+            ("Заправка / подвоз бензина", "Держ. T")
         };
 
         void DrawCarControls(float x,float y,float width,Car vehicle)
@@ -132,7 +133,7 @@ namespace ABQ
             for(int i=0;i<CarControls.Length;i++)
             {
                 var (action,key)=CarControls[i];
-                const float step=42;
+                const float step=39;
                 float line=y+110+i*step;
                 Box(x+20,line,width-40,1,Rule);
                 Text(x+20,line,width-119,step-1,action,20,Ivory);
@@ -330,13 +331,78 @@ namespace ABQ
             }
         }
 
+        int fuelTenths=-1;
+        string fuelText;
+
+        void FuelGauge(float x,float y)
+        {
+            double litres=car.FuelLitres;
+            int tenths=car.OutOfFuel?0:Mathf.Clamp(Mathf.RoundToInt((float)(litres*10)),1,500);
+            if(fuelTenths!=tenths)
+            {
+                fuelTenths=tenths;
+                fuelText=tenths==0?"ПУСТО":$"{tenths/10},{tenths%10} л";
+            }
+            Color ink=litres<=5?Pink:litres<=10?Gold:Ivory;
+            Box(x,y,259,1,Rule);
+            // Silhouette of the pump, with a transparent reading window and side hose.
+            Box(x+2,y+11,13,18,ink);
+            Box(x+4,y+13,9,5,Ink);
+            Box(x,y+29,17,2,ink);
+            Box(x+15,y+20,3,2,ink);
+            Box(x+17,y+20,2,7,ink);
+            Box(x+17,y+26,6,2,ink);
+            Box(x+21,y+15,2,12,ink);
+            for(int i=0;i<4;i++)Box(x+17+i,y+11+i,3,3,ink);
+            float cells=(float)(litres/FuelTank.Capacity)*10;
+            for(int i=0;i<10;i++)
+            {
+                float start=x+36+i*15.3f;
+                Box(start,y+17,13,8,Rule);
+                float f=Mathf.Clamp01(cells-i);
+                if(f>0)Box(start,y+17,Mathf.Max(1f,13*f),8,i==0 && litres>10?Gold:ink);
+            }
+            Text(x+188,y+3,71,35,fuelText,19,ink,true,Right);
+        }
+
+        int quoteCentilitres,quoteCash=-1,quoteBank,quoteDebt;
+        bool quoteDelivery;
+        string volumeText,paymentText;
+        void FuelPrompt(float x,float y,FuelTank.Offer offer)
+        {
+            int volume=(int)System.Math.Round(offer.Volume*100);
+            if(quoteCentilitres!=volume || quoteDelivery!=offer.Delivery || quoteCash!=offer.Cash ||
+               quoteBank!=offer.Bank || quoteDebt!=offer.Debt)
+            {
+                quoteCentilitres=volume; quoteDelivery=offer.Delivery;
+                quoteCash=offer.Cash; quoteBank=offer.Bank; quoteDebt=offer.Debt;
+                volumeText=$"+{volume/100},{volume%100:00} л";
+                paymentText=quoteCash>0?"Нал. "+Dollars(quoteCash):"";
+                if(quoteBank>0)paymentText+=(paymentText.Length>0?"   ":"")+"Счёт "+Dollars(quoteBank);
+                if(quoteDebt>0)paymentText+=(paymentText.Length>0?"   ":"")+"Долг "+Dollars(quoteDebt);
+                if(offer.Total==0)paymentText="Из аванса на бензин";
+            }
+            float progress=car.FuelProgress;
+            var accent=offer.Debt>0?Gold:Lime;
+            Box(x,y,291,102,Black);
+            Box(x+16,y+14,26,26,accent);
+            Text(x+16,y+13,26,26,"T",18,Ink,true,Centre);
+            Text(x+51,y+9,148,34,progress>0?"Не отпускайте":"Удерживайте",18,Ivory,true);
+            Text(x+191,y+8,84,35,volumeText,18,accent,true,Right);
+            Text(x+16,y+41,260,26,offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"Sol Mesa    $0,65/л",16,Muted);
+            Text(x+16,y+65,260,27,paymentText,17,offer.Debt>0?Gold:Ivory,true);
+            Box(x,y+98,291,4,Rule);
+            if(progress>0)Box(x,y+98,291*progress,4,accent);
+        }
+
         void DrawDashboard()
         {
             // The handset stays at its usual lower-right position. While it is
             // in use, park the instruments beside the minimap instead of behind it.
-            float x=Phone.Open || Phone.Visible ? 370 : sw-354, y=sh-194;
+            float x=Phone.Open || Phone.Visible ? 370 : sw-354, y=sh-232;
             int speed=Mathf.RoundToInt(Mathf.Abs(car.Speed)*3.6f);
-            Box(x,y,291,139,Black);
+            Box(x,y,291,177,Black);
+            FuelGauge(x+16,y+134);
             Box(x+16,y+17,53,53,car.Handbrake?Gold:car.Running?Lime:Muted);
             Text(x+16,y+16,53,53,car.Gear,32,Ink,true,Centre);
             if(speed!=lastHudSpeed)
@@ -364,9 +430,15 @@ namespace ABQ
             TurnArrow(x+216,y+25,-1,car.LeftBlink);
             TurnArrow(x+273,y+25,1,car.RightBlink);
             if(speed>1)return;
+            if(!Phone.Open && !Phone.Visible && car.FuelOffer.Volume>0)
+                FuelPrompt(x,y-158,car.FuelOffer);
             Box(x,y-48,291,38,Black);
             string hint=Phone.Open ? "P / Esc   Убрать телефон" : Phone.Visible ? "Телефон убирается" :
+                car.FuelProgress>0 ? "Отпустите T для отмены" :
                 car.Cranking ? "Запуск двигателя…" :
+                car.AtPump && car.Running && car.FuelOffer.Volume==0 && car.FuelLitres<49.99 ? "Недостаточно средств" :
+                car.OutOfFuel ? "Бак пуст     E   Выйти" :
+                !car.Running && car.HasIgnitionKey ? "F   Запустить двигатель" :
                 !car.Running ? "F   Вставить ключ" :
                 Mathf.Abs(car.Speed)<=.08f ? "F   Вынуть ключ    E   Выйти" : "C   Камера       E   Выйти";
             Text(x,y-48,291,38,hint,19,Ivory,true,Centre);

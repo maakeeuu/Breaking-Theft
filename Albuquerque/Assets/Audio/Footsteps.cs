@@ -65,6 +65,8 @@ namespace ABQ
                     return p.x >= 2.95f && p.z >= -9.22f ? Surface.Concrete : Surface.Gravel;
                 case "Floor east": case "Overhead crawl soil": case "COL_RearApron": return Surface.Gravel;
                 case "Launch ramp deck": return Surface.Metal;
+                case "Sol Mesa forecourt": return Surface.Asphalt;
+                case "Sol Mesa pump apron": return Surface.Concrete;
                 case "COL_Apron": case "COL_ServiceLane-1": case "COL_ServiceLane1":
                 case "Road collision": return Surface.Asphalt;
                 case "MCOL_JesseLawn": return Surface.Grass;

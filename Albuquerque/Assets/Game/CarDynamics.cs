@@ -59,7 +59,7 @@ namespace ABQ
         internal bool Cranking=>spinUp>0;
         internal float Rpm {get; private set;}
         internal bool Handbrake {get; private set;}
-        internal string Gear=>!Running?"P":direction<0?"R":DriveLabels[gear];
+        internal string Gear=>!Running?(Mathf.Abs(speed)>.08f?"N":"P"):direction<0?"R":DriveLabels[gear];
 
         Vector3 VelocityAt(Vector3 point)=>model.Root.rotation*new Vector3(slip,0,speed)+
             Vector3.Cross(Vector3.up*turnRate,point-Position);
@@ -173,6 +173,7 @@ namespace ABQ
             if(on)
             {
                 if(Running || Cranking || !Seated || (IsJesse?!jesseIgnition:!walk.Keys.InIgnition))return;
+                if(OutOfFuel){Tell("Бак пуст");return;}
                 spinUp=1.05f; // Existing 0.98-second starter cue; torque follows the catch.
                 audio.StartEngine();
             }
@@ -227,6 +228,7 @@ namespace ABQ
 
         void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
         {
+            bool coastBrake=!Running && OutOfFuel && speed*input.y<0;
             if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
@@ -251,7 +253,7 @@ namespace ABQ
             else directionWait=0;
             float pedal=Running && spinUp<=0 && !Handbrake && !reversing?Mathf.Abs(input.y):0;
             gas=Mathf.MoveTowards(gas,pedal,h*(pedal>gas?3.2f:8));
-            brake=Mathf.MoveTowards(brake,reversing?1:0,h*7.5f);
+            brake=Mathf.MoveTowards(brake,reversing || coastBrake?1:0,h*7.5f);
             float before=speed;
             float v=Mathf.Abs(speed);
             var rotation=model.Root.rotation;
@@ -284,7 +286,7 @@ namespace ABQ
             // made a full-throttle limiter read differently at different tick rates.
             if(IsJesse)speed=Mathf.Min(ElCaminoLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
             else speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
-            if(!Running && !unattended)speed=0;
+            if(!Running && !unattended && !OutOfFuel)speed=0;
 
             // Parking, reverse, the existing handbrake slide and driverless
             // coast keep their original response. On faster roads the keyboard

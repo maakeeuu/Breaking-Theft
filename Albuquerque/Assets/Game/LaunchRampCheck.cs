@@ -48,7 +48,7 @@ namespace ABQ
                 Sweep(new Vector3(200,0,Street.LaunchZ),Vector3.right*.25f,276,90);
                 Sweep(new Vector3(16,0,-22),Vector3.forward*.05f,100,0);
             }
-            foreach (var group in new[]{("Vehicle",22),("Steps",32),("LCR",6)})
+            foreach (var group in new[]{("Vehicle",22),("Steps",32),("LCR",7)})
             {
                 var clips=Resources.LoadAll<AudioClip>(group.Item1);
                 if (clips.Length!=group.Item2) throw new Exception("Unexpected clip count for "+group.Item1);
@@ -56,7 +56,7 @@ namespace ABQ
                     if(clip.frequency!=48000 || clip.channels!=1 || clip.samples<1000)
                         throw new Exception("Invalid import "+clip.name);
             }
-            Debug.Log("ABQ CHECK passed: ramp mesh, both lower hulls at approach, landing and house curb, 60 mono clips");
+            Debug.Log("ABQ CHECK passed: ramp mesh, both lower hulls at approach, landing and house curb, 61 mono clips");
         }
     }
 }
