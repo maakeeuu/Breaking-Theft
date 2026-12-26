@@ -150,7 +150,11 @@ namespace ABQ
             var upper=paneBounds.size;upper.x=Mathf.Min(1.83f,upper.x+.10f);upper.z+=.10f;
             Hull(paneBounds.center,upper);Hulls=Root.GetComponents<BoxCollider>();
             foreach(var r in art.GetComponentsInChildren<MeshRenderer>(true))
-                if(r.enabled && ElCaminoPanel(r.transform))dents.Register(r,"Body","Pearl");
+                if(r.enabled && ElCaminoPanel(r.transform))
+                {
+                    Grime.Register(r,Body);
+                    dents.Register(r,"Body","Pearl");
+                }
             Tires=new MesaTires(Root,wheels,.335f,authoredWheelbase,true,authoredHalfTrack);
             Windows=new MesaWindows(Root,true);
             detach=MesaDetach.Bind(Root,dents,Windows,true);

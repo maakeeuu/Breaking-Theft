@@ -20,6 +20,7 @@ namespace ABQ
             Check(site && !GameObject.Find("A1A building") && !GameObject.Find("A1A glass front") &&
                 !GameObject.Find("A1A canopy"),"unique authored A1A replaces primitive placeholder");
             if(!site){Application.Quit(1);yield break;}
+            if(Array.IndexOf(args,"-a1aRinse")>=0){yield return RinseDrive(site.transform.position);yield break;}
             if(Array.IndexOf(args,"-a1aReload")>=0){yield return A1AReloadOnly(site);yield break;}
             if(Array.IndexOf(args,"-a1aCashier")>=0){yield return A1ACashierOnly(site);yield break;}
             if(Array.IndexOf(args,"-a1aFixes")>=0){yield return A1ACarWashFixes(site);yield break;}
@@ -317,6 +318,97 @@ namespace ABQ
             Check(walker.Sky.Moon.y>0,"real evening sky active for landmark night evidence");
             yield return Capture("18_Front_Night",W(-37,1.8f,-30),W(5,4,0),70);
             Debug.Log($"A1A CAR WASH PLAYER complete. Passed = {!failed}; evidence={folder}");
+            Application.Quit(failed?1:0);
+        }
+
+        // Stage only the parked car. All subsequent motion, dirt and washing
+        // come from the normal key, steering, throttle and brake paths.
+        IEnumerator RinseDrive(Vector3 site)
+        {
+            var car=walker.MesaCar;
+            float lane=site.z+3.3f;
+            IEnumerator Door()
+            {
+                UseHatch=true;car.TestKey=KeyCode.E;
+                yield return null;
+                UseHatch=false;car.TestKey=KeyCode.None;
+                yield return Hold(Vector2.zero,3.4f);
+            }
+            IEnumerator View(string name,bool tunnel=false)
+            {
+                var cam=walker.view;
+                var pose=new Pose(cam.transform.position,cam.transform.rotation);
+                float fov=cam.fieldOfView;
+                try
+                {
+                    walker.enabled=false;CapturingHead=true;
+                    var eye=car.Root.TransformPoint(tunnel?new Vector3(-.72f,1.46f,-5.7f):new Vector3(-5.4f,1.3f,-3.15f));
+                    cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(car.Position+Vector3.up*.83f-eye));
+                    cam.fieldOfView=tunnel?45:33;
+                    HDCamera.GetOrCreate(cam).Reset();
+                    yield return CaptureActualCamera(name);
+                }
+                finally
+                {
+                    cam.transform.SetPositionAndRotation(pose.position,pose.rotation);
+                    cam.fieldOfView=fov;CapturingHead=false;walker.enabled=true;
+                    HDCamera.GetOrCreate(cam).Reset();
+                }
+            }
+            IEnumerator Drive(float end,float target,bool wash)
+            {
+                bool halfway=false;
+                for(float t=0;t<80 && car.Position.x<end && car.Seated && car.Condition==1;t+=Step)
+                {
+                    float yaw=90+Mathf.Clamp((car.Position.z-lane)*6,-12,12);
+                    InputVector=new Vector2(Mathf.Clamp(Mathf.DeltaAngle(car.Heading,yaw)*.075f,-1,1),
+                        Mathf.Clamp01((target-car.Speed)*.45f+.20f));
+                    yield return null;
+                    if(wash && !halfway && car.Position.x>=site.x+5)
+                    {
+                        halfway=true;
+                        Check(car.Dirt>.12f && car.Dirt<.55f,$"A1A partial rinse {car.Dirt:P1}");
+                        yield return View("03-Rinsing",true);
+                    }
+                }
+                car.TestBrake=true;
+                yield return Hold(Vector2.zero,2.4f);
+                car.TestBrake=false;
+                Check(car.Position.x>=end && car.Seated && car.Condition==1 && Mathf.Abs(car.Speed)<.03f &&
+                    (!wash || halfway),$"Mesa stopped under own control at {car.Position}, dirt {car.Dirt:P1}");
+            }
+            walker.menu.Clock.SkipTo(walker.menu.Clock.Now.Date.AddHours(14));
+            yield return Place(-.41f,-1.23f,0);
+            TakeKeys=true;yield return null;TakeKeys=false;
+            yield return Hold(Vector2.zero,1f);
+            walker.Keys.Pocket();
+            var start=new Vector3(-170,0,lane);
+            start.y=Street.Height(start);
+            car.Root.SetPositionAndRotation(start,Quaternion.Euler(0,90,0));
+            Physics.SyncTransforms();
+            var door=car.DriverThresholdWorld;
+            yield return Place(door.x,door.z,0,Street.Height(door));
+            yield return Door();
+            Check(car.Seated && car.Running && car.Dirt==0 && Street.IsDustSurface(start),"clean Mesa on desert ground");
+            if(!failed)yield return View("01-Clean");
+            if(!failed)yield return Drive(39,10,false);
+            if(!failed)
+            {
+                float dirty=car.Dirt;
+                var sill=car.Root.Find("Suspension/Body/Body__Sill").GetComponent<Renderer>().sharedMaterial;
+                Check(dirty>.8f && sill.GetTexture("_BaseColorMap") is RenderTexture && walker.JesseCar.Dirt==0,
+                    $"road film on Mesa, El Camino clean: {dirty:P1}");
+                yield return View("02-Dirty");
+                yield return Door();
+                Check(!car.Occupied && car.Dirt==dirty,"road film retained after leaving the car");
+                yield return Door();
+                Check(car.Seated && car.Running && car.Dirt==dirty,"same dirty car re-entered");
+                if(!failed)yield return Drive(site.x+29,4.1f,true);
+                Check(car.Dirt==0 && !sill.GetTexture("_BaseColorMap") && car.Position.x>site.x+27,
+                    "rear clear of A1A, original clean finish restored");
+                if(!failed)yield return View("04-Washed");
+            }
+            Debug.Log($"ABQ RINSE complete. Passed = {!failed}");
             Application.Quit(failed?1:0);
         }
 

@@ -22,6 +22,7 @@ namespace ABQ
         readonly Dictionary<string,Material> paint=new();
         readonly float[] turn=new float[4];
         readonly MesaDents dents=new MesaDents();
+        internal readonly VehicleGrime Grime=new();
         internal readonly MesaWindows Windows;
         internal readonly MesaTires Tires;
         internal BoxCollider[] Hulls { get; private set; }
@@ -82,9 +83,13 @@ namespace ABQ
             {
                 var id=renderer.name.Split("__");
                 if(!parts.TryGetValue(id[0],out var part))
+                {
                     parts.Add(id[0],part=Part(id[0],id[0] is "Wheel" or "Spare"?Root:Body));
+                    if(id[0]=="Door")part.localPosition=new Vector3(-.865f,0,.926f);
+                }
                 renderer.transform.SetParent(part,false);
                 renderer.sharedMaterial=paint[id[1]];
+                if(id[0] is "Body" or "Door")Grime.Register(renderer,Body);
                 dents.Register(renderer,id[0],id[1]);
                 if(id[1] is "Windshield" or "DarkGlass" or "RoadPaint")renderer.shadowCastingMode=ShadowCastingMode.Off;
             }
@@ -92,7 +97,6 @@ namespace ABQ
             course=parts["Course"];
             course.SetParent(null,false);
             door=parts["Door"];
-            door.localPosition=new Vector3(-.865f,0,.926f);
             steering=parts["Steering"];
             steering.localPosition=new Vector3(-.39f,1.043f,.61f);
             speedNeedle=parts["SpeedNeedle"];
@@ -228,6 +232,7 @@ namespace ABQ
             detach.Dispose();
             Windows.Dispose();
             dents.Dispose();
+            Grime.Dispose();
             foreach(var m in paint.Values)Object.Destroy(m);
             if(course)Object.Destroy(course.gameObject);
             if(Root)Object.Destroy(Root.gameObject);
