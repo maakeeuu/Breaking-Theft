@@ -41,6 +41,21 @@ namespace ABQ
             foreach(var door in active)if(door && c.transform.IsChildOf(door.transform))return true;
             return false;
         }
+        // A moving leaf's contact point, not the closed doorway in world space.
+        // Model origins for landmarks are at hinge-foot height on every floor.
+        internal static void FindLatch(Passage.PalmIntent intent)
+        {
+            foreach(var leaf in active)
+            {
+                if(!leaf || Mathf.Abs(leaf.Angle)>74 || (leaf.transform.position-intent.Feet).sqrMagnitude>5.3f)continue;
+                var along=leaf.alongClosed;
+                bool gate=leaf.doorId!=null && leaf.doorId.Contains("GATE");
+                float inset=gate?.060f:.155f; // latch keeper or centre of 10cm lever
+                intent.Offer(leaf.transform,along,leaf.width-inset,1.02f,
+                    leaf.thickness*.5f+.026f,Mathf.Abs(leaf.Angle));
+            }
+        }
+
         float DistanceToPanel(Vector3 p,float angle)
         {
             Vector3 axis=Quaternion.AngleAxis(angle,Vector3.up)*alongClosed;

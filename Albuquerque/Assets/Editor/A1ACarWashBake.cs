@@ -469,8 +469,15 @@ public static class A1ACarWashBake
                 }
             Require(archLobby==3 && archTunnel==8 && actualLobby==4,"missing exact authored lobby/tunnel fixture markers");
             Require(!first && total.size.x>49 && total.size.z>15 && total.max.y>7 && total.max.y<20 &&
-                total.min.x>=-38.10f && total.max.x<=38.10f && total.min.z>=-19.10f && total.max.z<=19.10f,
+                total.min.x>=-38.10f && total.max.x<=38.10f && total.min.z>=-19.10f && total.max.z<=21.10f,
                 "unexpected landmark bounds "+total);
+            // The documented S4 dry verge is visual-only just beyond the north
+            // curb. All vehicle/visitor collision remains strictly inside the
+            // previous parcel envelope; other visual bounds are unchanged.
+            Physics.SyncTransforms();
+            var outsideLot=dst.GetComponentsInChildren<Collider>().Where(c=>c.gameObject.layer==0&&
+                (c.bounds.min.x< -38.10f||c.bounds.max.x>38.10f||c.bounds.min.z< -19.10f||c.bounds.max.z>19.10f)).ToArray();
+            Require(outsideLot.Length==0,"physical proxy extends beyond the original lot: "+string.Join(", ",outsideLot.Select(c=>c.name)));
             Require(physicalCount>=12 && lods.Count==Names.Length && triCount>5000,
                 "missing authored drawing or physical layers");
             var saved=PrefabUtility.SaveAsPrefabAsset(dst,Pre);

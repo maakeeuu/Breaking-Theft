@@ -156,3 +156,10 @@ Windows x64 собрана в Unity 6000.7.1f1 с HDRP 17.7.0. Сначала в
 > Следующий шаг для основного агента — …
 
 Основному агенту следует сверить отчёт с фактическим списком изменений от общей базы. Для исходного репозитория выполните `git fetch origin` и `git diff --stat origin/main...origin/astra/dev`. Сначала проверьте сцены, материалы, скрипты генерации и связанные .meta. Решение о слиянии оставьте владельцу.
+
+
+## Merge dot-dev-optimization-vex 5d2fd0f into astra/dev
+
+Merged the VEX animation, body dynamics, F6 and landmark updates while retaining Astra's two-vehicle and hero-switch integration. Resolve overlapping animation, controls and interaction code with VEX behaviour and the vehicle seat rigs. Restore the VEX body-dynamics lifecycle, gait controls, car interaction poses and focused probe entry points. Keep both audited foliage layouts and partition the revised White House exterior archive into the same native culling groups; the Los Pollos F6 checks follow the retained relocated site.
+
+Validation: Unity 6000.7.1f1 isolated QA Windows build `vexmerge202612f` succeeded with 0 errors; all five revised foliage packets partitioned. On Radeon RX 580 / D3D11 at 1280x720, focused body-dynamics, gait-stairs, car, El Camino seating and handling, movement/swimming, phone and F6 probes passed. Earlier El Camino runs exposed roof and knee clearance regressions; the vehicle-specific fit was corrected and the complete final run passed. Python interaction, gait, teleport, foliage and phone checks: 18 passed. These checks do not constitute a manual visual review or RTX 2060 SUPER performance test.

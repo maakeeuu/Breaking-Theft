@@ -9,7 +9,7 @@ namespace ABQ
     /// root transform. Call Drive once per simulation frame, after collision.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class WalterMotion : MonoBehaviour
+    public sealed partial class WalterMotion : MonoBehaviour
     {
         public event Action OnStep;
 
@@ -43,8 +43,77 @@ namespace ABQ
         bool HandlingKeys => HasKeys || HasCash || KeyReach > 0 || KeyThrow > 0;
         internal bool RightHandBusy => HandlingKeys || PhonePose > 0f || (Revolver && Revolver.gameObject.activeSelf);
 
-        const float StepLength = .68f;
+        readonly PoseBank2 phaseII = new PoseBank2();
+        LandingVisualEnvelope landingVisual;
+        internal float VisualLandingImpact => landingVisual.Value;
+        Walk motionOwner;
+        float lastCabinSeat;
+        internal string CurrentMovementStudy => phaseII.Active ? phaseII.Selected.ToString() : "Contact override";
+        bool samplingGround;
+        BodyDynamics groundReaction;
+        Vector3 localTravel=Vector3.forward;
+        float driveLoad, driveGather, driveFatigue;
+        GaitSample gait;
+        readonly GaitFootSolver footSolver=new GaitFootSolver();
+        float supportPitch,supportRoll;
+        internal MotionSupportReadout FootSupport=>footSolver.Snapshot;
+        internal void SubmitFootSupport(bool grounded,int frame)=>footSolver.Submit(grounded,frame);
+        internal void ResetFootContacts(){
+            footSolver.Reset(); if(!samplingGround)phaseII.Reset(); supportPitch=supportRoll=0; first?.ResetFootTilt(); second?.ResetFootTilt();
+        }
+        void ApplyGroundContacts(ref float lower,float a,float b,float duty,float speed,float weight,float dt){
+            using var scopedFeet=AnimationLabCost.Open(4);
+            if(!footSolver.Begin(transform,cast && cast.IsJesse,Air<0 && Climb<0 && Swim<=.001f,dt)){
+                ResetFootContacts(); return;
+            }
+            float receiving=gait.StepLength*duty;
+            first.AdaptFoot(footSolver,a,duty,speed,weight,receiving,localTravel);
+            second.AdaptFoot(footSolver,b,duty,speed,weight,receiving,localTravel);
+            hips.Position+=footSolver.Pelvis(hips.Position,out supportPitch,out supportRoll)+DoorLoadOffset();
+            bool leftLoaded=footSolver.CanBear(first.Side<0),rightLoaded=footSolver.CanBear(second.Side<0);
+            bool stair=footSolver.CurrentStairs.Valid;
+            lower=Mathf.Max(leftLoaded?first.SupportDrop(GaitContactMath.StanceReserve(a,duty,speed,stair)):0,
+                rightLoaded?second.SupportDrop(GaitContactMath.StanceReserve(b,duty,speed,stair)):0);
+            float preview=Mathf.Max(first.UpcomingSupportDrop(footSolver),second.UpcomingSupportDrop(footSolver));
+            lower=footSolver.ApplyReachDrop(lower,preview);
+            if(!leftLoaded)first.FitFreeAnkle(footSolver,lower);
+            if(!rightLoaded)second.FitFreeAnkle(footSolver,lower);
+        }
+        void FinishGroundContacts(){
+            using var scopedFeet=AnimationLabCost.Open(4);
+            if(!footSolver.Snapshot.Active)return;
+            first.MeasureFoot(footSolver); second.MeasureFoot(footSolver);
+        }
+        internal float GaitPhase=>phase;
+        internal float GaitStride=>gait.StepLength;
+        internal float GroundDuty=>gait.GroundedFraction;
+        internal float GaitTurn=>turn;
+        internal bool PlannedLeftStance=>walk<.08f || phase<gait.GroundedFraction;
+        internal bool PlannedRightStance=>walk<.08f || Mathf.Repeat(phase+.5f,1)<gait.GroundedFraction;
+        internal GaitStairInfo SenseStairs(Vector3 desiredWorld)=>footSolver.StairsAt(transform,desiredWorld);
+        static bool LoadedContact(FootContactReadout f)=>f.Supported &&
+            (f.Locked || f.Phase==FootContactPhase.ToeOff || f.Phase==FootContactPhase.HeelStrike);
+        internal bool AnatomicalLeftStance=>FootSupport.Active?LoadedContact(FootSupport.Left):PlannedLeftStance;
+        internal bool AnatomicalRightStance=>FootSupport.Active?LoadedContact(FootSupport.Right):PlannedRightStance;
+
+        // Only a collision-resolved ground frame supplies planar intent. Cabin,
+        // rest, ragdoll/get-up and pool callers retain their old Drive signature.
+        internal void DriveGround(Vector3 localVelocity,float load,float gather,float fatigue,float dt,BodyDynamics response)
+        {
+            groundReaction=response;
+            float v=localVelocity.magnitude;
+            if(v>.055f)localTravel=localVelocity/v;
+            samplingGround=true;driveLoad=load;driveGather=gather;driveFatigue=fatigue;
+            try { Drive(v,dt); }
+            finally { samplingGround=false;groundReaction=null;driveLoad=driveGather=driveFatigue=0; }
+        }
         const float Tau = Mathf.PI * 2f;
+
+        internal bool TryAnatomicalSolve(bool left,bool leg,out AnatomySolveSample sample){
+            sample=default;if(first==null||second==null)return false;
+            var limb=(first.Side<0)==left?first:second;sample=limb.SolveSnapshot(leg);
+            return sample.Valid && sample.Frame==Time.frameCount;
+        }
 
         // Bind coordinates are expressed in the controller's frame. This makes
         // motion independent of the FBX pre-rotation and the local bone axes.
@@ -71,7 +140,8 @@ namespace ABQ
                 set => bone.position = root.TransformPoint(value);
             }
 
-            Quaternion applied;
+            Quaternion applied=Quaternion.identity;
+              internal Quaternion Delta=>applied;
 
             public void Mix(Quaternion target, float weight)
             {
@@ -84,10 +154,13 @@ namespace ABQ
                 bone.rotation = actor.poseRotation * delta * bindRotation;
             }
 
+            internal void Add(Vector3 degrees,float weight) {
+                if(weight>.0001f)Rotate(Quaternion.Euler(degrees*weight)*applied);
+            }
             public Vector3 Offset(Vector3 local) => Position + applied * local;
         }
 
-        sealed class Limb
+        sealed partial class Limb
         {
             readonly Joint thigh, shin, foot, arm, elbow, hand;
             readonly Vector3 upper, lower, bicep, forearm;
@@ -96,6 +169,45 @@ namespace ABQ
             public readonly float Side;
             Vector3 ankle;
             float footPitch;
+            Quaternion contactTilt=Quaternion.identity;
+            internal void ResetFootTilt()=>contactTilt=Quaternion.identity;
+            internal void AdaptFoot(GaitFootSolver s,float p,float duty,float speed,float weight,float receive,Vector3 travel){
+                ankle=s.Adapt(Side<0,ankle,foot.Rest.y,footPitch,p,duty,speed,weight,out contactTilt,
+                    thigh.Position,upperLength+lowerLength,receive,travel,upperLength,lowerLength);
+            }
+            internal float SupportDrop(float reserve){
+                Vector3 d=thigh.Position-ankle;
+                return GaitContactMath.ReachDrop(d.y,d.x,d.z,upperLength+lowerLength-reserve);
+            }
+            internal float UpcomingSupportDrop(GaitFootSolver solver){
+                if(!solver.LandingPreview(Side<0,out var local,out float blend))return 0;
+                var d=thigh.Position-local;
+                return GaitContactMath.ReachDrop(d.y,d.x,d.z,upperLength+lowerLength-.0035f)*blend;
+            }
+            internal void FitFreeAnkle(GaitFootSolver solver,float bodyDrop){
+                // If the free leg cannot reach, lift/shorten that ONE stride;
+                // it does not lower a weight-bearing partner into a squat.
+                var hip=thigh.Position-Vector3.up*bodyDrop;
+                var side=new Vector2(ankle.x-hip.x,ankle.z-hip.z);
+                float span=upperLength+lowerLength-.0035f;
+                float receivingFlex=solver.ReceivingFlex(Side<0);
+                if(receivingFlex>0){
+                    // Current actual thigh here incorporates the solved
+                    // support/body offset. Move ONLY the free ankle into
+                    // its next feasible knee-extension sphere. Unlike the
+                    // generic free reach reserve, this short receiving arc
+                    // can approach the exact legal stance reach gradually.
+                    span=Mathf.Min(upperLength+lowerLength-.001f,
+                        GaitContactMath.ReachAtFlex(upperLength,lowerLength,receivingFlex));
+                }
+                var horizontal=Vector2.ClampMagnitude(side,span*.92f);
+                ankle.x=hip.x+horizontal.x;ankle.z=hip.z+horizontal.y;
+                float lift=GaitContactMath.SwingLift(hip.y-ankle.y,horizontal.magnitude,span);
+                ankle.y+=lift;
+                solver.SetSwingTarget(Side<0,ankle);
+            }
+            internal void MeasureFoot(GaitFootSolver s)=>s.Measure(Side<0,foot.Position,
+                Vector3.Angle(shin.Position-thigh.Position,foot.Position-shin.Position));
 
             public Limb(Func<string, Joint> joint, string suffix)
             {
@@ -116,16 +228,28 @@ namespace ABQ
                 forearmLength = forearm.magnitude;
             }
 
-            // Preserve a planted foot for half a cycle. During recovery the same
-            // velocity at the ends of the Hermite segment prevents a toe snap.
-            public float PlaceFoot(float phase, float weight, float stride, float crouch)
+            // Analytic stance retracts at exactly the root's travel speed. Swing
+            // has matching endpoint velocity; flight and double support depend on gait.
+            public float PlaceFoot(float phase,float weight,GaitSample sample,float crouch,Vector3 direction,float pivot,Vector3 study,float clipWeight)
             {
-                float t = Mathf.Clamp01(2f * phase - 1f);
-                float forward = stride * (.475f - 2f * phase + 2f * Ease(t));
-                float heel = Ease(1f - phase / .09f) + Ease((phase - .86f) / .12f);
-                float roll = Ease((phase - .38f) / .16f) * Ease((.83f - phase) / .17f);
-                float rise = Mathf.Sin(t * Mathf.PI);
-                footPitch = (19f * roll - 9f * heel) * weight;
+                float along=sample.Travel(phase);
+                // In heel-toe walking the pressure point migrates forward during stance; the planted ankle
+                // is not a rigid peg half a stance length ahead at first contact. The rocker provides later travel.
+                if(!sample.OnStair)along-=sample.StepLength*.064f*(1f-sample.Run)*clipWeight;
+                float carry=Mathf.Clamp01((phase-sample.GroundedFraction)/(1f-sample.GroundedFraction));
+                float studySwing=clipWeight*(sample.OnStair?0:1)*Ease(carry/.18f)*Ease((1f-carry)/.20f);
+                // Keep the measured stance tangent exactly under root motion. Only the free foot takes the
+                // measured ankle-recovery arc; seam-compatible blending hands it back to the physical sole.
+                along=Mathf.Lerp(along,study.x*sample.StepLength,studySwing*.70f);
+                float stance=phase/sample.GroundedFraction;
+                float heel=Ease(1f-stance/.23f)+Ease((phase-.84f)/.16f);
+                float roll=Ease((stance-.57f)/.44f)*(1-Ease((phase-sample.GroundedFraction)/.22f));
+                float rise=sample.Lift(phase);
+                if(sample.OnStair){heel*=.45f;roll*=.36f;}
+                float foreAft=Mathf.Clamp(direction.z,-1,1);
+                footPitch=((19f+12f*sample.Run)*roll-(9f-6f*sample.Sprint)*heel)*weight*foreAft;
+                float motionPitch=study.z;
+                footPitch=Mathf.Lerp(footPitch,motionPitch*weight*foreAft,clipWeight*(sample.OnStair?.18f:.86f));
                 // Use the heel and welt extremities measured in the mesh. Lift
                 // the ankle as the shoe pitches around its point of contact.
                 float angle = footPitch * Mathf.Deg2Rad;
@@ -134,13 +258,26 @@ namespace ABQ
                 float toeHeight = .0824f * cosine + .204f * sine;
                 float heelHeight = .0995f * cosine + (sine > 0f ? .029f : -.081f) * sine;
                 float clearance = Mathf.Max(toeHeight, heelHeight) - .0995f;
-                float pivot = sine > 0f ? .204f : -.081f;
-                float shift = pivot * (1f - cosine) + .089f * sine;
+                float solePivot = sine > 0f ? .204f : -.081f;
+                float shift = solePivot * (1f - cosine) + .089f * sine;
+                // Captured Y is the height of the actual ankle, including plantarflexion. The legacy clearance
+                // below already raises the ankle around the toe. Adding both produced a conspicuous high-knee march.
+                float capturedFreeRise=Mathf.Max(0,study.y*Mathf.Lerp(.81f,.94f,sample.Run)-Mathf.Max(0,clearance));
                 float width = .093f - .024f * rise + .05f * crouch;
-                ankle = Vector3.Lerp(foot.Rest, new Vector3(
-                    width * Side, foot.Rest.y + (.067f - .032f * crouch) * rise, forward), weight);
+                // The leading leg opens the stance on a shuffle; the trailing
+                // leg closes it without crossing the other boot at ankle height.
+                float cross=along*direction.x;
+                if(cross*Side<0 && Mathf.Abs(direction.x)>.48f)
+                    cross=Side*Mathf.Max(-width+.026f,cross*Side);
+                float swivel=pivot*Side*sample.Travel(phase)*.62f;
+                ankle=Vector3.Lerp(foot.Rest,new Vector3(width*Side+cross,
+                    foot.Rest.y+Mathf.Lerp((sample.Clearance-.028f*crouch)*rise,Mathf.Clamp(capturedFreeRise,0,.39f),studySwing*.93f),
+                    along*direction.z+swivel),weight);
                 ankle.z += shift;
                 ankle.y += clearance;
+                Vector3 reachVector=thigh.Position-ankle;
+                ankle.y+=sample.SwingReachLift(phase,thigh.Position.y,ankle.y,reachVector.x,reachVector.z,
+                    upperLength+lowerLength-.009f)*weight;
 
                 // Restrict the pelvis height so both legs can actually reach the
                 // floor. Don't stretch bones to compensate for a long stride.
@@ -152,32 +289,27 @@ namespace ABQ
 
             // Analytic two-link IK. Targets beyond the reach of a limb are
             // projected onto the reach sphere. Neither bone changes length.
-            static void Solve(Joint start, Joint middle, Vector3 u, Vector3 v,
+            ChainHistory legHistory, armHistory;
+            internal AnatomySolveSample SolveSnapshot(bool leg)=>leg?legHistory.Last:armHistory.Last;
+            void Solve(Joint start, Joint middle, Vector3 u, Vector3 v,
                               float a, float b, Vector3 target, Vector3 pole, float weight)
             {
-                Vector3 end = target - start.Position;
-                float length = Mathf.Clamp(end.magnitude, Mathf.Abs(a - b) + .001f, a + b - .001f);
-                Vector3 axis = end.normalized;
-                float along = (a * a - b * b + length * length) / (2f * length);
-                float bend = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
-                Vector3 joint = axis * along + Vector3.ProjectOnPlane(pole, axis).normalized * bend;
-                if (weight == 1f)
-                {
-                    start.Rotate(Quaternion.FromToRotation(u, joint));
-                    middle.Rotate(Quaternion.FromToRotation(v, axis * length - joint));
-                }
-                else
-                {
-                    start.Mix(Quaternion.FromToRotation(u, joint), weight);
-                    middle.Mix(Quaternion.FromToRotation(v, axis * length - joint), weight);
-                }
+                if(weight<=.0001f)return;
+                bool leg=ReferenceEquals(start,thigh);
+                ref var bank=ref (leg?ref legHistory:ref armHistory);
+                int frame=Time.frameCount;
+                if(!AnatomicalChain.TrySolve(u,v,a,b,target-start.Position,pole,leg,Side,Time.deltaTime,frame,
+                    bank.Begin(frame),out var s,out var upperDelta,out var lowerDelta))return;
+                s.Target=target;s.Weight=weight;bank.Last=s;
+                if(weight>=.9999f){start.Rotate(upperDelta);middle.Rotate(lowerDelta);}
+                else{start.Mix(upperDelta,weight);middle.Mix(lowerDelta,weight);}
             }
 
             public void BendLeg(float crouch)
             {
                 Solve(thigh, shin, upper, lower, upperLength, lowerLength, ankle,
                     new Vector3(Side * (.12f + .19f * crouch), 0f, 1f), 1f);
-                foot.Rotate(Quaternion.Euler(footPitch, 0f, 0f));
+                foot.Rotate(contactTilt * Quaternion.Euler(footPitch, 0f, 0f));
             }
 
             public void Relax(bool sofa,float breath)
@@ -198,7 +330,7 @@ namespace ABQ
                 else ReachPalm(new Vector3(-.325f,.91f,-.062f),new Vector3(.24f,-1,0),1);
             }
 
-            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal,Transform handset,float phone,VehicleSeatRig rig=null)
+            public void TakeSeat(Pose cabin,Quaternion rim,float seat,float pedal,Transform handset,float phone,VehicleSeatRig rig=null,int parkedTransfer=0)
             {
                 // Bring the right shoe across the sill first. The left stays on
                 // the pavement until the driver's weight moves to the cushion.
@@ -229,14 +361,16 @@ namespace ABQ
                     // narrow cabin. Retain the outside step while boarding.
                     // Preserve real limb lengths. The lowered footwell and
                     // rearward H-point now permit lower, separated knees.
-                    Vector3 compact=right?new Vector3(.32f+.30f*brake,.85f-.05f*brake,.24f+.05f*brake):
-                        new Vector3(-.49f,.91f,.20f);
+                    Vector3 compact=right?new Vector3(.36f+.30f*brake,.85f-.05f*brake,.24f+.05f*brake):
+                        new Vector3(-.54f,.91f,.20f);
                     pole=Vector3.Lerp(pole,compact,step);
                 }
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,
                     cabin.position+cabin.rotation*heel,pole,1);
                 float pitch=rig==null?(right?-20+5*Mathf.Abs(pedal):-4):(right?-23+3*brake:-15);
-                foot.Rotate(cabin.rotation*Quaternion.Euler(pitch*step-9*lift,90*(1-step),0));
+                float soleTurn=parkedTransfer==0?step:SmoothBand(.09f,.89f,step);
+                float search=parkedTransfer<0 && !right?SmoothBand(.10f,.40f,step)*(1-SmoothBand(.43f,.73f,step)):0;
+                foot.Rotate(cabin.rotation*Quaternion.Euler(pitch*step-9*lift+4*search,90*(1-soleTurn),0));
 
                 // Brace against the inside door pull before taking the rim.
                 // Follow the wheel's tilted axis, so the upper hand also
@@ -482,15 +616,21 @@ namespace ABQ
             static readonly Quaternion CarryGrip = Quaternion.AngleAxis(-90f, Vector3.right);
 
             public void SwingArm(float wave, float trailing, float weight, float breath, float yaw,
-                                 Transform handset, float pose, float crouch, WalterMotion armed)
+                                 Transform handset, float pose, float crouch, WalterMotion armed,GaitSample gait,PoseBank2 bank,float clipWeight)
             {
                 // A forward leg is counter-balanced by the opposite arm.
-                float swing = wave * (15f - 9f * crouch) * weight;
-                float curl = trailing * weight * 6f;
+                float swing=wave*(15f-9f*crouch+17f*gait.Run+9f*gait.Sprint)*weight;
+                float curl=trailing*weight*(6f+7f*gait.Run)-(25f*gait.Run+11f*gait.Sprint)*weight;
                 float spread = Side * (1.25f + 1.1f * weight + breath * .28f + 6f * crouch);
                 var shoulder = Quaternion.Euler(swing + .55f * breath + 19f * crouch, yaw, spread);
                 var forearm = Quaternion.Euler(swing + curl - 3.5f * weight - 34f * crouch, yaw, spread);
                 var wrist = Quaternion.Euler(swing + 1.32f * curl - 2.8f * weight - 29f * crouch, yaw, spread);
+                if(clipWeight>.001f){
+                    int i=Side<0?6:9;
+                    shoulder=Quaternion.Slerp(shoulder,Quaternion.Euler(bank.Body[i]+new Vector3(.35f*breath+19*crouch,yaw*.07f,Side*4*crouch)),clipWeight);
+                    forearm=Quaternion.Slerp(forearm,Quaternion.Euler(bank.Body[i+1]+new Vector3(-34*crouch,yaw*.05f,Side*4*crouch)),clipWeight);
+                    wrist=Quaternion.Slerp(wrist,Quaternion.Euler(bank.Body[i+2]+new Vector3(-29*crouch,yaw*.04f,Side*4*crouch)),clipWeight);
+                }
                 bool holding = Side > 0f && pose > 0f;
                 if (holding)
                 {
@@ -573,7 +713,7 @@ namespace ABQ
         bool Bind()
         {
             attempted = true;
-            cast = GetComponent<Cast>();
+            cast = GetComponent<Cast>(); motionOwner=GetComponent<Walk>(); PoseBank2.Load();
             var joints = new Dictionary<string, Transform>();
             foreach (Transform item in GetComponentsInChildren<Transform>(true))
             {
@@ -657,7 +797,7 @@ namespace ABQ
             ElCaminoNeckPitch=30f,ElCaminoHeadPitch=-12f;
         static float ElCaminoSeatFit(float seat,VehicleSeatRig rig)=>rig==null?0:Ease((seat-.38f)/.42f);
 
-        internal void Motorist(float seat,float steer,float pedal,float dt,VehicleSeatRig rig=null)
+        internal void Motorist(float seat,float steer,float pedal,float dt,VehicleSeatRig rig=null,int parkedTransfer=0)
         {
             holdWheel=100*Ease((seat-.38f)/.48f);
             Drive(0,dt);
@@ -684,9 +824,23 @@ namespace ABQ
                 steer*7+3*phone,-12*duck*(1-fit)));
             head.Rotate(Quaternion.Euler(Mathf.Lerp(17*duck+seat*(2+.4f*breath),ElCaminoHeadPitch+.4f*breath,fit)+6*phone,
                 steer*14-14*duck+5*phone,-6*duck*(1-fit)));
+            float cabinW=4f*seat*(1f-seat);
+            if(cabinW>.001f)ApplyActionStudy(seat>=lastCabinSeat?StudyAction.CarIn:StudyAction.CarOut,seat>=lastCabinSeat?seat:1-seat,.30f*cabinW);
+            lastCabinSeat=seat;
+            // The compact El Camino has an independently fitted low cabin.
+            // VEX's Mesa torso targets would raise the head into its roof; keep
+            // those targets for Mesa and retain grip anatomy in both vehicles.
+            if(rig==null)ApplyDriverInertia(seat);
+            else if(cast && seat>.78f)
+            {
+                float grip=Ease((seat-.78f)/.22f);
+                cast.SetAnatomyGrip(true,AnatomyGrip.Wheel,grip);
+                if(PhonePose<.2f)cast.SetAnatomyGrip(false,AnatomyGrip.Wheel,grip);
+            }
             Quaternion rim=Quaternion.AngleAxis(-94*steer,rig==null?new Vector3(0,-.343f,.939f):rig.WheelAxis);
-            first.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig);
-            second.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig);
+            first.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig,parkedTransfer);
+            second.TakeSeat(cabin,rim,seat,pedal,Handset,phone,rig,parkedTransfer);
+            FinishInteractionPose(true);
         }
 
         // A separate quick dismount, not reverse playback of the parked exit.
@@ -752,7 +906,7 @@ namespace ABQ
         {
             if (deltaTime <= 0f || (hips == null && (attempted || !Bind()))) return;
             float dt = Mathf.Min(.15f, deltaTime);
-            float speed = Mathf.Clamp(actualSpeed, 0f, 2.2f);
+            float speed=Mathf.Clamp(actualSpeed,0f,8.5f);
             seconds = Mathf.Repeat(seconds + dt, 200f * Mathf.PI);
             float yaw = transform.eulerAngles.y;
             float angular = Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / dt, -360f, 360f);
@@ -773,7 +927,10 @@ namespace ABQ
             float water = Mathf.Clamp01(Swim);
             float climb = Climb < 0 ? 0 : Ease(Climb / .18f) * Ease((1f - Climb) / .16f);
             float sneak = Mathf.Clamp01(Sneak) * (1f - crouch);
-            float impact = Mathf.Clamp01(Land);
+            float rawImpact=Mathf.Clamp01(Land);
+            // Legacy non-ground contexts retain their existing pose ownership.
+            if(!samplingGround)landingVisual.Reset();
+            float impact=samplingGround?landingVisual.Advance(rawImpact,Air>=0,dt):rawImpact;
             float bump = Mathf.Clamp(Bump, -1, 1);
             if (Air >= 0 && !jumping) lead = Mathf.Cos(phase * Tau) >= 0 ? first.Side : second.Side;
             jumping = Air >= 0;
@@ -785,10 +942,22 @@ namespace ABQ
             }
             else effort = 0f;
             float limp = Injury * (1f-water) * (1f-crouch) * (1f-air);
-            float stride = StepLength * (1f - .52f * crouch - .31f * sneak) * (1f-.22f*limp);
-            float target = Mathf.Clamp01(speed / (1.18f - .59f * crouch - .4f * sneak));
+            gait=GaitSample.At(speed,cast && cast.IsJesse);
+            Vector3 direction=samplingGround?localTravel:Vector3.forward;
+            float pivot=samplingGround && !jumping ? Mathf.Clamp(angular/215f,-1,1)*(1-Ease(speed/.52f)):0;
+            float sideSteps=1-.32f*Mathf.Abs(direction.x)-.16f*Mathf.Max(0,-direction.z);
+            gait.StepLength*=sideSteps*(1-.46f*crouch-.23f*sneak)*(1-.18f*limp);
+            var stairs=footSolver.CurrentStairs;
+            float along=samplingGround && stairs.Valid?Mathf.Abs(Vector3.Dot(transform.TransformDirection(direction),stairs.Uphill)):0;
+            if(along>=.7f && !jumping){
+                bool rapid=speed*along/Mathf.Max(.08f,stairs.Depth)>2.25f;
+                gait=GaitSample.Stair(stairs.Depth,stairs.Rise,along,rapid);
+                pivot*=1-Ease(speed/.16f);
+            }
+            float phaseSpeed=speed+.92f*Mathf.Abs(pivot);
+            float target=Mathf.Clamp01(phaseSpeed/(gait.OnStair?.35f:1.18f-.59f*crouch-.4f*sneak));
             walk = Mathf.Lerp(walk, target, 1f - Mathf.Exp(-dt * (target > walk ? 19f : 13f)));
-            float next = phase + speed * dt / (2f * stride);
+            float next=phase+phaseSpeed*dt/(2f*gait.StepLength);
             bool strike = (phase < .5f && next >= .5f) || next >= 1f;
             phase = Mathf.Repeat(next, 1f);
             if (strike && walk > .25f && !jumping && water == 0 && Climb < 0) OnStep?.Invoke();
@@ -798,14 +967,32 @@ namespace ABQ
             float p = phase * Tau;
             float wave = Mathf.Cos(p);
             float balance = Mathf.Sin(p);
-            float breath = Mathf.Lerp(Mathf.Sin(seconds * 1.57f),2.3f*Mathf.Sin(seconds*3.1f),limp);
-            float lean = Mathf.Sin(seconds * .81f) * (1f - walk);
-            float hipYaw = -first.Side * wave * walk * 5.3f;
+            var acting=SamplePerformance(dt,actualSpeed,limp,turn);
+            float signedStair=gait.OnStair?Vector3.Dot(transform.TransformDirection(direction),stairs.Uphill):0;
+            float quickStair=gait.OnStair&&gait.GroundedFraction<.60f?1f:0;
+            bool keyed=samplingGround && phaseII.Tick(cast && cast.IsJesse,phase,speed,motionOwner?motionOwner.GroundTargetVelocity.magnitude:speed,
+                motionOwner?motionOwner.RequestedGait:GroundGait.Walk,direction,signedStair,quickStair,turn,Air,rawImpact,dt);
+            float clip=keyed?(1f-water)*(1f-climb)*(1f-.89f*crouch)*(1f-.67f*sneak):0f;
+            float breath=acting.Breath;
+            float lean=acting.Settle*(1-walk);
+            float hipYaw=-first.Side*wave*walk*(5.3f+2.7f*gait.Run+2.8f*gait.Sprint);
             float lateral = first.Side * balance * walk;
             float shoulderYaw = -hipYaw * 1.05f + 4f * turn + .75f * lean;
-            float down = (.005f + .043f * wave * wave) * walk * (1f - .65f * sneak);
+            float down=(.005f+.043f*wave*wave)*walk*(1f-.65f*sneak);
+            // Flight is higher than compression in a running leg spring. Two
+            // peaks per cycle; independent from projected support under stairs.
+            float compress(float u){
+                if(u>=gait.GroundedFraction)return 0;
+                float s=Mathf.Sin(Mathf.PI*u/gait.GroundedFraction);return s*s;
+            }
+            float springCompression=Mathf.Max(compress(phase),compress(Mathf.Repeat(phase+.5f,1)));
+            // Don't lower the body at the aerial phase. Spring sag occurs under
+            // the weight-bearing leg; free legs flex up to the moving pelvis.
+            down=Mathf.Lerp(down,.012f+(.048f+.007f*gait.Sprint)*springCompression,gait.Run);
             float dip = .156f * sneak + .165f * impact + .09f * climb + .028f * Mathf.Abs(bump);
             float bend = 15f * sneak + 18f * impact + 14f * climb + 8f * air;
+            dip+=.083f*driveGather;
+            bend+=11f*driveGather+6.6f*gait.Run+5.8f*gait.Sprint+4.4f*driveLoad+2f*driveFatigue;
             float swimPitch = 15f + 50f * effort;
             float bob = .025f * Mathf.Sin(swimCycle * Tau - 1.7f);
             // Protect one leg on its weight-bearing half of the stride.
@@ -813,13 +1000,18 @@ namespace ABQ
             dip += .063f*load + .022f*limp;
             bend += 8*limp + 6*load;
             lateral += .48f*limp + .43f*load;
-            float roll = -lateral * 2.4f - bump * 6f - 4*load;
+            float roll=-lateral*2.4f-bump*6f-4*load-turn*(2.5f+6f*gait.Run)*walk;
             float brace = 21f * bump - 11f * Reach * ReachSide;
             brace += -16f * reach + 13f * wind - 17f * follow * finish;
             // Sit back into the heels, leaving space for the knees. All joint
             // angles are relative to the bind pose in controller space.
             Vector3 standing = hips.Rest + new Vector3(.021f * lateral + .005f * lean - .027f * bump,
                 -down - .47f * crouch - dip, -.24f * crouch - .48f * dip);
+            if(clip>.001f){
+                var op=phaseII.Body[0];float rawDip=.083f*driveGather+.156f*sneak+.132f*impact+.028f*Mathf.Abs(bump)+.063f*load+.022f*limp;
+                var keyedStand=hips.Rest+op+new Vector3(.005f*lean-.021f*bump,-.47f*crouch-rawDip,-.24f*crouch-.38f*rawDip);
+                standing=Vector3.Lerp(standing,keyedStand,clip);
+            }
             // Shift weight toward the object. PlaceFoot keeps the heels planted.
             standing += new Vector3(.034f, -.112f, .19f) * stoop;
             // Counter the loss of height as the spine leans forward. The same
@@ -828,20 +1020,25 @@ namespace ABQ
                 .87f + .33f * effort + bob, -.035f - .178f * effort);
             hips.Position = Vector3.Lerp(standing, buoyant, water);
             hips.Rotate(Quaternion.Euler(Mathf.Lerp(48f * crouch + bend, swimPitch, water), hipYaw, roll));
-            float lower = Mathf.Max(first.PlaceFoot(phase, walk, stride, crouch),
-                second.PlaceFoot(Mathf.Repeat(phase + .5f, 1f), walk, stride, crouch));
+            if(clip>.001f)hips.Mix(Quaternion.Euler(phaseII.Body[1]+new Vector3(48*crouch+3.6f*driveLoad+8*impact+6*driveGather,0,-turn*(2.5f+3*gait.Run)-3*bump)),clip);
+            float otherPhase=Mathf.Repeat(phase+.5f,1);
+            // During a pivot the feet walk around their own side of the yaw axis.
+            direction*=1-Mathf.Abs(pivot);
+            float lower=Mathf.Max(first.PlaceFoot(phase,walk,gait,crouch,direction,pivot,phaseII.Body[12],clip),
+                second.PlaceFoot(otherPhase,walk,gait,crouch,direction,pivot,phaseII.Body[13],clip));
+            ApplyGroundContacts(ref lower,phase,otherPhase,gait.GroundedFraction,speed,walk,dt);
             hips.Position += Vector3.down * (lower * (1f - water) * (1f - climb));
             first.BendLeg(crouch);
             second.BendLeg(crouch);
+            FinishGroundContacts();
 
             spine.Rotate(Quaternion.Euler(Mathf.Lerp(59f * crouch + 1.6f * walk + .34f * breath + bend,
-                swimPitch + bob * 105f, water), hipYaw * .17f + brace * .46f, lateral * .66f - bump * 4f));
+                swimPitch + bob * 105f, water)+acting.SpinePitch+.67f*supportPitch, hipYaw * .17f + brace * .46f, lateral * .66f - bump * 4f+.75f*supportRoll));
             chest.Rotate(Quaternion.Euler(Mathf.Lerp(66f * crouch + 2.4f * walk - .93f * breath + bend * 1.23f,
-                swimPitch - 6f + bob * 128f, water), shoulderYaw + brace, lateral * 1.8f - bump * 10f));
+                swimPitch - 6f + bob * 128f, water)+acting.ChestPitch+supportPitch, shoulderYaw + brace, lateral * 1.8f - bump * 10f+acting.ChestRoll+supportRoll));
             float glance = turn * 13f + Mathf.Sin(.73f * seconds) * (1f - walk) * 2.5f;
             float pose = Handset ? Mathf.Clamp01(PhonePose) : 0f;
             float look = Ease((pose - .17f) / .75f);
-            if (cast && cast.IsJesse) cast.DriveFace(dt, breath, turn, look, walk);
             bool armed = Revolver && Revolver.gameObject.activeSelf && pose == 0f;
             // Both skins use the live wrist rig. Jesse has the shared grasp morph,
             // not Walter's dedicated prop shape; never stack the two shapes.
@@ -864,16 +1061,34 @@ namespace ABQ
             foreach (var (skin, index) in grips)
                 if (skin.GetBlendShapeWeight(index) != grip)
                     skin.SetBlendShapeWeight(index, grip);
-            glance = Mathf.Lerp(glance, 15f + shoulderYaw * .25f, look);
+            glance=Mathf.Lerp(glance+acting.HeadYaw,15f+shoulderYaw*.25f,look);
             float sight = armed ? Mathf.Lerp(AimPitch * AimWeight, 21f, ReloadWeight) : 0f;
             sight += 25f * reach + 24f * stoop;
-            neck.Rotate(Quaternion.Euler(24f * crouch + walk * 1.5f + 6f * look + bend * .58f + 9f * water + .32f * sight,
-                glance * .52f, .5f * lean + lateral * .73f));
+            neck.Rotate(Quaternion.Euler(24f * crouch + walk * 1.5f + 6f * look + bend * .58f + 9f * water + .32f * sight+.35f*supportPitch,
+                glance * .52f, .5f * lean + lateral * .73f+.30f*supportRoll));
             head.Rotate(Quaternion.Euler(7f * crouch + 3f * sneak - 4f * water + .71f * breath +
-                walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look + .84f * sight,
-                glance + .45f * hipYaw, .71f * lean + lateral * .6f + turn * 2f));
-            first.SwingArm(wave, balance, walk, breath, shoulderYaw, Handset, pose, crouch, armed ? this : null);
-            second.SwingArm(-wave, -balance, walk, breath, shoulderYaw, Handset, pose, crouch, armed ? this : null);
+                walk * (.9f + .53f * Mathf.Sin(2f * p)) + 27f * look + .84f * sight+acting.HeadPitch+.14f*supportPitch,
+                glance + .45f * hipYaw, .71f * lean + lateral * .6f + turn * 2f+.12f*supportRoll));
+            if(clip>.001f){
+                // Captured rotation is an absolute anatomical reference. World-space contact and prop channels
+                // are layered *after*, so two different systems never author the same root translation.
+                var t=phaseII.Body;float wt=driveLoad*(gait.Run>0?5.8f:4.5f)+4.8f*driveGather+8.8f*impact;
+                spine.Mix(Quaternion.Euler(t[2]+new Vector3(wt*.80f+.30f*breath+.56f*supportPitch+1.6f*limp,
+                    brace*.46f+turn*2.7f,.63f*supportRoll-bump*3.8f)),clip);
+                chest.Mix(Quaternion.Euler(t[3]+new Vector3(wt+acting.ChestPitch*.40f+.74f*supportPitch,
+                    brace+turn*5.2f,supportRoll-bump*8f+acting.ChestRoll-turn*2.4f)),clip);
+                neck.Mix(Quaternion.Euler(t[4]+new Vector3(wt*.44f+.35f*supportPitch+6*look+.32f*sight,
+                    glance*.52f+turn*3.7f,.30f*supportRoll)),clip);
+                head.Mix(Quaternion.Euler(t[5]+new Vector3(wt*.17f+.14f*supportPitch+27*look+.84f*sight+acting.HeadPitch*.45f,
+                    glance+turn*4.2f,.12f*supportRoll)),clip);
+            }
+            if(Reach>.001f)ApplyActionStudy(StudyAction.Door,.22f+.4f*Reach,.28f*Reach);
+            if(look>.001f)ApplyActionStudy(StudyAction.Phone,.18f+.36f*look,.22f*look);
+            float signedSwing=samplingGround?Mathf.Lerp(-.75f,1f,Mathf.InverseLerp(-1,.35f,localTravel.z)):1;
+            first.SwingArm(wave*signedSwing, balance, walk, breath, shoulderYaw, Handset, pose, crouch, armed ? this : null,gait,phaseII,clip);
+            second.SwingArm(-wave*signedSwing, -balance, walk, breath, shoulderYaw, Handset, pose, crouch, armed ? this : null,gait,phaseII,clip);
+            ApplyPerformanceArms(acting);
+            groundReaction?.Pose(dt); // torso/free arms only; before handle, keys and phone target passes.
             first.Action(this, air, impact, sneak, water, effort, climb, wave);
             second.Action(this, air, impact, sneak, water, effort, climb, -wave);
             if (keys)
@@ -882,6 +1097,8 @@ namespace ABQ
                 KeyAnchor = transform.TransformPoint(right.HoldKeys(keyPoint, reach, toss, keyBlend,
                     -right.Side * first.Side * wave * walk));
             }
+            FinishInteractionPose(false);
+            CompleteBallisticLaunch(dt);
         }
     }
 }

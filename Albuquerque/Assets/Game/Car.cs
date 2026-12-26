@@ -257,7 +257,6 @@ namespace ABQ
             reach=5.8f;
             followYaw=Heading;
             shut=false;
-            audio.Door(true);
             return true;
         }
 
@@ -276,7 +275,7 @@ namespace ABQ
             }
             var landing=model.Root.TransformPoint(threshold);
             landing.y=Street.Height(landing);
-            if(!Street.CanStand(landing)){Tell("У двери мало места");return;}
+            if(!Street.CanStand(landing) || !model.DoorSweepClear()){Tell("У двери мало места");return;}
             state=State.Leaving;
             start=new Pose(landing,model.Root.rotation*Quaternion.Euler(0,-90,0));
             if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
@@ -287,7 +286,6 @@ namespace ABQ
             signal=0;
             Power(false);
             audio.Horn(false);
-            audio.Door(true);
         }
 
         // Run the authored seated-to-door transfer on the current sprung car pose,
@@ -370,6 +368,9 @@ namespace ABQ
 
         static float Ease(float a,float b,float value)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
 
+        bool boardLatch;
+        float previousDriverSpeed;
+
         void Board(float dt)
         {
             bool enter=state==State.Entering;
@@ -377,15 +378,25 @@ namespace ABQ
             float progress=enter?phase:1-phase;
             float seat=Ease(.25f,.76f,progress);
             float align=Ease(0,.24f,progress);
-            model.Door(Ease(.04f,.31f,progress)*(1-Ease(.7f,.97f,progress)));
+            // Reverse travel uses the inner latch first. Grip leads the first angular motion.
+            float open=Ease(.165f,.34f,progress)*(1-Ease(.70f,.85f,progress));
+            if(!boardLatch && open>.004f){boardLatch=true;audio.Door(true);}
+            model.Door(open);
             if(!shut && phase>.91f){shut=true;audio.Door(false);}
             var root=model.Root;
             var point=Vector3.Lerp(start.position,root.TransformPoint(threshold),align);
             var rotation=Quaternion.Slerp(start.rotation,root.rotation*Quaternion.Euler(0,90,0),align);
             walk.transform.SetPositionAndRotation(Vector3.Lerp(point,root.position,seat),Quaternion.Slerp(rotation,root.rotation,seat));
-            pose.Motorist(seat,0,0,dt,model.SeatRig);
+            pose.DriverLoad=Vector2.zero;
+            pose.Motorist(seat,0,0,dt,model.SeatRig,enter?1:-1);
+            float outside=Ease(.01f,.145f,progress)*(1-Ease(.24f,.37f,progress));
+            float inside=Ease(.56f,.71f,progress)*(1-Ease(.85f,.97f,progress));
+            if(!IsJesse && Mathf.Max(outside,inside)>.001f)
+                pose.ApplyCarHandle(model.HandleWorld(inside>outside),outside>=inside?1:-1,Mathf.Max(outside,inside));
             Dynamics(Vector2.zero,false,dt);
             if(phase<1)return;
+            boardLatch=false;
+            previousDriverSpeed=speed;
             state=enter?State.Driving:State.Parked;
             if(enter)
             {
@@ -470,6 +481,10 @@ namespace ABQ
                 }
                 audio.Horn(Probe.Active?TestHorn:Input.GetKey(KeyCode.B));
                 walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
+                float longitudinal=Mathf.Clamp((speed-previousDriverSpeed)/Mathf.Max(.008f,dt),-9f,8f);
+                previousDriverSpeed=speed;
+                var load=new Vector2(Mathf.Clamp(turnRate*speed/9f,-1,1),longitudinal/9f);
+                pose.DriverLoad=Vector2.Lerp(pose.DriverLoad,load,1-Mathf.Exp(-dt*9.5f));
                 pose.Motorist(1,steer,gas-brake,dt,model.SeatRig);
                 if(notice>0)walk.menu.MovementHint=message;
             }

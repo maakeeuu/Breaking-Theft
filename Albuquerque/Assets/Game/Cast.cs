@@ -9,12 +9,29 @@ namespace ABQ
     internal sealed class Cast : MonoBehaviour
     {
         Renderer[] walter, jesse;
+        internal AnatomyPalette Anatomy {get;private set;}
+        struct GripSurface { internal SkinnedMeshRenderer skin; internal int l,r,p,w; internal bool j; }
+        readonly List<GripSurface> gripSurfaces=new(4);
+        float jawAct;
+        internal void SetAnatomyGrip(bool anatomicalLeft,AnatomyGrip shape,float weight)=>Anatomy?.Grip(anatomicalLeft,shape,weight);
+        void RememberGrip(SkinnedMeshRenderer m,bool j){
+            if(!m.sharedMesh)return;
+            var g=new GripSurface{skin=m,j=j,l=m.sharedMesh.GetBlendShapeIndex(WalterMotion.LeftSteeringGrip),r=m.sharedMesh.GetBlendShapeIndex(WalterMotion.SteeringGrip),p=m.sharedMesh.GetBlendShapeIndex(WalterMotion.GripName),w=m.sharedMesh.GetBlendShapeIndex(WalterMotion.RevolverGripName)};
+            if(g.l>=0||g.r>=0||g.p>=0||g.w>=0)gripSurfaces.Add(g);
+        }
+        static float GripValue(SkinnedMeshRenderer m,int i)=>i<0?0:m.GetBlendShapeWeight(i)*.01f;
+        internal void CompleteAnatomicalPose(){
+            if(Anatomy==null)return; float l=0,r=0;
+            for(int i=0;i<gripSurfaces.Count;i++){
+                var g=gripSurfaces[i];if(g.j!=IsJesse)continue;
+                l=Mathf.Max(l,GripValue(g.skin,g.l));r=Mathf.Max(r,Mathf.Max(GripValue(g.skin,g.r),Mathf.Max(GripValue(g.skin,g.p),GripValue(g.skin,g.w))));
+            }
+            Anatomy.Pose(Time.deltaTime,l,r,jawAct);
+        }
         SkinnedMeshRenderer eyes;
         int blink, left, right;
         readonly List<(SkinnedMeshRenderer skin, int focus, int breath)> face = new(2);
-        float attention;
-        float elapsed, nextBlink, nextLook, gaze, target;
-        readonly System.Random rhythm = new System.Random();
+        readonly ActingShapes walterActing = new ActingShapes(), jesseActing = new ActingShapes();
         internal bool IsJesse { get; private set; }
 
         void Awake()
@@ -30,11 +47,19 @@ namespace ABQ
             }
 
             walter = original.GetComponentsInChildren<Renderer>(true);
+            walterActing.Bind(original);
             var joints = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (var bone in original.GetComponentsInChildren<Transform>(true))
                 if (bone.name.StartsWith("WW_", StringComparison.Ordinal))
                     joints.Add(bone.name, bone);
 
+            var definition=Resources.Load<TextAsset>("NM/AnatomyPhaseII");
+            if(definition){
+                var reference=original.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var finish=gameObject.AddComponent<AnatomyLatePose>();finish.actor=this;
+                Anatomy=new AnatomyPalette(AnatomyDefinition.Parse(definition.text),transform,reference.transform,joints);
+                foreach(var m in original.GetComponentsInChildren<SkinnedMeshRenderer>(true)){Anatomy.BindSkin("Walter",m);RememberGrip(m,false);}
+            }
             var actor = Instantiate(prefab, transform, false);
             actor.name = "Jesse";
             var surfaces = actor.GetComponentsInChildren<Renderer>(true);
@@ -58,6 +83,7 @@ namespace ABQ
                 var bones = skin.bones;
                 for (int i = 0; i < bones.Length; ++i)
                 {
+                    if(bones[i] && Anatomy!=null && bones[i].name.StartsWith("DEF_",StringComparison.Ordinal)){bones[i]=Anatomy.Get(bones[i].name);continue;}
                     if (!bones[i] || !joints.TryGetValue(bones[i].name, out var bone))
                     {
                         Debug.LogError($"Unmatched Jesse bone {i} on {skin.name}.", skin);
@@ -70,6 +96,7 @@ namespace ABQ
                 skin.bones = bones;
                 skin.rootBone = skin.rootBone && joints.TryGetValue(skin.rootBone.name, out var root)
                     ? root : joints["WW_Hips"];
+                Anatomy?.BindSkin("Jesse",skin); RememberGrip(skin,true);
                 skin.updateWhenOffscreen = true;
             }
 
@@ -81,6 +108,7 @@ namespace ABQ
                 if (node.name.StartsWith("WW_", StringComparison.Ordinal))
                     node.name = "Bind_" + node.name;
             }
+            jesseActing.Bind(actor.transform);
             jesse = surfaces;
             if (face.Count != 2) Debug.LogError("Missing Jesse skin or facial hair poses.", actor);
             if (!eyes || left < 0 || right < 0)
@@ -104,23 +132,66 @@ namespace ABQ
         {
             foreach (var surface in walter) surface.enabled = !jesse;
             foreach (var surface in this.jesse) surface.enabled = jesse;
-            IsJesse = jesse;
+            IsJesse = jesse; Anatomy?.Select(jesse);
             walk.CompleteHeroSwitch(destination,!cinematic);
-            if (!jesse) return;
-            elapsed = gaze = target = attention = 0;
-            PoseFace(0, 0);
-            nextBlink = Range(1.7f, 4.1f);
-            nextLook = Range(.5f, 1.4f);
-            PoseEyes(0, 0);
+            PoseEyes(0,0);
+            PoseFace(0,0);
+            PoseAccent(0,0);
+            PoseSecondary(0);
         }
 
-        float Range(float min, float max) => Mathf.Lerp(min, max, (float)rhythm.NextDouble());
-
+        // Import-time native sculpted shapes. Facial-hair strands share the expression
+        // displacement of the surface underneath; no per-frame mesh copy or mesh readback.
+        sealed class ActingShapes
+        {
+            readonly List<(SkinnedMeshRenderer skin, int index, int id)> shape = new();
+            static readonly string[] Names={"ActClose","ActLeft","ActRight","ActFocus","ActBreath",
+                "ActPress","ActAsk","ActCordL","ActCordR"};
+            internal void Bind(Transform rig)
+            {
+                foreach(var s in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if(!s.sharedMesh)continue;
+                    for(int i=0;i<Names.Length;i++){
+                        int k=s.sharedMesh.GetBlendShapeIndex(Names[i]);
+                        if(k>=0)shape.Add((s,k,i));
+                    }
+                }
+            }
+            internal bool Eyes => shape.Exists(s=>s.id==0);
+            internal void Pair(int id1,float v1,int id2,float v2,int id3=-1,float v3=0)
+            {
+                for(int i=0;i<shape.Count;i++)
+                {
+                    var s=shape[i];
+                    float w=s.id==id1?v1:s.id==id2?v2:s.id==id3?v3:-1;
+                    if(w<0f)continue;
+                    float value=100f*Mathf.Clamp01(w);
+                    if(Mathf.Abs(s.skin.GetBlendShapeWeight(s.index)-value)>.035f)
+                        s.skin.SetBlendShapeWeight(s.index,value);
+                }
+            }
+        }
+        internal void PoseAccent(float press,float ask)
+        {
+            jawAct=Mathf.Clamp01(ask*.48f-press*.2f);
+            (IsJesse?jesseActing:walterActing).Pair(5,press,6,ask);
+        }
+        internal void PoseSecondary(float bias)
+        {
+            if(IsJesse)jesseActing.Pair(7,Mathf.Max(0,-bias),8,Mathf.Max(0,bias));
+        }
         // The fixed corners of the eyelids keep the moving cornea under the lids.
         // The eye poses live on their own renderer and never touch the hand grip.
         internal bool PoseEyes(float closure, float direction)
         {
-            if (!eyes || !IsJesse) return false;
+            if (!IsJesse)
+            {
+                float e=direction*(1f-Mathf.SmoothStep(0f,1f,closure));
+                walterActing.Pair(0,closure,1,Mathf.Max(0,-e),2,Mathf.Max(0,e));
+                return walterActing.Eyes;
+            }
+            if (!eyes) return false;
             eyes.SetBlendShapeWeight(blink, 100 * Mathf.Clamp01(closure));
             eyes.SetBlendShapeWeight(left, 100 * Mathf.Clamp01(direction));
             eyes.SetBlendShapeWeight(right, 100 * Mathf.Clamp01(-direction));
@@ -130,7 +201,7 @@ namespace ABQ
         // Apply the same two weights on the skin and on the independent hairs.
         internal void PoseFace(float focus, float breath)
         {
-            if (!IsJesse) return;
+            if (!IsJesse) { walterActing.Pair(3,focus,4,breath);return; }
             float browWeight = 100 * Mathf.Clamp01(focus);
             float breathWeight = 100 * Mathf.Clamp01(breath);
             foreach (var layer in face)
@@ -140,29 +211,5 @@ namespace ABQ
             }
         }
 
-        // Driven by the same clock as the chest, hand and head, including pauses.
-        internal void DriveFace(float dt, float breath, float turn, float phone, float walk)
-        {
-            if (!IsJesse || Probe.CapturingHead) return;
-            elapsed += dt;
-            if (elapsed >= nextLook)
-            {
-                target = Mathf.Abs(target) > .3f ? Range(-.09f, .09f) : Range(-.65f, .65f);
-                nextLook = elapsed + Range(.48f, 2.2f);
-            }
-            float aim = Mathf.Lerp(target - .52f * turn, -.32f + .12f * target, phone);
-            gaze = Mathf.MoveTowards(gaze, Mathf.Clamp(aim, -1, 1), 8f * dt);
-            float intent = .08f + .18f * Mathf.Abs(gaze) + .28f * Mathf.Abs(turn) + .58f * phone;
-            attention = Mathf.Lerp(attention, intent, 1f - Mathf.Exp(-dt * (intent > attention ? 7f : 3.5f)));
-            PoseFace(attention, (.5f + .5f * breath) * (.58f + .21f * walk));
-            if (!eyes) return;
-
-            // Faster downward stroke, brief lid contact, slower reopening.
-            float t = elapsed - nextBlink;
-            float amount = t < .085f ? Mathf.SmoothStep(0, 1, t / .085f)
-                : Mathf.SmoothStep(1, 0, (t - .11f) / .145f);
-            if (t >= .255f) nextBlink = elapsed + Range(2.4f, 6.2f);
-            PoseEyes(amount, gaze);
-        }
     }
 }

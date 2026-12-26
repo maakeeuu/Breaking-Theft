@@ -1,0 +1,167 @@
+{
+  "exactSignatureMatch": true,
+  "keys": {
+    "Backyard__YGreen": {
+      "beforeVertices": 162554,
+      "beforeTriangles": 84380,
+      "expectedRemove": 3142,
+      "actualRemove": 3142,
+      "missing": 0,
+      "beforeSha256": "a1cd7066d2b960f9c3b24ead0e65a4a02ba1716624e93fb9206c9379321a46b5",
+      "afterVertices": 156662,
+      "afterTriangles": 81238,
+      "afterSha256": "b1a985a80ad96d0fcc10dfe7ddf79bf21cb463a1432c0ed2d1885e2c8ff5b913"
+    },
+    "Backyard__YVine": {
+      "beforeVertices": 6342,
+      "beforeTriangles": 3654,
+      "expectedRemove": 274,
+      "actualRemove": 274,
+      "missing": 0,
+      "beforeSha256": "451d8d5d9f0979d1d94ebf0744154b74960a2b25f337fefd0a83f393e7ff73c9",
+      "afterVertices": 5794,
+      "afterTriangles": 3380,
+      "afterSha256": "b1819686c7a5c1cf039ce9be49f4d0ee412c5e14ccd5a037d2ba8641d0ba8e17"
+    },
+    "Backyard__YLog": {
+      "beforeVertices": 9912,
+      "beforeTriangles": 5484,
+      "expectedRemove": 4380,
+      "actualRemove": 4380,
+      "missing": 0,
+      "beforeSha256": "e986e56cbb18aa8c16f62871159220a6ff2b4198c2992f7a4929994a61f845b0",
+      "afterVertices": 1584,
+      "afterTriangles": 1104,
+      "afterSha256": "90b4474319841238b9e9ab149495dec1b5d3c6c22699a208e3e072ce9c15f62a"
+    },
+    "Backyard__YOlive": {
+      "beforeVertices": 39325,
+      "beforeTriangles": 29872,
+      "expectedRemove": 2564,
+      "actualRemove": 2564,
+      "missing": 0,
+      "beforeSha256": "8f57911d9a8b2339750ec2eb77992dc64b1a1809934d9ed1ca3f5eb059e3dd8f",
+      "afterVertices": 35957,
+      "afterTriangles": 27308,
+      "afterSha256": "99394754a8c7e7bf8ebcd2f1d13d7d7c68735031cd060557861c6244ee71be37"
+    },
+    "Backyard__YBrush": {
+      "beforeVertices": 183048,
+      "beforeTriangles": 91524,
+      "expectedRemove": 3026,
+      "actualRemove": 3026,
+      "missing": 0,
+      "beforeSha256": "5329958ef25440cd297bb2ef513e460c1477f6c894e84270785970eda1dd8fd6",
+      "afterVertices": 176996,
+      "afterTriangles": 88498,
+      "afterSha256": "b90c85d6a82ce508ff011303f3a508ed3cd3af80f73cc8870bd85e674d581d53"
+    },
+    "Backyard__YLime": {
+      "beforeVertices": 127588,
+      "beforeTriangles": 63794,
+      "expectedRemove": 2194,
+      "actualRemove": 2194,
+      "missing": 0,
+      "beforeSha256": "e8d6382bd87d1865228b128a20f7e3d622a440787736c2586141140f2a1606ac",
+      "afterVertices": 123200,
+      "afterTriangles": 61600,
+      "afterSha256": "8adf377367431d770eb95db202d9772e19d5d2e356d89780bdebbda8152dd14f"
+    },
+    "Street__FtBark": {
+      "beforeVertices": 2395,
+      "beforeTriangles": 1864,
+      "expectedRemove": 997,
+      "actualRemove": 997,
+      "missing": 0,
+      "beforeSha256": "641b3f584c62077f7719ce49383688a0e6347e5ddf80f7195da5e207da9a08bc",
+      "afterVertices": 1311,
+      "afterTriangles": 867,
+      "afterSha256": "26b87f73a13580829bdfcb301a6d7d494c16dd67e9bbe02cc356bcc5b94bbb0c"
+    },
+    "Street__FtTwig": {
+      "beforeVertices": 1368,
+      "beforeTriangles": 1944,
+      "expectedRemove": 1944,
+      "actualRemove": 1944,
+      "missing": 0,
+      "beforeSha256": "3c689494ea47028144a2b4f48985339ffd781f2385f7c7b55c11ff3358c07a2d",
+      "fullRowRetainForRendererDisable": true
+    },
+    "Street__FtShade": {
+      "beforeVertices": 19763,
+      "beforeTriangles": 16568,
+      "expectedRemove": 4914,
+      "actualRemove": 4914,
+      "missing": 0,
+      "beforeSha256": "068c0bd842f9e350293f8c11b5d97c1d21c7b3f0a5075f1704cc1dadad21a071",
+      "afterVertices": 13891,
+      "afterTriangles": 11654,
+      "afterSha256": "68eddae5b63fd2c119331ad3c98bebda07ee3041da474d18b132d503f89cf8a3"
+    },
+    "Street__FtLeaf1": {
+      "beforeVertices": 121956,
+      "beforeTriangles": 60978,
+      "expectedRemove": 23696,
+      "actualRemove": 23696,
+      "missing": 0,
+      "beforeSha256": "dfed7960847e80ccf8dc23fbb7f3a6dc82b80529ea5f03e92291118d41088f5a",
+      "afterVertices": 74564,
+      "afterTriangles": 37282,
+      "afterSha256": "34656704f906456eb0cdddbcf599c8ddf71ec31d0aa286949468863e1c8311f0"
+    },
+    "Street__FtLeaf2": {
+      "beforeVertices": 125184,
+      "beforeTriangles": 62592,
+      "expectedRemove": 29750,
+      "actualRemove": 29750,
+      "missing": 0,
+      "beforeSha256": "0edeb3607e8124cf62cf748d61e2f6ec038013766b78794f7afdc76c57b66ae8",
+      "afterVertices": 65684,
+      "afterTriangles": 32842,
+      "afterSha256": "024bd703ca732505015bb0b555281e879e83296377c21ff164ddaee5b4473a2e",
+      "splitCellTriangles": [
+        3936,
+        14340,
+        5996,
+        8570
+      ],
+      "allRetainedVerticesReferenced": true
+    },
+    "Street__FtLeaf3": {
+      "beforeVertices": 63164,
+      "beforeTriangles": 31582,
+      "expectedRemove": 18730,
+      "actualRemove": 18730,
+      "missing": 0,
+      "beforeSha256": "6997da12618d641994e6cf3493f25fb7ebaa8a154a03f02d92de7c1aa8ec301e",
+      "afterVertices": 25704,
+      "afterTriangles": 12852,
+      "afterSha256": "29a4b2caaa98f7095efeaafed66c64536baee04dacf77560b412e7b9338be817"
+    },
+    "Street__FtLeaf4": {
+      "beforeVertices": 17012,
+      "beforeTriangles": 8506,
+      "expectedRemove": 3352,
+      "actualRemove": 3352,
+      "missing": 0,
+      "beforeSha256": "0a3c4d4c95c60cd25d58fa71d130a6bb90da033f24c5b69dbe852c2a4a04e7ed",
+      "afterVertices": 10308,
+      "afterTriangles": 5154,
+      "afterSha256": "2e4297467aeb45dc1d7f51a4448a2dbff4fcf0ddebc0cc4eaa8e70a24a92a88e"
+    },
+    "Street__FtLeaf0": {
+      "beforeVertices": 41004,
+      "beforeTriangles": 20502,
+      "expectedRemove": 1824,
+      "actualRemove": 1824,
+      "missing": 0,
+      "beforeSha256": "de6e065525e5b817b77b35734b9e68571f783d4b6b080ce2913aee35f5edf1d5",
+      "afterVertices": 37356,
+      "afterTriangles": 18678,
+      "afterSha256": "243404aace1098fec379852bac80d52a58b10715e40386932b35f99227b49718"
+    }
+  },
+  "allOtherRecordsByteIdentical": true,
+  "beforeUncompressedSha256": "9331d3abd07569fc27e96814d1bb143e6468cae3ca493b0ec2989b60ba980f20",
+  "afterUncompressedSha256": "4ebb97f8ed561e9360d1021bda677588b5546e47525a1b6e1e722340cb408822"
+}

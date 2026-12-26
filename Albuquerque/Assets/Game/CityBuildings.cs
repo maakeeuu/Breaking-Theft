@@ -48,6 +48,7 @@ namespace ABQ
             pavement = Find("Street__FtPave");
             accent = MakeMaterial("ABQ Landmark Accent", Find("Street__FtCement"), new Color(.88f, .70f, .17f));
 
+            WalterExterior();
             // The coordinates match the first verified road slice in RoadNetwork.
             // A1A lot meets the east edge of the X=75 access road and north edge of Z=-1800.
             CarWash(CarWashCentre);
@@ -72,6 +73,13 @@ namespace ABQ
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             materials.Add(material);
             return material;
+        }
+
+        void WalterExterior()
+        {
+            var asset=Resources.Load<GameObject>("Landmarks/WalterExterior");
+            if(!asset){Debug.LogError("Missing Walter exterior prefab; bake it with ABQ/Landmarks/Bake Walter exterior.");return;}
+            var site=Object.Instantiate(asset,root.transform,false);site.name="Walter White exterior site";
         }
 
         void CarWash(Vector3 centre)
@@ -111,6 +119,7 @@ namespace ABQ
             var site = Object.Instantiate(asset, root.transform, false);
             site.name = "Jesse Pinkman house site";
             site.transform.SetLocalPositionAndRotation(centre,JesseHouseSite.Facing);
+            JesseTreadSupport.Install(site.transform);
         }
 
         void LosPollos(Vector3 centre)

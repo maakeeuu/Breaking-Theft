@@ -1190,6 +1190,57 @@
    "alphaCutoff": 0.32,
    "emissionColor": "#000000",
    "emissionIntensity": 0
-  }
+  },
+ {
+  "name": "A1P_ShelterCanvas",
+  "baseColor": "#8e8970",
+  "metallic": 0,
+  "smoothness": 0.09,
+  "normalScale": 0.48,
+  "tileX": 1.0,
+  "tileY": 1.0,
+  "baseMap": "Textures/A1T_Fabric_Base.png",
+  "normalMap": "Textures/A1T_Fabric_Normal.png",
+  "maskMap": "Textures/A1T_Fabric_Mask.png",
+  "surface": "opaque",
+  "alpha": 1.0,
+  "alphaCutoff": 0.32,
+  "emissionColor": "#000000",
+  "emissionIntensity": 0
+ },
+ {
+  "name": "A1P_DryStraw",
+  "baseColor": "#b3a075",
+  "metallic": 0,
+  "smoothness": 0.08,
+  "normalScale": 0.48,
+  "tileX": 1.0,
+  "tileY": 1.0,
+  "baseMap": "",
+  "normalMap": "",
+  "maskMap": "",
+  "surface": "opaque",
+  "alpha": 1.0,
+  "alphaCutoff": 0.32,
+  "emissionColor": "#000000",
+  "emissionIntensity": 0
+ },
+ {
+  "name": "A1P_VergeGravel",
+  "baseColor": "#93816c",
+  "metallic": 0,
+  "smoothness": 0.06,
+  "normalScale": 0.48,
+  "tileX": 1.0,
+  "tileY": 1.0,
+  "baseMap": "Textures/A1T_Asphalt_Base.png",
+  "normalMap": "Textures/A1T_Asphalt_Normal.png",
+  "maskMap": "Textures/A1T_Asphalt_Mask.png",
+  "surface": "opaque",
+  "alpha": 1.0,
+  "alphaCutoff": 0.32,
+  "emissionColor": "#000000",
+  "emissionIntensity": 0
+ }
  ]
 }

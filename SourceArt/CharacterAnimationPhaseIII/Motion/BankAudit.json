@@ -1,0 +1,1685 @@
+{
+  "bank_sha256": "da82b07f660ed29ebc368b5fdfea16bf03fdd748d8127e00442a604f98ce2204",
+  "delta_sha256": "7a0030f67e96529dff61863ce323b38d3b0df8f87d944ad889d523443826fa72",
+  "native_samples_checked": 3724,
+  "native_segment_angle_deg": {
+    "max": 0.00012614,
+    "median": 1.243e-05,
+    "p95": 3.753e-05
+  },
+  "native_hip_position_m": {
+    "max": 3e-08,
+    "median": 1e-08,
+    "p95": 3e-08
+  },
+  "native_shoe_channels": {
+    "max": 9.5e-07,
+    "median": 0.0,
+    "p95": 6e-08
+  },
+  "max_authored_segment_angle_between_sample_knots_deg": 7.856039284404467,
+  "total_original_studies": 94,
+  "active_studies_reviewed": 90,
+  "changed_studies": 76,
+  "parkour": "four dormant historical studies excluded; no gameplay or tests",
+  "studies": [
+    {
+      "actor": "Walter",
+      "study": "Neutral",
+      "phase_samples": 49,
+      "runtime_timebase": "variable idle clock; ~8.5s Jesse / ~10.8s Walter plus deterministic drift",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.252234,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.10230034,
+        "median": 0.00601934,
+        "p95": 0.04023788
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 0.0,
+      "pelvis_yaw_range_deg": [
+        -0.491,
+        0.655
+      ],
+      "chest_yaw_range_deg": [
+        -0.631,
+        0.802
+      ],
+      "left_ankle_rise_peak_m": 0.0
+    },
+    {
+      "actor": "Walter",
+      "study": "Relaxed",
+      "phase_samples": 49,
+      "runtime_timebase": "variable idle clock; ~8.5s Jesse / ~10.8s Walter plus deterministic drift",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.251599,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.10230035,
+        "median": 0.00601934,
+        "p95": 0.04023794
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 0.0,
+      "pelvis_yaw_range_deg": [
+        -0.491,
+        0.655
+      ],
+      "chest_yaw_range_deg": [
+        -0.631,
+        0.802
+      ],
+      "left_ankle_rise_peak_m": 0.0
+    },
+    {
+      "actor": "Walter",
+      "study": "Alert",
+      "phase_samples": 49,
+      "runtime_timebase": "variable idle clock; ~8.5s Jesse / ~10.8s Walter plus deterministic drift",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.252868,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.1023004,
+        "median": 0.00601934,
+        "p95": 0.04023794
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 0.0,
+      "pelvis_yaw_range_deg": [
+        -0.491,
+        0.655
+      ],
+      "chest_yaw_range_deg": [
+        -0.631,
+        0.802
+      ],
+      "left_ankle_rise_peak_m": 0.0
+    },
+    {
+      "actor": "Walter",
+      "study": "Slow",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 0.9,
+        "nominal_step_m": 0.5291,
+        "nominal_cycle_s": 1.1758,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.65095,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.49094312,
+        "median": 0.25535487,
+        "p95": 0.64515566
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 15.358,
+      "pelvis_yaw_range_deg": [
+        -4.142,
+        3.967
+      ],
+      "chest_yaw_range_deg": [
+        -3.412,
+        3.763
+      ],
+      "left_ankle_rise_peak_m": 0.127
+    },
+    {
+      "actor": "Walter",
+      "study": "Walk",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 1.39,
+        "nominal_step_m": 0.635,
+        "nominal_cycle_s": 0.9137,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.963878,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.49094312,
+        "median": 0.28393642,
+        "p95": 0.70517436
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 19.364,
+      "pelvis_yaw_range_deg": [
+        -4.142,
+        3.967
+      ],
+      "chest_yaw_range_deg": [
+        -4.526,
+        4.907
+      ],
+      "left_ankle_rise_peak_m": 0.1739
+    },
+    {
+      "actor": "Walter",
+      "study": "Brisk",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 1.98,
+        "nominal_step_m": 0.7238,
+        "nominal_cycle_s": 0.7311,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.824193,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.25901044,
+        "median": 0.27023408,
+        "p95": 0.68550887
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 34.462,
+      "pelvis_yaw_range_deg": [
+        -5.845,
+        5.382
+      ],
+      "chest_yaw_range_deg": [
+        -7.026,
+        7.043
+      ],
+      "left_ankle_rise_peak_m": 0.2036
+    },
+    {
+      "actor": "Walter",
+      "study": "Jog",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 2.86,
+        "nominal_step_m": 0.9025,
+        "nominal_cycle_s": 0.6311,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.447277,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.84700435,
+        "median": 0.35526327,
+        "p95": 0.85111771
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 53.071,
+      "pelvis_yaw_range_deg": [
+        -2.794,
+        2.637
+      ],
+      "chest_yaw_range_deg": [
+        -9.689,
+        10.276
+      ],
+      "left_ankle_rise_peak_m": 0.1928
+    },
+    {
+      "actor": "Walter",
+      "study": "Run",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 4.22,
+        "nominal_step_m": 1.1308,
+        "nominal_cycle_s": 0.5359,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.108421,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 3.2369238,
+        "median": 0.40780207,
+        "p95": 1.0075048
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 68.456,
+      "pelvis_yaw_range_deg": [
+        -3.605,
+        3.362
+      ],
+      "chest_yaw_range_deg": [
+        -10.286,
+        10.753
+      ],
+      "left_ankle_rise_peak_m": 0.2309
+    },
+    {
+      "actor": "Walter",
+      "study": "Sprint",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 5.76,
+        "nominal_step_m": 1.3496,
+        "nominal_cycle_s": 0.4686,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 5.898619,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 3.23692387,
+        "median": 0.44251623,
+        "p95": 1.13806393
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 86.598,
+      "pelvis_yaw_range_deg": [
+        -2.816,
+        3.26
+      ],
+      "chest_yaw_range_deg": [
+        -8.947,
+        9.371
+      ],
+      "left_ankle_rise_peak_m": 0.3633
+    },
+    {
+      "actor": "Walter",
+      "study": "Backward",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.982812,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.49094312,
+        "median": 0.26561979,
+        "p95": 0.70485358
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 16.693,
+      "pelvis_yaw_range_deg": [
+        -4.142,
+        3.967
+      ],
+      "chest_yaw_range_deg": [
+        -4.526,
+        4.907
+      ],
+      "left_ankle_rise_peak_m": 0.1113
+    },
+    {
+      "actor": "Walter",
+      "study": "StrafeL",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.373224,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.49094313,
+        "median": 0.24571868,
+        "p95": 0.63191762
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 12.909,
+      "pelvis_yaw_range_deg": [
+        -13.642,
+        -5.533
+      ],
+      "chest_yaw_range_deg": [
+        1.974,
+        11.407
+      ],
+      "left_ankle_rise_peak_m": 0.1252
+    },
+    {
+      "actor": "Walter",
+      "study": "StrafeR",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.373224,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.49094313,
+        "median": 0.24571868,
+        "p95": 0.63191702
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 12.909,
+      "pelvis_yaw_range_deg": [
+        5.358,
+        13.467
+      ],
+      "chest_yaw_range_deg": [
+        -11.026,
+        -1.593
+      ],
+      "left_ankle_rise_peak_m": 0.1252
+    },
+    {
+      "actor": "Walter",
+      "study": "DiagL",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.710949,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.40017156,
+        "median": 0.2504543,
+        "p95": 0.67197279
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 15.371,
+      "pelvis_yaw_range_deg": [
+        -9.044,
+        -1.396
+      ],
+      "chest_yaw_range_deg": [
+        -1.307,
+        8.629
+      ],
+      "left_ankle_rise_peak_m": 0.1503
+    },
+    {
+      "actor": "Walter",
+      "study": "DiagR",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.710949,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.40017152,
+        "median": 0.25045402,
+        "p95": 0.67197279
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 15.371,
+      "pelvis_yaw_range_deg": [
+        1.216,
+        8.864
+      ],
+      "chest_yaw_range_deg": [
+        -8.327,
+        1.609
+      ],
+      "left_ankle_rise_peak_m": 0.1503
+    },
+    {
+      "actor": "Walter",
+      "study": "StairUp",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.356446,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.37748106,
+        "median": 0.27541047,
+        "p95": 0.66369116
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 22.206,
+      "pelvis_yaw_range_deg": [
+        -6.373,
+        6.267
+      ],
+      "chest_yaw_range_deg": [
+        -3.98,
+        3.76
+      ],
+      "left_ankle_rise_peak_m": 0.2294
+    },
+    {
+      "actor": "Walter",
+      "study": "StairDown",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.07681,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.49094312,
+        "median": 0.26826062,
+        "p95": 0.63191705
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 18.882,
+      "pelvis_yaw_range_deg": [
+        -6.481,
+        6.402
+      ],
+      "chest_yaw_range_deg": [
+        -3.783,
+        3.893
+      ],
+      "left_ankle_rise_peak_m": 0.1489
+    },
+    {
+      "actor": "Walter",
+      "study": "StairQuickUp",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.514261,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.59966821,
+        "median": 0.28236731,
+        "p95": 0.66998859
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 48.537,
+      "pelvis_yaw_range_deg": [
+        -5.507,
+        5.187
+      ],
+      "chest_yaw_range_deg": [
+        -7.567,
+        8.607
+      ],
+      "left_ankle_rise_peak_m": 0.3207
+    },
+    {
+      "actor": "Walter",
+      "study": "StairQuickDown",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.483534,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.17031503,
+        "median": 0.25612761,
+        "p95": 0.60240788
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 27.713,
+      "pelvis_yaw_range_deg": [
+        -6.048,
+        5.862
+      ],
+      "chest_yaw_range_deg": [
+        -4.732,
+        4.737
+      ],
+      "left_ankle_rise_peak_m": 0.1967
+    },
+    {
+      "actor": "Walter",
+      "study": "PivotL90",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.376981,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.64562396,
+        "median": 0.1073479,
+        "p95": 0.28747956
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "PivotR90",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.564172,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.54896009,
+        "median": 0.10930449,
+        "p95": 0.29283971
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "PivotL180",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.826939,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.77774365,
+        "median": 0.11091549,
+        "p95": 0.31278762
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "PivotR180",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.135837,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.59175609,
+        "median": 0.11312008,
+        "p95": 0.30116993
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "WalkStartL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.43,
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.154374,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.6361246,
+        "median": 0.06603082,
+        "p95": 0.25133751
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "WalkStartR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.43,
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.154374,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.6361246,
+        "median": 0.06603082,
+        "p95": 0.25133751
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "RunStartL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.458724,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.89127468,
+        "median": 0.09379556,
+        "p95": 0.37862085
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "RunStartR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.458724,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.89127468,
+        "median": 0.09379556,
+        "p95": 0.37862085
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "SprintStartL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.379046,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.89552314,
+        "median": 0.10567044,
+        "p95": 0.42612021
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "SprintStartR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.379046,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.89552314,
+        "median": 0.10567044,
+        "p95": 0.42612021
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "WalkStopL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.38,
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.932747,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.33221456,
+        "median": 0.04230456,
+        "p95": 0.17863264
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "WalkStopR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.38,
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.964184,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.33221456,
+        "median": 0.04230456,
+        "p95": 0.17863264
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "RunStopL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.54,
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.815099,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.94861581,
+        "median": 0.05385984,
+        "p95": 0.42640428
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "RunStopR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.54,
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.815027,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.94861581,
+        "median": 0.05385984,
+        "p95": 0.42640428
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "SprintStopL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.66,
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.166175,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.11806687,
+        "median": 0.06193153,
+        "p95": 0.49543455
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "SprintStopR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.66,
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.166128,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.11806687,
+        "median": 0.06193153,
+        "p95": 0.49543455
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "StandJump",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.49068,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 3.46841049,
+        "median": 0.2819234,
+        "p95": 2.05872235
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "RunJump",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.493871,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 4.34844398,
+        "median": 0.19114876,
+        "p95": 2.6115382
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "LandSoft",
+      "phase_samples": 49,
+      "runtime_timebase": "impact envelope: 0.31s or 0.43s; actual impact severity selects time",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.26773,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.54504585,
+        "median": 0.03288369,
+        "p95": 0.33074604
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "LandHard",
+      "phase_samples": 49,
+      "runtime_timebase": "impact envelope: 0.31s or 0.43s; actual impact severity selects time",
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.392235,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.20443726,
+        "median": 0.07077467,
+        "p95": 0.76078596
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "Vault",
+      "phase_samples": 49,
+      "runtime_timebase": "inactive; historical source retained, no gameplay or testing",
+      "refined": false,
+      "status": "inactive retained, not exercised"
+    },
+    {
+      "actor": "Walter",
+      "study": "Mantle",
+      "phase_samples": 49,
+      "runtime_timebase": "inactive; historical source retained, no gameplay or testing",
+      "refined": false,
+      "status": "inactive retained, not exercised"
+    },
+    {
+      "actor": "Walter",
+      "study": "Sit",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 3.548531,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.99989319,
+        "median": 0.07456238,
+        "p95": 0.59212875
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "Rise",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 4.47303,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.37627029,
+        "median": 0.1068573,
+        "p95": 0.83523178
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "Door",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 3.497499,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.0391922,
+        "median": 0.04520963,
+        "p95": 0.56529963
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "Phone",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 2.05707,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.61197853,
+        "median": 0.02472728,
+        "p95": 0.25074028
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "CarIn",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 5.489922,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.58260345,
+        "median": 0.07769108,
+        "p95": 0.67285
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "CarOut",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 4.044823,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.94797516,
+        "median": 0.10695133,
+        "p95": 0.60667801
+      }
+    },
+    {
+      "actor": "Walter",
+      "study": "Recover",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 3.572464,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.00845718,
+        "median": 0.07961273,
+        "p95": 0.57043076
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "Neutral",
+      "phase_samples": 49,
+      "runtime_timebase": "variable idle clock; ~8.5s Jesse / ~10.8s Walter plus deterministic drift",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.303306,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.12573988,
+        "median": 0.00606452,
+        "p95": 0.04087639
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 0.0,
+      "pelvis_yaw_range_deg": [
+        -0.491,
+        0.655
+      ],
+      "chest_yaw_range_deg": [
+        -0.933,
+        1.186
+      ],
+      "left_ankle_rise_peak_m": 0.0
+    },
+    {
+      "actor": "Jesse",
+      "study": "Relaxed",
+      "phase_samples": 49,
+      "runtime_timebase": "variable idle clock; ~8.5s Jesse / ~10.8s Walter plus deterministic drift",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.302803,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.12573986,
+        "median": 0.00606452,
+        "p95": 0.04087639
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 0.0,
+      "pelvis_yaw_range_deg": [
+        -0.491,
+        0.655
+      ],
+      "chest_yaw_range_deg": [
+        -0.933,
+        1.186
+      ],
+      "left_ankle_rise_peak_m": 0.0
+    },
+    {
+      "actor": "Jesse",
+      "study": "Alert",
+      "phase_samples": 49,
+      "runtime_timebase": "variable idle clock; ~8.5s Jesse / ~10.8s Walter plus deterministic drift",
+      "refined": true,
+      "max_joint_degrees_per_sample": 0.303809,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.12573994,
+        "median": 0.00606452,
+        "p95": 0.04087639
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 0.0,
+      "pelvis_yaw_range_deg": [
+        -0.491,
+        0.655
+      ],
+      "chest_yaw_range_deg": [
+        -0.933,
+        1.186
+      ],
+      "left_ankle_rise_peak_m": 0.0
+    },
+    {
+      "actor": "Jesse",
+      "study": "Slow",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 0.9,
+        "nominal_step_m": 0.5143,
+        "nominal_cycle_s": 1.1429,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.4427,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.19149178,
+        "median": 0.31489257,
+        "p95": 0.85014121
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 14.006,
+      "pelvis_yaw_range_deg": [
+        -6.071,
+        5.866
+      ],
+      "chest_yaw_range_deg": [
+        -3.512,
+        4.419
+      ],
+      "left_ankle_rise_peak_m": 0.126
+    },
+    {
+      "actor": "Jesse",
+      "study": "Walk",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 1.39,
+        "nominal_step_m": 0.6172,
+        "nominal_cycle_s": 0.8881,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.978436,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.19149179,
+        "median": 0.34697572,
+        "p95": 0.93706381
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 17.66,
+      "pelvis_yaw_range_deg": [
+        -6.071,
+        5.866
+      ],
+      "chest_yaw_range_deg": [
+        -5.171,
+        6.324
+      ],
+      "left_ankle_rise_peak_m": 0.1726
+    },
+    {
+      "actor": "Jesse",
+      "study": "Brisk",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 2.08,
+        "nominal_step_m": 0.7189,
+        "nominal_cycle_s": 0.6913,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.6284,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.8425646,
+        "median": 0.33965913,
+        "p95": 0.92290997
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 36.601,
+      "pelvis_yaw_range_deg": [
+        -7.568,
+        6.905
+      ],
+      "chest_yaw_range_deg": [
+        -7.602,
+        8.897
+      ],
+      "left_ankle_rise_peak_m": 0.2077
+    },
+    {
+      "actor": "Jesse",
+      "study": "Jog",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 3.05,
+        "nominal_step_m": 0.9076,
+        "nominal_cycle_s": 0.5951,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.537489,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 4.06796988,
+        "median": 0.4467225,
+        "p95": 1.07183682
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 54.931,
+      "pelvis_yaw_range_deg": [
+        -2.814,
+        3.359
+      ],
+      "chest_yaw_range_deg": [
+        -11.805,
+        12.67
+      ],
+      "left_ankle_rise_peak_m": 0.1967
+    },
+    {
+      "actor": "Jesse",
+      "study": "Run",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 4.56,
+        "nominal_step_m": 1.1227,
+        "nominal_cycle_s": 0.4924,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 5.4022,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 4.6161536,
+        "median": 0.52045346,
+        "p95": 1.28592967
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 70.553,
+      "pelvis_yaw_range_deg": [
+        -3.848,
+        4.352
+      ],
+      "chest_yaw_range_deg": [
+        -12.574,
+        13.391
+      ],
+      "left_ankle_rise_peak_m": 0.2361
+    },
+    {
+      "actor": "Jesse",
+      "study": "Sprint",
+      "phase_samples": 49,
+      "runtime_timebase": {
+        "nominal_mps": 6.24,
+        "nominal_step_m": 1.3268,
+        "nominal_cycle_s": 0.4252,
+        "basis": "root distance; not a fixed-time clip"
+      },
+      "refined": true,
+      "max_joint_degrees_per_sample": 7.856039,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 4.61615365,
+        "median": 0.56512418,
+        "p95": 1.4439824
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 85.962,
+      "pelvis_yaw_range_deg": [
+        -3.425,
+        4.044
+      ],
+      "chest_yaw_range_deg": [
+        -11.834,
+        12.646
+      ],
+      "left_ankle_rise_peak_m": 0.3759
+    },
+    {
+      "actor": "Jesse",
+      "study": "Backward",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.508352,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.19149178,
+        "median": 0.33446376,
+        "p95": 0.90574642
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 15.224,
+      "pelvis_yaw_range_deg": [
+        -6.071,
+        5.866
+      ],
+      "chest_yaw_range_deg": [
+        -5.171,
+        6.324
+      ],
+      "left_ankle_rise_peak_m": 0.1105
+    },
+    {
+      "actor": "Jesse",
+      "study": "StrafeL",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.912602,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.19149174,
+        "median": 0.29540464,
+        "p95": 0.81728513
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 11.773,
+      "pelvis_yaw_range_deg": [
+        -15.571,
+        -3.634
+      ],
+      "chest_yaw_range_deg": [
+        1.329,
+        12.824
+      ],
+      "left_ankle_rise_peak_m": 0.1243
+    },
+    {
+      "actor": "Jesse",
+      "study": "StrafeR",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.912602,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.19149174,
+        "median": 0.29540463,
+        "p95": 0.81728513
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 11.773,
+      "pelvis_yaw_range_deg": [
+        3.429,
+        15.366
+      ],
+      "chest_yaw_range_deg": [
+        -11.671,
+        -0.176
+      ],
+      "left_ankle_rise_peak_m": 0.1243
+    },
+    {
+      "actor": "Jesse",
+      "study": "DiagL",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.443966,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.05834443,
+        "median": 0.30511041,
+        "p95": 0.843856
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 14.475,
+      "pelvis_yaw_range_deg": [
+        -10.939,
+        0.425
+      ],
+      "chest_yaw_range_deg": [
+        -1.946,
+        9.962
+      ],
+      "left_ankle_rise_peak_m": 0.1496
+    },
+    {
+      "actor": "Jesse",
+      "study": "DiagR",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.443966,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.05834439,
+        "median": 0.30511047,
+        "p95": 0.843856
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 14.475,
+      "pelvis_yaw_range_deg": [
+        -0.679,
+        10.685
+      ],
+      "chest_yaw_range_deg": [
+        -8.966,
+        2.942
+      ],
+      "left_ankle_rise_peak_m": 0.1496
+    },
+    {
+      "actor": "Jesse",
+      "study": "StairUp",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.044913,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.02506006,
+        "median": 0.33428389,
+        "p95": 0.83932158
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 22.206,
+      "pelvis_yaw_range_deg": [
+        -8.058,
+        7.923
+      ],
+      "chest_yaw_range_deg": [
+        -4.946,
+        5.66
+      ],
+      "left_ankle_rise_peak_m": 0.2294
+    },
+    {
+      "actor": "Jesse",
+      "study": "StairDown",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.64281,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.19149178,
+        "median": 0.32311206,
+        "p95": 0.81728514
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 18.882,
+      "pelvis_yaw_range_deg": [
+        -8.195,
+        8.094
+      ],
+      "chest_yaw_range_deg": [
+        -5.089,
+        5.786
+      ],
+      "left_ankle_rise_peak_m": 0.1489
+    },
+    {
+      "actor": "Jesse",
+      "study": "StairQuickUp",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 5.290695,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 2.31108054,
+        "median": 0.34735092,
+        "p95": 0.83509037
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 48.537,
+      "pelvis_yaw_range_deg": [
+        -6.963,
+        6.558
+      ],
+      "chest_yaw_range_deg": [
+        -7.78,
+        8.887
+      ],
+      "left_ankle_rise_peak_m": 0.3207
+    },
+    {
+      "actor": "Jesse",
+      "study": "StairQuickDown",
+      "phase_samples": 49,
+      "runtime_timebase": "actual tread depth, signed root travel, chosen cadence; no universal duration",
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.087926,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.71311758,
+        "median": 0.31694044,
+        "p95": 0.79699696
+      },
+      "cycle_seam_abs_max": 0.0,
+      "pelvis_vertical_mm": 27.713,
+      "pelvis_yaw_range_deg": [
+        -7.647,
+        7.411
+      ],
+      "chest_yaw_range_deg": [
+        -5.418,
+        5.64
+      ],
+      "left_ankle_rise_peak_m": 0.1967
+    },
+    {
+      "actor": "Jesse",
+      "study": "PivotL90",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.448296,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.81403914,
+        "median": 0.13274155,
+        "p95": 0.36321399
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "PivotR90",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.612934,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.79870152,
+        "median": 0.13458896,
+        "p95": 0.35908163
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "PivotL180",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.898121,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.945561,
+        "median": 0.13708749,
+        "p95": 0.38708401
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "PivotR180",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 2.184184,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.80577935,
+        "median": 0.13808632,
+        "p95": 0.39045329
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "WalkStartL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.43,
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.739665,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.93333633,
+        "median": 0.07173532,
+        "p95": 0.31382714
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "WalkStartR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.43,
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.739665,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.93333633,
+        "median": 0.07173532,
+        "p95": 0.31382714
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "RunStartL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.467041,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.20824211,
+        "median": 0.10868444,
+        "p95": 0.46601319
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "RunStartR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.467041,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.20824211,
+        "median": 0.10868444,
+        "p95": 0.46601319
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "SprintStartL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 5.48242,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.21138522,
+        "median": 0.11826361,
+        "p95": 0.53277163
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "SprintStartR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.55,
+      "refined": true,
+      "max_joint_degrees_per_sample": 5.48242,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.21138522,
+        "median": 0.11826361,
+        "p95": 0.53277163
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "WalkStopL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.38,
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.318124,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.63815291,
+        "median": 0.04845451,
+        "p95": 0.26949118
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "WalkStopR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.38,
+      "refined": true,
+      "max_joint_degrees_per_sample": 1.318124,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.63815291,
+        "median": 0.04845451,
+        "p95": 0.26949118
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "RunStopL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.54,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.049219,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.69782862,
+        "median": 0.07175337,
+        "p95": 0.41728063
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "RunStopR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.54,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.049171,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.69782862,
+        "median": 0.07175337,
+        "p95": 0.41728063
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "SprintStopL",
+      "phase_samples": 49,
+      "runtime_timebase": 0.66,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.144085,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.7104461,
+        "median": 0.08282486,
+        "p95": 0.46828767
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "SprintStopR",
+      "phase_samples": 49,
+      "runtime_timebase": 0.66,
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.14402,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.7104461,
+        "median": 0.08282486,
+        "p95": 0.46828767
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "StandJump",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.952661,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 4.1463871,
+        "median": 0.29903161,
+        "p95": 2.45807994
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "RunJump",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": true,
+      "max_joint_degrees_per_sample": 4.099175,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 5.19859886,
+        "median": 0.20933151,
+        "p95": 3.11905989
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "LandSoft",
+      "phase_samples": 49,
+      "runtime_timebase": "impact envelope: 0.31s or 0.43s; actual impact severity selects time",
+      "refined": true,
+      "max_joint_degrees_per_sample": 3.327049,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.65161514,
+        "median": 0.03515729,
+        "p95": 0.38866242
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "LandHard",
+      "phase_samples": 49,
+      "runtime_timebase": "impact envelope: 0.31s or 0.43s; actual impact severity selects time",
+      "refined": true,
+      "max_joint_degrees_per_sample": 5.091436,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.43902206,
+        "median": 0.07657681,
+        "p95": 0.91148083
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "Vault",
+      "phase_samples": 49,
+      "runtime_timebase": "inactive; historical source retained, no gameplay or testing",
+      "refined": false,
+      "status": "inactive retained, not exercised"
+    },
+    {
+      "actor": "Jesse",
+      "study": "Mantle",
+      "phase_samples": 49,
+      "runtime_timebase": "inactive; historical source retained, no gameplay or testing",
+      "refined": false,
+      "status": "inactive retained, not exercised"
+    },
+    {
+      "actor": "Jesse",
+      "study": "Sit",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 4.242313,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.19537735,
+        "median": 0.08397295,
+        "p95": 0.65261459
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "Rise",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 5.347694,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.645401,
+        "median": 0.11850739,
+        "p95": 0.99744034
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "Door",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 4.181299,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.24154282,
+        "median": 0.04993401,
+        "p95": 0.67627025
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "Phone",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 2.459047,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 0.73074341,
+        "median": 0.02713863,
+        "p95": 0.29742769
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "CarIn",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 6.563541,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.89126587,
+        "median": 0.08550453,
+        "p95": 0.78589512
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "CarOut",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 4.830084,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.13337708,
+        "median": 0.11668363,
+        "p95": 0.71884758
+      }
+    },
+    {
+      "actor": "Jesse",
+      "study": "Recover",
+      "phase_samples": 49,
+      "runtime_timebase": "driven by actor/context phase (not equal to sampling fps)",
+      "refined": false,
+      "max_joint_degrees_per_sample": 4.270931,
+      "prior_piecewise_knot_velocity_step_deg_per_sample": {
+        "max": 1.20561981,
+        "median": 0.08688332,
+        "p95": 0.66374829
+      }
+    }
+  ]
+}

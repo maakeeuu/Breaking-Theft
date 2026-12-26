@@ -1027,6 +1027,43 @@ namespace ABQ
                 yield return GameplayRegressionTest();
                 yield break;
             }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-abqPhaseIIVisual")>=0){yield return PhaseIIVisualOnly();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqBodyDynamics")>=0)
+            {
+                yield return BodyDynamicsOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqGaitStairs")>=0)
+            {
+                yield return GaitStairProbe.Run(walker,Check,(x,z,yaw,y)=>Place(x,z,yaw,y),folder);
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqCharacterActing")>=0)
+            {
+                yield return CharacterActingOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqWorldActing")>=0)
+            {
+                yield return WorldActingOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqAnimationLab")>=0)
+            {
+                yield return AnimationLabOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTeleport")>=0)
+            {
+                yield return DevelopmentTeleportOnly();
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqExteriorPass")>=0)
+            {
+                yield return ExteriorPassOnly();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqJesseHouse")>=0)
             {
                 yield return JesseHouseOnly();

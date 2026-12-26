@@ -135,6 +135,26 @@ namespace ABQ
             detach=MesaDetach.Bind(Root,dents,Windows);
         }
 
+        // Centres from the authored exterior pull (aztek.py) and interior trim.
+        // Convert once from original body space to the rotating door-pivot frame.
+        internal Vector3 HandleWorld(bool inside) => door.TransformPoint(
+            (inside?new Vector3(-.810f,.984f,.505f):new Vector3(-.932f,.945f,.057f))
+            -new Vector3(-.865f,0,.926f));
+
+        // Sweep metre-sized panels rather than a single line to the destination.
+        // Test the world / real moving doors only; the player's layer is 8, Mesa 9.
+        internal bool DoorSweepClear()
+        {
+            for(int i=1;i<=8;i++)
+            {
+                var swing=Quaternion.AngleAxis(i*(63f/8),Vector3.up);
+                var center=Body.TransformPoint(door.localPosition+swing*new Vector3(-.010f,.912f,-.51f));
+                if(Physics.CheckBox(center,new Vector3(.081f,.598f,.514f),Body.rotation*swing,
+                    1,QueryTriggerInteraction.Ignore))return false;
+            }
+            return true;
+        }
+
         internal void Door(float amount)
         {
             if(elCamino)door.localRotation=doorRest*Quaternion.Euler(0,63*amount,0);

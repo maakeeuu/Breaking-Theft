@@ -97,19 +97,26 @@ def frame(n,pl,uc,d,z,w,t,h,coll=False,mat='JH_Trim'):
  if coll:pcol('FRAME_'+n,pl,uc,d,z,w,t,h)
 def rect_window(key,pl,u,w,lo,hi,cols=2,rows=2,trimstone=False):
  left=u-w*.5;right=u+w*.5;rail=.046
- # Frame box in jamb aperture with projecting exterior painted sill.
- for j,uu in enumerate([left,right]):frame(key+'_JAMB'+str(j),pl,uu+(1 if j==0 else -1)*.018,.123,(lo+hi)/2,.070,.16,hi-lo,True)
- for j,z in enumerate([lo,hi]):frame(key+'_RAIL'+str(j),pl,u,.123,z+(1 if j==0 else -1)*.018,w,.16,.070,True)
+ # Vertical outer jambs are uninterrupted; heads and sills butt precisely
+ # BETWEEN the jambs. No stacked coplanar face at frame corners.
+ jl=left+.053;jr=right-.053;zb=lo+.053;zt=hi-.053
+ for j,uu in enumerate([left,right]):frame(key+'_JAMB'+str(j),pl,uu+(1 if j==0 else -1)*.018,.123,(lo+hi)/2,.070,.16,hi-lo+.034,True)
+ for j,z in enumerate([lo,hi]):frame(key+'_RAIL'+str(j),pl,(jl+jr)/2,.123,z+(1 if j==0 else -1)*.018,jr-jl,.16,.070,True)
  verts=[left+.05+(w-.10)*j/cols for j in range(cols+1)]
  levels=[lo+.05+(hi-lo-.1)*k/rows for k in range(rows+1)]
- for j,uu in enumerate(verts[1:-1],1):frame(key+'_V'+str(j),pl,uu,.123,(lo+hi)/2,rail,.145,hi-lo-.10,True)
- for k,z in enumerate(levels[1:-1],1):frame(key+'_H'+str(k),pl,u,.123,z,w-.10,.145,rail,True)
+ for j,uu in enumerate(verts[1:-1],1):frame(key+'_V'+str(j),pl,uu,.123,(zb+zt)/2,rail,.145,zt-zb,True)
+ # Each horizontal rail is cut to fit its own bay, not laid over the mullions.
+ for k,z in enumerate(levels[1:-1],1):
+  for j in range(cols):
+   a=verts[j]+rail*.5 if j else jl;b=verts[j+1]-rail*.5 if j<cols-1 else jr
+   frame(key+'_H'+str(k)+'_B'+str(j),pl,(a+b)/2,.123,z,b-a,.145,rail,True)
  for j in range(cols):
   for k in range(rows):
-   pane_rect(key+'_C%02d_R%02d'%(j+1,k+1),pl,verts[j]+(.026 if j else .004),verts[j+1]-(.026 if j<cols-1 else .004),levels[k]+(.026 if k else .004),levels[k+1]-(.026 if k<rows-1 else .004))
+   # Glazing edges penetrate the solid sash by one millimetre like real seats.
+   pane_rect(key+'_C%02d_R%02d'%(j+1,k+1),pl,verts[j]+(.022 if j else .002),verts[j+1]-(.022 if j<cols-1 else .002),levels[k]+(.022 if k else .002),levels[k+1]-(.022 if k<rows-1 else .002))
  plane_box('A11_Exterior_Sills',pl,u,-.034,lo-.045,w+.13,.19,.09,'JH_Trim',.007,details)
  if trimstone:
-  for s in [-1,1]:weathered_jamb(key+'_JAMBSTONE_'+str(s),pl,u+s*(w*.5+.095),lo-.03,hi+.09,.15,'JH_Brick')
+  for ss in [-1,1]:weathered_jamb(key+'_JAMBSTONE_'+str(ss),pl,u+ss*(w*.5+.095),lo-.03,hi+.09,.15,'JH_Brick')
   plane_box('A12_Stone_Window_Head',pl,u,-.039,hi+.08,w+.32,.105,.15,'JH_Stone',.008,details)
 rng=random.Random(479)
 def weathered_jamb(key,pl,u,lo,hi,w,material='JH_Brick'):
@@ -144,22 +151,27 @@ def arch_window(key,pl,u,w,lo,spring,cols=4,rows=3):
  # Shared arched perimeter; radial arch ring in true geometry.
  ring=[(u+r*cos(i*pi/32),spring+r*sin(i*pi/32)) for i in range(33)]
  for j,(a,b) in enumerate(zip(ring,ring[1:])):
-  aa=Vector(pl.p(a[0],d,a[1]));bb=Vector(pl.p(b[0],d,b[1]))
-  # perimeter is slightly inside curvature; continuous segments share joints.
-  bar('A15_Fanlight_Arch_Perimeter',aa,bb,.15,.062,'JH_Trim',0,details)
+  ag=j*pi/32;bg=(j+1)*pi/32
+  # The annular rim uses matching radial end faces, no coplanar laps.
+  q=[(u+(r-.036)*cos(ag),spring+(r-.036)*sin(ag)),(u+(r+.025)*cos(ag),spring+(r+.025)*sin(ag)),(u+(r+.025)*cos(bg),spring+(r+.025)*sin(bg)),(u+(r-.036)*cos(bg),spring+(r-.036)*sin(bg))]
+  extrude('A15_Fanlight_Arch_Perimeter',pl,d-.076,d+.076,q,'JH_Trim',0,details)
   ang=atan2(b[0]-a[0],b[1]-a[1])
   col('FRAME_'+key+'_ARCH_%02d'%j,pl.p((a[0]+b[0])/2,d,(a[1]+b[1])/2),(.065,.15,math.dist(a,b)+.006),rot=(0,ang,pl.yaw))
  # Six radial rays split inner and outer fan by one concentric semicircle.
  rr=r*.40;N=6
  for j in range(1,N):
   a=j*pi/N;p0=pl.p(u,d,spring);p1=pl.p(u+r*cos(a),d,spring+r*sin(a))
-  bar('A16_Fanlight_Spokes',p0,p1,.14,.037,'JH_Trim',0,details)
+  # Spokes meet the concentric sash between two trimmed lengths.
+  for ra,rb in [(0,rr-.024),(rr+.024,r-.035)]:
+   bar('A16_Fanlight_Spokes',pl.p(u+ra*cos(a),d,spring+ra*sin(a)),pl.p(u+rb*cos(a),d,spring+rb*sin(a)),.132,.037,'JH_Trim',0,details)
   # geometry convex frame collider around actual ray
   col('FRAME_'+key+'_SPOKE'+str(j),pl.p(u+.5*r*cos(a),d,spring+.5*r*sin(a)),(.037,.14,r),rot=(0,atan2(cos(a),sin(a)),pl.yaw))
  for j in range(N):
   a=j*pi/N;b=(j+1)*pi/N
   pa=(u+rr*cos(a),spring+rr*sin(a));pb=(u+rr*cos(b),spring+rr*sin(b))
-  bar('A16_Fanlight_Spokes',pl.p(pa[0],d,pa[1]),pl.p(pb[0],d,pb[1]),.14,.037,'JH_Trim',0,details)
+  # Real segmented ring. End joints are butt joints.
+  q=[(u+(rr-.023)*cos(a),spring+(rr-.023)*sin(a)),(u+(rr+.023)*cos(a),spring+(rr+.023)*sin(a)),(u+(rr+.023)*cos(b),spring+(rr+.023)*sin(b)),(u+(rr-.023)*cos(b),spring+(rr-.023)*sin(b))]
+  extrude('A16_Fanlight_Spokes',pl,d-.072,d+.072,q,'JH_Trim',0,details)
   col('FRAME_'+key+'_FANRING'+str(j),pl.p((pa[0]+pb[0])/2,d,(pa[1]+pb[1])/2),(.037,.14,math.dist(pa,pb)),rot=(0,atan2(pb[0]-pa[0],pb[1]-pa[1]),pl.yaw))
   inside=inset_polygon([(u,spring),pa,pb],.018)
   outside=inset_polygon([pa]+[(u+r*cos(a+(b-a)*t/5),spring+r*sin(a+(b-a)*t/5)) for t in range(6)]+[pb],.018)
@@ -178,7 +190,7 @@ def opening_wall(id,pl,a,z0,z1,t=.24,mar='JH_Stucco'):
   if o['kind'] in ('ARCHWIN','ARCH'):
    radius=w/2;spring=o['spring'];top=spring+radius
    # Split over the curved hole into individually convex true-wall segments.
-   steps=22
+   steps=32
    pts=[(u+radius*cos(pi-j*pi/steps),spring+radius*sin(pi-j*pi/steps)) for j in range(steps+1)]
    for j,(aa,bb) in enumerate(zip(pts,pts[1:])):
     poly2=[aa,bb,(bb[0],z1),(aa[0],z1)]
@@ -192,19 +204,33 @@ def opening_wall(id,pl,a,z0,z1,t=.24,mar='JH_Stucco'):
    if o['kind']=='WIN':rect_window(o['id'],pl,u,w,lo,hi,o.get('cols',2),o.get('rows',2),o.get('stone',False))
    if o['kind']=='DOOR':make_door(o['id'],pl,u,w,lo,hi,o.get('flip',False),o.get('glass',False))
    if o['kind']=='FRENCH':
-    leafgap=.014;leafwidth=(w-leafgap)/2
+    leafwidth=w/2
     door_trim(o['id'],pl,u,w,lo,hi)
     make_door(o['id']+'_L',pl,u-w*.25,leafwidth,lo,hi,False,True,False)
     make_door(o['id']+'_R',pl,u+w*.25,leafwidth,lo,hi,True,True,False)
   cursor=r
  rectangle(id+'_LAST',pl,cursor,pl.length,z0,z1,t,mar)
 def door_trim(id,pl,u,w,lo,hi,mat='JH_Trim'):
- # Frame surrounds are fixed, not parented into the dynamic leaf.
- for j,uu in enumerate([u-w/2-.022,u+w/2+.022]):
-  plane_box('A17_Fixed_Door_Casings',pl,uu,.115,(lo+hi)/2,.048,.215,hi-lo+.09,mat,.004,details)
-  pcol('DOOR_'+id+'_JAMB'+str(j),pl,uu,.115,(lo+hi)/2,.048,.215,hi-lo+.09)
- plane_box('A17_Fixed_Door_Casings',pl,u,.115,hi+.023,w+.075,.215,.047,mat,.004,details)
- pcol('DOOR_'+id+'_LINTEL',pl,u,.115,hi+.023,w+.075,.215,.047)
+ left=u-w/2;right=u+w/2
+ # Full-depth installed reveal liners. The head spans OVER the two jambs,
+ # whose ends stop at its underside. The linings overlap masonry only in depth.
+ zl=lo+.012;zh=hi-.022
+ for j,uu in enumerate([left+.005,right-.005]):
+  plane_box('A17_Fixed_Door_Liners',pl,uu,.120,(zl+zh)/2,.038,.251,zh-zl,mat,0,details)
+  pcol('DOOR_'+id+'_JAMB'+str(j),pl,uu,.120,(zl+zh)/2,.038,.251,zh-zl)
+ plane_box('A17_Fixed_Door_Liners',pl,u,.120,hi-.007,w+.028,.251,.030,mat,0,details)
+ pcol('DOOR_'+id+'_LINTEL',pl,u,.120,hi-.007,w+.028,.251,.030)
+ # Trim casings run on BOTH wall faces, over actual masonry with a
+ # proud 18mm profile, and butt below the header rather than overlapping.
+ for dd in [-.016,.256]:
+  for uu in [left-.018,right+.018]:
+   plane_box('A17_Fixed_Door_Casings',pl,uu,dd,(lo+hi)/2,.066,.030,hi-lo,mat,.0018,details)
+  plane_box('A17_Fixed_Door_Casings',pl,u,dd,hi+.032,w+.102,.030,.064,mat,.0018,details)
+ # Weather stops lie outward of the closed leaf, overlapping its projection
+ # without obstructing the swung leaf. No light leaking around the perimeter.
+ for uu in [left+.035,right-.035]:
+  plane_box('A17_Door_Stops',pl,uu,.058,(zl+zh-.024)/2,.027,.039,zh-.024-zl,mat,.0012,details)
+ plane_box('A17_Door_Stops',pl,u,.058,zh-.012,w-.043,.039,.024,mat,.0012,details)
  plane_box('A17_Door_Thresholds',pl,u,.12,lo+.004,w+.045,.29,.012,'JH_Concrete',.003,details)
  pcol('DOOR_'+id+'_THRESHOLD',pl,u,.12,lo+.004,w+.045,.29,.012)
 def dframe(dn,name,pt,sz,mat='JH_Wood',phys=True,bev=.004):
@@ -218,9 +244,10 @@ def make_door(id,pl,u,w,lo,hi,flip=False,glazed=False,trim=True):
  if trim:door_trim(id,pl,u,w,lo,hi,'JH_Wood' if id=='FRONT' else 'JH_Trim')
  # All new pedestrian doors have authored closed rest leaf, measured hinge,
  # signed 90-degree swing and moving child pane/physical proxies.
- dn='DOOR_JESSE_'+id;gap=.006 if glazed and not trim else .012;ww=w-2*gap;hh=hi-lo-.037;zbase=lo+.018
+ dn='DOOR_JESSE_'+id;gap=.029;meeting=.003 if glazed and not trim else gap;ww=w-gap-meeting;hh=hi-lo-.047;zbase=lo+.019
  hinge_u=u+w/2-gap if flip else u-w/2+gap
- pos=pl.p(hinge_u,.115,zbase);yaw=pl.yaw+(pi if flip else 0);swing=pi/2 if flip else -pi/2
+ pos=pl.p(hinge_u,.170,zbase);yaw=pl.yaw+(pi if flip else 0);swing=pi/2 if flip else -pi/2
+ inward=1 if flip else -1;leaf_offset=-inward*.055
  if glazed:
   b=.083;bot=.20;top=.095
   for role,x in [('HINGE',b/2),('LATCH',ww-b/2)]:
@@ -229,11 +256,14 @@ def make_door(id,pl,u,w,lo,hi,flip=False,glazed=False,trim=True):
   dframe(dn,'JESSE_'+id+'_TOP',(ww/2,0,hh-top/2),(ww-2*b,.052,top),'JH_Trim')
   lows=[bot+(hh-top-bot)*k/3 for k in range(4)];xs=[b+(ww-2*b)*j/2 for j in range(3)]
   dframe(dn,'JESSE_'+id+'_VERT',(xs[1],0,(bot+hh-top)/2),(.034,.051,hh-top-bot),'JH_Trim')
-  for k,z in enumerate(lows[1:-1]):dframe(dn,'JESSE_'+id+'_HORZ'+str(k),(ww/2,0,z),(ww-2*b,.051,.035),'JH_Trim')
+  for k,z in enumerate(lows[1:-1]):
+   for j in range(2):
+    a=xs[j]+(.017 if j else 0);q=xs[j+1]-(.017 if j==0 else 0)
+    dframe(dn,'JESSE_'+id+'_HORZ'+str(k)+'_B'+str(j),((a+q)/2,0,z),(q-a,.051,.035),'JH_Trim')
   for j in range(2):
    for k in range(3):
-    ax=xs[j]+(.019 if j else .004);bx=xs[j+1]-(.019 if j==0 else .004)
-    az=lows[k]+(.020 if k else .004);bz=lows[k+1]-(.020 if k<2 else .004)
+    ax=xs[j]+(.016 if j else -.001);bx=xs[j+1]-(.016 if j==0 else -.001)
+    az=lows[k]+(.016 if k else -.001);bz=lows[k+1]-(.016 if k<2 else -.001)
     dpane(dn,id+'_C%02d_R%02d'%(j+1,k+1),((ax+bx)/2,0,(az+bz)/2),(bx-ax,.012,bz-az))
  else:
   dframe(dn,'JESSE_'+id+'_LEAF',(ww/2,0,hh/2),(ww,.068,hh),'JH_Wood',True,.006)
@@ -241,17 +271,28 @@ def make_door(id,pl,u,w,lo,hi,flip=False,glazed=False,trim=True):
   # mirrored on both visible faces, subtle pale/satin hardware.
   for s in [-1,1]:
    for dz,h in [(hh*.28,hh*.41),(hh*.75,hh*.36)]:
+    # Separate raised panels have restrained moulded relief and a definite
+    # buried rear face. Nothing lies exactly on the base door face.
     for x in [ww*.28,ww*.72]:
-     box(dn,(x,s*.036,dz),(ww*.33,.019,h),'JH_Wood',.007,doors)
-    for z in [dz-h*.5,dz+h*.5]:box(dn,(ww/2,s*.043,z),(ww-.274,.015,.037),'JH_Trim' if id=='GARAGE_SIDE' else 'JH_Wood',.003,doors)
-    for x in [.12,ww-.12]:box(dn,(x,s*.043,dz),(.034,.015,h),'JH_Wood',.003,doors)
+     box(dn,(x,s*.037,dz),(ww*.32,.019,h),'JH_Wood',.007,doors)
+     box(dn,(x,s*.046,dz),(ww*.26,.012,h-.064),'JH_Wood',.005,doors)
  for s in [-1,1]:
   cyl(dn,(ww-.088,0,.98),(ww-.088,s*.078,.98),.017,'JH_Metal',12,doors)
   cyl(dn,(ww-.088,s*.078,.98),(ww-.088,s*.108,.98),.037,'JH_Metal',14,doors)
- # Hinges modeled at pivot stile, dynamic root transform localized.
+ # A slim overlapping meeting stile on one French leaf screens the
+ # centre crack. Non-structural rubber lip (not a barrier to the other leaf).
+ if glazed and not trim and flip:
+  box(dn,(ww+.001,-inward*.033,hh/2),(.026,.016,hh-.016),'JH_Seal',.001,doors)
+ # Move the leaf and its exact child pane/frame proxies behind the hinge axis.
+ # It then swings INWARD clear of the actual jamb through the full 90 degrees.
+ rec=setup(dn);rec['v']=[(x,y+leaf_offset,z) for x,y,z in rec['v']]
+ for child in list(batch.values()):
+  if child.get('parent')==dn:
+   x,y,z=child['origin'];child['origin']=(x,y+leaf_offset,z)
  for z in [.23,hh-.24]:
-  cyl(dn,(.013,-.009,z-.045),(.013,-.009,z+.045),.015,'JH_Metal',12,doors)
- rec=setup(dn);rec['origin']=pos;rec['rot']=(0,0,yaw);door_specs.append((id,dn,swing))
+  cyl(dn,(0,0,z-.045),(0,0,z+.045),.016,'JH_Metal',12,doors)
+  box(dn,(.021,leaf_offset+inward*.029,z),(.047,.014,.078),'JH_Metal',.002,doors)
+ rec['origin']=pos;rec['rot']=(0,0,yaw);door_specs.append((id,dn,swing))
 def win(id,c,w,lo,hi,cols=2,rows=2,stone=False):return dict(id=id,c=c,w=w,lo=lo,hi=hi,kind='WIN',cols=cols,rows=rows,stone=stone)
 def awin(id,c,w,lo,spring,cols=4,rows=3):return dict(id=id,c=c,w=w,lo=lo,hi=spring+w/2,spring=spring,kind='ARCHWIN',cols=cols,rows=rows)
 def ped(id,c,w,lo,hi,flip=False,glass=False):return dict(id=id,c=c,w=w,lo=lo,hi=hi,kind='DOOR',flip=flip,glass=glass)
@@ -279,39 +320,39 @@ def wall(id,a,b,z0,z1,ops=(),t=.24,mat='JH_Stucco'):
   v=dict(o);v['u']=pl.at(o['c'] if horizontal else a[0],a[1] if horizontal else o['c']);oo.append(v)
  opening_wall(id,pl,oo,z0,z1,t,mat)
  return pl
-ground=-.045;main=.77;living=.32;upper=3.80;uCeil=6.35
+ground=-.045;main=.77;living=.32;upper=3.80;upperWallBase=3.775;uCeil=6.52
 # MAIN LEVEL; dimensioned, stepped plan. All exterior openings correspond to
 # visible architecture and provided plan, including rear/laundry/kitchen.
-wall('B1_REAR',(-6.86,10.85),(6.76,10.85),ground,upper,[
+wall('B1_REAR',(-6.86,10.85),(6.76,10.85),ground,upperWallBase,[
  win('FAMILY_N1',-4.56,1.10,1.70,2.88),win('FAMILY_N2',-2.94,1.10,1.70,2.88),win('FAMILY_N3',-1.25,1.10,1.70,2.88),
  ped('LAUNDRY_REAR',2.25,.98,main,2.88),win('LAUNDRY_N',5.05,.94,1.75,2.78)])
-wall('B1_REAR_E',(6.76,10.85),(6.76,6.39),ground,upper,[win('LAUNDRY_E',9.32,.93,1.72,2.82),win('BATH_E',7.0,.62,2.10,2.85,1,1)])
-wall('B1_KITCHEN_RETURN',(6.76,6.39),(9.26,6.39),ground,upper,[ped('KITCHEN_SIDE',7.65,.94,main,2.89,True)])
-wall('B1_KITCHEN_E',(9.26,6.39),(9.26,.10),ground,upper,[win('KITCHEN_E1',4.55,1.15,1.77,2.85),win('KITCHEN_E2',1.53,1.12,1.66,2.84)])
-wall('B1_KITCHEN_S',(9.26,.10),(6.76,.10),ground,upper,[win('KITCHEN_S',8.00,1.04,1.72,2.82)])
-wall('B1_TOWER_E',(6.76,.10),(6.76,-3.48),ground,upper,[win('DINING_E',-1.57,1.08,1.47,2.71,2,2)])
-wall('B1_TOWER_S',(6.76,-3.48),(2.20,-3.48),ground,upper,[win('DINING_TOWER_S',4.48,1.80,1.24,2.83,3,3,True)])
-wall('B1_TOWER_W',(2.20,-3.48),(2.20,0),ground,upper,[])
+wall('B1_REAR_E',(6.76,10.85),(6.76,6.39),ground,upperWallBase,[win('LAUNDRY_E',9.32,.93,1.72,2.82),win('BATH_E',7.0,.62,2.10,2.85,1,1)])
+wall('B1_KITCHEN_RETURN',(6.76,6.39),(9.26,6.39),ground,upperWallBase,[ped('KITCHEN_SIDE',7.65,.94,main,2.89,True)])
+wall('B1_KITCHEN_E',(9.26,6.39),(9.26,.10),ground,upperWallBase,[win('KITCHEN_E1',4.55,1.15,1.77,2.85),win('KITCHEN_E2',1.53,1.12,1.66,2.84)])
+wall('B1_KITCHEN_S',(9.26,.10),(6.76,.10),ground,upperWallBase,[win('KITCHEN_S',8.00,1.04,1.72,2.82)])
+wall('B1_TOWER_E',(6.76,.10),(6.76,-3.48),ground,upperWallBase,[win('DINING_E',-1.57,1.08,1.47,2.71,2,2)])
+wall('B1_TOWER_S',(6.76,-3.48),(2.20,-3.48),ground,upperWallBase,[win('DINING_TOWER_S',4.48,1.80,1.24,2.83,3,3,True)])
+wall('B1_TOWER_W',(2.20,-3.48),(2.20,0),ground,upperWallBase,[])
 wall('B1_LIVING_S',(2.20,0),(-6.08,0),ground,3.58,[ped('FRONT',-4.87,1.10,living,2.43,True),win('LIVING_S',-2.33,1.65,1.05,2.52,3,2)])
 wall('B1_LIVING_W',(-6.08,0),(-6.08,4.50),ground,3.58,[awin('LIVING_W_ARCH',2.10,1.82,.80,2.55,4,3)])
-wall('B1_JOG',(-6.08,4.50),(-6.86,4.50),ground,upper,[])
-wall('B1_FAMILY_W',(-6.86,4.50),(-6.86,10.85),ground,upper,[french('FAMILY_A',7.30,1.52,main,2.91),french('FAMILY_B',9.46,1.52,main,2.91)])
+wall('B1_JOG',(-6.08,4.50),(-6.86,4.50),ground,upperWallBase,[])
+wall('B1_FAMILY_W',(-6.86,4.50),(-6.86,10.85),ground,upperWallBase,[french('FAMILY_A',7.30,1.52,main,2.91),french('FAMILY_B',9.46,1.52,main,2.91)])
 # UPPER LEVEL shape; no floor/solid envelope is built in lowered vaulted living.
-wall('B2_REAR',(-9.35,10.85),(6.76,10.85),upper,uCeil,[
+wall('B2_REAR',(-9.35,10.85),(6.76,10.85),upperWallBase,uCeil,[
  win('MASTER_N1',-4.28,1.17,4.55,5.75),win('MASTER_N2',-1.78,1.02,4.65,5.75),win('BED_N1',2.73,1.03,4.58,5.78),win('BED_N2',4.91,1.12,4.58,5.78)])
-wall('B2_REAR_E',(6.76,10.85),(6.76,4.50),upper,uCeil,[win('BED_REAR_E',8.59,1.12,4.55,5.80),win('BATH_UP_E',5.64,.63,4.99,5.79,1,1)])
-wall('B2_E_JOG',(6.76,4.50),(9.38,4.50),upper,uCeil,[])
-wall('B2_BAY_E1',(9.38,4.50),(9.38,3.54),upper,uCeil,[])
-wall('B2_BAY_BACK',(9.38,3.54),(10.02,3.54),upper,uCeil,[])
-wall('B2_BAY_OUT',(10.02,3.54),(10.02,.87),upper,uCeil,[win('BED_BAY_E',2.20,1.45,4.56,5.81,3,2)])
-wall('B2_BAY_FRONT',(10.02,.87),(9.38,.87),upper,uCeil,[])
-wall('B2_BAY_E2',(9.38,.87),(9.38,.10),upper,uCeil,[])
-wall('B2_E_FRONT',(9.38,.10),(6.76,.10),upper,uCeil,[win('BED_SIDE_S',8.02,1.02,4.65,5.81)])
-wall('B2_TOWER_E',(6.76,.10),(6.76,-3.48),upper,uCeil,[])
-wall('B2_TOWER_S',(6.76,-3.48),(2.20,-3.48),upper,uCeil,[win('TOWER_S',4.48,.96,4.65,5.96,2,3)])
-wall('B2_TOWER_W',(2.20,-3.48),(2.20,4.50),upper,uCeil,[win('TOWER_W1',-1.94,.97,4.65,5.86),win('TOWER_W2',.96,.97,4.65,5.86)])
-wall('B2_WING_FRONT',(2.20,4.50),(-9.35,4.50),upper,uCeil,[win('WING_CLERESTORY_1',-.54,.83,5.41,6.01,2,1),win('WING_CLERESTORY_2',-4.16,.85,5.41,6.01,2,1)])
-wall('B2_TOWER_WEST',(-9.35,4.50),(-9.35,10.85),upper,uCeil,[win('MASTER_W1',6.10,.87,4.55,5.72,2,3),win('MASTER_W2',9.32,1.18,4.48,5.77,2,3)])
+wall('B2_REAR_E',(6.76,10.85),(6.76,4.50),upperWallBase,uCeil,[win('BED_REAR_E',8.59,1.12,4.55,5.80),win('BATH_UP_E',5.64,.63,4.99,5.79,1,1)])
+wall('B2_E_JOG',(6.76,4.50),(9.38,4.50),upperWallBase,uCeil,[])
+wall('B2_BAY_E1',(9.38,4.50),(9.38,3.54),upperWallBase,uCeil,[])
+wall('B2_BAY_BACK',(9.38,3.54),(10.02,3.54),upperWallBase,uCeil,[])
+wall('B2_BAY_OUT',(10.02,3.54),(10.02,.87),upperWallBase,uCeil,[win('BED_BAY_E',2.20,1.45,4.56,5.81,3,2)])
+wall('B2_BAY_FRONT',(10.02,.87),(9.38,.87),upperWallBase,uCeil,[])
+wall('B2_BAY_E2',(9.38,.87),(9.38,.10),upperWallBase,uCeil,[])
+wall('B2_E_FRONT',(9.38,.10),(6.76,.10),upperWallBase,uCeil,[win('BED_SIDE_S',8.02,1.02,4.65,5.81)])
+wall('B2_TOWER_E',(6.76,.10),(6.76,-3.48),upperWallBase,uCeil,[])
+wall('B2_TOWER_S',(6.76,-3.48),(2.20,-3.48),upperWallBase,uCeil,[win('TOWER_S',4.48,.96,4.65,5.96,2,3)])
+wall('B2_TOWER_W',(2.20,-3.48),(2.20,4.50),upperWallBase,uCeil,[win('TOWER_W1',-1.94,.97,4.65,5.86),win('TOWER_W2',.96,.97,4.65,5.86)])
+wall('B2_WING_FRONT',(2.20,4.50),(-9.35,4.50),upperWallBase,uCeil,[win('WING_CLERESTORY_1',-.54,.83,5.41,6.01,2,1),win('WING_CLERESTORY_2',-4.16,.85,5.41,6.01,2,1)])
+wall('B2_TOWER_WEST',(-9.35,4.50),(-9.35,10.85),upperWallBase,uCeil,[win('MASTER_W1',6.10,.87,4.55,5.72,2,3),win('MASTER_W2',9.32,1.18,4.48,5.77,2,3)])
 # Hermetic porch support arches at true exterior coordinates. Separate stone
 # faces on wide piers, handmade radial brick voussoirs follow each opening.
 def clip_half(poly,n,k):
@@ -351,13 +392,13 @@ front=wall('PORCH_FRONT',(2.20,-3.10),(-6.08,-3.10),living,2.88,[passage('PORCH_
 # Side arch serves the address-number/arched window photo at the original entry.
 west=wall('PORCH_WEST',(-6.08,-3.10),(-6.08,0),living,2.88,[passage('PORCH_SIDE_ENTRY',-1.55,1.91,living,1.65)],.33)
 # Under upper master wing, two actual walk-through tall side porch arches.
-sideporch=wall('SIDE_UPPER_PORCH',(-9.35,4.50),(-9.35,10.85),main,3.80,[passage('UPPER_PORCH_A',6.08,1.78,main,2.48),passage('UPPER_PORCH_B',9.23,1.78,main,2.48)],.30)
+sideporch=wall('SIDE_UPPER_PORCH',(-9.35,4.50),(-9.35,10.85),main,upperWallBase,[passage('UPPER_PORCH_A',6.08,1.78,main,2.48),passage('UPPER_PORCH_B',9.23,1.78,main,2.48)],.30)
 for pl,vals,lo,hi in [(front,[.0,.45,2.31,3.21,5.07,5.97,7.83,8.28],living,2.83),(west,[0,.58,2.51,3.10],living,2.82),(sideporch,[0,.69,2.47,3.83,5.61,6.35],main,3.75)]:
  # list pairs around openings; preserve exact actual visible apertures
  for a,b in zip(vals[::2],vals[1::2]):stone_pier(pl,a,b,lo,hi)
 # Porch ends have return piers, not open roof floating in space.
-wall('SIDE_PORCH_RETURN',(-6.86,4.50),(-9.35,4.50),main,3.80,[passage('SIDE_PORCH_RETURN_OPEN',-8.10,1.32,main,2.32)],.25)
-wall('SIDE_PORCH_REAR_RETURN',(-9.35,10.85),(-6.86,10.85),main,3.80,[],.25)
+wall('SIDE_PORCH_RETURN',(-6.86,4.50),(-9.35,4.50),main,upperWallBase,[passage('SIDE_PORCH_RETURN_OPEN',-8.10,1.32,main,2.32)],.25)
+wall('SIDE_PORCH_REAR_RETURN',(-9.35,10.85),(-6.86,10.85),main,upperWallBase,[],.25)
 # Porch terra-cotta paving and entry steps: physical step rises from actual grade.
 def floor_box(n,centre,sz,mat,coll=True):
  box(n,centre,sz,mat,.006,shell)
@@ -396,26 +437,36 @@ for i,(l,r) in enumerate([(12,12.28),(14.88,15.42),(18.02,18.3)]):
 for id,left,right in [('MAIN',12.28,14.88),('SECOND',15.42,18.02)]:
  xc=(left+right)*.5;u=gp.at(xc,GY);w=right-left;top=2.30
  rectangle('GARAGE_HEADER_'+id,gp,u-w/2,u+w/2,top,gTop,.24)
- # Fixed dark trim jambs and lintel; no part occupies the open vehicle volume.
- for s in [-1,1]:
-  xx=u+s*(w/2+.018);plane_box('A25_Garage_Opening_Trim',gp,xx,-.027,(ground+top)/2,.037,.13,top-ground,'JH_Wood',.004,details)
-  pcol('GARAGE_JAMB_'+id+str(s),gp,xx,-.027,(ground+top)/2,.037,.13,top-ground)
- plane_box('A25_Garage_Opening_Trim',gp,u,-.027,top+.033,w+.075,.13,.066,'JH_Wood',.004,details)
- pcol('GARAGE_HEADER_TRIM_'+id,gp,u,-.027,top+.033,w+.075,.13,.066)
+ # Installed jambs and head fit the door with real dark weather seals.
+ # Reveal liner collapses the old 21mm daylight to a few mm; exterior
+ # rubber stop overlaps panel projection only on the outward side.
+ for ss in [-1,1]:
+  xx=u+ss*(w/2-.004)
+  plane_box('A25_Garage_Opening_Trim',gp,xx,.095,(ground+top-.016)/2,.024,.219,top-.016-ground,'JH_Wood',0,details)
+  pcol('GARAGE_JAMB_'+id+str(ss),gp,xx,.095,(ground+top-.016)/2,.024,.219,top-.016-ground)
+  xx=u+ss*(w/2-.024)
+  plane_box('A25_Garage_Seal',gp,xx,.031,(ground+top-.031)/2,.028,.026,top-.031-ground,'JH_Seal',0,details)
+ pivot=top-.050
+ # Fixed header valance sits outside the path of the pivoting panel; its
+ # top clear opening still exceeds 2.20m with the leaf raised.
+ plane_box('A25_Garage_Opening_Trim',gp,u,.016,(top+pivot)/2,w+.020,.046,top-pivot,'JH_Wood',0,details)
+ pcol('GARAGE_HEADER_TRIM_'+id,gp,u,.016,(top+pivot)/2,w+.020,.046,top-pivot)
+ plane_box('A25_Garage_Seal',gp,u,.033,pivot-.007,w-.032,.022,.018,'JH_Seal',0,details)
  # Root is top-centre, closed leaf descends -Z. +90 local X lifts inward +Y.
- dn='GARAGE_JESSE_'+id;h=top-(ground+.022);ww=w-.042
+ dn='GARAGE_JESSE_'+id;h=pivot-(ground+.010);ww=w-.042
  box(dn,(0,0,-h/2),(ww,.092,h),'JH_GarageDoor',.006,doors)
+ box(dn,(0,0,-h+.001),(ww,.10,.018),'JH_Seal',0,doors)
  col('GARAGE_JESSE_'+id+'_LEAF',(0,0,-h/2),(ww,.092,h),parent=dn)
- for k in range(7):
-  x=-ww/2+.15+k*(ww-.30)/6
-  box(dn,(x,-.049,-h/2),(.023,.017,h-.13),'JH_Wood',.002,doors)
- for z in [-.11,-h*.5,-h+.11]:
-  box(dn,(0,-.055,z),(ww-.11,.023,.074),'JH_Wood',.003,doors)
+ # Distinct six raised panels, no intersecting decorative rails.
  for k in range(3):
   x=(k-1)*ww*.29
-  for z in [-h*.26,-h*.72]:box(dn,(x,-.052,z),(ww*.245,.021,h*.335),'JH_GarageDoor',.007,doors)
+  for z in [-h*.26,-h*.72]:
+   box(dn,(x,-.052,z),(ww*.245,.021,h*.335),'JH_GarageDoor',.007,doors)
+   box(dn,(x,-.065,z),(ww*.205,.016,h*.285),'JH_Wood',.004,doors)
+ for z in [-.11,-h*.5,-h+.11]:
+  box(dn,(0,-.060,z),(ww-.11,.021,.065),'JH_Wood',.003,doors)
  for y in [-.102,.102]:cyl(dn,(-.13,y,-h+.22),(.13,y,-h+.22),.018,'JH_Metal',12,doors)
- rec=setup(dn);rec['origin']=(xc,GY+.10,top-.012);garage_specs.append((id,dn,pi/2))
+ rec=setup(dn);rec['origin']=(xc,GY+.10,pivot);garage_specs.append((id,dn,pi/2))
 # Low decorative fieldstone apron below the house's corner-window turret.
 def simple_gable(name,pl,u0,u1,eave,ridge,mat='JH_Stucco'):
  p=[(u0,eave),(u1,eave),((u0+u1)/2,ridge)]
@@ -429,17 +480,17 @@ extrude('A31_Gable_Walls',livingend,0,.24,pp,'JH_Stucco',0,shell,'JH_InteriorWal
 porchend=Plane((-6.08,-3.10),(-6.08,0))
 pp=[(0,2.88),(3.10,2.88),(3.10,3.91),(0,2.89)]
 extrude('A31_Gable_Walls',porchend,0,.33,pp,'JH_Stucco',0,shell,'JH_InteriorWall');mcol('PORCH_W_GABLE',porchend,0,.33,pp)
-simple_gable('REAR_W',Plane((-9.35,4.50),(-9.35,10.85)),0,6.35,uCeil,7.40)
-simple_gable('REAR_E',Plane((6.76,10.85),(6.76,4.50)),0,6.35,uCeil,7.40)
-simple_gable('TOWER_S',Plane((6.76,-3.48),(2.20,-3.48)),0,4.56,uCeil,7.37)
+simple_gable('REAR_W',Plane((-9.35,4.50),(-9.35,10.85)),0,6.35,uCeil,7.57)
+simple_gable('REAR_E',Plane((6.76,10.85),(6.76,4.50)),0,6.35,uCeil,7.57)
+simple_gable('TOWER_S',Plane((6.76,-3.48),(2.20,-3.48)),0,4.56,uCeil,7.54)
 simple_gable('GARAGE_S',gp,0,GX1-GX0,gTop,3.80)
 simple_gable('GARAGE_N',Plane((GX0,GB),(GX1,GB)),0,GX1-GX0,gTop,3.80)
 # Distinct diamond lattice vents under gable ridges. Dark recess with real
 # rotated wood/ceramic grille, not a flat letter decal.
 def diamond(key,pl,u,z,size=.24):
  p=[(u,z-size),(u+size,z),(u,z+size),(u-size,z)]
- extrude('A32_Diamond_Gable_Vents',pl,-.034,-.012,p,'JH_Diamond',.002,details)
- for a,b in zip(p,p[1:]+p[:1]):bar('A32_Diamond_Gable_Vents',pl.p(a[0],-.055,a[1]),pl.p(b[0],-.055,b[1]),.035,.035,'JH_Wood',0,details)
+ extrude('A32_Diamond_Gable_Vents',pl,-.034,.004,p,'JH_Diamond',.002,details)
+ for a,b in zip(p,p[1:]+p[:1]):bar('A32_Diamond_Gable_Vents',pl.p(a[0],-.047,a[1]),pl.p(b[0],-.047,b[1]),.035,.035,'JH_Wood',0,details)
  for q in [-.10,0,.10]:
   h=size-abs(q)-.012
   if h>.01:bar('A32_Diamond_Gable_Vents',pl.p(u+q,-.063,z-h),pl.p(u+q,-.063,z+h),.025,.021,'JH_Wood',0,details)
@@ -449,13 +500,22 @@ diamond('GARAGE',gp,3.15,3.39,.18)
 # Small Spanish iron balcony/guard and real tiled eyebrow above dining tower
 # front window, with curved wrought supports on the outer face.
 for x in [3.49,5.47]:
+ for z in [1.18,1.68]:
+  box('A33_Dining_Iron_Guard_Anchors',(x,-3.491,z),(.102,.054,.096),'JH_Metal',.004,details)
+  bar('A33_Dining_Iron_Guard_Anchors',(x,-3.510,z),(x,-3.77,z),.040,.038,'JH_Metal',.003,details)
+  for xx in [x-.030,x+.030]:cyl('Detail_Dining_Iron_Guard_Bolts',(xx,-3.519,z),(xx,-3.535,z),.009,'JH_Metal',8,details)
  bar('A33_Dining_Iron_Guard',(x,-3.77,1.15),(x,-3.77,1.70),.035,.035,'JH_Metal',.002)
 for z in [1.18,1.68]:bar('A33_Dining_Iron_Guard',(3.46,-3.77,z),(5.50,-3.77,z),.031,.039,'JH_Metal',.002)
 for k in range(10):
  x=3.56+k*.20
  cyl('A33_Dining_Iron_Guard',(x,-3.77,1.18),(x,-3.77,1.68),.018,'JH_Metal',10)
 for x in [3.48,5.48]:
- bar('A34_Dining_Window_Awning_Bracket',(x,-3.50,2.79),(x,-3.95,2.91),.040,.047,'JH_Metal',.002)
+ # Mounting plate crosses the wall face and embeds into actual masonry.
+ box('A34_Dining_Window_Awning_Mount',(x,-3.487,2.76),(.095,.038,.193),'JH_Metal',.003,details)
+ bar('A34_Dining_Window_Awning_Bracket',(x,-3.475,2.79),(x,-3.95,2.91),.040,.047,'JH_Metal',.002)
+ # Connect both termini of the forged scroll to its structural bracket.
+ bar('A34_Dining_Window_Awning_Bracket',(x,-3.79,2.71),(x,-3.79,2.870),.026,.028,'JH_Metal',.002)
+ bar('A34_Dining_Window_Awning_Bracket',(x,-3.475,2.71),(x,-3.53,2.71),.026,.028,'JH_Metal',.002)
  for j in range(10):
   a=j*pi/9;b=(j+1)*pi/9
   bar('A34_Dining_Window_Awning_Bracket',(x,-3.66-.13*cos(a),2.71-.13*sin(a)),(x,-3.66-.13*cos(b),2.71-.13*sin(b)),.024,.027,'JH_Metal')
@@ -479,19 +539,19 @@ def gable_y(name,x0,x1,y0,y1,eave,ridge):
  roofplane(name+'_W',(x0,y0,eave),(x0,y1,eave),(mid,y0,ridge),(mid,y1,ridge),name)
  roofplane(name+'_E',(x1,y0,eave),(x1,y1,eave),(mid,y0,ridge),(mid,y1,ridge),name)
  ridge_specs.append((name,(mid,y0,ridge),(mid,y1,ridge)))
-gable_x('Rear_Wing',-9.62,7.04,4.26,11.12,6.39,7.49)
-gable_y('Front_Tower',1.96,7.00,-3.76,7.64,6.40,7.47)
+gable_x('Rear_Wing',-9.62,7.04,4.26,11.12,6.56,7.66)
+gable_y('Front_Tower',1.96,7.00,-3.76,7.64,6.57,7.64)
 # Continuous single south slope from living ridge across veranda eave,
 # with separate north slope. This removes the false stepped roof seen in
 # the first shell test. Interior vaulted plaster ceiling remains unchanged.
-roofplane('Vaulted_Living_S',(-6.35,-3.35,2.90),(2.24,-3.35,2.90),(-6.35,2.17,4.70),(2.24,2.17,4.70),'Vaulted_Living')
-roofplane('Vaulted_Living_N',(-6.35,4.60,3.74),(2.24,4.60,3.74),(-6.35,2.17,4.70),(2.24,2.17,4.70),'Vaulted_Living')
-ridge_specs.append(('Vaulted_Living',(-6.35,2.17,4.70),(2.24,2.17,4.70)))
+roofplane('Vaulted_Living_S',(-6.35,-3.35,2.90),(2.22,-3.35,2.90),(-6.35,2.17,4.70),(2.22,2.17,4.70),'Vaulted_Living')
+roofplane('Vaulted_Living_N',(-6.35,4.52,3.77),(2.22,4.52,3.77),(-6.35,2.17,4.70),(2.22,2.17,4.70),'Vaulted_Living')
+ridge_specs.append(('Vaulted_Living',(-6.35,2.17,4.70),(2.22,2.17,4.70)))
 
 # Lower kitchen return roof, east bedroom side shed and little bay roof.
-roofplane('Kitchen_Return',(6.63,6.67,3.72),(9.51,6.67,3.72),(6.63,4.36,4.16),(9.51,4.36,4.16),'Kitchen')
-roofplane('East_Upper_Wing',(9.66,-.16,6.40),(9.66,4.65,6.40),(6.60,-.16,7.02),(6.60,4.65,7.02),'Wing')
-roofplane('East_Bay',(10.20,.61,6.38),(10.20,3.81,6.38),(9.44,.61,6.53),(9.44,3.81,6.53),'WingBay')
+roofplane('Kitchen_Return',(6.74,6.67,3.72),(9.51,6.67,3.72),(6.74,4.48,4.16),(9.51,4.48,4.16),'Kitchen')
+roofplane('East_Upper_Wing',(9.66,-.16,6.57),(9.66,4.65,6.57),(6.60,-.16,7.19),(6.60,4.65,7.19),'Wing')
+roofplane('East_Bay',(10.20,.61,6.55),(10.20,3.81,6.55),(9.44,.61,6.70),(9.44,3.81,6.70),'WingBay')
 gable_y('Detached_Garage',11.77,18.53,-3.47,4.02,2.92,3.90)
 roofplane('Dining_Eyebrow',(3.40,-4.06,2.89),(5.56,-4.06,2.89),(3.40,-3.43,3.08),(5.56,-3.43,3.08),'Eyebrow')
 def world_at(f,u,v,z=0):return f['a']+f['u']*u+f['v']*v+f['n']*z
@@ -513,7 +573,7 @@ def roofbase(f):
  # reverse if required by face orientation.
  ring=[0,1,2,3]
  if (b-a).cross(c-a).dot(n)<0:ring=list(reversed(ring))
- fs=[tuple(ring),tuple(i+4 for i in reversed(ring))]+[(ring[i],ring[(i+1)%4],ring[(i+1)%4]+4,ring[i]+4) for i in range(4)]
+ fs=[tuple(ring),tuple(i+4 for i in reversed(ring))]+[(ring[(i+1)%4],ring[i],ring[i]+4,ring[(i+1)%4]+4) for i in range(4)]
  poly('A35_Roof_Structure',vs,fs,'JH_RoofMortar',0,roof)
  # Exact convex roof plate shape; collider not render.
  poly('MCOL_ROOF_'+f['name'],vs,fs,'JH_Seal',0,proxies)
@@ -534,9 +594,28 @@ def tile(f,u,v,w,l,seed):
    vs.append(tuple(world_at(f,x,v+row,z)))
  for i in range(N):
   fs.append((i,2*S+i,2*S+i+1,i+1));fs.append((S+i,S+i+1,3*S+i+1,3*S+i))
+  fs.append((2*S+i,3*S+i,3*S+i+1,2*S+i+1))
  fs.extend([(0,S,3*S,2*S),(N,2*S+N,3*S+N,S+N)])
  if f['u'].cross(f['v']).dot(f['n'])<0:fs=[tuple(reversed(a)) for a in fs]
  poly('RoofTile_'+f['group'],vs,fs,'JH_RoofTile',0,roof,True)
+UPPER_OUTLINE=[(-9.35,10.85),(6.76,10.85),(6.76,4.50),(9.38,4.50),(9.38,3.54),(10.02,3.54),(10.02,.87),(9.38,.87),(9.38,.10),(6.76,.10),(6.76,-3.48),(2.20,-3.48),(2.20,4.50),(-9.35,4.50)]
+def point_inside_outline(x,y,p):
+ inside=False
+ for (a,b),(c,d) in zip(p,p[1:]+p[:1]):
+  if (b>y)!=(d>y) and x<(c-a)*(y-b)/(d-b)+a:inside=not inside
+ return inside
+def inhabited_upper(x,y):
+ if not point_inside_outline(x,y,UPPER_OUTLINE):return False
+ q=Vector((x,y));edge=1e9
+ for a,b in zip(UPPER_OUTLINE,UPPER_OUTLINE[1:]+UPPER_OUTLINE[:1]):
+  a,b=Vector(a),Vector(b);d=b-a;t=max(0,min(1,(q-a).dot(d)/d.length_squared))
+  edge=min(edge,(q-a-t*d).length)
+ return edge>.12
+def exposes_eave(f,u):
+ if f['group'] not in ('Rear_Wing','Front_Tower','Wing','WingBay'):return True
+ # Reject an eave if its lowest trim would land inside an inhabited room;
+ # two samples include the projecting rafter's far end.
+ return not any(inhabited_upper(q.x,q.y) for q in (world_at(f,u,.02),world_at(f,u,.20)))
 for ix,f in enumerate(faces_roof):
  roofbase(f);rows=max(1,math.ceil(f['H']/.32));pitch=f['W']/max(1,round(f['W']/.244))
  for j in range(rows):
@@ -545,10 +624,19 @@ for ix,f in enumerate(faces_roof):
    u=k*pitch;w=pitch+.018
    if visible_tile(f,world_at(f,u+w*.5,v+length*.5,.04)):tile(f,u-.009,v,w,length,ix*99999+j*441+k)
  # Eave fascia and actual exposed rafter tails; no hovering roof tiles.
- a=f['a'];b=f['b'];bar('A36_Eave_Fascias',a-Vector((0,0,.095)),b-Vector((0,0,.095)),.12,.135,'JH_Wood',.004,roof)
+ # Emit continuous facade segments only along exposed eaves; the hidden
+ # intersecting eave never runs across the inhabited ceiling.
+ nn=max(1,math.ceil(f['W']/.075));run=None
+ for jj in range(nn+1):
+  visible=jj<nn and exposes_eave(f,(jj+.5)*f['W']/nn)
+  if visible and run is None:run=jj
+  if not visible and run is not None:
+   a=world_at(f,run*f['W']/nn,0)-Vector((0,0,.095));b=world_at(f,jj*f['W']/nn,0)-Vector((0,0,.095))
+   bar('A36_Eave_Fascias',a,b,.12,.135,'JH_Wood',.004,roof);run=None
  for j in range(max(2,round(f['W']/.43))):
-  u=(j+.5)*f['W']/max(2,round(f['W']/.43));p=world_at(f,u,.02,-.16);q=world_at(f,u,.36,-.18)
-  bar('Detail_Eave_Rafter_Tails',p,q,.080,.125,'JH_Trim',.003,details)
+  u=(j+.5)*f['W']/max(2,round(f['W']/.43));p=world_at(f,u,.02,-.135);q=world_at(f,u,.28,-.152)
+  if exposes_eave(f,u) and (f['group'] not in ('Rear_Wing','Front_Tower','Wing','WingBay') or not inhabited_upper(q.x,q.y)):
+   bar('Detail_Eave_Rafter_Tails',p,q,.080,.125,'JH_Trim',.003,details)
 for name,a,b in ridge_specs:
  a,b=Vector(a),Vector(b);d=b-a;N=max(2,math.ceil(d.length/.29));u=d.normalized()
  for j in range(N):
@@ -567,7 +655,10 @@ def number_text(txt,pos,rot,size):
  bpy.context.view_layer.update();mesh=bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()));vs=[tuple(ob.matrix_world@v.co) for v in mesh.vertices];fs=[tuple(p.vertices) for p in mesh.polygons]
  poly('A39_House_Numbers',vs,fs,'JH_Diamond',0,details)
  bpy.data.objects.remove(ob,do_unlink=True);bpy.data.meshes.remove(mesh)
-number_text('322',(-6.40,-1.03,1.43),(pi/2,0,-pi/2),.16)
+# Backplate embedded into solid masonry pier (clear of the actual side arch).
+box('A39_House_Numbers_Backplate',(-6.170,-.29,1.43),(.19,.36,.19),'JH_Stone',.007,details)
+box('A39_House_Numbers_Backplate',(-6.271,-.29,1.43),(.015,.33,.166),'JH_Trim',.003,details)
+number_text('322',(-6.282,-.29,1.43),(pi/2,0,-pi/2),.145)
 # Exterior wall fixture bodies and empty light mount points; static authored
 # lanterns with opaque glow panels (they are lamp lenses, not window panes).
 lightmarks=[]
@@ -579,11 +670,22 @@ def lantern(n,p):
   t=a*pi/3;xx=x+.085*cos(t);yy=y+.085*sin(t);bar('A40_Wrought_Lantern_Housings',(xx,yy,z-.17),(xx,yy,z+.18),.018,.021,'JH_Metal',0,details)
  cyl('A41_Warm_Lantern_Diffusers',(x,y,z-.16),(x,y,z+.17),.068,'JH_Trim',12,details)
  lightmarks.append((n,(x,y,z)))
-lantern('LIGHT_JESSE_ENTRY',(-4.06,-.21,2.38));lantern('LIGHT_JESSE_SIDE_PORCH',(-9.05,7.68,2.82));lantern('LIGHT_JESSE_GARAGE',(15.15,-3.39,2.51))
+def bracket_lantern(n,p,wallpoint):
+ x,y,z=p;wx,wy=wallpoint
+ a=Vector((wx,wy,z+.04));b=Vector((x,y,z+.04))
+ bar('A40_Wrought_Lantern_Brackets',a,b,.047,.045,'JH_Metal',.003,details)
+ v=(b-a).normalized();bar('A40_Wrought_Lantern_Brackets',a-v*.012,a+v*.025,.115,.18,'JH_Metal',.003,details)
+ lantern(n,p)
+bracket_lantern('LIGHT_JESSE_ENTRY',(-4.06,-.21,2.38),(-4.06,0.0))
+bracket_lantern('LIGHT_JESSE_SIDE_PORCH',(-8.88,7.68,2.82),(-9.05,7.68))
+bracket_lantern('LIGHT_JESSE_GARAGE',(15.15,-3.39,2.51),(15.15,-3.20))
 # Original simple rain chains/downspout termination, restrained on rear walls.
-for x,y in [(-6.60,10.99),(6.64,10.99),(9.41,6.20),(18.39,3.54)]:
- cyl('Detail_Exterior_Pipes',(x,y,.18),(x,y,3.32),.040,'JH_Metal',12,details)
- for z in [.54,1.82,3.03]:box('Detail_Exterior_PipeStraps',(x,y,z),(.124,.109,.033),'JH_Metal',0,details)
+for x,y,wx,wy,top in [(-6.60,10.99,-6.60,10.85,6.50),(6.64,10.99,6.64,10.85,6.50),(9.41,6.20,9.26,6.20,3.69),(18.39,3.54,18.30,3.54,2.86)]:
+ cyl('Detail_Exterior_Pipes',(x,y,.18),(x,y,top),.040,'JH_Metal',12,details)
+ for z in [.54,1.82,top-.23]:
+  box('Detail_Exterior_PipeStraps',(x,y,z),(.124,.109,.033),'JH_Metal',0,details)
+  bar('Detail_Exterior_PipeStraps',(wx,wy,z),(x,y,z),.035,.035,'JH_Metal',0,details)
+  d=Vector((wx-x,wy-y,0)).normalized();end=Vector((wx,wy,z));bar('Detail_Exterior_PipeStraps',end-d*.008,end+d*.015,.103,.071,'JH_Metal',0,details)
 # Editable object assembly. Source UVs are projected in actual metre scale;
 # every pane/door and collision retains own named scene object and hierarchy.
 objs=[]
@@ -672,7 +774,12 @@ cams=[camera('01_Front_ThreeArches',(3,-28,3.7),(1,2.3,3.2),35),
  camera('03_Rear_ThreeQuarter',(25,26,10.5),(1.2,5.1,3.7),39),
  camera('04_Corner_Reference',(-20,-18,3.15),(0.5,2.8,3.2),33),
  camera('05_Roof_Aerial',(17,-18,21),(2.2,4,3.5),39),
- camera('06_Living_Arch_Close',(-13,-1,2.25),(-6.08,1.7,2.0),39)]
+ camera('06_Living_Arch_Close',(-13,-1,2.25),(-6.08,1.7,2.0),39),
+ camera('07_Address_And_Front_Door',(-8.6,-2.30,1.65),(-5.4,-.14,1.42),34),
+ camera('08_Rear_Eaves_Low_View',(13,16,1.65),(5.5,8,4.6),32),
+ camera('09_Garage_Closed_Oblique',(22,-9,1.85),(15.1,-3.1,1.32),36),
+ camera('10_Window_Guard',(7.3,-7.0,1.75),(4.5,-3.6,1.9),48),
+ camera('11_French_Doors',(-8.75,8.35,1.50),(-6.80,8.28,1.8),25)]
 
 sc.camera=cams[0];sc.render.engine='CYCLES';sc.cycles.samples=6;sc.cycles.use_denoising=True;sc.cycles.device='CPU';sc.render.threads_mode='FIXED';sc.render.threads=3
 sc.render.resolution_x=1440;sc.render.resolution_y=810;sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.render.film_transparent=False

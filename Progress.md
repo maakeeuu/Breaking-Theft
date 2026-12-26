@@ -394,3 +394,14 @@ The asset checkpoint is `74a7762b4b4ca588810eac88d940984eff2040a6`; the compiled
 - Existing target QA gate remains authoritative (`Tools/CarWashQA.md`, `Tools/test_carwash_qa.py`).
 - VEX landmarks and city updates are merged for review; no claim of runtime regression pass is made by this merge alone.
 - Unity build/visual QA must be run on the merged target branch before delivery.
+
+
+## 2026-12-25 | VEX character animation & physics overhaul
+
+Final Candidate6 built locally and targeted real-player verification passed (StairLab06 18/18 including 64/64 stair levels, Body06 13/13). Previous world assets and F6 retained, no branch transfers. See [architecture](SourceArt/CharacterAnimation/Architecture.md), [progress](SourceArt/CharacterAnimation/Progress.md), [handoff](SourceArt/CharacterAnimation/Handoff.md), [Russian final report](SourceArt/CharacterAnimation/FinalReport.ru.md) and [QA](Tools/CharacterAnimationQA.md). Exact build commit is in the delivered Windows package VEX-build.json.
+
+## 2026-12-25 | VEX Character Animation Phase III — R12
+Only local dot-dev-optimization-vex; baseline 0368f8549e3eecc287ce78980761794f2d87c377 and checkpoint vex-animation-phase3-baseline-20261225. Runtime/source checkpoint 5ff8646dac9c6addda6d1d7c832dec3cecc9c714. Phase III keeps Phase II rig/characters and deactivates parkour entry without deleting it. Targeted real failures from R01–R11 corrected through true support, phase-matched inertial transitions, quaternion/hinge integrity, and physical high-energy on-foot time resolution. R12 full actual native 22-route review: 35,806 end-of-frame poses, 8,124 unmodified native frames, no sharp translation/grounded hip/defined joint-plane events; 24/24 real stop inputs, all 41 treads per direction per actor, 152 randomized input changes. See [final report](SourceArt/CharacterAnimationPhaseIII/FinalReport.ru.md), [joint integrity](SourceArt/CharacterAnimationPhaseIII/JointIntegrityReport.md), [visual audit](SourceArt/CharacterAnimationPhaseIII/PhaseIIIVisualAudit.md), [motion continuity](SourceArt/CharacterAnimationPhaseIII/MotionContinuityReport.md) and [performance](SourceArt/CharacterAnimationPhaseIII/PerformanceReport.md).
+
+R12 final functional QA: 539 PASS / 0 FAIL in 17 native routes; both actors, interactions, vehicle and F6 pass. Matched uncaptured p50/p95 4.52/7.61 ms and 4.42/7.82 ms; older C04 variation confounds attribution. All Player processes closed; archive of actual footage prepared offline.
+Final 35 films independently fully decoded (20,183 genuine frames; 651.62s); film 34 corrected actor label, two real Jesse runs only, historical raw markers retained. See IndependentQA.ru.md.

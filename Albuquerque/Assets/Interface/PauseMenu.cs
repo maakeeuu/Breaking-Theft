@@ -15,7 +15,7 @@ namespace ABQ
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
         bool CanUsePhone => !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
-                            (car.Seated || (!car.Occupied && !HandsBusy));
+                            (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
         public bool Paused { get; private set; }
@@ -269,6 +269,7 @@ namespace ABQ
             // belongs to gameplay HUD guidance; only the full-map viewport
             // state is reset here. Backspace/Delete on the map cancels it.
             if(!value && Paused)ResetMapViewport();
+            if (!value) EndDevelopmentTeleport();
             Paused = value;
             exitPrompt = confirm = false;
             drag = -1;
@@ -456,6 +457,7 @@ namespace ABQ
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
             if(HandleSwitchInput(probeKey))return;
+            if(AdvanceDevelopmentTeleport(probeKey))return;
             if(!Paused&&player)
             {
                 string next=Location;
@@ -616,7 +618,8 @@ namespace ABQ
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
-            if (Paused) DrawPause();
+            if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
+            else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
             else if (SleepBusy) DrawSleep();
             else if (WalletOpen) DrawWallet();

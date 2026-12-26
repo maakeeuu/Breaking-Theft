@@ -70,9 +70,20 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
     // is moved just 5mm because -16 crossed two real triangles there.
     // Attribute streams and exact per-group counts below are still checked on
     // the imported Unity mesh before any renderer is replaced.
-    static (int vertices, int triangles, int[] groups, float firstCut, string material) Definition(bool seats, string batch)
+    static (int vertices, int triangles, int[] groups, float firstCut, string material) Definition(bool seats, string batch, bool revised = false)
     {
         if (seats && batch == Seats) return (76280, 140184, new[] { 48524, 91660 }, .07f, "LnChestnut");
+        if (!seats && revised)
+            return batch switch
+            {
+                "Street__FtLeaf0" => (37356, 18678, new[] { 1786, 11990, 2196, 2706 }, -16f, "FtLeaf0"),
+                "Street__FtLeaf1" => (74564, 37282, new[] { 4124, 19102, 5898, 8158 }, -15.995f, "FtLeaf1"),
+                Batch => (65684, 32842, new[] { 3936, 14340, 5996, 8570 }, -16f, "FtLeaf2"),
+                "Street__FtLeaf3" => (25704, 12852, new[] { 1678, 4032, 2886, 4256 }, -16f, "FtLeaf3"),
+                "Street__FtLeaf4" => (10308, 5154, new[] { 268, 3256, 1088, 542 }, -16f, "FtLeaf4"),
+                _ => throw new System.ArgumentException("Unknown revised street foliage batch", nameof(batch))
+            };
+
         return batch switch
         {
             "Street__FtLeaf0" => (41004, 20502, new[] { 1786, 13630, 2380, 2706 }, -16f, "FtLeaf0"),
@@ -87,7 +98,6 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 
     static string TryPartition(Scene scene, bool seats, string batch)
     {
-        var audited = Definition(seats, batch);
         var roots = scene.GetRootGameObjects();
         var candidates = roots.SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true))
             .Where(r => r.name == batch).ToArray();
@@ -101,6 +111,19 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             r.additionalVertexStreams || r.enlightenVertexStream || r.HasPropertyBlock() || r.lightProbeProxyVolumeOverride)
             return "renderer has additional behaviour, geometry, overrides or is already batched";
         var m = mf.sharedMesh;
+        // Both layouts are exact audited source revisions. The exterior pass
+        // removed only the two on-plot trees from this shared foliage packet;
+        // neighboring plants/cell boundaries and all previous safeguards stay.
+        bool exteriorRevision=!seats && m && (batch switch
+        {
+            "Street__FtLeaf0" => m.vertexCount==37356,
+            "Street__FtLeaf1" => m.vertexCount==74564,
+            Batch => m.vertexCount==65684,
+            "Street__FtLeaf3" => m.vertexCount==25704,
+            "Street__FtLeaf4" => m.vertexCount==10308,
+            _ => false
+        });
+        var audited = Definition(seats, batch, exteriorRevision);
         if (!m || m.name != batch || AssetDatabase.GetAssetPath(m) != Archive || !m.isReadable ||
             m.vertexCount != audited.vertices || m.subMeshCount != 1 ||
             m.GetIndexCount(0) != audited.triangles * 3 ||
@@ -126,7 +149,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             !SupportedPipeline())
             return "baked visibility, light/probe or GPU culling configuration is not the audited one";
 
-        var chunks = Split(m,seats,batch);
+        var chunks = Split(m,seats,batch,exteriorRevision);
         if (chunks == null) return "geometry or copied attributes do not match the audited groups";
         var oldCentre = r.bounds.center;
         // Clone before changing the first part (and before adding its probe-anchor child).
@@ -214,7 +237,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
 
     static int Cell(float x, float firstCut) => x < firstCut ? 0 : x < 6.8f ? 1 : x < 20f ? 2 : 3;
 
-    static Mesh[] Split(Mesh src, bool seats, string batch)
+    static Mesh[] Split(Mesh src, bool seats, string batch,bool exteriorRevision)
     {
         var p = src.vertices;
         var n = src.normals;
@@ -223,7 +246,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var indices = src.GetTriangles(0);
         var cells = new int[p.Length];
         var local = new int[p.Length];
-        var audited = Definition(seats, batch);
+        var audited = Definition(seats, batch, exteriorRevision);
         int[] expected = audited.groups;
         var counts = new int[expected.Length];
         var faces = new List<int>[expected.Length];
