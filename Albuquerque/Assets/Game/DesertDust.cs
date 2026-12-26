@@ -20,6 +20,7 @@ namespace ABQ
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
         readonly Material material;
+        internal DynamicEnvironment Weather;
         readonly Puff[] puffs = new Puff[Capacity];
         readonly float[] wheelBudget = new float[4];
         readonly List<Vector3> vertices = new( Capacity * 4 );
@@ -167,7 +168,7 @@ namespace ABQ
 
         void Advance(float dt)
         {
-            if (count == 0)
+            if (count == 0 && Weather?.Visible != true)
             {
                 renderer.enabled = false;
                 return;
@@ -191,6 +192,8 @@ namespace ABQ
                 p.velocity *= damping;
                 float swirl = p.age * 4.1f + p.angle;
                 p.velocity += new Vector3(Mathf.Sin(swirl), .18f * Mathf.Cos(swirl), Mathf.Cos(swirl)) * (dt * .16f);
+                var wind = DynamicEnvironment.WindVector;
+                p.velocity += wind * (dt * (.22f + .18f * Mathf.Clamp01(p.age / p.lifetime)));
                 p.velocity.y += dt * .24f;
                 p.point += p.velocity * dt;
                 p.angle += p.angular * dt;
@@ -208,7 +211,7 @@ namespace ABQ
         void Rebuild()
         {
             vertices.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
-            if (count == 0 || !material || !view)
+            if ((count == 0 && Weather?.Visible != true) || !material || !view)
             {
                 renderer.enabled = false;
                 return;
@@ -222,18 +225,15 @@ namespace ABQ
                 float fade = (1f - Mathf.SmoothStep(.46f, 1f, t)) * (1f - .14f * t);
                 Vector3 x = (side * Mathf.Cos(p.angle) + up * Mathf.Sin(p.angle)) * radius;
                 Vector3 y = (side * -Mathf.Sin(p.angle) + up * Mathf.Cos(p.angle)) * radius;
-                int at = vertices.Count;
-                vertices.Add(p.point - x - y);
-                vertices.Add(p.point - x + y);
-                vertices.Add(p.point + x + y);
-                vertices.Add(p.point + x - y);
                 Color tint = p.color;
                 tint.a *= fade;
-                for (int j = 0; j < 4; j++) colors.Add(tint);
-                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(0, 1));
-                uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(1, 0));
-                indices.Add(at); indices.Add(at + 1); indices.Add(at + 2);
-                indices.Add(at); indices.Add(at + 2); indices.Add(at + 3);
+                Quad(p.point,x,y,tint);
+            }
+            Weather?.Draw(this,view);
+            if(vertices.Count==0)
+            {
+                renderer.enabled=false;
+                return;
             }
             mesh.Clear();
             mesh.SetVertices(vertices);
@@ -241,6 +241,21 @@ namespace ABQ
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(indices, 0, true);
             renderer.enabled = true;
+        }
+
+        internal void Quad(Vector3 centre,Vector3 x,Vector3 y,Color tint,float u=0,float width=1)
+        {
+            int at=vertices.Count;
+            vertices.Add(centre-x-y);
+            vertices.Add(centre-x+y);
+            vertices.Add(centre+x+y);
+            vertices.Add(centre+x-y);
+            for(int j=0;j<4;j++)colors.Add(tint);
+            // The second UV island selects printed paper in the pooled shader.
+            uv.Add(new Vector2(u,0));uv.Add(new Vector2(u,1));
+            uv.Add(new Vector2(u+width,1));uv.Add(new Vector2(u+width,0));
+            indices.Add(at);indices.Add(at+1);indices.Add(at+2);
+            indices.Add(at);indices.Add(at+2);indices.Add(at+3);
         }
 
         public void Dispose()

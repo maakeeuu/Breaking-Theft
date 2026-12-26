@@ -5,7 +5,7 @@ namespace ABQ
     public sealed partial class PauseMenu
     {
         Revolver gun;
-        Texture2D wheelSkin;
+        MenuTexture wheelSkin;
         static readonly Color Mint = new Color32(123,250,222,255);
         static readonly Color Pink = new Color32(255,131,152,255);
         static readonly Color Panel = new Color(.046f,.054f,.087f,.84f);
@@ -16,7 +16,7 @@ namespace ABQ
         {
             GUI.color=tint;
             var src=new Rect(sx/2048f,1-(sy+(flip?0:h))/2048f,w/2048f,(flip?-h:h)/2048f);
-            GUI.DrawTextureWithTexCoords(Pixels(r),wheelSkin,src);
+            GUI.DrawTextureWithTexCoords(Pixels(r),wheelSkin.Image,src);
         }
 
         void Strong(float x,float y,float w,float h,string title,int size,Color ink,TextAnchor anchor=TextAnchor.MiddleLeft)

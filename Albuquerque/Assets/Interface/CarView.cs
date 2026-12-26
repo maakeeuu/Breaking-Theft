@@ -121,7 +121,7 @@ namespace ABQ
             ("Аварийка", "X"),
             ("Гудок", "B"),
             ("Телефон", "P / ↑"),
-            ("Заправка / подвоз бензина", "Держ. T")
+            ("Колонка пешком / подвоз", "E / держ. Y")
         };
 
         void DrawCarControls(float x,float y,float width,Car vehicle)
@@ -367,7 +367,8 @@ namespace ABQ
 
         int quoteCentilitres,quoteCash=-1,quoteBank,quoteDebt;
         bool quoteDelivery;
-        string volumeText,paymentText;
+        string volumeText,paymentText,priceText,dispensedText,fillPercentText;
+        int shownPercent=-1,shownCentilitres=-1;
         void FuelPrompt(float x,float y,FuelTank.Offer offer)
         {
             int volume=(int)System.Math.Round(offer.Volume*100);
@@ -381,15 +382,32 @@ namespace ABQ
                 if(quoteBank>0)paymentText+=(paymentText.Length>0?"   ":"")+"Счёт "+Dollars(quoteBank);
                 if(quoteDebt>0)paymentText+=(paymentText.Length>0?"   ":"")+"Долг "+Dollars(quoteDebt);
                 if(offer.Total==0)paymentText="Из аванса на бензин";
+                priceText=offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"$0,65/л     К оплате  $"+offer.Total;
             }
-            float progress=car.FuelProgress;
+            float progress=offer.Delivery?car.FuelProgress:walker.Fuel.Fraction;
+            bool pumping=progress>0 && !offer.Delivery;
+            if(pumping)
+            {
+                int percent=Mathf.RoundToInt(progress*100);
+                if(percent!=shownPercent)
+                {
+                    shownPercent=percent;
+                    fillPercentText="$0,65/л     "+percent+"%";
+                }
+                int dispensed=(int)System.Math.Round(offer.Volume*progress*100);
+                if(dispensed!=shownCentilitres)
+                {
+                    shownCentilitres=dispensed;
+                    dispensedText=$"{dispensed/100},{dispensed%100:00} л";
+                }
+            }
             var accent=offer.Debt>0?Gold:Lime;
             Box(x,y,291,102,Black);
             Box(x+16,y+14,26,26,accent);
-            Text(x+16,y+13,26,26,"T",18,Ink,true,Centre);
-            Text(x+51,y+9,148,34,progress>0?"Не отпускайте":"Удерживайте",18,Ivory,true);
-            Text(x+191,y+8,84,35,volumeText,18,accent,true,Right);
-            Text(x+16,y+41,260,26,offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"Sol Mesa    $0,65/л",16,Muted);
+            Text(x+16,y+13,26,26,offer.Delivery?"Y":"S",18,Ink,true,Centre);
+            Text(x+51,y+9,148,34,offer.Delivery?(progress>0?"Не отпускайте":"Удерживайте"):"SOL MESA",18,Ivory,true);
+            Text(x+183,y+8,92,35,pumping?dispensedText:volumeText,18,accent,true,Right);
+            Text(x+16,y+41,260,26,pumping?fillPercentText:priceText,16,Muted);
             Text(x+16,y+65,260,27,paymentText,17,offer.Debt>0?Gold:Ivory,true);
             Box(x,y+98,291,4,Rule);
             if(progress>0)Box(x,y+98,291*progress,4,accent);
@@ -434,9 +452,10 @@ namespace ABQ
                 FuelPrompt(x,y-158,car.FuelOffer);
             Box(x,y-48,291,38,Black);
             string hint=Phone.Open ? "P / Esc   Убрать телефон" : Phone.Visible ? "Телефон убирается" :
-                car.FuelProgress>0 ? "Отпустите T для отмены" :
+                car.FuelProgress>0 ? "Отпустите Y для отмены" :
                 car.Cranking ? "Запуск двигателя…" :
-                car.AtPump && car.Running && car.FuelOffer.Volume==0 && car.FuelLitres<49.99 ? "Недостаточно средств" :
+                car.AtPump && car.FuelLitres<=49.99 && car.FuelOffer.Volume==0 ?
+                    (car.World.Stations.CanReach(car)?"E   Выйти к колонке":"Встаньте левым боком") :
                 car.OutOfFuel ? "Бак пуст     E   Выйти" :
                 !car.Running && car.HasIgnitionKey ? "F   Запустить двигатель" :
                 !car.Running ? "F   Вставить ключ" :

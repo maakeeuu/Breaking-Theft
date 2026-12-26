@@ -20,6 +20,9 @@ namespace ABQ
         internal bool UsingHatch;
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
+        internal bool HighFps => highFps;
+        bool lighterShadows = true, lighterLighting = true;
+        internal RenderBudget Budget => new(GraphicsLevel,HighFps,lighterShadows,lighterLighting);
         internal GraphicsUpscaler Upscaler { get; } = new GraphicsUpscaler();
         internal void PreviewTrace(bool enabled) => rayTracing=enabled;
         internal void PreviewQuality(int level) => GraphicsLevel = level;
@@ -73,17 +76,18 @@ namespace ABQ
         static readonly Color Muted = new Color32(189, 202, 189, 255);
         static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
-        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Antialias, Anisotropy, Play, Quit }
+        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, Play, Quit }
         static readonly string[] Labels = {
             "Громкость звука", "Чувствительность мыши", "Качество графики", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
-            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
+            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
-            "Все звуки комнаты и шаги", "Скорость поворота камеры", "Тени, отражения и освещение",
+            "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение",
             "Исходное разрешение или доступное масштабирование FSR / DLSS", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
-            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Экспериментальный режим не применяется: качество сохранено",
+            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Меньше мелких деталей вдали",
+            "Тени солнца и луны", "Отражения и непрямой свет",
             "Сглаживание краёв объектов", "Чёткость текстур под углом"
         };
         static readonly Row[] ActionRows = { Row.Play, Row.Quit };
@@ -131,6 +135,8 @@ namespace ABQ
             HudVisible = Get("hud", 1, 0, 1) != 0;
             fpsVisible = Get("fps", 0, 0, 1) != 0;
             highFps = Get("highfps", 0, 0, 1) != 0;
+            lighterShadows = Get("fastShadows", 1, 0, 1) != 0;
+            lighterLighting = Get("fastLighting", 1, 0, 1) != 0;
             GraphicsSampling.Load(Prefix, !Probe.Active, GraphicsLevel);
             upscalerPreference = (UpscalerBackend)Get("upscaler", (int)UpscalerBackend.NativeFullResolution, 0, (int)UpscalerBackend.FSR1);
             if (TryProbeStartupUpscaler(out var probeUpscaler)) upscalerPreference = probeUpscaler;
@@ -155,7 +161,7 @@ namespace ABQ
             Ledger.Changed += Transaction;
             Wheel = new InventoryWheel(this, cast, cues, walker.Weapon);
             gun = walker.Weapon;
-            wheelSkin = Resources.Load<Texture2D>("NM/WheelSkin");
+            wheelSkin = new MenuTexture("WheelSkin");
         }
 
         static int Get(string key, int fallback, int min, int max)
@@ -252,6 +258,8 @@ namespace ABQ
             PlayerPrefs.SetInt(Prefix + "hud", HudVisible ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "fps", fpsVisible ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "highfps", highFps ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "fastShadows", lighterShadows ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "fastLighting", lighterLighting ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "upscaler", (int)upscalerPreference);
             PlayerPrefs.SetInt(Prefix + "full", full ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "x", modes[resolution].x);
@@ -327,7 +335,7 @@ namespace ABQ
         }
 
         bool Visible(Row row) => row != Row.Trace || rayTracingAvailable;
-        bool Disabled(Row row) => row == Row.HighFps || (Application.isEditor && (row == Row.Full || row == Row.Resolution))
+        bool Disabled(Row row) => (!highFps && (row == Row.Shadows || row == Row.Lighting)) || (Application.isEditor && (row == Row.Full || row == Row.Resolution))
             || (row == Row.Antialias && Upscaler.OwnsAntialiasing)
             || (row == Row.Anisotropy && GraphicsSampling.MaxAfChoice < 2);
 
@@ -387,6 +395,9 @@ namespace ABQ
                     QualitySettings.vSyncCount = vsync ? 1 : 0; break;
                 case Row.Hud: HudVisible = !HudVisible; break;
                 case Row.Fps: fpsVisible = !fpsVisible; break;
+                case Row.HighFps: highFps = !highFps; break;
+                case Row.Shadows: lighterShadows = !lighterShadows; break;
+                case Row.Lighting: lighterLighting = !lighterLighting; break;
                 case Row.Resolution:
                     resolution = (resolution + modes.Count + dir) % modes.Count;
                     ApplyDisplay(); break;
@@ -614,8 +625,10 @@ namespace ABQ
         {
             if (Probe.CapturingHead) return;
             if(!Paused && walker && walker.SwitchFlightRunning){walker.DrawSwitchFlight();return;}
-            bool showFuelPayment=!HudVisible && car!=null && car.Seated && car.FuelProgress>0;
-            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment)) return;
+            bool filling=walker && walker.Fuel?.ShowQuote==true;
+            bool hose=walker && walker.Fuel?.Active==true;
+            bool showFuelPayment=filling || (!HudVisible && car!=null && car.Seated && car.FuelProgress>0);
+            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment && !hose)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
@@ -629,7 +642,12 @@ namespace ABQ
             else
             {
                 if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); DrawWakeNote(); }
-                else if(showFuelPayment)FuelPrompt(sw-354,sh-157,car.FuelOffer);
+                if(!HudVisible && hose && MovementHint!=null)
+                {
+                    Box(sw*.5f-175,sh-121,350,55,Opacity(Color.black,.76f));
+                    Text(sw*.5f-175,sh-121,350,55,MovementHint,22,Ivory,true,Centre);
+                }
+                if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
                 if (Phone.Visible) Phone.Draw();
             }
             if (fpsVisible) DrawFps();
@@ -819,6 +837,13 @@ namespace ABQ
                     Text(rx+20,y+65,rw-30,42,tab==1?SettingInfo[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
                     Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":"Альбукерке",19,Gold);
                 }
+                if (tab == 1 && (focus == Row.HighFps || focus == Row.Lighting || focus == Row.Shadows))
+                {
+                    Box(rx,y+163,rw,143,Black);
+                    Text(rx+20,y+171,rw-36,40,"Высокий ФПС",23,Lime,true);
+                    Text(rx+20,y+215,rw-32,32,"Тени и свет можно настроить",19,Ivory);
+                    Text(rx+20,y+248,rw-32,32,"отдельно. Профиль сохранится.",19,Ivory);
+                }
                 if (tab == 2 && helpVehicle==null)
                 {
                     Box(rx,y+163,rw,151,Black);
@@ -861,12 +886,18 @@ namespace ABQ
         }
 
         static string OnOff(bool value) => value ? "Вкл." : "Выкл.";
+        string volumeLabel, lookLabel, resolutionLabel;
+        int shownVolume=-1, shownLook=-1, shownMode=-1;
         string Value(Row row)
         {
             switch (row)
             {
-                case Row.Sound: return volume + "%";
-                case Row.Look: return sensitivity + "%";
+                case Row.Sound:
+                    if (shownVolume != volume) { shownVolume=volume; volumeLabel=volume+"%"; }
+                    return volumeLabel;
+                case Row.Look:
+                    if (shownLook != sensitivity) { shownLook=sensitivity; lookLabel=sensitivity+"%"; }
+                    return lookLabel;
                 case Row.Quality: return Quality[GraphicsLevel];
                 case Row.Upscaler:
                 {
@@ -878,14 +909,22 @@ namespace ABQ
                     return active;
                 }
                 case Row.Fps: return OnOff(fpsVisible);
-                case Row.HighFps: return "Не применяется";
+                case Row.HighFps: return OnOff(highFps);
+                case Row.Shadows: return Budget.CheapShadows ? "Упрощённые" : "По профилю";
+                case Row.Lighting: return Budget.CheapLighting ? "Упрощённые" : "По профилю";
                 case Row.Antialias: return Upscaler.OwnsAntialiasing ? "В масштабировании" : GraphicsSampling.AaLabel;
                 case Row.Anisotropy: return GraphicsSampling.AfLabel;
                 case Row.Trace: return OnOff(RayTracing);
                 case Row.VSync: return OnOff(vsync);
                 case Row.Full: return OnOff(full);
                 case Row.Hud: return OnOff(HudVisible);
-                case Row.Resolution: return modes[resolution].x + " × " + modes[resolution].y;
+                case Row.Resolution:
+                    if (shownMode != resolution)
+                    {
+                        shownMode=resolution;
+                        resolutionLabel=modes[resolution].x + " × " + modes[resolution].y;
+                    }
+                    return resolutionLabel;
                 default: return "";
             }
         }
@@ -898,7 +937,9 @@ namespace ABQ
             var key = active ? Ink : Muted;
             if (active) Box(r, Ivory);
             else Box(r,Opacity(Ink,.8f));
-            Label(new Rect(r.x + 19, r.y, W - 412, r.height), Labels[(int)row], 25, fg);
+            bool sub = row == Row.Shadows || row == Row.Lighting;
+            if (sub) Box(r.x + 19, r.center.y - 1, 12, 2, active ? Ink : highFps ? Lime : Rule);
+            Label(new Rect(r.x + (sub ? 43 : 19), r.y, W - 438, r.height), Labels[(int)row], sub ? 23 : 25, fg);
             float end = r.xMax;
             if (!Disabled(row))
             {

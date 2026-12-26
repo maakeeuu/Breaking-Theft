@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash }
+    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market }
 
     // Classification of the player's position, not whole landmark parcels.
     // Derive the horizontal footprint from the existing static floor colliders.
@@ -64,6 +64,7 @@ namespace ABQ
         internal InteriorKind At(Vector3 position)
         {
             if(!HousePlan.Outside(position.x,position.z))return InteriorKind.Walter;
+            if(FuelStations.InShop(position))return InteriorKind.Market;
             foreach(var (kind,bounds) in regions)
                 if(bounds.Contains(position))return kind;
             return InteriorKind.Outside;

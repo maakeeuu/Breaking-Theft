@@ -10,7 +10,7 @@ namespace ABQ
         readonly Cast cast;
         readonly MenuAudio cues;
         readonly FocusBackdrop focus;
-        readonly Texture2D walter, jesse;
+        readonly MenuTexture walter, jesse;
         float started, previousSpeed;
         bool explicitChoice;
         int consumedFrame = -1;
@@ -21,7 +21,7 @@ namespace ABQ
         internal bool SelectedJesse { get; private set; }
         internal string CurrentName => cast.IsJesse ? "Джесси Пинкман" : "Уолтер Уайт";
         internal string Title(bool isJesse) => isJesse ? "ДЖЕССИ ПИНКМАН" : "УОЛТЕР УАЙТ";
-        internal Texture2D Portrait(bool isJesse) => isJesse ? jesse : walter;
+        internal Texture2D Portrait(bool isJesse) => (isJesse ? jesse : walter).Image;
         internal string CurrentTitle => Title(cast.IsJesse);
         internal Texture2D CurrentPortrait => Portrait(cast.IsJesse);
 
@@ -30,8 +30,8 @@ namespace ABQ
             this.menu = menu;
             this.cast = cast;
             this.cues = cues;
-            walter = Resources.Load<Texture2D>("NM/Portrait");
-            jesse = Resources.Load<Texture2D>("NM/JessePortrait");
+            walter = new MenuTexture("Portrait");
+            jesse = new MenuTexture("JessePortrait");
             focus = new FocusBackdrop(menu);
         }
 

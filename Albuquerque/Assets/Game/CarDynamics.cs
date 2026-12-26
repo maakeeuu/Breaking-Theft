@@ -9,26 +9,31 @@ namespace ABQ
         const float UrbanRange=12f, HighwayDrag=.00023f, HighGearTaper=.35f, UnattendedRollingDrag=.42f, UnattendedAeroDrag=.0015f;
         // The pickup has more torque, a longer wheelbase and a firmer chassis.
         const float ElCaminoDrag=.00017f, ElCaminoTaper=.24f, ElCaminoDrive=6.1f, ElCaminoForce=108f;
-        const float ElCaminoGrip=9.6f, ElCaminoAssist=18.8f, ElCaminoTurn=1.7f, ElCaminoCounter=1.65f, ElCaminoCentre=1.56f;
         internal float MaximumSpeed=>IsJesse?ElCaminoLimit:ForwardLimit;
         // Normal contact speed, not road speed. Hard reverse impacts can qualify too.
         internal const float BreakawayClosing=6.5f;
         const float Wheelbase=2.75f;
-        // Road-game handling: substantially more corner authority beyond
-        // parking speed, but yaw still follows wheelbase, bounded lateral
-        // acceleration and the existing weighted steering/damping.
-        const float HandlingBegin=8f, HandlingFull=15.2f, RoadGrip=8.45f, AssistedGrip=17.6f;
-        const float TurnResponse=1.05f, CounterResponse=1.12f, CentreResponse=.84f, HighwayLockScale=.91f;
         const float HalfTrack=.794f;
         internal const float EjectClosing=12f, WalkOffLimit=1.65f;
         float crashClosing; Vector3 crashVelocity; bool unattended;
-        float speed,steer,wheelAngle,turnRate,slip,gas,brake,skid;
+        float speed,gas,brake;
+        CarTraction tyres;
+        float steer=>tyres.Steer;
+        float wheelAngle=>tyres.WheelAngle;
+        float turnRate=>tyres.Yaw;
+        float slip=>tyres.Slip;
+        Vector3 LocalVelocity=>Airborne?Quaternion.Inverse(model.Root.rotation)*airVelocity:tyres.Velocity;
+        internal float FrontSkid=>tyres.FrontSkid;
+        internal float RearSkid=>tyres.RearSkid;
+        float skid=>Mathf.Max(FrontSkid,RearSkid);
+        void ResetSkid()=>tyres=default;
         float tilt,lean,bounce,tiltRate,leanRate,bounceRate;
         // Ground speed is measured along the slope. In flight the horizontal
         // and vertical velocities evolve independently until tire contact.
         const float Gravity=9.81f;
         float verticalSpeed,airPitch,airRoll,airYaw,extension,landingBlend;
         Vector3 airVelocity;
+        LaunchRamp.Edge edge;
         internal bool Airborne {get; private set;}
         internal float LandingSpeed {get; private set;}
         float spinUp,shiftWait,directionWait,contactTime,impactCooldown;
@@ -61,7 +66,7 @@ namespace ABQ
         internal bool Handbrake {get; private set;}
         internal string Gear=>!Running?(Mathf.Abs(speed)>.08f?"N":"P"):direction<0?"R":DriveLabels[gear];
 
-        Vector3 VelocityAt(Vector3 point)=>model.Root.rotation*new Vector3(slip,0,speed)+
+        Vector3 VelocityAt(Vector3 point)=>model.Root.rotation*LocalVelocity+
             Vector3.Cross(Vector3.up*turnRate,point-Position);
 
         Car OtherVehicle(Transform root)
@@ -98,7 +103,7 @@ namespace ABQ
             if((Seated || ExitingAtSpeed) && closing>=EjectClosing)
             {
                 crashClosing=closing;
-                crashVelocity=rotation*new Vector3(slip,0,speed);
+                crashVelocity=rotation*LocalVelocity;
             }
             float strength=Mathf.InverseLerp(2.4f,17f,closing);
             impactCooldown=.42f;
@@ -163,7 +168,7 @@ namespace ABQ
         void StopAfterVehicleContact()
         {
             if(Mathf.Abs(speed)>.001f)tiltRate+=Mathf.Clamp(speed*3,-36,36);
-            contactTime=.18f;speed=slip=turnRate=gas=0;
+            contactTime=.18f;speed=gas=0;tyres.ClearMotion();
             if(Airborne)airVelocity=Vector3.zero;
             if(!Occupied && unattended && !Airborne){unattended=false;Power(false);}
         }
@@ -202,19 +207,17 @@ namespace ABQ
             {
                 // All substeps in this frame use the same h and handbrake state.
                 float h=dt/steps;
-                float yawBlend=1-Mathf.Exp(-h*(hand?6:14));
-                float slipBlend=1-Mathf.Exp(-h*(hand?4.8f:9.6f));
                 float rpmBlend=1-Mathf.Exp(-11*h);
                 for(int i=0;i<steps;i++)
                 {
-                    Integrate(input,h,i==steps-1,yawBlend,slipBlend,rpmBlend);
+                    Integrate(input,h,i==steps-1,rpmBlend);
                     // An ejection transfers the driver to the physics rig at the
                     // first qualifying contact. A long render frame must not let
                     // the stopped car accelerate again before that transfer.
                     if(crashClosing>0)break;
                 }
             }
-            model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt);
+            model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt,Handbrake && !Airborne);
             if(!Airborne)model.Grime.Travel(startPosition,model);
         }
 
@@ -226,7 +229,7 @@ namespace ABQ
             if(spinUp==0)Running=true;
         }
 
-        void Integrate(Vector2 input,float h,bool finalStep,float yawBlend,float slipBlend,float rpmBlend)
+        void Integrate(Vector2 input,float h,bool finalStep,float rpmBlend)
         {
             bool coastBrake=!Running && OutOfFuel && speed*input.y<0;
             if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
@@ -288,47 +291,12 @@ namespace ABQ
             else speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
             if(!Running && !unattended && !OutOfFuel)speed=0;
 
-            // Parking, reverse, the existing handbrake slide and driverless
-            // coast keep their original response. On faster roads the keyboard
-            // builds steering more promptly and returns smoothly to centre.
-            float assist=Handbrake || unattended?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(HandlingBegin,HandlingFull,v));
-            float steerRate=input.x==0?4.7f+(IsJesse?ElCaminoCentre:CentreResponse)*assist:
-                steer*input.x<0?6.3f+(IsJesse?ElCaminoCounter:CounterResponse)*assist:3.0f+(IsJesse?ElCaminoTurn:TurnResponse)*assist;
-            steer=Mathf.MoveTowards(steer,input.x,h*steerRate);
-            float lockAngle=34/(1+(IsJesse?.0045f:.0056f)*v*v);
-            if(Condition<1)lockAngle*=SteeringTravel;
-            // Keep a useful graduated steering range rather than reaching full
-            // lateral grip on the slightest tap. Full lock still steers harder.
-            float driverLock=lockAngle*Mathf.Lerp(1,HighwayLockScale,assist);
-            wheelAngle=steer*(.72f+.28f*Mathf.Abs(steer))*driverLock*Mathf.Deg2Rad;
-            // Do not amplify, hide or remove the established damage offsets.
-            float bias=Mathf.Clamp(AlignmentPull+model.Tires.Pull,-.042f,.042f);
-            if(bias!=0)wheelAngle+=bias*lockAngle*Mathf.Deg2Rad;
-            float demand=speed*Mathf.Tan(wheelAngle)/(IsJesse?model.Wheelbase:Wheelbase);
-            // Stronger mid-speed response with a gradual high-speed taper:
-            // no abrupt snap when reaching the 250 km/h limiter.
-            float roadGrip=Mathf.Lerp(IsJesse?ElCaminoGrip:RoadGrip,IsJesse?ElCaminoAssist:AssistedGrip,assist);
-            roadGrip*=1-.20f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(28f,MaximumSpeed,v));
-            // Braking and cornering share the same tire contact patches.
-            roadGrip*=1-.18f*brake*assist;
-            float grip=(Handbrake?11.2f:roadGrip)/Mathf.Max(1,v);
-            if(model.Tires.Total>0)grip*=1f-.045f*model.Tires.Total;
-            float yaw=Mathf.Clamp(demand*(Handbrake?1.39f:1),-grip,grip);
-            // The chassis cannot pick up a full lateral load in one input tap.
-            yaw=Mathf.MoveTowards(turnRate,yaw,(IsJesse?6.8f:5.7f)*h/Mathf.Max(.001f,yawBlend));
-            turnRate=Mathf.Lerp(turnRate,yaw,yawBlend);
-            float lateral=turnRate*speed;
-            // Rear axle follows a bicycle path. Braking the rear tyres
-            // allows a short outward slide, then lateral grip recovers.
-            float drift=-lateral*(Handbrake?.41f:Mathf.Lerp(.023f,IsJesse?.074f:.061f,assist));
-            drift=Mathf.Clamp(drift,-v*.55f,v*.55f);
-            slip=Mathf.Lerp(slip,drift,slipBlend);
-            if(speed==0)turnRate=slip=0;
-            float skidThreshold=7.5f+(roadGrip-RoadGrip)*.8f;
-            skid=Mathf.Clamp01(Mathf.Abs(slip)*.34f+Mathf.Max(0,Mathf.Abs(demand)*v-skidThreshold)*.085f+(Handbrake?.5f:0));
+            tyres.Step(input.x,speed,gas,brake,Handbrake,unattended,IsJesse,model.Wheelbase,
+                SteeringTravel,AlignmentPull+model.Tires.Pull,model.Tires.Total,h);
             var next=rotation*Quaternion.AngleAxis(turnRate*h*Mathf.Rad2Deg,Vector3.up);
-            var axle=Vector3.forward*((IsJesse?model.Wheelbase:Wheelbase)/2);
-            var travel=(next*axle-rotation*axle)+rotation*new Vector3(slip,0,speed*cosine)*h;
+            var velocity=tyres.Velocity;
+            velocity.z*=cosine;
+            var travel=rotation*velocity*h;
             var point=Position+travel;
             if(onRamp)point.y=deck+Vector3.Dot(grade,point-Position);
             if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle))
@@ -337,7 +305,8 @@ namespace ABQ
                 Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);
                 if(other!=null)other.StopAfterVehicleContact();
                 contactTime=.18f;
-                speed=slip=turnRate=gas=0;
+                speed=gas=0;
+                tyres.ClearMotion();
                 tiltRate+=Mathf.Clamp(before*3,-36,36);
                 point=Position;
                 next=rotation;
@@ -347,7 +316,11 @@ namespace ABQ
             // front wheels against the road here would pitch the car straight down.
             if(onRamp && !Street.IsRamp(point) && point.y>Street.Height(point)+.20f)
             {
+                float sag=LaunchRamp.Overhang(Position,rotation,model.Wheelbase*.5f,speed);
+                edge=new LaunchRamp.Edge(point,grade,sag,Mathf.Abs((rotation*Vector3.forward).x)*model.Wheelbase*.5f);
+                point.y-=sag;
                 Airborne=true;
+                tyres.Lift();
                 airVelocity=travel/h;
                 verticalSpeed=Vector3.Dot(grade,airVelocity);
                 airYaw=turnRate;
@@ -355,8 +328,10 @@ namespace ABQ
                 model.Root.SetPositionAndRotation(point,next);
                 if(finalStep)PublishSuspension();
             }
-            else Suspend(point,next,accel,lateral,h,finalStep||crashClosing>0);
-            float rpm=Mathf.Abs(speed)*83.5f*(direction<0?2.38f:Ratios[gear]);
+            else Suspend(point,next,accel,tyres.LateralLoad,h,finalStep||crashClosing>0);
+            // Engine load follows the driven wheels, not the sideways travel.
+            float rollingSpeed=Mathf.Abs(tyres.Velocity.z);
+            float rpm=rollingSpeed*83.5f*(direction<0?2.38f:Ratios[gear]);
             if(shiftWait<=0 && direction>0)
             {
                 int old=gear;
@@ -378,7 +353,6 @@ namespace ABQ
         // Throttle can spin the unloaded engine but cannot bend the trajectory.
         void Fly(Vector2 input,float h,bool finalStep,float rpmBlend)
         {
-            skid=0;
             gas=Mathf.MoveTowards(gas,Running?Mathf.Abs(input.y):0,6*h);
             float freeRev=Running?760+gas*4910:0;
             Rpm=Mathf.Lerp(Rpm,freeRev,freeRev>Rpm?rpmBlend:1-Mathf.Exp(-2.2f*h));
@@ -388,12 +362,16 @@ namespace ABQ
             var point=Position+airVelocity*h;
             point.y+=(verticalSpeed-.5f*Gravity*h)*h;
             verticalSpeed-=Gravity*h;
-            // A mild nose-down moment as the arc crests. Steering and the
-            // handbrake have no influence until the first contact.
-            float trim=-Mathf.Atan2(verticalSpeed,Mathf.Max(6,airVelocity.magnitude))*Mathf.Rad2Deg;
-            airPitch=Mathf.MoveTowards(airPitch,Mathf.Clamp(trim,-21,8),h*18);
-            airRoll=Mathf.MoveTowards(airRoll,0,h*5);
-            extension=Mathf.MoveTowards(extension,.078f,.46f*h);
+            bool overEdge=edge.Support(ref point,ref airVelocity,ref verticalSpeed,next,
+                HalfLength,HalfWidth,h,Gravity,out var plane);
+            if(overEdge)FollowPlane(next,plane);
+            else
+            {
+                float trim=-Mathf.Atan2(verticalSpeed,Mathf.Max(6,airVelocity.magnitude))*Mathf.Rad2Deg;
+                airPitch=Mathf.MoveTowards(airPitch,Mathf.Clamp(trim,-21,8),h*18);
+                airRoll=Mathf.MoveTowards(airRoll,0,h*25);
+            }
+            extension=Mathf.MoveTowards(extension,overEdge?0:.078f,.46f*h);
             Spring(ref tilt,ref tiltRate,0,124,16,h);
             Spring(ref lean,ref leanRate,0,106,14,h);
             Spring(ref bounce,ref bounceRate,0,160,20,h);
@@ -409,9 +387,22 @@ namespace ABQ
             }
             var local=Quaternion.Inverse(next)*airVelocity;
             speed=local.z;
-            slip=local.x;
-            turnRate=airYaw;
+            tyres.Slip=local.x;
+            tyres.Yaw=airYaw;
             float ground=Street.Height(point);
+            if(verticalSpeed<0 && !overEdge)
+            {
+                // Rotate onto the leading contact instead of letting the
+                // bonnet pass through the ground until the centre lands.
+                float drop=HalfLength*Mathf.Sin(Mathf.Abs(airPitch)*Mathf.Deg2Rad)+
+                           HalfWidth*Mathf.Sin(Mathf.Abs(airRoll)*Mathf.Deg2Rad);
+                if(drop>.001f)
+                {
+                    float clearance=Mathf.Clamp01((point.y-ground-extension)/drop);
+                    airPitch*=clearance;
+                    airRoll*=clearance;
+                }
+            }
             if(verticalSpeed<0 && point.y<=ground+extension)
             {
                 Airborne=false;
@@ -428,7 +419,9 @@ namespace ABQ
                 verticalSpeed=0;
                 extension=0;
                 airPitch=airRoll=0;
-                speed*=1-.045f*shock;
+                local*=1-.045f*shock;
+                tyres.TouchDown(local);
+                speed=Mathf.Sign(local.z)*tyres.Velocity.magnitude;
                 point.y=ground;
                 model.Root.SetPositionAndRotation(point,next);
                 Suspend(point,next,0,0,h,finalStep||crashClosing>0);
@@ -444,6 +437,12 @@ namespace ABQ
             model.SetAxlePlane(airPitch,airRoll,extension);
         }
 
+        void FollowPlane(Quaternion rot,Vector3 grade)
+        {
+            airPitch=-Mathf.Atan(Vector3.Dot(rot*Vector3.forward,grade))*Mathf.Rad2Deg;
+            airRoll=Mathf.Atan(Vector3.Dot(rot*Vector3.right,grade))*Mathf.Rad2Deg;
+        }
+
         void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h,bool finalStep)
         {
             float wheelbase=IsJesse?model.Wheelbase:Wheelbase;
@@ -453,9 +452,10 @@ namespace ABQ
             float pitch=0,roll=0;
             if(Street.RampSurface(centre,out float deck,out var grade))
             {
-                centre.y=deck;
-                airPitch=-Mathf.Atan(Vector3.Dot(rot*Vector3.forward,grade))*Mathf.Rad2Deg;
-                airRoll=Mathf.Atan(Vector3.Dot(rot*Vector3.right,grade))*Mathf.Rad2Deg;
+                float sag=LaunchRamp.Overhang(centre,rot,wheelbase*.5f,speed);
+                centre.y=deck-sag;
+                if(sag>0)grade.x-=sag/Mathf.Abs(forward.x);
+                FollowPlane(rot,grade);
             }
             else
             {

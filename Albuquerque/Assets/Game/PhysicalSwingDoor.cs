@@ -99,8 +99,12 @@ namespace ABQ
         internal bool Tick(Transform player,Vector3 travel,float radius,float dt)
         {
             if(!leaf || dt<=0)return false;
+            // Settled distant leaves need no quaternion transforms or sweep work.
+            Vector3 delta=player.position-leaf.position;
+            float reach=width+radius+2f;
+            if(motion.Settled && delta.sqrMagnitude>reach*reach+.001f)return false;
             Quaternion world=ClosedWorld;
-            Vector3 p=Quaternion.Inverse(world)*(player.position-leaf.position);
+            Vector3 p=Quaternion.Inverse(world)*delta;
             Vector3 v=Quaternion.Inverse(world)*travel;
             bool nearby=Mathf.Abs(p.y)<1.35f && p.sqrMagnitude<(width+radius+2f)*(width+radius+2f);
             if(!nearby && motion.Settled)return false;

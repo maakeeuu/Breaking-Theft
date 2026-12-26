@@ -16,6 +16,7 @@ namespace ABQ
         readonly Street street;
         readonly CarAudio audio;
         readonly DesertDust dust;
+        readonly TireTracks tracks;
         readonly CarExhaustVfx exhaust;
         readonly float walkFov,walkNear;
         internal float OnFootFov=>walkFov;
@@ -176,6 +177,7 @@ namespace ABQ
             model.Axles(0,0,0,0,0,0);
             audio=new CarAudio(model.Root.gameObject,jesse);
             dust=new DesertDust(model.Root,walk.view.transform,model.HalfTrack,model.Wheelbase*.5f);
+            tracks=new TireTracks(jesse?.113f:.107f);
             exhaust=new CarExhaustVfx(model.Body,walk.view.transform,model.ExhaustOutlets,model.HoodOutlets,jesse?"El Camino":"Mesa");
             Feedback(.01f);
         }
@@ -283,7 +285,8 @@ namespace ABQ
             if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
             shut=Inside=hazards=cancelArmed=Handbrake=false;
             phase=notice=orbit=lookDelay=lookPitch=0;
-            speed=slip=turnRate=steer=wheelAngle=0;
+            speed=0;
+            ResetSkid();
             manualLight=null;
             signal=0;
             Power(false);
@@ -309,7 +312,7 @@ namespace ABQ
             walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
             pose.Bailout(phase,dt,model.SeatRig);
             if(phase<1)return;
-            Vector3 velocity=root.rotation*new Vector3(slip,0,speed*.94f);
+            Vector3 velocity=root.rotation*(LocalVelocity*.94f);
             // Follow the accelerating lateral push at the end of the animation.
             // Keep the lift small: he throws his body out, not a vertical jump.
             releasedDoor=1;
@@ -489,7 +492,7 @@ namespace ABQ
                 walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
                 float longitudinal=Mathf.Clamp((speed-previousDriverSpeed)/Mathf.Max(.008f,dt),-9f,8f);
                 previousDriverSpeed=speed;
-                var load=Airborne?Vector2.zero:new Vector2(Mathf.Clamp(turnRate*speed/9f,-1,1),longitudinal/9f);
+                var load=Airborne?Vector2.zero:new Vector2(Mathf.Clamp(tyres.LateralLoad/9f,-1,1),longitudinal/9f);
                 pose.DriverLoad=Vector2.Lerp(pose.DriverLoad,load,1-Mathf.Exp(-dt*9.5f));
                 pose.Motorist(1,steer,gas-brake,dt,model.SeatRig);
                 if(notice>0)walk.menu.MovementHint=message;
@@ -527,6 +530,7 @@ namespace ABQ
             if(Seated && model.Grime.Washing)dust.Rinse(dt);
             if(Seated && !Airborne) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
             else dust.Tick(dt);
+            tracks.Advance(model,FrontSkid,RearSkid,!Airborne && (Occupied || unattended),Mathf.Abs(speed),dt);
             exhaust.Tick(speed,Rpm,Running,dt);
         }
 
@@ -582,7 +586,8 @@ namespace ABQ
             float blend=state==State.Entering?Ease(.04f,.92f,phase):
                 ExitingAtSpeed?Ease(0,.92f,phase):1;
             float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
-            followYaw=Mathf.LerpAngle(followYaw,Heading,1-Mathf.Exp(-6.8f*dt));
+            float chase=Seated && !Airborne && speed>5 ? tyres.ChaseOffset : 0;
+            followYaw=Mathf.LerpAngle(followYaw,Heading+chase,1-Mathf.Exp(-6.8f*dt));
             // Look over the open door during the transfer, then settle behind the axle.
             ApproachImpactView(dt);
             float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
@@ -593,17 +598,21 @@ namespace ABQ
             float yaw=followYaw+orbit+side;
             var rotation=Quaternion.Euler(17+lookPitch+landingBlend,yaw,0);
             Vector3 back=rotation*Vector3.back;
-            float range=6.55f+.76f*pace;
-            if(Physics.SphereCast(pivot,.18f,back,out var wall,range,1<<Revolver.TargetLayer,QueryTriggerInteraction.Ignore))
-                range=Mathf.Max(2.62f,wall.distance-.06f);
+            float range=ClearBoom(pivot,back,6.55f+.76f*pace);
             reach=Mathf.Min(range,Mathf.MoveTowards(reach,range,dt*4.8f));
             float close=Ease(6.3f,3.8f,reach);
-            rotation=Quaternion.Euler(17+lookPitch+landingBlend+close*9,yaw,0);
+            float pitch=17+lookPitch+landingBlend+close*9;
+            // Keep the eye above the roof when backed up to a wall. The steep
+            // ray can also encounter a garage lintel, so constrain the final ray.
+            float tight=Ease(3.55f,1.05f,reach);
+            pitch=Mathf.Lerp(pitch,Mathf.Max(pitch,68),tight);
+            rotation=Quaternion.Euler(pitch,yaw,0);
             back=rotation*Vector3.back;
+            float eyeDistance=close>0 ? ClearBoom(pivot,back,Mathf.Lerp(reach,3.55f,tight)) : reach;
             camera.fieldOfView=Mathf.Lerp(ExitingAtSpeed?exitFov:walkFov,57+6*pace+close*13,blend);
             if(ExitingAtSpeed)camera.nearClipPlane=Mathf.Lerp(exitNear,walkNear,blend);
             var eye=ExitingAtSpeed?viewStart.position+Position-exitViewCar:viewStart.position;
-            var point=Vector3.Lerp(eye,pivot+back*reach,blend);
+            var point=Vector3.Lerp(eye,pivot+back*eyeDistance,blend);
             rotation=Quaternion.Slerp(viewStart.rotation,rotation,blend);
             if(state==State.Leaving)
             {
@@ -613,7 +622,22 @@ namespace ABQ
                 rotation=Quaternion.Slerp(rotation,onFoot,release);
                 camera.fieldOfView=Mathf.Lerp(camera.fieldOfView,walkFov,release);
             }
+            if(blend<1 || state==State.Leaving)
+            {
+                Vector3 ray=point-pivot;
+                float length=ray.magnitude;
+                if(length>.06f)point=pivot+ray/length*ClearBoom(pivot,ray/length,length);
+            }
             camera.transform.SetPositionAndRotation(point,rotation);
+        }
+
+        internal static float ClearBoom(Vector3 pivot,Vector3 direction,float length)
+        {
+            // Cars are on layer 9. Include physical walls as well as detailed
+            // glass and foliage proxies, without hitting the car itself.
+            const int obstacles=1 | (1<<Revolver.TargetLayer);
+            return Physics.SphereCast(pivot,.19f,direction,out var wall,length,obstacles,QueryTriggerInteraction.Ignore)
+                ? Mathf.Clamp(wall.distance-.055f,.05f,length) : length;
         }
 
         public void Dispose()
@@ -621,6 +645,7 @@ namespace ABQ
             if(IsJesse && Inside && walk && walk.view)walk.view.nearClipPlane=walkNear;
             Inside=false;
             dust?.Dispose();
+            tracks.Dispose();
             exhaust?.Dispose();
             hoodSteam?.Dispose();
             audio.Dispose();
@@ -635,7 +660,8 @@ namespace ABQ
             state=State.Parked;Inside=hazards=cancelArmed=Handbrake=false;
             unattended=Airborne;
             signal=0;manualLight=null;releasedDoor=phase=notice=0;
-            speed=slip=turnRate=steer=wheelAngle=gas=brake=0;
+            speed=gas=brake=0;
+            ResetSkid();
             Power(false);audio.Horn(false);model.Door(0);hood?.Enable(false);
         }
     }

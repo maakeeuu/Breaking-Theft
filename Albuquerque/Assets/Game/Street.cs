@@ -19,7 +19,7 @@ namespace ABQ
             System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqVerifyTerrainGeometry")>=0;
         readonly GameObject ground=new("Open world ground"), obstacles=new("Open world solids");
         readonly List<BoxCollider[]> vehicleHulls=new();
-        readonly Collider[] candidates=new Collider[48];
+        Collider[] candidates=new Collider[48];
         readonly List<Collider> disabled=new();
         readonly List<(BoxCollider box,Vector3 centre,Vector3 size)> floors=new();
         readonly List<Mesh> desertMeshes=new();
@@ -89,9 +89,13 @@ namespace ABQ
         }
         readonly RoadNetwork roads;
         readonly CityBuildings buildings;
+        internal FuelStations Stations=>buildings.Stations;
+        readonly DistrictVisibility districts;
+        internal void UpdateDistricts(Camera view,Vector3 feet,bool highFps,bool inFlight)
+            =>districts.Update(view,feet,highFps,inFlight);
         readonly LaunchRamp launch;
         static readonly HashSet<Collider> lowEdges=new();
-        static readonly List<(Bounds area,List<BoxCollider> boxes)> pavements=new();
+        static readonly List<(Bounds area,List<(BoxCollider box,Bounds bounds)> boxes)> pavements=new();
 
         // Only static road furniture is driveable. Keep bollards, planters, door
         // sills and the pool boundary solid even if a particular box is short.
@@ -102,7 +106,7 @@ namespace ABQ
             Physics.SyncTransforms();
             foreach(Transform site in root)
             {
-                var boxes=new List<BoxCollider>();
+                var boxes=new List<(BoxCollider,Bounds)>();
                 Bounds region=default;
                 foreach(var box in site.GetComponentsInChildren<BoxCollider>())
                 {
@@ -117,7 +121,7 @@ namespace ABQ
                         n.StartsWith("COL_GarageDrive_") || n.StartsWith("COL_A1A_LotSlab_") ||
                         n is "COL_Walk" or "COL_Apron" or "COL_RearApron" or "COL_LobbyWalkway" or "COL_TunnelSlab"))continue;
                     if(boxes.Count==0)region=bounds;else region.Encapsulate(bounds);
-                    boxes.Add(box);lowEdges.Add(box);
+                    boxes.Add((box,bounds));lowEdges.Add(box);
                 }
                 if(boxes.Count==0)continue;
                 region.Expand(.7f);
@@ -134,9 +138,10 @@ namespace ABQ
             foreach(var site in pavements)
             {
                 if(!site.area.Contains(p))continue;
-                foreach(var box in site.boxes)
+                // Cached only for static kerbs. Exact contact below still
+                // uses the real oriented collider after the broad test.
+                foreach(var (box,bounds) in site.boxes)
                 {
-                    var bounds=box.bounds;
                     float top=bounds.max.y;
                     if(top<=y)continue;
                     p.y=top;
@@ -228,6 +233,7 @@ namespace ABQ
             roads=new RoadNetwork();
             buildings=new CityBuildings();
             CachePavement(buildings.Root);
+            districts=new DistrictVisibility(buildings.Root);
             launch=new LaunchRamp(ground.transform);
 
             var chunks=new Dictionary<(int x,int z),DesertChunk>();
@@ -309,7 +315,7 @@ namespace ABQ
                 string label=$"Open desert {entry.Key.x},{entry.Key.z}";
                 var mesh=new Mesh{name=label,indexFormat=chunk.verts.Count>65534?IndexFormat.UInt32:IndexFormat.UInt16};
                 mesh.SetVertices(chunk.verts);mesh.SetUVs(0,chunk.uv);mesh.SetTriangles(chunk.indices,0);
-                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+                mesh.RecalculateNormals();mesh.RecalculateTangents();
                 desertMeshes.Add(mesh);
                 var obj=desertMeshes.Count==1?ground:new GameObject(label);
                 if(obj!=ground)obj.transform.SetParent(ground.transform,false);
@@ -319,6 +325,8 @@ namespace ABQ
                 surface.shadowCastingMode=ShadowCastingMode.Off;
                 totalVertices+=mesh.vertexCount;totalTriangles+=(int)mesh.GetIndexCount(0)/3;
                 fingerprint?.Add(mesh);
+                // Terrain collision uses slabs. No CPU vertex reader remains.
+                mesh.UploadMeshData(true);
             }
             if(Probe.Active)Debug.Log($"ABQ TERRAIN renderChunks={desertMeshes.Count} vertices={totalVertices} triangles={totalTriangles}");
             if(fingerprint!=null)
@@ -392,17 +400,17 @@ namespace ABQ
                         support.collider.name=="Detail Pool rim")return true;
                 }
             }
-            // Radius encloses both shapes even while turning. A full buffer retries unbounded so
-            // dense clusters never randomly lose the collider in front of the player.
+            // Radius encloses both shapes even while turning. Grow once for
+            // dense streets, then reuse the buffer for subsequent substeps.
             var centre=to+Vector3.up*.91f;
             float radius=Mathf.Max(2.55f,Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength)+.05f);
             var extent=new Vector3(radius,.84f,radius);
-            int count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore);
-            var list=candidates;
-            if(count==list.Length){list=Physics.OverlapBox(centre,extent,Quaternion.identity,1,QueryTriggerInteraction.Ignore);count=list.Length;}
+            int count;
+            while((count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore))==candidates.Length)
+                candidates=new Collider[candidates.Length*2];
             for(int i=0;i<count;i++)
             {
-                var other=list[i];
+                var other=candidates[i];
                 if(other.gameObject==ground || lowEdges.Contains(other))continue;
                 if(other==launch.Deck && !LaunchRamp.ApproachingWall(from,to))continue;
                 other.transform.GetPositionAndRotation(out var pos,out var rot);

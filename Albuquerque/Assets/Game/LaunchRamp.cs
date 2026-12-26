@@ -36,6 +36,82 @@ namespace ABQ
             return from.y+.18f<Base+Rise(Mathf.Clamp(from.x-Start,0,End-Start));
         }
 
+        // A slow car settles onto its underbody as the leading tyres clear
+        // the edge. Keep the trailing axle on the deck until the centre tips.
+        internal static float Overhang(Vector3 p,Quaternion heading,float halfBase,float speed)
+        {
+            float span=halfBase*Mathf.Abs((heading*Vector3.forward).x);
+            if(span<.3f || p.x<=End-span)return 0;
+            float over=Mathf.SmoothStep(0,1,1-(End-p.x)/span);
+            return .09f*over*(1-Mathf.SmoothStep(0,1,Mathf.Abs(speed)/6));
+        }
+
+        // The front axle can be airborne while the underside still rests on
+        // the lip. Resolve contact in the vertical plane normal to that edge.
+        // A point-only ballistic fall would put the rear inside the ramp.
+        internal struct Edge
+        {
+            Vector3 outward;
+            float angle,angularSpeed,settle;
+
+            internal Edge(Vector3 point,Vector3 grade,float sag,float span)
+            {
+                outward=point.x>End?Vector3.right:Vector3.forward*Mathf.Sign(point.z-Z);
+                settle=outward.x>0?sag:0;
+                angle=-Mathf.Atan(Vector3.Dot(outward,grade)-settle/Mathf.Max(.3f,span));
+                angularSpeed=0;
+            }
+
+            internal bool Support(ref Vector3 point,ref Vector3 velocity,ref float vertical,
+                Quaternion rotation,float length,float width,float dt,float gravity,out Vector3 slope)
+            {
+                slope=default;
+                if(outward==Vector3.zero)return false;
+                float d=outward.x>0?point.x-End:Mathf.Abs(point.z-Z)-Half;
+                float reach=Mathf.Abs(Vector3.Dot(rotation*Vector3.forward,outward))*length+
+                            Mathf.Abs(Vector3.Dot(rotation*Vector3.right,outward))*width;
+                if(d>=reach || point.x>End+length+width)
+                {
+                    outward=Vector3.zero;
+                    return false;
+                }
+
+                float run=Mathf.Clamp(point.x-Start,0,End-Start);
+                float height=Base+Rise(run)-settle*(1-Mathf.SmoothStep(0,1,d/reach*2));
+                float grade=outward.x>0?0:Mathf.Min(.34f,.034f*run);
+                // At speed the free trajectory already clears the obstacle.
+                // Let the axle plane follow it without imparting any impulse.
+                if(Vector3.Dot(velocity,outward)>=6f && d>0)
+                {
+                    slope=Vector3.right*grade+outward*((point.y-height)/d);
+                    return true;
+                }
+                // Torque increases with overhang. Limit the tip by available
+                // drop on the low flanks so the leading end clears the road.
+                float limit=Mathf.Min(.70f,Mathf.Atan(Mathf.Max(.12f,height-Base)/(2*reach)));
+                angularSpeed=Mathf.Min(1.7f,angularSpeed+gravity*(.24f+d)*dt/(reach*reach/3));
+                angle=Mathf.Min(limit,angle+dt*angularSpeed);
+                float sn=Mathf.Sin(angle),cs=Mathf.Cos(angle);
+                slope=Vector3.right*grade-outward*(sn/cs);
+                float gap=d*sn+(point.y-height)*cs;
+                if(gap>=0)return true;
+
+                // Before tipping past horizontal the rear wheels support the
+                // car. Afterwards the contact reaction pushes it clear of the
+                // wall. Preserve tangential momentum, including a fast launch.
+                Vector3 normal=sn>0?outward*sn+Vector3.up*cs:Vector3.up/cs;
+                point-=normal*gap;
+                float closing=Vector3.Dot(velocity,outward)*sn+(vertical-grade*velocity.x)*cs;
+                if(angle<limit)closing+=angularSpeed*d/cs;
+                if(closing<0)
+                {
+                    velocity-=outward*(closing*Mathf.Max(0,sn));
+                    vertical-=closing*normal.y;
+                }
+                return true;
+            }
+        }
+
         sealed class Panels
         {
             readonly List<Vector3> v=new();

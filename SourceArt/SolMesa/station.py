@@ -235,13 +235,23 @@ for x in [-4,4]:
             for k in [-1,0,1]:
                 B(['Amber','Teal','Ivory'][k+1],x+s*.539,p+k*.221,1.199,.05,.174,.059)
             def point(u,v,z):return (x+s*u,y+s*v,z)
+            # Each handle and loop can be lifted independently at runtime.
+            index=(4 if x>0 else 0)+(2 if y>-4 else 0)+(1 if s>0 else 0)
+            co='Grip'+str(index)
             pipe('Steel',[point(.545,-.414,1.88),point(.633,-.414,1.799),point(.682,-.414,1.691)],.033)
             pipe('Amber',[point(.64,-.414,1.812),point(.682,-.414,1.703),point(.684,-.414,1.647)],.065)
             pipe('Dark',[point(.682,-.414,1.68),point(.752,-.414,1.437)],.039)
             pipe('Steel',[point(.66,-.414,1.7),point(.59,-.414,1.512),point(.718,-.414,1.47)],.019,7)
             pipe('Steel',[point(.752,-.414,1.46),point(.76,-.414,1.349)],.042)
+            pipe('Dark',[point(.605,-.414,1.835),point(.643,-.414,1.797)],.046)
+            pipe('Steel',[point(.674,-.414,1.649),point(.647,-.414,1.539)],.011,7)
+            for k in range(3):
+                u=.691+k*.014; z=1.646-k*.049
+                pipe('Dark',[point(u,-.414,z),point(u+.006,-.414,z-.018)],.042)
+            co='Loop'+str(index)
             hose('Dark',[point(.76,-.414,1.38),point(.765,-.477,.85),point(.708,-.602,.45),point(.48,-.756,.316),
                          point(.19,-.826,.50),point(.09,-.871,1.424),point(.155,-.805,2.115),point(.18,-.71,2.249)],.0265)
+            co='Pumps'
             pipe('Steel',[point(.18,-.729,2.249),point(.18,-.638,2.249)],.049)
             B('Steel',x,y+s*.667,1.546,.664,.034,.774)
             for k in range(6):B('Dark',x,y+s*.692,1.283+k*.068,.51,.025,.029)
@@ -284,18 +294,6 @@ for s in [-1,1]:
     B('Amber',x,6.068,2.87,10.641,.055,.048)
     for dx in [1.62,6.66,11.686]:
         pipe('Dark',[(s*dx,7.126,2.409),(s*dx,6.138,2.994)],.039)
-    # Retail shelves behind the glass.
-    for i in range(4):
-        B('Teal',s*(3.28+2.42*i),11.558,.924,1.95,1.24,1.681)
-        for row in range(4):
-            B('Steel',s*(3.28+2.42*i),10.731,.274+row*.43,1.95,.447,.06)
-            for k in range(6):
-                h=.21+.05*((k+row)%3)
-                B(['Amber','Ivory','Brick','Teal'][(i*3+k//2+row)%4],s*(2.524+2.42*i+k*.295),10.759,.305+row*.43+h*.5,.259,.246,h)
-    B('Dark',s*6,14.61,1.7,10,.4,3.03)
-    for j in range(7):
-        B('Steel',s*(2+1.31*j),14.277,1.64,.073,.12,2.849)
-        B('Light',s*(2.53+1.31*j),14.264,2.88,.94,.06,.114)
     for y in [9.5,13.2]:
         B('Light',s*6,y,3.673,9.66,.25,.081)
     for x in [4.4,8.8]:
@@ -312,13 +310,64 @@ for x in [-7.8,6.2]:
     B('Steel',x,12.875,5.127,2.132,1.81,.722)
     for i in range(6):B('Dark',x,11.957,4.892+i*.093,1.949,.03,.046)
     for k in [-.5,.5]:
-        C('Dark',x+k,12.83,5.51,.459,.093,20)
-        for j in range(6): B('Steel',x+k,12.575+.105*j,5.572,.65,.031,.023)
+        cx=x+k
+        C('Dark',cx,12.83,5.51,.459,.093,24)
+        for radius in [.185,.322,.44]:
+            pipe('Steel',[(cx+radius*cos(a*pi/16),12.83+radius*sin(a*pi/16),5.622) for a in range(33)],.009,6)
+        for j in range(4):
+            t=pi*j/4
+            pipe('Steel',[(cx+.456*v*cos(t),12.83+.456*v*sin(t),5.628) for v in [-1,1]],.009,6)
+        co='Fan'+str((2 if x>0 else 0)+(1 if k>0 else 0))
+        C('Steel',cx,12.83,5.581,.091,.064,14)
+        for j in range(5):
+            a=2*pi*j/5
+            v=[(cx+r*cos(t+a),12.83+r*sin(t+a),z) for r,t,z in
+               [(.069,-.46,5.57),(.355,-.16,5.57),(.41,.013,5.576),(.372,.415,5.596),(.105,.4,5.59)]]
+            add('Steel',v,[(0,1,2,3,4)])
+        co='Market'
+# Street-level heat rejection unit for the refrigerated cases.
+B('Concrete',12.46,10.82,.13,.98,2.4,.24)
+B('Ivory',12.452,10.82,.937,.773,2.25,1.37)
+B('Steel',12.47,10.82,1.647,.833,2.29,.073)
+for j in range(2):
+    cy=10.297+j*1.046
+    pipe('Dark',[(12.824,cy,.972),(12.861,cy,.972)],.482,28)
+    for radius in [.165,.258,.356,.475]:
+        pipe('Steel',[(12.954,cy+radius*cos(a*pi/16),.972+radius*sin(a*pi/16)) for a in range(33)],.009,6)
+    for k in range(4):
+        t=pi*k/4
+        pipe('Steel',[(12.962,cy+.49*v*cos(t),.972+.49*v*sin(t)) for v in [-1,1]],.009,6)
+    co='Fan'+str(4+j)
+    pipe('Steel',[(12.87,cy,.972),(12.935,cy,.972)],.088,12)
+    for k in range(5):
+        a=2*pi*k/5
+        v=[(u,cy+r*cos(t+a),.972+r*sin(t+a)) for r,t,u in
+           [(.068,-.46,12.88),(.371,-.16,12.88),(.433,.013,12.89),(.38,.435,12.91),(.105,.4,12.91)]]
+        add('Steel',v,[(0,1,2,3,4)])
+    co='Market'
+for j in range(2):
+    pipe('Dark',[(12.431+j*.109,11.92,.59),(12.431+j*.109,12.23,.59),(12.431+j*.109,12.32,.66),(12.431+j*.109,12.32,1.92),(11.94,12.32,1.92)],.03)
 # Double doors, stepped false front, cantilever canopy.
-B('Glass',0,7.2,1.657,2.69,.048,3.135)
-for x in [-1.268,0,1.268]:B('Dark',x,7.17,1.679,.084,.144,3.147)
-for z in [.23,1.117,2.594,3.124]:B('Dark',0,7.16,z,2.59,.138,.137)
-for s in [-1,1]:C('Steel',s*.165,7.02,1.311,.029,.699)
+B('Glass',0,7.27,2.978,2.595,.028,.398)
+B('Dark',0,7.255,2.747,2.705,.196,.136)
+B('Steel',0,7.568,2.713,5.225,.266,.191)
+B('Dark',0,7.584,2.611,5.12,.071,.036)
+B('Dark',0,7.06,2.635,.313,.145,.105)
+B('Amber',0,6.98,2.645,.078,.018,.036)
+for s in [-1,1]:
+    B('Dark',s*1.25,7.26,1.457,.093,.162,2.716)
+    co='SlideL' if s<0 else 'SlideR'
+    B('Glass',s*.626,7.608,1.373,1.193,.018,2.365)
+    for x in [.034,1.222]:B('Dark',s*x,7.608,1.358,.066,.071,2.494)
+    for z in [.217,1.037,2.555]:B('Dark',s*.626,7.608,z,1.24,.074,.105)
+    B('Steel',s*.626,7.608,.171,1.241,.077,.102)
+    B('Teal',s*.626,7.608,1.383,1.14,.026,.13)
+    B('Amber',s*.626,7.608,1.293,1.14,.028,.033)
+    for t in range(3):
+        q=s*(.43+.164*t)
+        for k in [-1,1]:
+            pipe('Ivory',[(q,7.608+.019*k,1.344),(q+.057*s,7.608+.019*k,1.383),(q,7.608+.019*k,1.42)],.009,6)
+co='Market'
 B('Ivory',0,6.684,3.047,5.742,1.744,.29)
 B('Teal',0,5.794,3.03,5.838,.132,.276)
 B('Amber',0,5.704,2.901,5.876,.105,.065)
@@ -342,6 +391,7 @@ for idx,(x,y) in enumerate([(-4,-6.8),(-4,-1.2),(4,-6.8),(4,-1.2)]):
             dx,dz=[(0,1),(.5,.5),(.5,-.5),(0,-1),(-.5,-.5),(-.5,.5),(0,0)][seg]
             B('Ivory',x+s*.477,y+s*dx*.087,2.293+dz*.087,.018,.079 if dx==0 else .024,.022 if dx==0 else .077)
 
+exec(compile((SRC/'market.py').read_text(encoding='utf8'),'market.py','exec'))
 output=[]
 for (section,mat),(verts,faces,smooth,uv) in parts.items():
     if section not in cols:cols[section]=collection('COL_'+section)

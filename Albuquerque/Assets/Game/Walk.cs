@@ -46,6 +46,7 @@ namespace ABQ
         Car[] vehicles;
         internal Car MesaCar { get; private set; }
         internal Car JesseCar { get; private set; }
+        internal FuelInteraction Fuel {get; private set;}
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
         internal bool CanSwitchHero => !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
@@ -65,7 +66,10 @@ namespace ABQ
             return closest;
         }
         internal DesertDust dust;
+        CityAmbience ambience;
+        bool ambienceActive;
         internal DayNight Sky { get; private set; }
+        internal DynamicEnvironment Environment { get; private set; }
         internal WorldInterior Interior { get; private set; }
         HDAdditionalCameraData hd;
         Vector3 velocity;
@@ -146,14 +150,18 @@ namespace ABQ
             Doors=new Passage(transform,motion);
             groundStep=body.stepOffset;
             Sky=new DayNight(this);
+            Environment=new DynamicEnvironment(this);
+            Environment.Reset(transform.position,menu.SkyMinutes);
             Fall=new DriverFall(this);
             MesaCar=new Car(this,motion,body);
             JesseCar=new Car(this,motion,body,MesaCar.World,VehicleWorldPolicy.JesseParking,
                 Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
             vehicles=new[]{MesaCar,JesseCar};
+            Fuel=new FuelInteraction(this,motion);
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
+            ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
@@ -163,6 +171,8 @@ namespace ABQ
         void OnDisable()
         {
             AbortSwitchFlight();
+            ambience?.Reset();
+            Fuel?.Cancel();
             if(windowActive)EndWindowVault(false);
         }
 
@@ -181,6 +191,8 @@ namespace ABQ
             MesaCar?.Dispose();
             MesaCar?.World?.Dispose();
             Sky?.Dispose();
+            Environment?.Dispose();
+            ambience?.Dispose();
             Health?.Dispose();
             Cash?.Dispose();
             Keys?.Dispose();
@@ -191,8 +203,10 @@ namespace ABQ
         {
             int g=menu.GraphicsLevel;
             bool dxr=menu.RayTracing;
-            int k=g+(dxr?4:0);
+            var budget=menu.Budget;
+            int k=budget.Key | (dxr?4:0);
             if(k==previous)return;
+            bool baseChanged=previous<0 || (previous&7)!=(k&7);
             previous=k;
             var p=lighting.profile;
             p.TryGet<ScreenSpaceAmbientOcclusion>(out var ao);
@@ -202,17 +216,21 @@ namespace ABQ
             // Sandia's first ray-traced preset uses one sample per pixel.
             ao.quality.Override(dxr?0:g);
             p.TryGet<ScreenSpaceReflection>(out var reflections);
-            reflections.enabled.Override(g>0);
+            reflections.enabled.Override(budget.Reflections);
             p.TryGet<GlobalIllumination>(out var gi);
-            gi.enable.Override(g==2);
+            gi.enable.Override(budget.Indirect);
             p.TryGet<ContactShadows>(out var cs);
-            cs.enable.Override(g>0);
+            cs.enable.Override(budget.Contacts);
+            if(p.TryGet<SandiaSky>(out var sky))sky.updatePeriod.Override(budget.SkyPeriod);
             hd.customRenderingSettings=true;
             hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing]=true;
             hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,dxr);
-            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(g==2?2048:g==1?1536:1024);
-            menu.ApplySamplingQuality(hd);
-            menu.Upscaler.Apply();
+            sun.GetComponent<HDAdditionalLightData>().SetShadowResolution(budget.ShadowResolution);
+            if(baseChanged)
+            {
+                menu.ApplySamplingQuality(hd);
+                menu.Upscaler.Apply();
+            }
             Debug.Log($"ABQ quality {g}, DXR ambient occlusion {dxr}. Hardware supported: {menu.rayTracingAvailable}");
         }
 
@@ -359,7 +377,7 @@ namespace ABQ
             get
             {
                 if(Car.Occupied)return "Сначала выйдите из автомобиля.";
-                if(Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
+                if(Fuel.Active || Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
                     !body.enabled || !body.isGrounded || menu.SleepBusy || menu.Choosing ||
                     Keys.Busy || Cash.Busy || Weapon.Reloading || Weapon.Aiming)
                     return "Телепортация доступна, когда персонаж стоит на ногах.";
@@ -412,7 +430,11 @@ namespace ABQ
         void Update()
         {
             Quality();
-            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame)return;
+            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame)
+            {
+                if(ambienceActive){ambience.Reset();ambienceActive=false;}
+                return;
+            }
             // ReleaseDriver sets Parked before starting the fall; retain that
             // one driver reference until the next complete on-foot frame.
             if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
@@ -421,6 +443,9 @@ namespace ABQ
             Weapon.AdvanceDrop(active?elapsed:0f);
             if(active)
             {
+                ambience.Advance(this,elapsed);
+                ambienceActive=true;
+                MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
                 Cash.AdvanceWorld(elapsed);
                 Keys.AdvanceWorld(elapsed);
@@ -437,6 +462,7 @@ namespace ABQ
 
         void SimulateFrame(float elapsed)
         {
+            if(Fuel.Active && (Health.Dead || Fall.Active))Fuel.Cancel();
             if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
             if(Health.Dead)
             {
@@ -449,7 +475,11 @@ namespace ABQ
                 }
                 return;
             }
-            if(!menu.Paused && !menu.Choosing)Sky.Advance(menu.SkyMinutes,transform.position,elapsed);
+            if(!menu.Paused && !menu.Choosing)
+            {
+                Sky.Advance(menu.SkyMinutes,transform.position,elapsed);
+                Environment?.Advance(menu.SkyMinutes,transform.position,elapsed);
+            }
             if(windowActive)
             {
                 if(!menu.Paused && !menu.Choosing && elapsed>0)AdvanceWindowVault(elapsed);
@@ -521,7 +551,7 @@ namespace ABQ
             motion.Injury=Health.Injury;
             if(AdvanceWorldTraversal(dt))return;
             var position=transform.position;
-            bool free = !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            bool free = !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
             // F/G already belong to cash or keys when one of those controls is active.
@@ -564,6 +594,22 @@ namespace ABQ
                 return;
             }
             bool canEnter=free && body.isGrounded && !access.Below && !Weapon.Aiming && !Weapon.Reloading;
+            if(Fuel.Tick(dt,edges,use,canEnter && !Keys.InHand && !Cash.InHand && !menu.HandsBusy))
+            {
+                if(edges && !Probe.Active)
+                {
+                    yaw+=Input.GetAxisRaw("Mouse X")*2.35f*menu.Sensitivity;
+                    pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.93f*menu.Sensitivity,-25,54);
+                }
+                ground.Rest();
+                velocity=Vector3.zero;
+                turnRate=jumpGather=0;
+                menu.Quiet=quiet=false;
+                motion.Sneak=0;
+                return;
+            }
+            if(Fuel.OwnsInput)canEnter=false;
+            if(Fuel.Active)toggle=jump=false;
             if(canEnter && edges && TryWindowVault(jump))return;
             int approach=canEnter?VehicleWorldPolicy.PickApproach(MesaCar.ApproachPriority(position),
                 JesseCar.ApproachPriority(position),actorCast.IsJesse):-1;
@@ -681,7 +727,7 @@ namespace ABQ
             if(!Jumping)
             {
                 // Swimming, ladders, vehicles, interactions and ragdoll retain their existing root owners.
-                bool restricted=Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
+                bool restricted=Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
                 if(restricted)RequestedGait=GroundGait.Walk;
                 float speed=GroundLocomotion.Speed(RequestedGait,groundCast && groundCast.IsJesse);
                 speed=ground.Pace(desired.sqrMagnitude>.0001f?speed:0,dt);
@@ -751,7 +797,7 @@ namespace ABQ
                 vertical=-1.5f;
             }
             motion.Air=Jumping?Mathf.Clamp01(.5f-.5f*vertical/launchSpeed):-1;
-            menu.HandsBusy=Jumping;
+            menu.HandsBusy=Jumping || Fuel.Active;
             var delta=transform.position-position;
             delta.y=0;
             float oldSpeed=GroundActualVelocity.magnitude;
@@ -760,6 +806,7 @@ namespace ABQ
             // Do not store full sprint momentum against an immovable wall.
             if((flags&CollisionFlags.Sides)!=0 && Vector3.Dot(velocity,GroundActualVelocity)<velocity.sqrMagnitude*.23f)
                 velocity=Vector3.ClampMagnitude(GroundActualVelocity,velocity.magnitude);
+            Fuel.CarryPose();
             using(AnimationLabCost.Open(1)){
                 motion.SubmitFootSupport(body.isGrounded && !Jumping, Time.frameCount);
                 motion.DriveGround(Jumping?Vector3.zero:transform.InverseTransformDirection(GroundActualVelocity),
@@ -776,6 +823,13 @@ namespace ABQ
             return WorldSeatActive && seatFurniture && facing.sqrMagnitude>.8f;
         }
         void LateUpdate()
+        {
+            bool flying=SwitchFlightRunning;
+            UpdateView();
+            MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,flying);
+        }
+
+        void UpdateView()
         {
             if(SwitchFlightRunning)
             {

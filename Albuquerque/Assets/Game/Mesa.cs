@@ -225,9 +225,9 @@ namespace ABQ
             return hub;
         }
 
-        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt)
+        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked=false)
         {
-            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt);return;}
+            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt,rearLocked);return;}
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
             speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
@@ -240,7 +240,7 @@ namespace ABQ
                 float radius=.355f-MesaTires.RadiusLoss*Tires.Loss(i);
                 hub=WheelCentre(hub,radius);
                 float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
-                turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
+                if(i<2 || !rearLocked)turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
                 var rotation=axlePlane*Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);
                 Tires.Place(i,hub,toe,rotation);

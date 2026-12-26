@@ -356,6 +356,9 @@ namespace ABQ
                 f.sole[i]=v;
             }
         }
+        internal static bool CanHold(Collider surface)=>surface && surface.enabled &&
+            !surface.isTrigger && surface.gameObject.activeInHierarchy;
+
         void QuerySole(Foot f,Vector3 position,Quaternion rotation)
         {
             for(int i=0;i<f.sampleCount;i++)f.patch[i]=terrain.Sample(position+rotation*f.sole[i],lastRoot.y);
@@ -415,6 +418,13 @@ namespace ABQ
             if(f.earlyRelease)loaded=false;
             var held=authored-heading*shift;
             var facing=heading;
+            // A disabled pane or platform must not hold an idle foot for the
+            // remaining cache window. Resolve the actual support in this frame.
+            if(f.plant && !CanHold(f.mount))
+            {
+                f.plant=false;f.mount=null;f.cacheTime=0;
+                if(f.hadPose)f.residual=f.previousTarget-authored;
+            }
             if(f.plant && f.mount)
             {
                 held=f.mount.transform.TransformPoint(f.mountPoint);
@@ -555,7 +565,22 @@ namespace ABQ
             if(!reuse)QuerySole(f,query,probeRot);
             int first=ResolveSole(f,probeRot,out _);
             f.info=default;f.info.FootPhase=cycle;f.contactLoad=0;
-            if(first<0)
+            int index=first;
+            float floorY=float.NegativeInfinity;
+            tilt=Quaternion.identity;
+            if(first>=0)
+            {
+                var boundedNormal=Vector3.RotateTowards(Vector3.up,f.patch[first].normal,28f*Mathf.Deg2Rad,0f);
+                f.normalVector=Vector3.Slerp(f.normalVector,boundedNormal,1f-Mathf.Exp(-dt*(loaded?24f:12f))).normalized;
+                var worldTilt=Quaternion.FromToRotation(Vector3.up,f.normalVector)*basis;
+                tilt=Quaternion.Inverse(root.rotation)*worldTilt*Quaternion.Euler(actualPitch-keyedPitch,0,0);
+                f.shoeRotation=worldTilt*gait;
+                if(Quaternion.Angle(probeRot,f.shoeRotation)>.60f)QuerySole(f,query,f.shoeRotation);
+                // The resampled footprint can miss a narrow ledge completely.
+                // Its old index no longer identifies a valid mount.
+                index=ResolveSole(f,f.shoeRotation,out floorY);
+            }
+            if(index<0)
             {
                 if(f.plant && f.hadPose)f.residual=f.previousTarget-authored;
                 f.plant=false;f.mount=null;
@@ -568,14 +593,6 @@ namespace ABQ
                 f.previousTarget=f.info.Target;f.idle=idle;f.loaded=loaded;f.hadPose=true;
                 return root.InverseTransformPoint(f.info.Target);
             }
-            var primary=f.patch[first];
-            var boundedNormal=Vector3.RotateTowards(Vector3.up,primary.normal,28f*Mathf.Deg2Rad,0f);
-            f.normalVector=Vector3.Slerp(f.normalVector,boundedNormal,1f-Mathf.Exp(-dt*(loaded?24f:12f))).normalized;
-            var worldTilt=Quaternion.FromToRotation(Vector3.up,f.normalVector)*basis;
-            tilt=Quaternion.Inverse(root.rotation)*worldTilt*Quaternion.Euler(actualPitch-keyedPitch,0,0);f.shoeRotation=worldTilt*gait;
-            if(Quaternion.Angle(probeRot,f.shoeRotation)>.60f)QuerySole(f,query,f.shoeRotation);
-            int index=ResolveSole(f,f.shoeRotation,out float floorY);
-            if(index<0){index=first;floorY=primary.position.y-(f.shoeRotation*f.sole[first]).y;}
             var patch=f.patch[index];
             if(loaded && !f.plant && detailed && patch.stair.Discrete && !f.waiting)
             {

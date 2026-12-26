@@ -8,9 +8,58 @@ namespace ABQ
     // Batch-only. Build the runtime street in a disposable scene, never save it.
     public static class LaunchRampCheck
     {
+        // Isolated lip regression. Drive the same contact solver as Fly
+        // without loading the complete street or unrelated audio banks.
+        public static void RunLip()
+        {
+            foreach(bool pickup in new[]{false,true})
+            foreach(bool side in new[]{false,true})
+            foreach(float speed in new[]{.02f,.3f,1f,3f,5f,8f,23f})
+            {
+                var axis=side?Vector3.forward:Vector3.right;
+                var rotation=Quaternion.LookRotation(axis);
+                var lip=new Vector3(Street.LaunchEnd-(side?2:0),0,
+                    Street.LaunchZ+(side?Street.LaunchHalfWidth:0));
+                if(!LaunchRamp.Surface(lip,out float top,out var grade))
+                    throw new Exception("Missing edge surface");
+                lip.y=top;
+                float length=pickup?2.63f:2.45f;
+                float halfBase=pickup?1.49f:1.375f;
+                float sag=LaunchRamp.Overhang(lip,rotation,halfBase,speed);
+                if(!side && speed<1 && sag<.08f)throw new Exception("Unsupported axle stayed rigid");
+                var velocity=axis*speed;
+                float vertical=Vector3.Dot(velocity,grade);
+                var point=lip+axis*.001f+Vector3.up*(Vector3.Dot(grade,axis)*.001f-sag);
+                var edge=new LaunchRamp.Edge(point,grade,sag,halfBase);
+                const float h=1f/120,gravity=9.81f;
+                bool clear=false;
+                for(int i=1;i<=360;i++)
+                {
+                    point+=velocity*h+Vector3.up*((vertical-gravity*h*.5f)*h);
+                    vertical-=gravity*h;
+                    if(!edge.Support(ref point,ref velocity,ref vertical,rotation,length,1.02f,h,gravity,out var plane))
+                    {
+                        clear=Vector3.Dot(point-lip,axis)>=length-.001f;
+                        if(speed>=8 && (Mathf.Abs(velocity.magnitude-speed)>.001f ||
+                            Mathf.Abs(vertical-(Vector3.Dot(axis*speed,grade)-i*h*gravity))>.001f))
+                            throw new Exception("Unexpected launch impulse");
+                        break;
+                    }
+                    float clearance=point.y-top-Vector3.Dot(plane,point-lip);
+                    if(!float.IsFinite(clearance) || clearance<-.092f || point.y<0)
+                        throw new Exception($"Ramp overlap at {point} (speed {speed}, side {side})");
+                }
+                if(!clear)throw new Exception($"Ramp snag (pickup {pickup}, side {side}, speed {speed})");
+                if(!LaunchRamp.ApproachingWall(lip+axis*4-Vector3.up*2,lip+axis*3-Vector3.up*2))
+                    throw new Exception("Ramp wall lost its collision from below");
+            }
+            Debug.Log("ABQ ramp lip passed: 28 end/side exits, slow tip, ballistic speed and wall approach");
+        }
+
         public static void Run()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Run in a separate batch editor");
+            RunLip();
             EditorSceneManager.OpenScene("Assets/WhiteResidence.unity");
             var test = new GameObject("Lower hull clearance") { layer = 9 };
             var box = test.AddComponent<BoxCollider>();
