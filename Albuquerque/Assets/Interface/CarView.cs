@@ -121,7 +121,7 @@ namespace ABQ
             ("Аварийка", "X"),
             ("Гудок", "B"),
             ("Телефон", "P / ↑"),
-            ("Заправка / подвоз бензина", "Держ. T")
+            ("Колонка пешком / подвоз", "E / держ. Y")
         };
 
         void DrawCarControls(float x,float y,float width,Car vehicle)
@@ -382,14 +382,14 @@ namespace ABQ
                 if(quoteDebt>0)paymentText+=(paymentText.Length>0?"   ":"")+"Долг "+Dollars(quoteDebt);
                 if(offer.Total==0)paymentText="Из аванса на бензин";
             }
-            float progress=car.FuelProgress;
+            float progress=offer.Delivery?car.FuelProgress:walker.Fuel.Fraction;
             var accent=offer.Debt>0?Gold:Lime;
             Box(x,y,291,102,Black);
             Box(x+16,y+14,26,26,accent);
-            Text(x+16,y+13,26,26,"T",18,Ink,true,Centre);
-            Text(x+51,y+9,148,34,progress>0?"Не отпускайте":"Удерживайте",18,Ivory,true);
-            Text(x+191,y+8,84,35,volumeText,18,accent,true,Right);
-            Text(x+16,y+41,260,26,offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"Sol Mesa    $0,65/л",16,Muted);
+            Text(x+16,y+13,26,26,offer.Delivery?"Y":"S",18,Ink,true,Centre);
+            Text(x+51,y+9,148,34,offer.Delivery?(progress>0?"Не отпускайте":"Удерживайте"):"SOL MESA",18,Ivory,true);
+            Text(x+183,y+8,92,35,progress>0 && !offer.Delivery?$"{offer.Volume*progress:0.00} л":volumeText,18,accent,true,Right);
+            Text(x+16,y+41,260,26,offer.Delivery?"Подвоз $5  +  бензин $0,65/л":"$0,65/л     "+(progress>0?$"{progress*100:0}%":"К оплате  $"+offer.Total),16,Muted);
             Text(x+16,y+65,260,27,paymentText,17,offer.Debt>0?Gold:Ivory,true);
             Box(x,y+98,291,4,Rule);
             if(progress>0)Box(x,y+98,291*progress,4,accent);
@@ -434,9 +434,10 @@ namespace ABQ
                 FuelPrompt(x,y-158,car.FuelOffer);
             Box(x,y-48,291,38,Black);
             string hint=Phone.Open ? "P / Esc   Убрать телефон" : Phone.Visible ? "Телефон убирается" :
-                car.FuelProgress>0 ? "Отпустите T для отмены" :
+                car.FuelProgress>0 ? "Отпустите Y для отмены" :
                 car.Cranking ? "Запуск двигателя…" :
-                car.AtPump && car.Running && car.FuelOffer.Volume==0 && car.FuelLitres<49.99 ? "Недостаточно средств" :
+                car.AtPump && car.FuelLitres<=49.99 && car.FuelOffer.Volume==0 ?
+                    (car.World.Stations.CanReach(car)?"E   Выйти к колонке":"Встаньте левым боком") :
                 car.OutOfFuel ? "Бак пуст     E   Выйти" :
                 !car.Running && car.HasIgnitionKey ? "F   Запустить двигатель" :
                 !car.Running ? "F   Вставить ключ" :

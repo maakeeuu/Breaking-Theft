@@ -6,7 +6,8 @@ namespace ABQ
     internal sealed class FuelTank
     {
         internal const double Capacity=50;
-        const double Price=.65, EmergencyLitres=5, DeliveryFee=5;
+        internal const double Price=.65;
+        const double EmergencyLitres=5, DeliveryFee=5;
         internal double Litres { get; private set; }=Capacity;
         internal bool Empty=>Litres<=0;
 

@@ -51,6 +51,16 @@ namespace ABQ
                     var outlet=all.AtHand(feet);
                     Expect(outlet!=null && Vector3.Distance(feet+Vector3.up*1.56f,outlet.dock)<.56f,"hose reach");
                     Expect(Clear(x+1.24f*s,z-.414f*s),"standing at dispenser");
+                    Vector3 port=origin+new Vector3(x+2.42f*s,.88f,z-1.42f);
+                    Expect(outlet.CanServe(port,Vector3.right*s) && !outlet.CanServe(port,Vector3.left*s),"hose side");
+                    using(var rig=new PumpRig(outlet,station,port))
+                    {
+                        rig.Pose(rig.Inserted,rig.Angle,1);
+                        rig.Meter.Show(49.99);
+                        Vector3 tip=outlet.grip.TransformPoint(0,.32f,.172f);
+                        Expect(Vector3.Distance(tip,rig.Port)<.09f && !outlet.loop.gameObject.activeSelf,"filler alignment");
+                    }
+                    Expect(outlet.loop.gameObject.activeSelf && (outlet.grip.position-outlet.dock).sqrMagnitude<.00001f,"return");
                 }
             }
             var account=new Finances(new GameClock());

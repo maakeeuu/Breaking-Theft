@@ -249,14 +249,20 @@ Car передаёт флаг jesse в CarAudio. Mesa использует тр�
 
 Профиль и геометрия трамплина заданы в LaunchRamp.cs. Для перемещения меняйте LaunchStart, LaunchEnd и LaunchZ в Street.cs вместе с разметкой и проверкой. Высоты опоры и выбор проезжаемых поверхностей находятся в Street, подвеска и вылет в CarDynamics. Добавляя проезжаемое покрытие в префаб, проверяйте высоту и имя коллайдера в CachePavement. [Маршрут и ограничения проверки](Testing.md#трамплин-и-звук).
 
-## 26 декабря 2026 · Текущий handoff: vault, fuel, Sol Mesa
+## 26 декабря 2026 · Окна, топливо и Sol Mesa
 
 Новые файлы `Assets/Game/WindowVault.cs`, `WindowVaultCheck.cs` и их `.meta` реализуют перелезание только через зарегистрированные разбитые окна. Переход поддерживает вход и возврат, двухручную опору, сгиб ног, движение камеры и отказ при занятой зоне приземления. `Walk.cs` и `Actor/WalterInteractionPose.cs` подключают анимационный путь. Рекомендуемая точечная проверка — `ABQ.WindowVaultCheck.Run`.
 
-`CarFuel.cs`, `FuelTank.cs` и `FuelStations.cs` задают бак 50 л и расход 6–20 л на 30 реальных минут с интерполяцией по скорости. Пауза и time skip расход не считают. T у насоса запускает заправку после показа цены и способа оплаты, HUD находится в `Interface/CarView.cs`, а скрытый HUD-путь — в `PauseMenu.cs`. Не забудьте добавить `FuelTank.Litres` и `FuelCredit` в будущий save/load.
+`CarFuel.cs`, `FuelTank.cs` и `FuelStations.cs` задают бак 50 л и расход 6–20 л на 30 реальных минут с интерполяцией по скорости. Пауза и time skip расход не считают. Заправка у колонки выполняется пешком на E. Цена и способ оплаты показаны в `Interface/CarView.cs`, в том числе при скрытом HUD через `PauseMenu.cs`. Не забудьте добавить `FuelTank.Litres` и `FuelCredit` в будущий save/load.
 
-Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `station.py`. FBX и текстуры находятся в `Assets/Art/SolMesa/`. `FuelStations.cs` ожидает prefab `Resources/Landmarks/SolMesa`. Создание prefab, HDRP/Lit-материалов, прозрачного стекла, эмиссии вывесок и не заграждающих коллайдеров выполняется editor bake-скриптами `SolMesaBake.cs` и `SolMesaImporter.cs`, которые ещё нужно проверить после появления. Не запускайте Player и не изменяйте GPS, DLSS/FSR или уже закоммиченный reload LCR без отдельного запроса.
+Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `station.py`. FBX и текстуры находятся в `Assets/Art/SolMesa/`. `FuelStations.cs` ожидает prefab `Resources/Landmarks/SolMesa`. Создание prefab, HDRP/Lit-материалов, прозрачного стекла, эмиссии вывесок и не заграждающих коллайдеров выполняется editor bake-скриптами `SolMesaBake.cs` и `SolMesaImporter.cs`. Не запускайте Player и не изменяйте GPS, DLSS/FSR или уже закоммиченный reload LCR без отдельного запроса.
 
 ## Обновление Sol Mesa, 26 декабря
 
 Сначала из корня запустите py SourceArt/SolMesa/surfaces.py и py SourceArt/SolMesa/market_prints.py, затем station.py через Blender 5.3 в фоновом режиме. Сцену и FBX перезаписывает генератор. market.py вызывается автоматически. Метр Blender равен метру Unity. Ось Y плана соответствует Z в игре. Для запекания и проверки используйте метод редактора SolMesaBake.BakeAndCheck. Сохраните имена SlideL/R, Grip0–7, Loop0–7 и Fan0–5 для подвижных узлов. Файлы Sound в Resources/SolMesa содержат игровые моно-клипы.
+
+### Взаимодействие с колонкой и ветер
+
+`FuelInteraction` в Walk принимает E до посадки. С пистолетом остаются ходьба и обзор. `PumpRig` перемещает настоящую рукоятку FBX, заменяет статическую петлю динамическим шлангом и создаёт лючок на время заправки. `PumpMeter` перекрывает цифры на текстуре SM_Pump. Если поменяется развёртка панели, обновите привязку. Точки горловины обеих машин в CarFuel. При отмене, смерти или отдалении от колонки освобождайте руку и возвращайте рукоятку. Цену и округление платежей определяет FuelTank.
+
+`DynamicEnvironment` использует общие часы и буфер DesertDust для пыли и газет. До трёх перекати-поле используют общую сетку без физических препятствий. `CanopyWindBuild` идёт после StreetFoliageBuild и освобождает подвижные секции крон от статического объединения. Фиксированные стволы и коллайдеры сохраняются. Вращение вентиляторов, управление створками и светом находятся в FuelStations.Market.

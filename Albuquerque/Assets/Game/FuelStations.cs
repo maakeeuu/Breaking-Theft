@@ -63,6 +63,17 @@ namespace ABQ
             foreach(var shop in shops)shop?.Advance(p,sun,dt);
         }
 
+        internal bool CanReach(Car vehicle)
+        {
+            foreach(var shop in shops)
+            {
+                if(shop==null || (vehicle.Position-shop.root.position).sqrMagnitude>225)continue;
+                foreach(var outlet in shop.outlets)
+                    if(outlet.CanServe(vehicle.FuelPort,vehicle.Root.right))return true;
+            }
+            return false;
+        }
+
         internal Outlet AtHand(Vector3 feet)
         {
             foreach(var shop in shops)
@@ -111,6 +122,14 @@ namespace ABQ
                     part.SetParent(grip,true);
                 }
                 loop=root.Find("SM_Loop"+i+"_Dark");
+            }
+
+            internal bool CanServe(Vector3 port,Vector3 carRight)
+            {
+                Vector3 delta=port-dock;
+                return delta.sqrMagnitude<=4.95f*4.95f &&
+                    Vector3.Dot(delta,normal)>.85f && Vector3.Dot(delta,carRight)>.62f &&
+                    Vector3.Dot(normal,carRight)>.48f;
             }
 
             internal bool InReach(Vector3 feet)

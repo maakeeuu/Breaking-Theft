@@ -63,6 +63,7 @@ namespace ABQ
             block.SetVector("_AbqSun",sky.solar.value);
             block.SetVector("_AbqMoon",sky.lunar.value);
             block.SetVector("_AbqClimate",sky.climate.value);
+            block.SetVector("_AbqClouds",DynamicEnvironment.Clouds);
             block.SetFloat("_AbqIntensity",GetSkyIntensity(sky,p.debugSettings));
             CoreUtils.DrawFullScreen(p.commandBuffer,material,block,renderForCubemap?0:1);
         }

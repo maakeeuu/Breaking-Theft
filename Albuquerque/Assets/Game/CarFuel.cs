@@ -12,6 +12,16 @@ namespace ABQ
         internal float FuelProgress {get; private set;}
         int lastOfferFrame=-1;
 
+        internal bool PumpReady=>!Occupied && OwnsActor && !unattended && !Airborne && !Cranking &&
+            !Running && Mathf.Abs(speed)<.08f && FuelStations.NearPump(Position);
+        internal Vector3 FuelPort=>model.Body.TransformPoint(IsJesse?
+            new Vector3(-.924f,.79f,-2.03f):new Vector3(-.919f,.89f,-1.85f));
+
+        // The on-foot pump sequence uses the same atomic quote and purchase
+        // validation as the vehicle HUD without exposing the tank itself.
+        internal FuelTank.Offer PumpQuote()=>tank.Quote(walk.menu.Ledger.For(actorCast.IsJesse),true);
+        internal bool PumpPurchase(FuelTank.Offer offer)=>PumpReady && !offer.Delivery && tank.Purchase(walk.menu.Ledger,actorCast.IsJesse,offer);
+
         void ConsumeFuel(float elapsed)
         {
             if(!Running || elapsed<=0)return;
@@ -42,19 +52,20 @@ namespace ABQ
                 return;
             }
             AtPump=FuelStations.NearPump(Position);
-            if(!AtPump && !tank.Empty)
+            // The roadside truck is the only service available from the seat.
+            if(!tank.Empty || AtPump && World.Stations.CanReach(this))
             {
                 FuelProgress=0;
                 return;
             }
             var ledger=walk.menu.Ledger;
             bool driver=actorCast.IsJesse;
-            var offer=tank.Quote(ledger.For(driver),AtPump);
+            var offer=tank.Quote(ledger.For(driver),false);
             FuelOffer=offer;
             lastOfferFrame=Time.frameCount;
             if(!consecutive || offer.Volume<=0 || shown.Volume<=0 || offer.Delivery!=shown.Delivery ||
                 offer.Cash!=shown.Cash || offer.Bank!=shown.Bank || offer.Debt!=shown.Debt ||
-                !Input.GetKey(KeyCode.T) || (FuelProgress==0 && !Input.GetKeyDown(KeyCode.T)))
+                !Input.GetKey(KeyCode.Y) || (FuelProgress==0 && !Input.GetKeyDown(KeyCode.Y)))
             {
                 FuelProgress=0;
                 return;
@@ -64,7 +75,7 @@ namespace ABQ
                 speed=slip=turnRate=0;
                 Power(false);
             }
-            FuelProgress=Mathf.Min(1,FuelProgress+dt/(offer.Delivery?3f:1.6f+(float)offer.Volume*.05f));
+            FuelProgress=Mathf.Min(1,FuelProgress+dt/3f);
             if(FuelProgress<1)return;
             FuelProgress=0;
             FuelOffer=default;

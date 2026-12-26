@@ -10,7 +10,7 @@ Shader "Hidden/ABQ/SandiaSky"
 
     TEXTURE2D(_AbqNoise);
     SAMPLER(sampler_AbqNoise);
-    float4 _AbqSun, _AbqMoon, _AbqClimate;
+    float4 _AbqSun, _AbqMoon, _AbqClimate, _AbqClouds;
     float _AbqIntensity;
 
     struct Varyings { float4 positionCS : SV_POSITION; };
@@ -122,8 +122,9 @@ Shader "Hidden/ABQ/SandiaSky"
         {
             // A thin layer above the valley. Tilt and advect the sampled plane
             // in world space so turning the camera never moves the cloud cover.
-            float2 uv=v.xz*float2(2.7,5.4)/(height+.085)+_AbqMoon.xz*4.6;
+            float2 uv=v.xz*float2(2.7,5.4)/(height+.085)+_AbqClouds.xy;
             float cloud=Wisps(uv+1.12*Noise(.43*uv));
+            cloud+=(_AbqClouds.z-.5)*.11;
             float alpha=smoothstep(.51,.82,cloud)*smoothstep(.015,.17,height);
             float3 shade=lerp(float3(.21,.26,.40),float3(49,56,66),day);
             shade+=dusk*lerp(float3(6,2.3,2.7),float3(47,15,4.2),facing);
