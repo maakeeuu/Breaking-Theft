@@ -73,6 +73,8 @@ namespace ABQ
             sound.Reset();
         }
 
+        internal void SandboxAppearance(bool active)=>marks.Sandbox(active,cast.IsJesse);
+
         internal void HeroRelocated()
         {
             Air=1;

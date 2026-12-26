@@ -1,0 +1,130 @@
+{
+  "1": {
+    "triangles": 27149,
+    "meshes": 11,
+    "bones": 17,
+    "orphanVertices": 0,
+    "maxWeights": 4,
+    "maxWeightSumError": 4.7031790018081665e-08,
+    "badVertices": 0,
+    "source": "NPCFemale.fbx",
+    "modules": [
+      {
+        "module": "NPF_ClayChoreVest",
+        "sourceTri": 8454,
+        "LODtri": 4057
+      },
+      {
+        "module": "NPF_Eyes",
+        "sourceTri": 2160,
+        "LODtri": 1036
+      },
+      {
+        "module": "NPF_Head",
+        "sourceTri": 8644,
+        "LODtri": 4148
+      },
+      {
+        "module": "NPF_Oral",
+        "sourceTri": 2128,
+        "LODtri": 1020
+      },
+      {
+        "module": "NPF_SagePocketTee",
+        "sourceTri": 3838,
+        "LODtri": 1841
+      },
+      {
+        "module": "NPF_SmallHoops",
+        "sourceTri": 240,
+        "LODtri": 114
+      },
+      {
+        "module": "NPF_BodyVisible",
+        "sourceTri": 8368,
+        "LODtri": 4016
+      },
+      {
+        "module": "NPF_FacialHair",
+        "sourceTri": 2320,
+        "LODtri": 1113
+      },
+      {
+        "module": "NPF_MesaBraid",
+        "sourceTri": 14546,
+        "LODtri": 6982
+      },
+      {
+        "module": "NPF_OxideBoots",
+        "sourceTri": 3880,
+        "LODtri": 1862
+      },
+      {
+        "module": "NPF_StraightDenim",
+        "sourceTri": 2000,
+        "LODtri": 960
+      }
+    ],
+    "materials": "use LOD0 Materials.json",
+    "intent": "Distance-only clothed NPC; head and hand blend shapes removed. Runtime LOD transitions not configured."
+  },
+  "2": {
+    "triangles": 10024,
+    "meshes": 9,
+    "bones": 17,
+    "orphanVertices": 0,
+    "maxWeights": 4,
+    "maxWeightSumError": 4.7773937694728374e-08,
+    "badVertices": 0,
+    "source": "NPCFemale.fbx",
+    "modules": [
+      {
+        "module": "NPF_BodyVisible",
+        "sourceTri": 8368,
+        "LODtri": 1548
+      },
+      {
+        "module": "NPF_ClayChoreVest",
+        "sourceTri": 8454,
+        "LODtri": 1563
+      },
+      {
+        "module": "NPF_Eyes",
+        "sourceTri": 2160,
+        "LODtri": 398
+      },
+      {
+        "module": "NPF_Head",
+        "sourceTri": 8644,
+        "LODtri": 1599
+      },
+      {
+        "module": "NPF_FacialHair",
+        "sourceTri": 2320,
+        "LODtri": 428
+      },
+      {
+        "module": "NPF_MesaBraid",
+        "sourceTri": 14546,
+        "LODtri": 2691
+      },
+      {
+        "module": "NPF_OxideBoots",
+        "sourceTri": 3880,
+        "LODtri": 717
+      },
+      {
+        "module": "NPF_SagePocketTee",
+        "sourceTri": 3838,
+        "LODtri": 710
+      },
+      {
+        "module": "NPF_StraightDenim",
+        "sourceTri": 2000,
+        "LODtri": 370
+      }
+    ],
+    "materials": "use LOD0 Materials.json",
+    "intent": "Distance-only clothed NPC; head and hand blend shapes removed. Runtime LOD transitions not configured."
+  }
+}

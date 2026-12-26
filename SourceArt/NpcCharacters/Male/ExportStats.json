@@ -1,0 +1,515 @@
+{
+  "LOD0": [
+    {
+      "name": "NPM_01_Body",
+      "vertices": 5660,
+      "triangles": 10888,
+      "materials": [
+        "NPM_Skin",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Grip",
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByShirt",
+      "vertices": 1634,
+      "triangles": 3112,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByPants",
+      "vertices": 1295,
+      "triangles": 2504,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByFootwear",
+      "vertices": 2192,
+      "triangles": 4336,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_02_Head",
+      "vertices": 4307,
+      "triangles": 8556,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Blink",
+        "NPC_Cheek",
+        "NPC_Jaw",
+        "NPC_Nose",
+        "NPC_Shoulders",
+        "NPC_Smile",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_03_Eyes",
+      "vertices": 2224,
+      "triangles": 3476,
+      "materials": [
+        "NPM_Eye",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Blink",
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_04_Hair",
+      "vertices": 30673,
+      "triangles": 23446,
+      "materials": [
+        "NPM_Fade",
+        "NPM_Fibers"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_05_Brows",
+      "vertices": 4020,
+      "triangles": 2680,
+      "materials": [
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_06_Henley",
+      "vertices": 6318,
+      "triangles": 9797,
+      "materials": [
+        "NPM_Henley",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_07_Denim",
+      "vertices": 3593,
+      "triangles": 6992,
+      "materials": [
+        "NPM_Denim",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_08_Footwear_R",
+      "vertices": 2114,
+      "triangles": 3766,
+      "materials": [
+        "NPM_Boots",
+        "NPM_Details"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_08_Footwear_L",
+      "vertices": 2114,
+      "triangles": 3766,
+      "materials": [
+        "NPM_Boots",
+        "NPM_Details"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    }
+  ],
+  "LOD1": [
+    {
+      "name": "NPM_01_Body",
+      "vertices": 3782,
+      "triangles": 7185,
+      "materials": [
+        "NPM_Skin",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Grip",
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByShirt",
+      "vertices": 822,
+      "triangles": 1492,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByPants",
+      "vertices": 639,
+      "triangles": 1200,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByFootwear",
+      "vertices": 1064,
+      "triangles": 2080,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_02_Head",
+      "vertices": 2809,
+      "triangles": 5560,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Blink",
+        "NPC_Cheek",
+        "NPC_Jaw",
+        "NPC_Nose",
+        "NPC_Shoulders",
+        "NPC_Smile",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_03_Eyes",
+      "vertices": 1036,
+      "triangles": 2056,
+      "materials": [
+        "NPM_Eye",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_04_Hair",
+      "vertices": 7993,
+      "triangles": 6436,
+      "materials": [
+        "NPM_Fade",
+        "NPM_Fibers"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_05_Brows",
+      "vertices": 1344,
+      "triangles": 896,
+      "materials": [
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_06_Henley",
+      "vertices": 2497,
+      "triangles": 4303,
+      "materials": [
+        "NPM_Henley",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_07_Denim",
+      "vertices": 1799,
+      "triangles": 3426,
+      "materials": [
+        "NPM_Denim",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_08_Footwear_R",
+      "vertices": 671,
+      "triangles": 1240,
+      "materials": [
+        "NPM_Boots",
+        "NPM_Details"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_08_Footwear_L",
+      "vertices": 671,
+      "triangles": 1241,
+      "materials": [
+        "NPM_Boots",
+        "NPM_Details"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    }
+  ],
+  "LOD2": [
+    {
+      "name": "NPM_01_Body",
+      "vertices": 1275,
+      "triangles": 2286,
+      "materials": [
+        "NPM_Skin",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByShirt",
+      "vertices": 307,
+      "triangles": 497,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByPants",
+      "vertices": 224,
+      "triangles": 400,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_01_CoveredByFootwear",
+      "vertices": 364,
+      "triangles": 693,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_02_Head",
+      "vertices": 1052,
+      "triangles": 2052,
+      "materials": [
+        "NPM_Skin"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw",
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_03_Eyes",
+      "vertices": 207,
+      "triangles": 398,
+      "materials": [
+        "NPM_Eye",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_04_Hair",
+      "vertices": 1825,
+      "triangles": 1810,
+      "materials": [
+        "NPM_Fade",
+        "NPM_Fibers"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_05_Brows",
+      "vertices": 336,
+      "triangles": 224,
+      "materials": [
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Cheek",
+        "NPC_Jaw"
+      ],
+      "maxInfluences": 1,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_06_Henley",
+      "vertices": 1016,
+      "triangles": 1625,
+      "materials": [
+        "NPM_Henley",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Shoulders",
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_07_Denim",
+      "vertices": 700,
+      "triangles": 1292,
+      "materials": [
+        "NPM_Denim",
+        "NPM_Details"
+      ],
+      "morphs": [
+        "NPC_Waist"
+      ],
+      "maxInfluences": 4,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_08_Footwear_R",
+      "vertices": 277,
+      "triangles": 468,
+      "materials": [
+        "NPM_Boots",
+        "NPM_Details"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    },
+    {
+      "name": "NPM_08_Footwear_L",
+      "vertices": 278,
+      "triangles": 467,
+      "materials": [
+        "NPM_Boots",
+        "NPM_Details"
+      ],
+      "morphs": [],
+      "maxInfluences": 2,
+      "minWeightSum": 1.0
+    }
+  ]
+}

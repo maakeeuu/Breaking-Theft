@@ -79,7 +79,7 @@ namespace ABQ
 
         internal void Begin()
         {
-            if (Active || menu.Health.Dead || keys.Busy || menu.Cash.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
+            if (Active || menu.AppearanceControlLocked || menu.Health.Dead || keys.Busy || menu.Cash.Busy || menu.Paused || menu.UsingHatch || menu.HandsBusy || menu.Phone.Open || menu.Phone.Visible || menu.Selector.Choosing) return;
             menu.Selector.Cancel();
             Owner.Items[6] = keys.Owned ? Gear.Keys : Gear.None;
             if (Owner.Items[Owner.Item] == Gear.None) Owner.Item = 0;

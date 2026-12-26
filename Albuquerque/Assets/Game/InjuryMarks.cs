@@ -123,6 +123,12 @@ namespace ABQ
             if(Probe.Active)Debug.Log($"ABQ drops {hit.collider.name} at {hit.point}");
         }
 
+        internal void Sandbox(bool active,bool jesse)
+        {
+            if(!active){Sync(jesse);return;}
+            foreach(var patch in clothes)if(patch)patch.gameObject.SetActive(false);
+        }
+
         internal void Sync(bool jesse)
         {
             for(int i=0;i<2;i++)

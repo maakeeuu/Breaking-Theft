@@ -166,6 +166,7 @@ namespace ABQ
             readonly Vector3 upper, lower, bicep, forearm;
             readonly float armLength, forearmLength;
             readonly float upperLength, lowerLength;
+            readonly NpcFootContact? contact;
             public readonly float Side;
             Vector3 ankle;
             float footPitch;
@@ -209,8 +210,9 @@ namespace ABQ
             internal void MeasureFoot(GaitFootSolver s)=>s.Measure(Side<0,foot.Position,
                 Vector3.Angle(shin.Position-thigh.Position,foot.Position-shin.Position));
 
-            public Limb(Func<string, Joint> joint, string suffix)
+            public Limb(Func<string, Joint> joint, string suffix,NpcFootContact? contact=null)
             {
+                this.contact=contact;
                 thigh = joint("Thigh" + suffix);
                 shin = joint("Knee" + suffix);
                 foot = joint("Foot" + suffix);
@@ -264,6 +266,17 @@ namespace ABQ
                 // below already raises the ankle around the toe. Adding both produced a conspicuous high-knee march.
                 float capturedFreeRise=Mathf.Max(0,study.y*Mathf.Lerp(.81f,.94f,sample.Run)-Mathf.Max(0,clearance));
                 float width = .093f - .024f * rise + .05f * crouch;
+                float restForward=0f;
+                if(contact.HasValue)
+                {
+                    var shoe=contact.Value;
+                    float shoePivot=sine>0?shoe.front:shoe.back;
+                    clearance=shoe.sole*cosine+shoePivot*sine-shoe.sole;
+                    shift=shoePivot*(1-cosine)+shoe.sole*sine;
+                    capturedFreeRise=Mathf.Max(0,study.y*Mathf.Lerp(.81f,.94f,sample.Run)-Mathf.Max(0,clearance));
+                    width=Mathf.Clamp(Mathf.Abs(thigh.Rest.x),.07f,.13f)-.024f*rise+.05f*crouch;
+                    restForward=foot.Rest.z;
+                }
                 // The leading leg opens the stance on a shuffle; the trailing
                 // leg closes it without crossing the other boot at ankle height.
                 float cross=along*direction.x;
@@ -272,7 +285,7 @@ namespace ABQ
                 float swivel=pivot*Side*sample.Travel(phase)*.62f;
                 ankle=Vector3.Lerp(foot.Rest,new Vector3(width*Side+cross,
                     foot.Rest.y+Mathf.Lerp((sample.Clearance-.028f*crouch)*rise,Mathf.Clamp(capturedFreeRise,0,.39f),studySwing*.93f),
-                    along*direction.z+swivel),weight);
+                    restForward+along*direction.z+swivel),weight);
                 ankle.z += shift;
                 ankle.y += clearance;
                 Vector3 reachVector=thigh.Position-ankle;
@@ -701,6 +714,12 @@ namespace ABQ
         readonly List<(SkinnedMeshRenderer skin, int index)> grips = new();
         float phase = .25f, walk, seconds, lastYaw, turn;
         bool attempted, jumping;
+        NpcRigDefinition sandboxRig;
+        readonly List<(SkinnedMeshRenderer skin,int index)> npcBlinks=new();
+        readonly System.Random npcFaceRhythm=new System.Random();
+        float npcBlinkClock,npcNextBlink=1.65f,npcBlinkWeight;
+        internal bool SandboxBound=>sandboxRig && hips!=null;
+        internal void ConfigureSandboxRig(NpcRigDefinition definition)=>sandboxRig=definition;
         float swimCycle, effort, lead;
 
 
@@ -715,16 +734,17 @@ namespace ABQ
             attempted = true;
             cast = GetComponent<Cast>(); motionOwner=GetComponent<Walk>(); PoseBank2.Load();
             var joints = new Dictionary<string, Transform>();
+            string prefix=sandboxRig?"NPC_WW_":"WW_";
             foreach (Transform item in GetComponentsInChildren<Transform>(true))
             {
-                if (item.name.StartsWith("WW_", StringComparison.Ordinal))
-                    joints[item.name.Substring(3)] = item;
+                if (item.name.StartsWith(prefix, StringComparison.Ordinal))
+                    joints[item.name.Substring(prefix.Length)] = item;
             }
             Joint Create(string id) => new Joint(this, transform, joints[id]);
             try
             {
-                var a = new Limb(Create, "L");
-                var b = new Limb(Create, "R");
+                var a = new Limb(Create, "L",sandboxRig?sandboxRig.left:null);
+                var b = new Limb(Create, "R",sandboxRig?sandboxRig.right:null);
                 spine = Create("Spine");
                 chest = Create("Chest");
                 neck = Create("Neck");
@@ -743,6 +763,9 @@ namespace ABQ
             foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (!renderer.sharedMesh) continue;
+                if(sandboxRig)
+                    for(int shape=0;shape<renderer.sharedMesh.blendShapeCount;shape++)
+                        if(NpcRigDefinition.BlinkShape(renderer.sharedMesh.GetBlendShapeName(shape)))npcBlinks.Add((renderer,shape));
                 int index = renderer.sharedMesh.GetBlendShapeIndex(GripName);
                 if (index >= 0) grips.Add((renderer, index));
                 int wheel = renderer.sharedMesh.GetBlendShapeIndex(SteeringGrip);
@@ -750,7 +773,7 @@ namespace ABQ
                 {
                     int left = renderer.sharedMesh.GetBlendShapeIndex(LeftSteeringGrip);
                     wheelGrips.Add((renderer, wheel, left));
-                    if (Probe.Active && left < 0) Debug.LogError("ABQ TEST missing left steering grip on " + renderer.name, this);
+                    if (Probe.Active && !sandboxRig && left < 0) Debug.LogError("ABQ TEST missing left steering grip on " + renderer.name, this);
                 }
                 int lcr = renderer.sharedMesh.GetBlendShapeIndex(RevolverGripName);
                 if (lcr >= 0)
@@ -759,9 +782,9 @@ namespace ABQ
                     revolverIndex = lcr;
                 }
             }
-            if (Probe.Active && wheelGrips.Count < 2)
+            if (Probe.Active && !sandboxRig && wheelGrips.Count < 2)
                 Debug.LogError("ABQ TEST missing MesaWheel grip on a driver mesh.", this);
-            if (Probe.Active && grips.Count < 2)
+            if (Probe.Active && !sandboxRig && grips.Count < 2)
                 Debug.LogError($"ABQ TEST missing W175Grip. Found {grips.Count} hand meshes for two actors.", this);
             return true;
         }
@@ -782,7 +805,7 @@ namespace ABQ
             head.Rotate(Quaternion.Euler(16,sofa?28:-26,-5));
             first.Relax(sofa,breath);
             second.Relax(sofa,breath);
-            if(sofa)cast.PoseEyes(1,0);
+            if(sofa && cast)cast.PoseEyes(1,0);
             Vector3 position=sofa?new Vector3(.026f,.625f,-4.122f):new Vector3(13.23f,.889f,5.697f);
             hips.Position=transform.InverseTransformPoint(position);
             hips.Rotate(Quaternion.Inverse(poseRotation)*
@@ -894,8 +917,32 @@ namespace ABQ
             first.RiseBrace(faceUp,brace);second.RiseBrace(faceUp,brace);
         }
 
+        // The two independently sculpted faces expose symmetric blink or
+        // paired left/right eyelid morphs; synchronize skin and lash weights.
+        void NpcBlink(float dt)
+        {
+            if(npcBlinks.Count==0)return;
+            npcBlinkClock+=dt;
+            float t=npcBlinkClock-npcNextBlink;
+            float weight=t<0?0:t<.075f?100f*Ease(t/.075f):t<.12f?100f:100f*(1-Ease((t-.12f)/.155f));
+            if(t>=.275f)
+            {
+                npcBlinkClock=0;
+                npcNextBlink=2.4f+2.2f*(float)npcFaceRhythm.NextDouble();
+                weight=0;
+            }
+            if(Mathf.Abs(weight-npcBlinkWeight)<.001f)return;
+            foreach(var (skin,index) in npcBlinks)if(skin)skin.SetBlendShapeWeight(index,weight);
+            npcBlinkWeight=weight;
+        }
+
         internal void ResetLocomotion()
         {
+            if(sandboxRig)
+            {
+                npcBlinkClock=npcBlinkWeight=0;npcNextBlink=1.65f;
+                foreach(var (skin,index) in npcBlinks)if(skin)skin.SetBlendShapeWeight(index,0);
+            }
             lastYaw=transform.eulerAngles.y;
             walk=turn=effort=0;
             phase=.25f;
@@ -908,6 +955,7 @@ namespace ABQ
             float dt = Mathf.Min(.15f, deltaTime);
             float speed=Mathf.Clamp(actualSpeed,0f,8.5f);
             seconds = Mathf.Repeat(seconds + dt, 200f * Mathf.PI);
+            if(sandboxRig)NpcBlink(dt);
             float yaw = transform.eulerAngles.y;
             float angular = Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / dt, -360f, 360f);
             turn = Mathf.Lerp(turn, angular / 360f, 1f - Mathf.Exp(-dt * 9f));
@@ -947,6 +995,7 @@ namespace ABQ
             float pivot=samplingGround && !jumping ? Mathf.Clamp(angular/215f,-1,1)*(1-Ease(speed/.52f)):0;
             float sideSteps=1-.32f*Mathf.Abs(direction.x)-.16f*Mathf.Max(0,-direction.z);
             gait.StepLength*=sideSteps*(1-.46f*crouch-.23f*sneak)*(1-.18f*limp);
+            if(sandboxRig)gait.StepLength*=Mathf.Clamp(sandboxRig.height/1.76f,.84f,1.12f);
             var stairs=footSolver.CurrentStairs;
             float along=samplingGround && stairs.Valid?Mathf.Abs(Vector3.Dot(transform.TransformDirection(direction),stairs.Uphill)):0;
             if(along>=.7f && !jumping){

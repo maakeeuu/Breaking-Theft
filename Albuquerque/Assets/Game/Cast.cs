@@ -6,7 +6,7 @@ namespace ABQ
 {
     // One controller, one live rig; each hero retains a separate world checkpoint.
     [DisallowMultipleComponent]
-    internal sealed class Cast : MonoBehaviour
+    internal sealed partial class Cast : MonoBehaviour
     {
         Renderer[] walter, jesse;
         internal AnatomyPalette Anatomy {get;private set;}

@@ -11,7 +11,10 @@ class SurvivorRecovery(unittest.TestCase):
         support=src.split("bool RestingSupport(",1)[1].split("void ShiftFromHood(",1)[0]
         self.assertIn("capsule.height*.5f-capsule.radius",support)
         self.assertIn("for(int sample=-1;sample<=1;sample++)",support)
-        self.assertIn("roadCount>=2 || coreCount>=1",support)
+        self.assertIn("bool supported=BodyImpactMath.EnoughRoadSupport(coreCount,roadCount)",support)
+        # Production moved the same rule into the shared Vex contact solver.
+        rule=(GAME/"BodyImpactMath.cs").read_text()
+        self.assertIn("EnoughRoadSupport(int loadBearingCoreParts,int loadBearingParts)=>loadBearingCoreParts>0 || loadBearingParts>=2",rule)
         self.assertIn("surface.normal.y",support)
         self.assertIn("capsule.ClosestPoint(surface.point)",support)
 

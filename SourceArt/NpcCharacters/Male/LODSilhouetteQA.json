@@ -1,0 +1,32 @@
+{
+  "LOD1-front": {
+    "intersectionOverUnion": 0.99559,
+    "foregroundAreaRatio": 0.99872,
+    "metric": "orthographic geometric silhouette, default outfit; no lighting/material shading"
+  },
+  "LOD1-three-quarter": {
+    "intersectionOverUnion": 0.99628,
+    "foregroundAreaRatio": 0.99938,
+    "metric": "orthographic geometric silhouette, default outfit; no lighting/material shading"
+  },
+  "LOD1-profile": {
+    "intersectionOverUnion": 0.99472,
+    "foregroundAreaRatio": 0.99911,
+    "metric": "orthographic geometric silhouette, default outfit; no lighting/material shading"
+  },
+  "LOD2-front": {
+    "intersectionOverUnion": 0.98849,
+    "foregroundAreaRatio": 0.99688,
+    "metric": "orthographic geometric silhouette, default outfit; no lighting/material shading"
+  },
+  "LOD2-three-quarter": {
+    "intersectionOverUnion": 0.98889,
+    "foregroundAreaRatio": 0.99562,
+    "metric": "orthographic geometric silhouette, default outfit; no lighting/material shading"
+  },
+  "LOD2-profile": {
+    "intersectionOverUnion": 0.98917,
+    "foregroundAreaRatio": 0.99461,
+    "metric": "orthographic geometric silhouette, default outfit; no lighting/material shading"
+  }
+}

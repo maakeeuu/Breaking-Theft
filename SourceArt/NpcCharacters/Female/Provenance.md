@@ -1,0 +1,18 @@
+# NPCFemale / Mesa: sources and provenance
+
+This is a Blender character authored specifically for the Albuquerque prototype, using **CC0 character inputs** rather than a claimed hand-sculpted-from-zero body or a game rip. The female and male characters have separate bodies, rigs and identities.
+
+| Element | Inputs | Original or adapted work |
+|---|---|---|
+| Anatomy | [MPFB graphical assets at 30c159e46](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data), [CC0 assets statement](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md), [CC0 legal text](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.ASSETS.md) | Custom mix of 3 proportional targets + asymmetric craniofacial adjustments, independent female bind, deformation weights, original identity sliders and outfit body regions. |
+| Clothes, shoes | [MakeHuman core CC0 archive](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip); female_casualsuit01 and shoes02 | Fitted, split and retopologized where needed; original work vest cut, corduroy collar, pockets, yarn-bound seams, relief snaps, shoelaces and brass eyelets; custom modular masks and synchronized fit morphs. |
+| Groom | CC0 rear plait input (braid01); eyebrow003 and eyelashes01 bases | Custom fitted contour/cap, directionally brushed lock geometry, tapered temple wisps, brow fibre islands, parting, nape and cloth binding. |
+| Eyes, oral | CC0 tongue01; procedural modifications and new oral/eye geometry | Bilateral modeled corneal bulges with newly painted hazel iris, tooth components and expressive blend shapes. |
+| Surfaces | CC0 neutral complexion, wardrobe leather and denim reference texels | Graded composite skin, local roughness, pore normal, asymmetric freckles. Custom canvas, ribbed collar, knit, iris and hair colors; packed HDRP material system. |
+| Rig schema | User's own Walter asset in the current project, read-only on authoring | No extracted or copied Walter geometry/likeness/texture; shared gameplay joint names and axes, own joint locations. |
+
+**Input identifiers:** MPFB commit `30c159e4632ce72a6c0c6ec9650987cf432608cc`; anatomical base OBJ SHA-256 `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c`; core archive SHA-256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`. Individual hashes and source URLs are in Provenance.json. The reference archive is not part of game delivery. MPFB's GPL program was not redistributed or used to author scripts; graphical data is explicitly under CC0.
+
+**Study only; no lesson footage or source photography embedded.** [Blender Studio: retopology](https://studio.blender.org/training/realistic-human-research/retopology/), [Blender Studio: base meshes](https://studio.blender.org/training/realistic-human-research/use-of-base-meshes/), [Proko: figure proportions](https://www.proko.com/course-lesson/human-proportions-average-figure), [Proko: hand bones](https://www.proko.com/course-lesson/how-to-draw-hand-bones-anatomy-for-artists/), [OpenStax: pelvic girdle](https://openstax.org/books/anatomy-and-physiology-2e/pages/8-3-the-pelvic-girdle-and-pelvis), [wardrobe fold reference](https://www.pexels.com/photo/a-woman-in-white-shirt-and-denim-jeans-6769350/). No image generator, imported AAA game asset, or synthetic render used.
+
+**Integration facts:** use Materials.json, Geometry.json and Rig.json for actual assets/channels. 0–4 normalized deform influences, maximum four; input physique/editing masters are packed in the native source, studio excluded from FBX. See README_RU.md for editing and LOD intent.

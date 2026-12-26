@@ -7,6 +7,11 @@ using UnityEngine;
 
 namespace ABQ
 {
+    // Pure map queries must never instantiate a live site or its physical stairs.
+    internal static class JesseTreadSupport
+    {
+        internal static void Install(Transform site) => throw new System.InvalidOperationException("Map contracts attempted a live scene install");
+    }
     public sealed partial class PauseMenu
     {
         Transform player = null;

@@ -1,0 +1,52 @@
+{
+  "variant": "Male",
+  "rawShapeAudit": {
+    "sha256": "bdbdfd599fbbbd8de6d7c09084d345e7f55ad619131f25958dcbf03c73c56707",
+    "fbxVersion": 7400,
+    "channels": 23,
+    "nonzero": 0
+  },
+  "gameFiles": {
+    "Materials.json": "08d34af187444ecdcfa5bc9996fd8bb4d96de95e0b3925a357dd166ce45fae7b",
+    "NPCMale.fbx": "bdbdfd599fbbbd8de6d7c09084d345e7f55ad619131f25958dcbf03c73c56707",
+    "Portrait.png": "08bce5a78119f077c87de929d4d1a00846e7f7f53f2070ff8d2827b6834d9dc8",
+    "Textures/NPM_Boots_Base.png": "5a49fa58119134d8ed426a2721e6b11b6b0e5d6dff352a55af9395571be27fd7",
+    "Textures/NPM_Boots_Mask.png": "5092161830f5d8f33766817cfd5bdeb26baa8b184e3169a7393693884d17a6c4",
+    "Textures/NPM_Boots_Normal.png": "4b172e872d11bba5ff96dc966347a1d917a7b820c3eca4a523012d843774827f",
+    "Textures/NPM_Denim_Base.png": "f5a856708e15ba9ff977c57b8d7b3865c969d6ca6511ba29d1b930fd11c8696e",
+    "Textures/NPM_Denim_Mask.png": "530bfd21ffd9243a42317c4ec8a23c4fe64c9e6dae3ba1bcb11470e39bbc1f21",
+    "Textures/NPM_Denim_Normal.png": "6d8cdcceb393aad6184a58a782620e2d0a16a58d919dd4f375805833c8e0ef3a",
+    "Textures/NPM_Details_Base.png": "5b789ff18937ed71593928dc98019721863f64461f29f9e0dfd5f100b457e200",
+    "Textures/NPM_Details_Mask.png": "6eb808af9e6545565f7d592590f54d3bbfcfce499d90dbdb0bbb077270230c93",
+    "Textures/NPM_Details_Normal.png": "e7e165acbc8141fed4ea84dec13a58317055049d37cc962401e3521746fb94d5",
+    "Textures/NPM_Eye_Base.png": "c24f9084113b664897fdc16ee7741e857a80d5e69def346b04636005458a1a44",
+    "Textures/NPM_Eye_Mask.png": "d322625628ca33a3862b075a0f9e6c424543b0d95fdb98984d0a82bbea1aca08",
+    "Textures/NPM_Eye_Normal.png": "40d9eb4b10f47d745f6c532b778c963a4dc72c42e787abc8c9dbadc4a254871d",
+    "Textures/NPM_Fade_Base.png": "894eeadfdb6f91693df375a574ffc5b2484fefa8df213567aac31c5c5d73da3d",
+    "Textures/NPM_Fade_Mask.png": "0e5d7f48e8e863e558949d52db2534ea428c7f69773ea4ee807cc06ab6e582f6",
+    "Textures/NPM_Fade_Normal.png": "88461839630ea5cb173323f7e2d76a7762e6b657f7f5da962ef49e511feb9950",
+    "Textures/NPM_Fibers_Base.png": "b7f6554d69ac2b06a9554472ed9e5bee7bc206b9412b786cd7ef9cb7b5ee25fe",
+    "Textures/NPM_Fibers_Mask.png": "4ca481c34e9e6c2c1163f6faf4667714ae477e5484335b3b5eda1fa3ff27cdd4",
+    "Textures/NPM_Fibers_Normal.png": "09666dc0b15080908e7c9fd858f1e6e4ec52cd9e592ea96b84bae6b4e5a9e630",
+    "Textures/NPM_Henley_Base.png": "3e47c6f253ff92583fd303a8eb95e1891df189a71464b2ea3d27a8c0924dc0c1",
+    "Textures/NPM_Henley_Mask.png": "0e512a27d043fe30d9ec02d1685661f918f7747355f0c90b9ddb8eda42e473dd",
+    "Textures/NPM_Henley_Normal.png": "8cda1ccbe21f20751f4c55a0db5f5d2032bbb223bcad60964e1776d9ed08a315",
+    "Textures/NPM_Skin_Base.png": "d824e608d9f08ad93ec06b2d3e838e0324c0f3e295bb1e7e4d77c621b86f98a1",
+    "Textures/NPM_Skin_Mask.png": "9c14b6b2c3a0a73facdef92e1456b335500ab29b117dc5fd0406a2e013a10b6d",
+    "Textures/NPM_Skin_Normal.png": "f74cae9dcd4bd4aaac4ec9337287faf6e93cb5e75dcae0a1015dde93f2c033a9"
+  },
+  "sourceFiles": {
+    "DetailPalette.json": "a0c528d995059cb9ef677f273b0242b08e5ffde051520cd0bec7e89535bbee89",
+    "ExportStats.json": "bdf50b15cba14fdb12f58e153742c42287a38a32b2af69b2a25ce52715c9cb60",
+    "HANDOFF.md": "a209454f4119f30c6f97a77394de0744fda247ebdfd3c13bb33ecbd3626adb69",
+    "LODSilhouetteQA.json": "4c9769362398bea16020e6d02d07291227512e9b5088ce144e90c7d197ed31a0",
+    "LODs/NPCMale_LOD1.fbx": "2448413ea1f2f591f12408e760eb3e0c0b18ae0b47a9cb4ed2dd6bb878728597",
+    "LODs/NPCMale_LOD2.fbx": "ae8289f0a286642d0f6ff696ebc6b354289f1b08dcb391081da37d1201d1fe02",
+    "NPCMale.blend": "d7515b72c2b1ed8842080979924dd7901b0c486a2b4078e47a66e98a4e1c3a39",
+    "NativeQA.json": "f67548b98f2afeaf67443bb12b33459c87eb3c55161ff557ec9f0cf620deb9a7",
+    "PackageManifest.json": "cc8fdc8ac670cf15e2bebb5814ea26bdaab38dbf717b0bacd3634512f3be9d37",
+    "PortraitProvenance.json": "1bcc01894e48390dccf7ad16c17a1e2537a49bf9d07125328a23fe974e53042d",
+    "README_RU.md": "cb891373ab6f3bcd8ae1bca88e82faeae12e7e38d33e1741f51eb6b7169495b5",
+    "SOURCES.md": "7ac918e11960dee4eaf2e83d97248dcfca9096fd186c22017251d0be27d2fbe7"
+  }
+}

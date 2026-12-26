@@ -104,6 +104,12 @@ namespace UnityEngine
 }
 namespace ABQ
 {
+    // Record the site-factory boundary; actual collider construction is covered by the Unity stair probe.
+    static class JesseTreadSupport
+    {
+        internal static Transform Installed;
+        internal static void Install(Transform site) => Installed=site;
+    }
     static class RoadRegression
     {
         static void Require(bool good,string message){if(!good)throw new Exception(message);}
@@ -123,9 +129,11 @@ namespace ABQ
                 var obj=new GameObject(name);var material=new Material(Shader.Find("HDRP/Lit"));material.name=name;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=material;materials.Add(material);
             }
-            foreach(string p in new[]{"A1ACarWash","SaulOffice","JesseHouse"})new GameObject("Landmarks/"+p);
+            foreach(string p in new[]{"WalterExterior","A1ACarWash","SaulOffice","JesseHouse"})new GameObject("Landmarks/"+p);
             var roads=new RoadNetwork();
             var buildings=new CityBuildings();
+            Test("Jesse stair installer receives the live house root",()=>
+                Require(JesseTreadSupport.Installed!=null && JesseTreadSupport.Installed==GameObject.Find("Jesse Pinkman house site").transform,"missing or wrong site root"),ref failures);
             var surfaces=GameObject.All.Where(x=>x.name.StartsWith("Road ")&&x.GetComponent<MeshFilter>()!=null).ToArray();
             Test("road UV0 extends authored FtTar phase across every vertex and tile; requests tangents",()=>{
                 Require(surfaces.Length>0,"no meshes");

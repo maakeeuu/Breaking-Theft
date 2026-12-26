@@ -48,7 +48,7 @@ namespace ABQ
         internal Car JesseCar { get; private set; }
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
-        internal bool CanSwitchHero => !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
+        internal bool CanSwitchHero => !NpcSandbox && !menu.AppearanceMenuOpen && !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
             Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
             !menu.Paused && !menu.SleepBusy && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
             !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
@@ -413,6 +413,7 @@ namespace ABQ
             // one driver reference until the next complete on-foot frame.
             if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
             float elapsed=Time.deltaTime;
+            if(NpcSandbox){AdvanceNpcSandbox(elapsed);return;}
             bool active=!menu.Paused && !menu.Choosing && elapsed>0;
             Weapon.AdvanceDrop(active?elapsed:0f);
             if(active)
@@ -773,8 +774,9 @@ namespace ABQ
                 return;
             }
             if(menu.Paused || menu.Choosing)return;
+            if(NpcSandbox){DisplayOrbit(Time.deltaTime);return;}
             using(AnimationLabCost.Open(1))Dynamics.CaptureFinalPose(Time.deltaTime);
-            dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
+            dust?.Tick(Time.deltaTime);
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
             if(Health.Dead)return;
             if(Car.Occupied)
@@ -806,11 +808,13 @@ namespace ABQ
         void DisplayOrbit(float dt)
         {
             // Merge the shoulder camera with the lower stance and waterline.
-            float raised=Mathf.SmoothStep(0,1,Weapon.Raised);
-            float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
+            float raised=NpcSandbox?0:Mathf.SmoothStep(0,1,Weapon.Raised);
+            float elevation=NpcSandbox?pitch:Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
             var rot=Quaternion.Euler(elevation,yaw,0);
-            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
-            pivot.y-=motion.Sneak*.14f+motion.VisualLandingImpact*.067f;
+            var pose=NpcSandbox && actorCast.NpcMotion?actorCast.NpcMotion:motion;
+            float cameraHeight=NpcSandbox?Mathf.Clamp(actorCast.NpcHeight*.84f,1.20f,1.55f):1.48f+.055f*raised;
+            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:cameraHeight);
+            pivot.y-=pose.Sneak*.14f+(NpcSandbox?pose.Land:pose.VisualLandingImpact)*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
