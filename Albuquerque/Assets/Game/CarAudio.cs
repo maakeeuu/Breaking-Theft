@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -7,11 +8,12 @@ namespace ABQ
     internal sealed class CarAudio : IDisposable
     {
         const int Rate = 24000;
-        readonly AudioSource motor, intake, road, tyres, horn, effects, starter;
+        readonly AudioSource motor, cruise, intake, road, tyres, horn, effects, starter;
         readonly AudioClip opening, shutting, locking, unlocking, start, relayOn, relayOff;
+        readonly List<AudioClip> generated = new();
         float revs = 780, throttle, cabin;
         bool relay, disposed;
-        bool loopsSilent = true; // The four private drive loops start stopped at zero gain.
+        bool loopsSilent = true; // The five private drive loops start stopped at zero gain.
 
         internal CarAudio(GameObject host)
         {
@@ -34,9 +36,13 @@ namespace ABQ
                 }
                 return s;
             }
-            motor = Source(Engine(1200));
-            intake = Source(Engine(3300));
-            road = Source(Roll(false));
+            // Sound-generated loops are the primary car layers. The procedural
+            // clips remain as a safe fallback when a fresh checkout has not yet
+            // imported the Resources assets.
+            motor = Source(Loop("Vehicle/engine_idle", () => Engine(1200)));
+            cruise = Source(Loop("Vehicle/engine_cruise", () => Engine(2200)));
+            intake = Source(Loop("Vehicle/engine_high", () => Engine(3300)));
+            road = Source(Loop("Vehicle/road_exterior", () => Roll(false)));
             tyres = Source(Roll(true));
             var pair = new Wave(1);
             foreach (int hz in new[] { 405, 508 })
@@ -45,16 +51,28 @@ namespace ABQ
                 pair.Tone(0, 1, 2*hz, .18);
                 pair.Tone(0, 1, 3*hz, .07);
             }
-            horn = Source(pair.Clip("Twin horn", true));
+            horn = Source(Own(pair.Clip("Twin horn", true)));
             effects = Source();
             starter = Source();
-            opening = Latch(false, false);
-            shutting = Latch(true, false);
-            locking = Latch(true, true);
-            unlocking = Latch(false, true);
-            relayOn = Switch(1);
-            relayOff = Switch(.79);
-            start = Ignition();
+            opening = Own(Latch(false, false));
+            shutting = Own(Latch(true, false));
+            locking = Own(Latch(true, true));
+            unlocking = Own(Latch(false, true));
+            relayOn = Own(Switch(1));
+            relayOff = Own(Switch(.79));
+            start = Own(Ignition());
+        }
+
+        AudioClip Own(AudioClip clip)
+        {
+            if (clip) generated.Add(clip);
+            return clip;
+        }
+
+        AudioClip Loop(string resourcePath, Func<AudioClip> fallback)
+        {
+            var imported = Resources.Load<AudioClip>(resourcePath);
+            return imported ? imported : Own(fallback());
         }
 
         void Play(AudioClip clip, float gain)
@@ -113,12 +131,15 @@ namespace ABQ
             // Keep the filters warm while parked, but don't touch four stopped AudioSources.
             // A shutdown/coast still runs the original mixer until every fade reaches zero.
             if (loopsSilent && !running && speed == 0f) return;
-            float high = Mathf.InverseLerp(1550, 2830, revs);
+            float low = 1 - Mathf.InverseLerp(900, 1900, revs);
+            float mid = Mathf.InverseLerp(1350, 2200, revs) * (1 - Mathf.InverseLerp(2650, 3550, revs));
+            float high = Mathf.InverseLerp(2650, 4200, revs);
             float gain = running ? .155f + .175f*throttle + .065f*high : 0;
             float ride = Mathf.Clamp01(speed/24);
             // Non-short-circuit &: each layer advances even when another is playing.
-            loopsSilent = Mix(motor, gain*Mathf.Sqrt(1-high)*(1-.14f*cabin), revs/1200, dt)
-                        & Mix(intake, gain*Mathf.Sqrt(high)*(1-.38f*cabin), revs/3300, dt)
+            loopsSilent = Mix(motor, gain*low*(1-.14f*cabin), Mathf.Clamp(revs/780, .82f, 1.18f), dt)
+                        & Mix(cruise, gain*mid*(1-.22f*cabin), Mathf.Clamp(revs/2200, .84f, 1.16f), dt)
+                        & Mix(intake, gain*high*(1-.38f*cabin), Mathf.Clamp(revs/4200, .82f, 1.12f), dt)
                         & Mix(road, (.16f-.06f*cabin)*Mathf.Sqrt(ride), .71f+.62f*ride, dt)
                         & Mix(tyres, (.32f-.12f*cabin)*Mathf.Clamp01(skid)*Mathf.Clamp01(speed/2), .82f+.36f*ride, dt);
         }
@@ -142,7 +163,7 @@ namespace ABQ
                 w.Burst(at, .031, .57*amp, rpm > 2000 ? .27 : .14);
                 w.Burst(at+.006, .004, .074*amp, .8);
             }
-            return w.Clip("V6 " + rpm, true);
+            return w.Clip("V6 fallback " + rpm, true);
         }
 
         static AudioClip Roll(bool slip)
@@ -266,14 +287,13 @@ namespace ABQ
         {
             if (disposed) return;
             disposed = true;
-            foreach (var s in new[] { motor, intake, road, tyres, horn, effects, starter })
+            foreach (var s in new[] { motor, cruise, intake, road, tyres, horn, effects, starter })
             {
                 if (!s) continue;
                 s.Stop();
-                if (s.clip) Object.Destroy(s.clip);
                 Object.Destroy(s);
             }
-            foreach (var clip in new[] { opening, shutting, locking, unlocking, start, relayOn, relayOff })
+            foreach (var clip in generated)
                 Object.Destroy(clip);
         }
     }
