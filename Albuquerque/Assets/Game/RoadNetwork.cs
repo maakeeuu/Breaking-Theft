@@ -12,6 +12,7 @@ namespace ABQ
         const float Limit = 12500f;
         const float Tile = 2500f;
         const float Surface = -.045f;
+        const float GroundHeight = -.05f;
         const float ShoulderExtraWidth = 2.2f;
         const float BlockMinX = -7.0f;
         const float BlockMaxX = 22.2f;
@@ -111,7 +112,7 @@ namespace ABQ
 
         internal static bool TryHeight(Vector3 point, out float height)
         {
-            height = Surface;
+            height = GroundHeight;
             return Covers(point, 0f);
         }
 
@@ -150,45 +151,31 @@ namespace ABQ
             var roadIndices = new List<int>();
             var paint = new List<Vector3>();
             var paintIndices = new List<int>();
-            var colliders = new List<(bool vertical, float coordinate, float start, float end, float width)>();
 
             foreach (var line in Horizontal)
             {
-                // Own shared tile borders once to avoid duplicate meshes and
-                // colliders at every 2.5 km seam.
+                // Own shared tile borders once to avoid duplicate meshes or
+                // overdraw at every 2.5 km seam.
                 if (line.coordinate < z0 || line.coordinate > z1 ||
                     (line.coordinate == z1 && iz != 9)) continue;
                 float start = Mathf.Max(x0, line.start), end = Mathf.Min(x1, line.end);
-                if (end > start) AddParts(false, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices, colliders);
+                if (end > start) AddParts(false, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices);
             }
             foreach (var line in Vertical)
             {
                 if (line.coordinate < x0 || line.coordinate > x1 ||
                     (line.coordinate == x1 && ix != 9)) continue;
                 float start = Mathf.Max(z0, line.start), end = Mathf.Min(z1, line.end);
-                if (end > start) AddParts(true, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices, colliders);
+                if (end > start) AddParts(true, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices);
             }
 
             CreateSurface($"Road asphalt {ix},{iz}", road, roadIndices, asphalt);
             CreateSurface($"Road markings {ix},{iz}", paint, paintIndices, marking);
-            foreach (var segment in colliders)
-            {
-                var obj = new GameObject("Road collision");
-                obj.transform.SetParent(root.transform, false);
-                var box = obj.AddComponent<BoxCollider>();
-                box.center = segment.vertical
-                    ? new Vector3(segment.coordinate, Surface - .25f, (segment.start + segment.end) * .5f)
-                    : new Vector3((segment.start + segment.end) * .5f, Surface - .25f, segment.coordinate);
-                box.size = segment.vertical
-                    ? new Vector3(segment.width, .5f, segment.end - segment.start)
-                    : new Vector3(segment.end - segment.start, .5f, segment.width);
-            }
         }
 
         static void AddParts(bool vertical, float coordinate, float start, float end, Line line,
                       List<Vector3> road, List<int> roadIndices,
-                      List<Vector3> paint, List<int> paintIndices,
-                      List<(bool vertical, float coordinate, float start, float end, float width)> colliders)
+                      List<Vector3> paint, List<int> paintIndices)
         {
             var ranges = new List<Vector2> { new(start, end) };
             // The authored street owns this strip. Leave it intact so its
@@ -204,12 +191,9 @@ namespace ABQ
             foreach (var range in ranges)
             {
                 if (range.y - range.x < 2f) continue;
-                // The old shoulder covered the entire lane with the identical
-                // UV projection and material. Keep its exact top surface and
-                // the original lane-width box, without a second asphalt pass
-                // or an overlapping mesh collider at the very same height.
+                // Street supplies one continuous physical ground surface.
+                // A second lane box creates a spurious step at its edge.
                 AddStrip(vertical, coordinate, range.x, range.y, line.width + ShoulderExtraWidth, Surface + .002f, road, roadIndices);
-                colliders.Add((vertical, coordinate, range.x, range.y, line.width));
                 if (!line.major) continue;
                 float cursor = range.x + 8f;
                 while (cursor < range.y - 3f)

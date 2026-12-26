@@ -30,7 +30,10 @@ class RoadNetworkContracts(unittest.TestCase):
     def test_road_mesh_is_tessellated_and_tile_seams_are_owned_once(self):
         self.assertRegex(self.road, r"const float MaxSegment\s*=\s*200f")
         self.assertIn("const float Cell=200f", self.street)
-        self.assertIn("shoulder = asphalt", self.road)
+        self.assertIn("line.width + ShoulderExtraWidth, Surface + .002f", self.road)
+        self.assertNotIn("AddComponent<BoxCollider>", self.road)
+        self.assertNotIn("AddComponent<MeshCollider>", self.road)
+        self.assertIn("GroundHeight = -.05f", self.road)
         self.assertIn("AddStrip(vertical, coordinate", self.road)
         self.assertIn("line.coordinate == z1 && iz != 9", self.road)
         self.assertIn("line.coordinate == x1 && ix != 9", self.road)
