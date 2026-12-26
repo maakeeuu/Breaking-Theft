@@ -11,7 +11,7 @@ namespace ABQ
         readonly AudioSource action, handling;
         readonly AudioClip[] shots = new AudioClip[6];
         readonly AudioClip[] fallback = new AudioClip[3];
-        readonly AudioClip empty, reload;
+        readonly AudioClip empty, reload, fallbackReload;
         int next;
         bool disposed;
 
@@ -26,7 +26,8 @@ namespace ABQ
                 if (!shots[i]) shots[i] = fallback[i%3] ??= Report(i%3);
             }
             empty = Mechanics(false);
-            reload = Mechanics(true);
+            reload = Resources.Load<AudioClip>("LCR/reload");
+            if (!reload) reload = fallbackReload = Mechanics(true);
         }
 
         static AudioSource Source(GameObject host)
@@ -197,7 +198,7 @@ namespace ABQ
             }
             foreach (var clip in fallback) if (clip) UnityEngine.Object.Destroy(clip);
             UnityEngine.Object.Destroy(empty);
-            UnityEngine.Object.Destroy(reload);
+            if (fallbackReload) UnityEngine.Object.Destroy(fallbackReload);
         }
     }
 }
