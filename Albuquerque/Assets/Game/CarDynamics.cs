@@ -29,6 +29,7 @@ namespace ABQ
         const float Gravity=9.81f;
         float verticalSpeed,airPitch,airRoll,airYaw,extension,landingBlend;
         Vector3 airVelocity;
+        LaunchRamp.Edge edge;
         internal bool Airborne {get; private set;}
         internal float LandingSpeed {get; private set;}
         float spinUp,shiftWait,directionWait,contactTime,impactCooldown;
@@ -347,6 +348,9 @@ namespace ABQ
             // front wheels against the road here would pitch the car straight down.
             if(onRamp && !Street.IsRamp(point) && point.y>Street.Height(point)+.20f)
             {
+                float sag=LaunchRamp.Overhang(Position,rotation,model.Wheelbase*.5f,speed);
+                edge=new LaunchRamp.Edge(point,grade,sag,Mathf.Abs((rotation*axle).x));
+                point.y-=sag;
                 Airborne=true;
                 airVelocity=travel/h;
                 verticalSpeed=Vector3.Dot(grade,airVelocity);
@@ -388,12 +392,16 @@ namespace ABQ
             var point=Position+airVelocity*h;
             point.y+=(verticalSpeed-.5f*Gravity*h)*h;
             verticalSpeed-=Gravity*h;
-            // A mild nose-down moment as the arc crests. Steering and the
-            // handbrake have no influence until the first contact.
-            float trim=-Mathf.Atan2(verticalSpeed,Mathf.Max(6,airVelocity.magnitude))*Mathf.Rad2Deg;
-            airPitch=Mathf.MoveTowards(airPitch,Mathf.Clamp(trim,-21,8),h*18);
-            airRoll=Mathf.MoveTowards(airRoll,0,h*5);
-            extension=Mathf.MoveTowards(extension,.078f,.46f*h);
+            bool overEdge=edge.Support(ref point,ref airVelocity,ref verticalSpeed,next,
+                HalfLength,HalfWidth,h,Gravity,out var plane);
+            if(overEdge)FollowPlane(next,plane);
+            else
+            {
+                float trim=-Mathf.Atan2(verticalSpeed,Mathf.Max(6,airVelocity.magnitude))*Mathf.Rad2Deg;
+                airPitch=Mathf.MoveTowards(airPitch,Mathf.Clamp(trim,-21,8),h*18);
+                airRoll=Mathf.MoveTowards(airRoll,0,h*25);
+            }
+            extension=Mathf.MoveTowards(extension,overEdge?0:.078f,.46f*h);
             Spring(ref tilt,ref tiltRate,0,124,16,h);
             Spring(ref lean,ref leanRate,0,106,14,h);
             Spring(ref bounce,ref bounceRate,0,160,20,h);
@@ -412,6 +420,19 @@ namespace ABQ
             slip=local.x;
             turnRate=airYaw;
             float ground=Street.Height(point);
+            if(verticalSpeed<0 && !overEdge)
+            {
+                // Rotate onto the leading contact instead of letting the
+                // bonnet pass through the ground until the centre lands.
+                float drop=HalfLength*Mathf.Sin(Mathf.Abs(airPitch)*Mathf.Deg2Rad)+
+                           HalfWidth*Mathf.Sin(Mathf.Abs(airRoll)*Mathf.Deg2Rad);
+                if(drop>.001f)
+                {
+                    float clearance=Mathf.Clamp01((point.y-ground-extension)/drop);
+                    airPitch*=clearance;
+                    airRoll*=clearance;
+                }
+            }
             if(verticalSpeed<0 && point.y<=ground+extension)
             {
                 Airborne=false;
@@ -444,6 +465,12 @@ namespace ABQ
             model.SetAxlePlane(airPitch,airRoll,extension);
         }
 
+        void FollowPlane(Quaternion rot,Vector3 grade)
+        {
+            airPitch=-Mathf.Atan(Vector3.Dot(rot*Vector3.forward,grade))*Mathf.Rad2Deg;
+            airRoll=Mathf.Atan(Vector3.Dot(rot*Vector3.right,grade))*Mathf.Rad2Deg;
+        }
+
         void Suspend(Vector3 centre,Quaternion rot,float acceleration,float side,float h,bool finalStep)
         {
             float wheelbase=IsJesse?model.Wheelbase:Wheelbase;
@@ -453,9 +480,10 @@ namespace ABQ
             float pitch=0,roll=0;
             if(Street.RampSurface(centre,out float deck,out var grade))
             {
-                centre.y=deck;
-                airPitch=-Mathf.Atan(Vector3.Dot(rot*Vector3.forward,grade))*Mathf.Rad2Deg;
-                airRoll=Mathf.Atan(Vector3.Dot(rot*Vector3.right,grade))*Mathf.Rad2Deg;
+                float sag=LaunchRamp.Overhang(centre,rot,wheelbase*.5f,speed);
+                centre.y=deck-sag;
+                if(sag>0)grade.x-=sag/Mathf.Abs(forward.x);
+                FollowPlane(rot,grade);
             }
             else
             {
