@@ -1,7 +1,8 @@
 Shader "Hidden/ABQ/Mixing"
 {
     Properties { _MainTex("Table",2D)="black" {} _Props("Glassware",2D)="black" {}
-                 _Tray("Steel",2D)="black" {} _Mallet("Hammer",2D)="black" {} }
+                 _Tray("Steel",2D)="black" {} _Mallet("Hammer",2D)="black" {}
+                 _Shards("Broken glass",2D)="black" {} _Pouch("Envelope",2D)="black" {} }
     SubShader
     {
         Cull Off ZTest Always ZWrite Off
@@ -17,7 +18,7 @@ Shader "Hidden/ABQ/Mixing"
             float4 _Pose;  // active container centre, lift, frame
             float4 _TimeMix; // seconds, stage, stream, settling
             float4 _Spoon; // tip, rotation accumulated, speed
-            float4 _Finish; // clarity, age, paper seal, sufficient
+            float4 _Finish; // clarity, age, seal, tray variation
             static const float2 centre=float2(960,487);
 
             float rand(float2 p)
@@ -88,16 +89,18 @@ Shader "Hidden/ABQ/Mixing"
                 float plume=noise2(q*.008+noise2(q*.02)*.4);
                 float milk=saturate((1-length(q+float2(53,-18))/160)*2+plume-.3);
                 float2 offset=p-_Spoon.xy;
-                float ripple=sin(length(p-float2(62,23))*.23-t*17)*exp(-length(p-float2(62,23))*.012);
-                float stir=sin(r*.12-t*8+plume*5)*speed;
+                float ir=length(p-float2(62,23));
+                float ripple=sin(ir*.21-t*16+plume*2.9)*exp(-ir*.014);
+                float stir=(noise2(q*.025+plume*3)-.5)*speed;
                 float3 body=lerp(float3(.215,.15,.059),float3(.8,.66,.42),milk);
                 body=lerp(body,float3(.52,.39,.2)*(1+plume*.27),_Flow.z);
                 body=lerp(body,float3(.69,.58,.34),saturate(_Flow.w));
                 float3 liquid=lerp(col*.69,body,.61);
-                liquid+=.041*stir+.16*ripple*_TimeMix.z+.085*plume*(1-_Flow.z);
+                liquid+=.14*stir+.109*ripple*_TimeMix.z+.085*plume*(1-_Flow.z);
+                liquid+=.04*bell((stir+.14)*8)*speed;
                 liquid+=.36*bell((r-258)*.6)*(.35+.65*abs(p.x)/267);
                 liquid+=.092*bell((p.y+.45*p.x+140+stir*8+ripple*4)*.035);
-                liquid+=speed*.3*bell((length(offset)-33)*.15);
+                liquid+=speed*.21*bell((length(offset)-20)*.22);
                 float bubbles=smoothstep(.28,1,_Flow.w)*(1-_TimeMix.w);
                 liquid+=bubbles*foam(p,23,t*1.6);
                 if(_Flow.w>=1)liquid+=bubbles*(foam(p,62,t*1.1)+foam(p+92,39,t));

@@ -13,11 +13,15 @@ namespace ABQ
             var glass=Resources.Load<Texture2D>("NM/MixingProps");
             var tray=Resources.Load<Texture2D>("NM/FreezingTray");
             var hammer=Resources.Load<Texture2D>("NM/Mallet");
-            if(!shader || !shader.isSupported || !plate || !glass || !tray || !hammer)return null;
+            var chips=Resources.Load<Texture2D>("NM/Shards");
+            var pouch=Resources.Load<Texture2D>("NM/SamplePouch");
+            if(!shader || !shader.isSupported || !plate || !glass || !tray || !hammer || !chips || !pouch)return null;
             var result=new Material(shader) { mainTexture=plate };
             result.SetTexture("_Props",glass);
             result.SetTexture("_Tray",tray);
             result.SetTexture("_Mallet",hammer);
+            result.SetTexture("_Shards",chips);
+            result.SetTexture("_Pouch",pouch);
             return result;
         }
 
@@ -31,7 +35,7 @@ namespace ABQ
             mat.SetVector("_Spoon",new Vector4(s.Tip.x,s.Tip.y,s.Swirl+s.Spin*decay/3,s.Spin*(1-decay)));
             // Preview the final shade during the settling animation, while the result is still hidden.
             float clarity=Mathf.InverseLerp(MixingSession.Floor,MixingSession.Ceiling,s.PreviewQuality);
-            mat.SetVector("_Finish",new Vector4(clarity,s.Age,s.Closure,s.Enough?1:0));
+            mat.SetVector("_Finish",new Vector4(clarity,s.Age,s.Closure,s.Number%4));
             if(s.Phase>=Stage.Freeze)
             {
                 var sheet=s.Sheet;
@@ -182,9 +186,9 @@ namespace ABQ
                 Stage.SwitchOn => "Нажми на выключатель справа внизу",
                 Stage.Warm => batch.Bubbling ? "Выключай!" : batch.Warning>0 ? "Ещё рано" : "Выключи плитку, как появятся крупные пузыри",
                 Stage.Rest => "Подожди, пока смесь осядет",
-                Stage.Freeze => "Лоток в морозильнике. Дождись, пока пласт застынет",
+                Stage.Freeze => "Дождись, пока пласт полностью застынет",
                 Stage.Crack => batch.Sheet.Complete?"":batch.Warning>0?"Ударь по целому участку":"Разбей пласт молотком   /   ЛКМ по целым участкам",
-                Stage.Wrap => "Удерживай ЛКМ над образцом, чтобы упаковать",
+                Stage.Wrap => batch.Closure>0 ? "Удерживай, пока пакет не закроется" : "Зажми ЛКМ над лотком, чтобы собрать осколки",
                 _ => "Enter   Закончить                       R   Новая партия"
             };
         }

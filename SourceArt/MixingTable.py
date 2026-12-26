@@ -39,6 +39,7 @@ sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage 
 sc.render.image_settings.file_format = 'JPEG'
 sc.render.image_settings.quality = 97
 shards = '--shards' in sys.argv
+if shards: sc.cycles.samples=68
 tray = shards or '--tray' in sys.argv
 sc.render.filepath = str(dest / ('Shards.jpg' if shards else 'FreezingTray.jpg' if tray else 'MixingTable.jpg'))
 sc.world = bpy.data.worlds.new('Window bounce')
@@ -418,14 +419,14 @@ def broken_sheet():
     dice=Random(601)
     u=dice.uniform
     palette=[]
-    for clear,rough in ((.93,.038),(.82,.086),(.71,.136),(.58,.17)):
+    for clear,rough in ((.997,.013),(.982,.031),(.938,.06),(.882,.145)):
         mat=crystal('Fracture',(.997,.997,.997))
         nodes=mat.node_tree.nodes
         p=nodes.get('Principled BSDF').inputs
         p['Transmission Weight'].default_value=clear
         p['Roughness'].default_value=rough
         p['IOR'].default_value=1.55
-        nodes.get('Transparent BSDF').inputs[0].default_value=(.57,.57,.57,1)
+        nodes.get('Transparent BSDF').inputs[0].default_value=(.49,.49,.49,1)
         palette.append((mat,[],[]))
 
     def shard(poly,z,t,tilt,variant):
@@ -439,7 +440,7 @@ def broken_sheet():
         z-=min(slope)
         inset=u(.73,.97)
         top=[u(.58,1.34)*t for k in range(n)]
-        for level,radius in ((0,inset),(.77,1),(1,u(.75,.95))):
+        for level,radius in ((0,inset),(.65,1),(1,u(.62,.95))):
             for k,(x,y) in enumerate(poly):
                 r=radius*u(.95,1.03)
                 vs.append(xyz(cx+(x-cx)*r,cy+(y-cy)*r,z+slope[k]+top[k]*level))
@@ -463,7 +464,7 @@ def broken_sheet():
             r=u(.73,.99)
             shard([(cx+r*((px-cx)*cos(a)-(py-cy)*sin(a)),
                     cy+r*((px-cx)*sin(a)+(py-cy)*cos(a))) for px,py in poly],
-                  57,u(5,14),.19,dice.randrange(3))
+                  57,u(7,17),.25,dice.randrange(3))
             return
         a=(0 if dx>dy else pi/2)+u(-.98,.98)
         dots=[px*cos(a)+py*sin(a) for px,py in poly]
@@ -480,7 +481,7 @@ def broken_sheet():
         for group in pieces: split(group,depth+1)
 
     split([(451,211),(1469,211),(1469,763),(451,763)],0)
-    for count,length,t,z in ((410,48,9,65),(860,19,6,74),(1720,5,2,81)):
+    for count,length,t,z in ((560,46,12,66),(1000,19,6,74),(2260,5,2,81)):
         for _ in range(count):
             x,y=u(452,1468),u(210,764)
             size=min(length*u(.21,1.25),x-446,1474-x,y-204,770-y)
@@ -495,8 +496,8 @@ def broken_sheet():
             shard(poly,u(z-6,z+7),min(t*u(.4,1.5),size),.52,dice.randrange(4))
     for mat,vs,fs in palette:
         solid('Cleaved fragments',mat,(0,0,0),vs,fs)
-    lamp('Softbox',(1050,272,1240),(936,472,100),900,6,(1,1,1))
-    lamp('Strip',(428,984,408),(926,481,100),780,.69,(1,1,1))
+    lamp('Softbox',(1050,272,1240),(936,472,100),380,6,(1,1,1))
+    lamp('Strip',(428,984,408),(926,481,100),150,.36,(1,1,1))
 
 
 if tray:
