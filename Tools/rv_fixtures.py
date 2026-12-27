@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 tools = Path(__file__).resolve().parent
 sys.path.insert(0, str(tools))
 import rv_case
+from rv_export import png
 from rv_case import TOP, RIGHT, LEFT, BACK, FRONT, pad, spindle, emit, frame, pin, mould, tag
 assets = tools.parent / 'Albuquerque/Assets/Game/Resources/Rv'
 palette = 'Steel Dark Wood Enamel Alloy Rubber Ivory Orange Glass Amber Cyan Glow Print Shell Brass Paper Ink Red'.split()
@@ -68,6 +69,7 @@ def lettering(side, at, body, size, mat='Ink'):
     basis=Matrix([frame(side,1,0,0),frame(side,0,1,0),frame(side,0,0,1)]).transposed()
     ob.matrix_world=basis.to_4x4()
     ob.location=Vector(frame(side,*at))*.001
+    return ob
 
 
 def tool_chest():
@@ -154,7 +156,7 @@ def scale():
         if i%5==0:
             lettering(RIGHT,(y+59*sin(a),z+155+59*cos(a),x+131),str((i+30)//5),16)
     lettering(RIGHT,(y,z+125,x+131),'BALANCE',13)
-    pipe('Red',2.2,[(x+134,y+8,z+128),(x+134,y-23,z+234)],8)
+    pipe('Red',2.2,[(x+134,y+16,z+171),(x+134,y-57,z+98)],8)
     disc('Brass',RIGHT,(y,z+155,x+133),10,6)
     disc('Dark',RIGHT,(y,z+155,x+139),5,2)
     disc('Steel',TOP,(x-29,y,z+218),31,56)
@@ -222,6 +224,7 @@ def furniture():
     # Keep the original cabinet footprints. Leave an opening for the recessed sink.
     pad('Toe kick','Rubber',TOP,(-868,-1210,1081),(490,4234,136),21,5)
     pad('Carcass','Wood',TOP,(-888,-1210,1441),(494,4264,659),11,3)
+    pad('Edge band','Wood',RIGHT,(-1210,1802,-662),(4267,111,34),7,3)
     pad('Shadow gap','Rubber',RIGHT,(-1210,1490,-643),(4260,733,9),9,2)
     for i in range(8):
         y=-3079+534*i
@@ -246,7 +249,7 @@ def furniture():
     pad('Edge','Alloy',RIGHT,(-1210,1896,-548),(4320,37,8),8,3)
     pad('Splashback','Steel',RIGHT,(-1210,1983,-1107),(4320,175,25),11,4)
     pad('Mat','Rubber',TOP,(-818,-1620,1926),(474,1290,16),25,3,5)
-    pad('Mat liner','Enamel',TOP,(-818,-1620,1937),(460,1277,8),18,2,4)
+    pad('Mat liner','Shell',TOP,(-818,-1620,1937),(460,1277,8),18,2,4)
     for v in (-1150,-1035):
         pad('Mat groove','Dark',TOP,(-950,v,1941),(149,4,1),2,.35)
     pad('Wire outlet','Ivory',RIGHT,(-2260,2020,-1091),(91,92,17),9,3)
@@ -313,14 +316,23 @@ def stock():
         if i%4==2:return
         # The printed stock label follows the glass curvature.
         angle=(0 if x<0 else pi)+.24*sin(i*7)
-        for mat,base,span,extent in [('Paper',.16,.41,1.12),('Red' if i%3==0 else 'Dark',.45,.05,.95),
-                                       ('Ink',.35,.025,.75),('Ink',.27,.018,.56)]:
+        def transfer(mat,base,span,extent,offset=0):
             v=[]
-            for j in range(13):
-                a=angle+extent*(j/6-1)
-                rr=r+(.65 if mat=='Paper' else 1.15)
+            for j in range(19):
+                a=angle+offset+extent*(j/9-1)
+                rr=r+(.75 if mat=='Paper' else 1.15)
                 v.extend([(x+rr*cos(a),y+rr*sin(a),z+h*t) for t in (base,base+span)])
-            emit('Transfer',mat,v,[(j,j+2,j+3,j+1) for j in range(0,24,2)])
+            emit('Transfer',mat,v,[(j,j+2,j+3,j+1) for j in range(0,36,2)])
+        transfer('Paper',.16,.41,1.12)
+        ink=['Red','Dark','Enamel'][i%3]
+        transfer(ink,.52,.025,1.04)
+        transfer(ink,.196,.011,1.04)
+        transfer('Ink',.35,.006,.98)
+        for k in range(15):
+            transfer('Ink',.235,.082,.022 if k%3==0 else .009,.15+k*.049)
+        for title,base,size in [('RIO  GLASS',.433,r*.27),('A%02d'%(i+4),.28,r*.23)]:
+            label=lettering(RIGHT,(0,0,0),title,size)
+            label['wrap']=(x,y,z+h*base,r+1.6,angle)
     for i,v in enumerate([299,135,-46,-226,-405,-692,-851,-1067,-1226,-1477,-1645,-1921,-2116]):
         jar(-1002+11*sin(i),v,2536,44+(i*7)%21,163+(i*53)%110,i)
     for i in range(6):
@@ -350,6 +362,57 @@ def stock():
         pad('Ticket holder','Alloy',BACK,(x,z+138,-4001),(170,77,12),6,2)
         pad('Ticket','Paper',BACK,(x,z+138,-3994),(151,64,3),3,1)
         lettering(BACK,(x,z+138,-3991),('SPARES','LINENS','TOOLS')[i],27)
+
+
+def powder_coat():
+    # One tile of stipple, dull patches and fine scratches, independent of the RV body UVs.
+    rng=np.random.default_rng(184)
+    n=512
+    def noise(cells):
+        grid=rng.standard_normal((cells,cells))
+        q=np.arange(n)*cells/n
+        i=q.astype(int)
+        j=(i+1)%cells
+        u=q-i
+        u=u*u*(3-2*u)
+        a=grid[:,i]*(1-u)+grid[:,j]*u
+        return a[i,:]*(1-u[:,None])+a[j,:]*u[:,None]
+    grain=rng.standard_normal((n,n))
+    dirt=.4*noise(4)+.24*noise(16)+.14*noise(32)+.12*noise(128)
+    marks=np.zeros((n,n))
+    for _ in range(115):
+        t=np.linspace(-1,1,128)
+        a=rng.uniform(-pi,pi)
+        d=t*rng.uniform(3,43)
+        x=(rng.integers(n)+cos(a)*d).astype(int)%n
+        y=(rng.integers(n)+sin(a)*d+t*t*rng.uniform(-2,2)).astype(int)%n
+        marks[y,x]=np.maximum(marks[y,x],(1-t*t)*rng.uniform(.24,1))
+    v=.858+.044*dirt+.023*grain-.103*marks
+    height=(noise(166)*.039+grain*.022-marks*.17)
+    slope=[np.roll(height,1,axis=i)-np.roll(height,-1,axis=i) for i in [1,0]]
+    normal=np.stack([*slope,np.ones_like(v)],axis=2)
+    normal/=np.linalg.norm(normal,axis=2,keepdims=True)
+    png('Workshop_Coat_c',np.stack([v,v*.994,v*.98],axis=2),'c')
+    png('Workshop_Coat_n',.5+.5*normal,'n')
+    png('Workshop_Coat_m',np.stack([.21+.53*marks, .98+.024*dirt, np.zeros_like(v),
+            .50+.078*dirt-.036*grain+.21*marks],axis=2),'m')
+
+
+def wrap_print():
+    # Bind curved type to the stock bottles in the editable scene as well as in game.
+    graph=bpy.context.evaluated_depsgraph_get()
+    for src in [o for o in bpy.context.scene.objects if 'wrap' in o]:
+        x,y,z,r,angle=src['wrap']
+        mesh=bpy.data.meshes.new_from_object(src.evaluated_get(graph))
+        for vertex in mesh.vertices:
+            u,v,_=vertex.co
+            a=angle+1000*u/r
+            vertex.co=((x+r*cos(a))*.001,(y+r*sin(a))*.001,z*.001+v)
+        mesh.update()
+        baked=bpy.data.objects.new(src.name,mesh)
+        src.users_collection[0].objects.link(baked)
+        bpy.data.objects.remove(src,do_unlink=True)
+    bpy.context.view_layer.update()
 
 
 def export(name, objects):
@@ -422,10 +485,25 @@ def build():
         part()
     bpy.context.view_layer.update()
     case=bpy.data.collections['TransitCase']
+    wrap_print()
+    powder_coat()
     export('TransitCase',case.objects)
     export('Workshop',[o for o in bpy.context.scene.objects if o.name not in case.objects])
     if '--source' in sys.argv:
         case.hide_render=case.hide_viewport=True
+        for key,color in zip(palette,['979D9C','272E32','65432E','397071','CBCCC8','1D2225','DCD7C0',
+                                     'CD7738','ACDBE3','643217','409AA7','FFFDED','D5AC68','414A50','E6A548',
+                                     'FAEFCA','15191B','BD2C14']):
+            m=bpy.data.materials.get(key)
+            if not m:continue
+            m.diffuse_color=tuple((a/255)**2.2 for a in bytes.fromhex(color))+(0.23 if key=='Glass' else 1,)
+            m.metallic=.67 if key in ['Steel','Alloy','Brass'] else .1
+            m.roughness=.21 if key in ['Glass','Alloy'] else .44
+        for area in bpy.context.screen.areas:
+            if area.type=='VIEW_3D':
+                area.spaces.active.shading.color_type='MATERIAL'
+                area.spaces.active.region_3d.view_distance=5.5
+                area.spaces.active.region_3d.view_location=(0,-1.2,2)
         path=tools.parents[1]/'work/RvWorkshop.blend'
         path.parent.mkdir(parents=True,exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)

@@ -155,6 +155,8 @@ namespace ABQ
             }
             Rv.Face(-168,13);
             yield return save("02_RV_Aisle");
+            Rv.Face(-134,25);
+            yield return save("02b_RV_Tools");
             yield return WalkAisle(Rv.SeatSpot,"walk to driver's seat");
             Require(Rv.BySeat && !Rv.ByDoor && !PressF(),"chair reachable, no work prompt");
             if(failed)yield break;

@@ -15,7 +15,6 @@ from collections import defaultdict
 root=Path(__file__).resolve().parents[1]/'Albuquerque'/'Assets'
 target=root/'Game/Resources/Rv'
 target.mkdir(exist_ok=True)
-doorParts=set(bpy.data.objects['Door.Entry.R | forward hinge pivot'].children_recursive)
 # Unity coordinates. The original drawing's fore-aft centre is the midpoint of the bumpers.
 pivots={
     'Shell':(0,0,0), 'Door':(1.247,1.524,1.828), 'Steering':(-.632,1.665,3.535),
@@ -35,7 +34,7 @@ def meta(path,kind=None):
         spec=re.sub(r'textureCompression: \d+','textureCompression: 1',spec)
         if path.name.startswith('Palette'):
             spec=spec.replace('enableMipMap: 1','enableMipMap: 0').replace('filterMode: 1','filterMode: 0').replace('textureCompression: 1','textureCompression: 0')
-        data+=spec
+        data+='\n'.join(line.rstrip() for line in spec.splitlines())+'\n'
     Path(str(path)+'.meta').write_text(data,encoding='utf-8',newline='\n')
 
 def srgb(a):
@@ -247,4 +246,6 @@ def write():
     meta(geometry)
     print(total,'triangles;',len(materials),'materials;',len(usedTextures)+2,'textures;',geometry.stat().st_size,'bytes of geometry')
 
-write()
+if __name__ == '__main__':
+    doorParts=set(bpy.data.objects['Door.Entry.R | forward hinge pivot'].children_recursive)
+    write()
