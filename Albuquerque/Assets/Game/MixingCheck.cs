@@ -195,6 +195,18 @@ namespace ABQ
             }
             Require(s.Sheet.Coverage==1 && (!mouse || s.Sheet.Count==12),"sheet coverage");
             while(s.Phase==Stage.Crack)Tick();
+            Require(s.Phase==Stage.Collect,"collect");
+            Tick();
+            Shot("Collect");
+            for(int i=0;i<MixingSession.RequiredPickups;i++)
+            {
+                var pickup=s.CollectionTarget;
+                Tick(new Frame{Pointer=pickup,Press=true,Held=true});
+                Tick(new Frame{Pointer=pickup,Held=true});
+                Tick(new Frame{Pointer=pickup});
+            }
+            Require(s.Picked==MixingSession.RequiredPickups,"picked crystals");
+            while(s.Phase==Stage.Collect)Tick();
             Require(s.Phase==Stage.Assay,"assay");
             for(int i=0;i<180;i++)
             {

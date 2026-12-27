@@ -46,8 +46,11 @@ namespace ABQ
             if(s.Powder<=0 || s.Phase>=MixingSession.Stage.Freeze)return;
             float size=Pow(s.Powder/.8f,.42f),wet=SmoothStep(0,1,s.Liquid/.12f);
             float level=Bottom+.018f*size+.098f*s.Liquid;
-            float radius=.124f+.010f*(level-Bottom)/.172f;
-            float width=Lerp(Min(.079f,.074f*size),radius,wet);
+            // Keep the liquid visibly inside the beaker wall.  The old radius
+            // reached the rim and, from the warm-stage camera, could read as a
+            // white disc leaking past the black hotplate ring.
+            float radius=Clamp(.124f+.010f*(level-Bottom)/.172f,.108f,.116f);
+            float width=Min(Lerp(Min(.079f,.074f*size),radius,wet),.116f);
             float clock=s.Elapsed, sw=s.Swirl;
             bool stirring=s.Phase==MixingSession.Stage.Stir;
             float spin=Clamp01(Abs(s.Spin)/6)*(stirring?1:s.Phase==MixingSession.Stage.SwitchOn?Exp(-2.2f*s.Age):0);
@@ -106,7 +109,7 @@ namespace ABQ
                 float cycle=Repeat(t*(1.4f+.13f*(i%9))+i*.618f,1);
                 float size=(.008f+.002f*(i%5))*Sin(PI*cycle)*Clamp01(activity*22-i);
                 if(size<.001f)continue;
-                float a=i*2.4f+t*.3f,r=.109f*Sqrt((i+.5f)/22);
+                float a=i*2.4f+t*.3f,r=.101f*Sqrt((i+.5f)/22);
                 Vector3 p=new(r*Cos(a),level+size*(cycle-.48f),r*Sin(a));
                 b.Oval(p,new Vector3(size,size*.81f,size),Quaternion.identity,new Color(.82f,.9f,.83f),.97f);
             }

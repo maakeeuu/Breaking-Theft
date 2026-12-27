@@ -65,7 +65,9 @@ namespace ABQ
             internal Quaternion rotation=Quaternion.identity;
             internal float radius,spin,height,freeze,seed,birth=float.PositiveInfinity,last;
             internal int layer;
-            internal bool settled;
+            internal bool settled,collected;
+            internal float pickupAt;
+            internal Vector3 pickupOrigin,pickupTarget;
 
             // Estimate the minimum required height using the actual tilted hull.
             internal void Step(float now)
@@ -109,13 +111,10 @@ namespace ABQ
                 }
             }
 
-            internal void Emit(SurfaceMesh target,float closure)
+            internal void EmitAt(SurfaceMesh target,Vector3 centre,Quaternion poseRotation,float scale)
             {
-                float move=SmoothStep(0,1,InverseLerp(.08f+seed*.29f,.65f+seed*.31f,closure));
-                if(move>=1)return;
-                Vector3 centre=Vector3.Lerp(position,new Vector3(home.x*.12f,.079f,home.z*.12f),move);
-                centre.y+=.074f*Sin(PI*move);
-                var pose=Matrix4x4.TRS(centre,rotation,Vector3.one*(1-move));
+                if(scale<=.001f)return;
+                var pose=Matrix4x4.TRS(centre,poseRotation,Vector3.one*scale);
                 for(int i=0;i<local.Length;i++)world[i]=pose.MultiplyPoint3x4(local[i]);
                 int n=world.Length/3;
                 for(int i=0;i<n;i++)
@@ -135,6 +134,15 @@ namespace ABQ
                     target.Face(world[0],world[i-1],world[i]);
                     target.Face(world[top],world[top+i],world[top+i-1]);
                 }
+            }
+
+            internal void Emit(SurfaceMesh target,float closure)
+            {
+                float move=SmoothStep(0,1,InverseLerp(.08f+seed*.29f,.65f+seed*.31f,closure));
+                if(move>=1)return;
+                Vector3 centre=Vector3.Lerp(position,new Vector3(home.x*.12f,.079f,home.z*.12f),move);
+                centre.y+=.074f*Sin(PI*move);
+                EmitAt(target,centre,rotation,1-move);
             }
         }
 
@@ -274,6 +282,29 @@ namespace ABQ
             }
         }
 
+        internal bool PickCrystal(Vector2 canvas,float now)
+        {
+            Vector2 wanted=new((canvas.x-MixingSession.Centre.x)/Pixels,
+                (MixingSession.Centre.y-canvas.y)/Pixels);
+            int best=-1;float distance=.16f;
+            for(int i=0;i<pieces.Count;i++)
+            {
+                var piece=pieces[i];
+                if(piece.collected || piece.layer==0 || float.IsPositiveInfinity(piece.birth) || piece.birth>now)continue;
+                float d=Vector2.Distance(new Vector2(piece.position.x,piece.position.z),wanted);
+                if(d<distance){distance=d;best=i;}
+            }
+            if(best<0)return false;
+            var picked=pieces[best];
+            picked.collected=true;
+            picked.pickupAt=now;
+            picked.pickupOrigin=picked.position;
+            picked.pickupTarget=new Vector3(0,.155f,0);
+            picked.settled=true;
+            moving=true;
+            return true;
+        }
+
         internal void Draw(BenchDraw b,MixingSession s,Color tint)
         {
             if(source!=s.Sheet)Reset(s.Sheet,s.Number);
@@ -286,8 +317,21 @@ namespace ABQ
                     Release(mark,source.Complete && previousCount==source.Count);
                 }
                 film.Reset();frost.Reset();loose.Reset();moving=false;
+                float gather=s.Phase==MixingSession.Stage.Collect ?
+                    (s.AutoCollect>0?.55f+.45f*s.AutoCollect:0) :
+                    s.Phase>=MixingSession.Stage.Assay && s.Phase<MixingSession.Stage.Wrap ? 1 : s.Closure;
                 foreach(var piece in pieces)
                 {
+                    if(piece.collected)
+                    {
+                        float t=Clamp01((s.Elapsed-piece.pickupAt)/.34f);
+                        if(t>=1)continue;
+                        moving=true;
+                        Vector3 centre=Vector3.Lerp(piece.pickupOrigin,piece.pickupTarget,SmoothStep(0,1,t));
+                        centre.y+=.04f*Sin(PI*t);
+                        piece.EmitAt(loose,centre,Quaternion.Slerp(piece.rotation,Quaternion.identity,t),1-t);
+                        continue;
+                    }
                     if(piece.birth>s.Elapsed)
                     {
                         if(piece.layer==0)Intact(piece.freeze<=s.Frozen?frost:film,piece);
@@ -297,15 +341,36 @@ namespace ABQ
                     {
                         piece.Step(s.Elapsed);
                         moving|=!piece.settled;
-                        piece.Emit(loose,s.Closure);
+                        piece.Emit(loose,gather);
                     }
                 }
                 film.Upload();frost.Upload();loose.Upload();
                 previousFreeze=s.Frozen;previousClosure=s.Closure;
             }
-            if(film.Visible)b.Crystal(film.Mesh,tint,.82f);
-            if(frost.Visible)b.Crystal(frost.Mesh,tint,.19f);
+            if(s.Phase==MixingSession.Stage.Freeze && s.Frozen>.12f)
+            {
+                // A smooth frozen body sits under the fractured edge, so the freeze stage reads as a solid volume.
+                // Leave a clear enamel margin around the frozen body so the
+                // volume cannot visually spill over the tray lip.
+                b.Oval(new Vector3(0,Surface-.001f,0),new Vector3(.31f,.006f,.16f),Quaternion.identity,
+                    new Color32(190,211,217,255),.48f,.04f);
+            }
+            if(film.Visible)b.Crystal(film.Mesh,
+                Color.Lerp(tint,new Color32(150,180,185,255),.30f),.68f);
+            if(frost.Visible)b.Crystal(frost.Mesh,Color.Lerp(tint,new Color32(218,231,233,255),.28f),.08f);
             if(loose.Visible)b.Crystal(loose.Mesh,tint,.93f);
+            if(s.Phase==MixingSession.Stage.Freeze && s.Frozen>.18f)
+            {
+                int count=Min(26,3+RoundToInt(23*s.Frozen));
+                for(int i=0;i<count;i++)
+                {
+                    float a=i*2.399f+.37f*Sin(i*4.1f),r=.045f+Repeat(i*.071f,.17f);
+                    Vector3 p=new(Cos(a)*r,.042f+.004f*Sin(i*3.7f),Sin(a)*r*.53f);
+                    var shade=Color.Lerp(new Color32(170,193,201,255),tint,.38f+.12f*Sin(i));
+                    b.Oval(p,new Vector3(.012f+.003f*(i%4),.004f+.003f*(i%3),.007f+.002f*(i%5)),
+                        Quaternion.Euler(i*17,i*31,i*23),shade,.68f,.08f);
+                }
+            }
         }
 
         public void Dispose()

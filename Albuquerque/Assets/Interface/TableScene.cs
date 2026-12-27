@@ -28,6 +28,7 @@ namespace ABQ
         {
             liquid.Dispose();set.Dispose();shards.Dispose();hands.Dispose();b.Dispose();
         }
+        internal bool PickCrystal(Vector2 pointer,float now)=>shards.PickCrystal(pointer,now);
 
         // Pick against the active camera, even in the middle of a push-in.
         internal Vector2 Pointer(MixingSession s,Vector2 pixel)
@@ -162,11 +163,13 @@ namespace ABQ
             b.Oval(Power+P(-.048f,.002f,0),P(.017f,.012f,.017f),Q,on?(s.Bubbling?new Color(.38f,1,.29f):new Color(1,.38f,.06f)):Iron,.9f);
             var Bakelite=new Color32(61,43,35,255);
             var KnobRing=new Color32(133,126,111,255);
-            b.Tube(P(-.216f,.072f,-.176f),P(-.216f,.125f,-.176f),.022f,.019f,Bakelite,.31f,0,false,2);
-            b.Tube(P(-.216f,.123f,-.176f),P(-.216f,.130f,-.176f),.0225f,.023f,KnobRing,.34f,.08f,false,2);
-            b.Oval(P(-.216f,.131f,-.176f),P(.018f,.004f,.018f),Q,new Color32(151,144,128,255),.3f,.03f);
+            // Keep the zeroing knob on the enamel top instead of letting it hang over the left edge.
+            Vector3 zero=P(-.182f,.072f,-.155f);
+            b.Tube(zero,zero+up*.053f,.022f,.019f,Bakelite,.31f,0,false,2);
+            b.Tube(zero+up*.051f,zero+up*.058f,.0225f,.023f,KnobRing,.34f,.08f,false,2);
+            b.Oval(zero+up*.059f,P(.018f,.004f,.018f),Q,new Color32(151,144,128,255),.3f,.03f);
             var zeroKnob=Quaternion.AngleAxis(s.Dial*30,up);
-            b.Box(P(-.216f,.13f,-.176f)+zeroKnob*P(0,0,.011f),P(.002f,.001f,.014f),zeroKnob,Iron);
+            b.Box(zero+up*.059f+zeroKnob*P(0,0,.011f),P(.002f,.001f,.014f),zeroKnob,Iron);
             for(int i=0;i<4;i++)
             {
                 var x=.078f+i*.014f;
@@ -272,6 +275,7 @@ namespace ABQ
             }
             Color tint=new MixingSample(s.Number,s.PreviewQuality).Tint;
             shards.Draw(b,s,tint);
+            if(s.Phase==Stage.Collect)Tweezers(s);
             if(s.Phase==Stage.Crack && !s.Sheet.Complete)Hammer(s);
             if(s.Phase==Stage.Wrap || s.Scored)
             {
@@ -283,6 +287,27 @@ namespace ABQ
                     for(int i=-1;i<=1;i+=2)hands.Grip(b,i<0,p+P(i*x,.046f,.059f),P(i*.33f,1,.04f),.014f);
                 }
             }
+        }
+        void Tweezers(MixingSession s)
+        {
+            Vector2 q=s.CollectionPointer;
+            Vector3 tip=P((q.x-960)/1450f,.073f,(487-q.y)/1450f);
+            Vector3 handle=tip+P(.116f,.184f,-.082f);
+            float spread=s.Collecting?.0045f:.014f;
+            var steel=new Color32(174,184,179,255);
+            for(int side=-1;side<=1;side+=2)
+            {
+                Vector3 jaw=tip+P(side*spread,0,side*.002f);
+                Vector3 joint=tip+P(side*.016f,.026f,side*.004f);
+                Vector3 grip=handle+P(side*.012f,0,side*.006f);
+                b.Beam(jaw,joint,.0021f,steel,.88f,.72f);
+                b.Beam(joint,grip,.0029f,new Color32(117,74,43,255),.34f,.08f);
+                b.Oval(jaw,P(.004f,.006f,.004f),Q,steel,.91f,.8f);
+            }
+            var crystal=new Color32(213,231,236,255);
+            b.Oval(tip+up*.006f,P(.008f,.014f,.005f),Quaternion.Euler(13,31,18),crystal,.86f,.08f);
+            b.Beam(handle+P(-.016f,-.006f,-.008f),handle+P(.016f,.002f,.008f),.005f,
+                new Color32(55,61,57,255),.28f,.12f);
         }
         void Hammer(MixingSession s)
         {

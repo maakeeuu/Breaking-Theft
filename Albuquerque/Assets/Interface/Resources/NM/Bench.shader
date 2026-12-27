@@ -120,9 +120,11 @@ Shader "Hidden/ABQ/Bench"
                     float frost=1-wet;
                     float facet=hash(floor(n.xy*56));
                     float ice=patina(coord*103)*.64+patina(coord*22)*.36;
-                    float3 body=lerp(inside*.85,float3(.83,.86,.9),.066+(.18+.21*ice)*frost+.051*facet);
-                    body*=.82+.18*ice;
-                    body+=env*(.085+.15*facet)+f*.58;
+                    float ridge=patina(p.xz*88+p.y*17);
+                    float3 iceTint=lerp(float3(.72,.81,.86),float3(.98,.99,.96),saturate(.34+.66*ridge));
+                    float3 body=lerp(inside*.72,iceTint,.23+(.32+.34*ice)*frost+.09*facet);
+                    body*=.86+.22*ice;
+                    body+=env*(.055+.12*facet)+f*.42+(ridge-.5)*.11;
                     result=body*albedo*(.72+.35*direct+.1*n.y)+highlight*sun*1.6;
                     result*=.68+.32*direct;
                     result+=.9*pow(saturate(dot(r,normalize(float3(.71,.52,.46)))),62);

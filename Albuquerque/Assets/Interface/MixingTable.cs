@@ -114,6 +114,9 @@ namespace ABQ
                 case MixingSession.Cue.Fault:
                 case MixingSession.Cue.Switch: mixingAudio.Click();break;
                 case MixingSession.Cue.Strike: mixingAudio.Strike(batch.Sheet.Count);break;
+                case MixingSession.Cue.Pickup:
+                    bench.PickCrystal(batch.LastPickupPointer,batch.Elapsed);
+                    mixingAudio.Click();break;
                 case MixingSession.Cue.Seal:
                     Wheel.RecordSample(batch.Number,batch.Quality);
                     mixingAudio.Quiet();mixingAudio.Seal();break;
@@ -197,6 +200,11 @@ namespace ABQ
                     break;
                 case Stage.Warm:value=batch.Heat;label="ЦИКЛ";break;
                 case Stage.Freeze:value=batch.Frozen;break;
+                case Stage.Collect:
+                    value=(batch.Picked+(batch.Collecting?.45f:0))/MixingSession.RequiredPickups;
+                    if(batch.AutoCollect>0)value=1;
+                    label="СБОР";
+                    break;
                 case Stage.Crack:
                     if(batch.Charging){value=batch.Force;target=.775f;margin=.091f;label="СИЛА";}
                     else
@@ -252,6 +260,78 @@ namespace ABQ
             };
         }
 
+        void InputKey(float x,float y,float w,string glyph,bool active=true)
+        {
+            var edge=active?new Color32(228,220,192,220):new Color32(92,99,94,170);
+            var face=active?new Color32(38,51,48,210):new Color32(18,28,28,180);
+            Box(x+2,y+3,w,34,Opacity(Color.black,.48f));
+            Box(x,y,w,31,face);
+            Box(x,y,w,2,edge);
+            Text(x,y-1,w,32,glyph,17,active?Ivory:Muted,true,Centre);
+        }
+
+        void MouseGlyph(float x,float y,bool active=true)
+        {
+            var edge=active?new Color32(228,220,192,220):new Color32(92,99,94,170);
+            Box(x+2,y+3,31,40,Opacity(Color.black,.48f));
+            Box(x,y,31,37,new Color32(18,28,28,205));
+            Box(x,y,15,18,active?new Color32(226,198,116,230):new Color32(83,89,82,160));
+            Box(x+14,y+3,2,30,edge);
+            Box(x+13,y+6,5,8,edge);
+            Box(x,y,31,2,edge);
+        }
+
+        void DrawInputIcons()
+        {
+            if(batch==null)return;
+            float x=1488,y=1002;
+            bool active=!batchSuspended;
+            if(batchSuspended)
+            {
+                InputKey(x,y,58,"↵",true);x+=66;
+                InputKey(x,y,58,"←",true);x+=66;
+            }
+            else if(batch.Scored)
+            {
+                InputKey(x,y,58,"↵",true);x+=66;
+                InputKey(x,y,42,"R",true);x+=50;
+            }
+            else switch(batch.Phase)
+            {
+                case Stage.Inspect:
+                    MouseGlyph(x,y-3);x+=42;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;
+                    InputKey(x,y,62,"␣");x+=70;break;
+                case Stage.Zero:
+                case Stage.Collect when batch.Repair:
+                    InputKey(x,y,48,"↕");x+=56;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;break;
+                case Stage.Powder:
+                case Stage.Pour:
+                case Stage.Wrap:
+                    MouseGlyph(x,y-3);x+=42;InputKey(x,y,62,"␣");x+=70;break;
+                case Stage.Stir:
+                    MouseGlyph(x,y-3);x+=42;InputKey(x,y,48,"↻");x+=56;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;break;
+                case Stage.SwitchOn:
+                case Stage.Warm:
+                case Stage.Crack:
+                    InputKey(x,y,62,"␣");x+=70;break;
+                case Stage.Collect:
+                    MouseGlyph(x,y-3);x+=42;InputKey(x,y,48,"⌁");x+=56;
+                    for(int i=0;i<MixingSession.RequiredPickups;i++)
+                    {
+                        Color dot=i<batch.Picked?Gold:Opacity(Ivory,.35f);
+                        Box(x+i*15,y+12,9,9,dot);
+                    }
+                    x+=62;break;
+            }
+            if(batch.Warning>0 || batch.Repair)
+            {
+                Box(x+4,y+4,26,26,Gold);
+                Text(x+4,y+1,26,31,"!",18,Ink,true,Centre);
+                x+=40;
+            }
+            InputKey(1810,y,64,"Esc",active);
+        }
+
         void DrawBatch()
         {
             float before=scale;
@@ -285,14 +365,7 @@ namespace ABQ
                 else TableGauge();
                 string line=TableSubtitle();
                 if(line!=null)Strong(40,828,1840,53,line,31,Ivory,Centre);
-                bool urgent=!batchSuspended && (batch.Repair || (batch.Phase is Stage.Powder or Stage.Pour) &&
-                    batch.Fill>=.9935f || batch.Phase==Stage.Warm && batch.Bubbling);
-                Strong(180,941,1560,65,TableTip(),urgent?35:28,urgent?Gold:Ivory,Centre);
-                if(!batch.Scored && !batchSuspended)
-                {
-                    var alt=TableKeys();
-                    Strong(300,1004,1320,38,alt.Length==0?"Esc   Пауза":alt+"       Esc   Пауза",19,Ivory,Centre);
-                }
+                DrawInputIcons();
             }
             finally { scale=before; GUI.matrix=saved; }
         }
