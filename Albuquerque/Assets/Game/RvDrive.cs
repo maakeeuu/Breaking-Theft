@@ -1,0 +1,401 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Object=UnityEngine.Object;
+
+namespace ABQ
+{
+    // Rev2 origin is the centre of its bumpers, not the midpoint of the wheelbase.
+    internal sealed class RvDrive : System.IDisposable
+    {
+        internal const float MaximumSpeed=132f/3.6f;
+        const float Front=3.390f, Rear=-1.131f, Track=1f, Radius=.475f;
+        const float Base=Front-Rear, Middle=(Front+Rear)*.5f;
+        const float Length=4.852f, Width=1.224f, Gravity=9.81f;
+        static readonly string[] Gears={"R","1","2","3","4"};
+        static readonly float[] Ratios={352f,327f,208f,142f,95f};
+        readonly Walk walk;
+        readonly Transform root;
+        readonly RvArt art;
+        readonly Street street;
+        readonly BoxCollider[] hulls;
+        readonly FuelTank tank=new();
+        readonly CarAudio audio;
+        readonly DesertDust dust;
+        readonly Light[] beams=new Light[2];
+        CarTraction tyres;
+        LaunchRamp.Edge lip;
+        bool occupied;
+        bool? manualLight;
+        float start,change,reverseDelay,gas,brake,contact,spin;
+        float pitch,roll,bounce,pitchRate,rollRate,bounceRate;
+        Vector3 launch;
+        float vertical,airYaw;
+        int gear=1;
+        float follow,orbit,look,lookDelay,reach,drop,savedFov,savedNear;
+        int savedMask;
+
+        internal float Speed { get; private set; }
+        internal bool Running { get; private set; }
+        internal bool Airborne { get; private set; }
+        internal bool Cranking=>start>0;
+        internal double FuelLitres=>tank.Litres;
+        internal float Steering=>tyres.Steer;
+        internal float Rpm { get; private set; }
+        internal bool CanExit=>!Airborne && Mathf.Abs(Speed)<.15f;
+        internal string Gear=>Running?Gears[gear]:CanExit?"P":"N";
+        bool Lights=>Running && (manualLight??(walk.Sky.Sun.y<.13f));
+
+        internal RvDrive(Walk walk,Transform root,RvArt art)
+        {
+            this.walk=walk;
+            this.root=root;
+            this.art=art;
+            street=walk.MesaCar.World;
+            hulls=root.GetComponents<BoxCollider>();
+            street.RegisterVehicle(root);
+            audio=new CarAudio(root.gameObject,true);
+            var axle=new GameObject("RV • axle midpoint").transform;
+            axle.SetParent(root,false);
+            axle.localPosition=new Vector3(0,0,Middle);
+            dust=new DesertDust(axle,walk.view.transform,Track,Base*.5f);
+            for(int i=0;i<2;i++)
+            {
+                float side=i==0?-1:1;
+                var lamp=new GameObject("RV • dipped beam").transform;
+                lamp.SetParent(art.Body,false);
+                lamp.localPosition=new Vector3(side*.992f,1.006f,4.76f);
+                lamp.localRotation=Quaternion.Euler(6,4*side,0);
+                var light=beams[i]=lamp.gameObject.AddComponent<Light>();
+                light.type=LightType.Spot;
+                lamp.gameObject.AddComponent<HDAdditionalLightData>().EnableShadows(false);
+                light.lightUnit=LightUnit.Candela;
+                light.intensity=14500;
+                light.spotAngle=52;
+                light.innerSpotAngle=27;
+                light.range=36;
+                light.shapeRadius=.12f;
+                light.color=new Color(1,.89f,.69f);
+                light.enabled=false;
+            }
+        }
+
+        internal void Door(bool open)=>audio.Door(open);
+        internal void ToggleLights()=>manualLight=!Lights;
+
+        internal bool RequestFuel()
+        {
+            if(!occupied || !CanExit || !tank.Empty)return false;
+            var ledger=walk.menu.Ledger;
+            bool jesse=walk.GetComponent<Cast>().IsJesse;
+            return tank.Purchase(ledger,jesse,tank.Quote(ledger.For(jesse),false));
+        }
+
+        internal void Begin()
+        {
+            if(occupied)return;
+            occupied=true;
+            var cam=walk.view;
+            savedFov=cam.fieldOfView;
+            savedNear=cam.nearClipPlane;
+            savedMask=cam.cullingMask;
+            follow=root.eulerAngles.y;
+            orbit=look=lookDelay=drop=0;
+            reach=11;
+            HDCamera.GetOrCreate(cam).Reset();
+            ToggleEngine();
+        }
+
+        internal void ToggleEngine()
+        {
+            if(!occupied || !CanExit)return;
+            if(Running || Cranking)
+            {
+                audio.CancelStart();
+                Running=false;
+                start=Rpm=0;
+            }
+            else if(!tank.Empty)
+            {
+                start=1.05f;
+                audio.StartEngine();
+            }
+            gear=1;
+            gas=brake=change=reverseDelay=0;
+        }
+
+        internal void End()
+        {
+            if(!occupied)return;
+            occupied=Running=Airborne=false;
+            Speed=start=Rpm=gas=brake=change=reverseDelay=contact=0;
+            pitch=roll=bounce=pitchRate=rollRate=bounceRate=0;
+            tyres=default;
+            manualLight=null;
+            audio.CancelStart();
+            audio.Horn(false);
+            audio.Drive(0,0,0,0,false,false,1,1,false,false);
+            dust.Tick(5);
+            art.Wheels(spin,0);
+            art.Suspension(0,0,0);
+            SetLights(false);
+            var cam=walk.view;
+            cam.cullingMask=savedMask;
+            cam.nearClipPlane=savedNear;
+            cam.fieldOfView=savedFov;
+            HDCamera.GetOrCreate(cam).Reset();
+        }
+
+        void SetLights(bool stop)
+        {
+            bool heads=Lights;
+            if(beams[0].enabled!=heads)beams[0].enabled=beams[1].enabled=heads;
+            art.Lights(heads,stop,Running && gear==0);
+        }
+
+        internal void Tick(float dt,Vector2 input,bool handbrake,bool horn)
+        {
+            if(!occupied || dt<=0)return;
+            float powered=Running?dt:Cranking?Mathf.Max(0,dt-start):0;
+            if(Cranking)
+            {
+                start=Mathf.Max(0,start-dt);
+                Running=!Cranking;
+            }
+            if(Running)
+            {
+                tank.Burn(powered,Speed,MaximumSpeed);
+                if(tank.Empty)Running=false;
+            }
+            // Sample even a narrow kerb at highway speed, as on the Mesa.
+            int steps=Mathf.CeilToInt(dt*Mathf.Max(120,Mathf.Abs(Speed)/.28f));
+            float h=dt/steps;
+            for(int i=0;i<steps;i++)Step(input,handbrake,h);
+            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg);
+            art.Suspension(pitch,roll,bounce);
+            bool stopping=brake>.08f || handbrake;
+            SetLights(stopping);
+            audio.Horn(horn);
+            audio.Drive(Rpm,gas,Mathf.Abs(Speed),Mathf.Max(tyres.FrontSkid,tyres.RearSkid),Running,
+                false,dt,gear==0?-1:gear,Airborne,Street.IsDustSurface(root.position,true));
+            if(Airborne)dust.Tick(dt);
+            else dust.Vehicle(Speed,tyres.Slip,Running,handbrake,stopping,dt);
+        }
+
+        void Transmission(float pedal,bool hand,float h)
+        {
+            change=Mathf.Max(0,change-h);
+            int direction=gear==0?-1:1;
+            bool slowing=pedal*direction<0;
+            if(slowing && Running && !hand && Speed==0)
+            {
+                reverseDelay+=h;
+                if(reverseDelay>.28f)
+                {
+                    gear=gear==0?1:0;
+                    reverseDelay=0;
+                    slowing=false;
+                }
+            }
+            else reverseDelay=0;
+            float target=Running && !slowing && !hand && contact<=0?Mathf.Abs(pedal):0;
+            gas=Mathf.MoveTowards(gas,target,h*(target>gas?2.55f:8));
+            brake=Mathf.MoveTowards(brake,slowing?1:0,h*7.7f);
+            float revs=Mathf.Abs(Speed)*Ratios[gear];
+            if(Running && gear>0 && change<=0)
+            {
+                int old=gear;
+                if(gear<4 && revs>Mathf.Lerp(2200,4100,gas))gear++;
+                else if(gear>1 && revs<Mathf.Lerp(1000,1760,gas))gear--;
+                if(old!=gear)change=.28f;
+            }
+            float rpm=Airborne?720+gas*3500:Mathf.Clamp(revs+gas*320,720+gas*540,4450);
+            Rpm=Running?Mathf.Lerp(Rpm,rpm,1-Mathf.Exp(-9*h)):0;
+        }
+
+        void Step(Vector2 input,bool hand,float h)
+        {
+            contact=Mathf.Max(0,contact-h);
+            root.GetPositionAndRotation(out var from,out var rotation);
+            var yaw=Quaternion.Euler(0,rotation.eulerAngles.y,0);
+            float before=Speed;
+            Transmission(input.y,hand,h);
+            var to=from;
+            var next=yaw;
+            if(Airborne)Fly(ref to,ref next,h);
+            else
+            {
+                float v=Mathf.Abs(Speed);
+                bool ramp=Street.RampSurface(from,out float deck,out var grade);
+                float slope=Vector3.Dot(yaw*Vector3.forward,grade);
+                float cosine=1/Mathf.Sqrt(1+slope*slope);
+                float drag=.30f+.013f*v+.00045f*v*v+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
+                float drive=gear==0?-2.45f:Mathf.Min(3.55f,76/(v+9));
+                if(!hand && Running && contact<=0 && brake<.1f)
+                    Speed+=drive*gas*h*(change>0?.48f:1);
+                if(ramp && Speed!=0)Speed-=Gravity*slope*cosine*h;
+                Speed=Mathf.Clamp(Mathf.MoveTowards(Speed,0,h*(drag+8.8f*brake+(hand?6.6f:0))),-6,MaximumSpeed);
+
+                // Compensate for the longer wheelbase at the road wheels. A
+                // full steering command asks for 6% more curvature than Mesa.
+                float range=34*Mathf.Deg2Rad/(1+.0056f*v*v);
+                float travel=Mathf.Atan(Mathf.Tan(range)*1.06f*Base/2.75f)/range;
+                tyres.Step(input.x,Speed,gas,brake,hand,false,false,Base,travel,0,0,h);
+                if(Speed!=0)
+                {
+                    next=yaw*Quaternion.AngleAxis(tyres.Yaw*h*Mathf.Rad2Deg,Vector3.up);
+                    var velocity=tyres.Velocity;
+                    velocity.z*=cosine;
+                    // Rebase the axle-centred tyre model to the asymmetric shell.
+                    var delta=yaw*velocity*h+(yaw*Vector3.forward-next*Vector3.forward)*Middle;
+                    to+=delta;
+                    if(ramp)
+                    {
+                        to.y=deck+Vector3.Dot(grade,delta);
+                        if(!Street.IsRamp(to) && to.y>Street.Height(to)+.20f)
+                        {
+                            Airborne=true;
+                            lip=new LaunchRamp.Edge(to,grade,0,Mathf.Abs((yaw*Vector3.forward).x)*Base*.5f);
+                            launch=delta/h;
+                            vertical=Vector3.Dot(grade,launch);
+                            airYaw=tyres.Yaw;
+                            tyres.Lift();
+                        }
+                        next=SurfaceRotation(next,grade);
+                    }
+                    else Settle(ref to,ref next);
+                }
+                else next=rotation;
+            }
+
+            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out _,out _,out _))
+            {
+                if(contact<=0 && Mathf.Abs(before)>1.2f)audio.Impact(Mathf.Abs(before));
+                contact=.19f;
+                launch=Vector3.zero;
+                airYaw=Speed=gas=0;
+                tyres.ClearMotion();
+                to=from;
+                next=rotation;
+            }
+            if(to!=from || Airborne)root.SetPositionAndRotation(to,next);
+            spin=Mathf.Repeat(spin+Speed/Radius*Mathf.Rad2Deg*h,360);
+            float accel=Mathf.Clamp((Speed-before)/h,-10,8);
+            float lean=Airborne?0:Mathf.Clamp(-tyres.LateralLoad*.19f,-2.35f,2.35f);
+            Spring(ref pitch,ref pitchRate,-accel*.135f,115,15,h);
+            Spring(ref roll,ref rollRate,lean,91,13,h);
+            Spring(ref bounce,ref bounceRate,0,126,17,h);
+        }
+
+        static void Spring(ref float value,ref float rate,float target,float stiffness,float damping,float h)
+        {
+            rate+=((target-value)*stiffness-rate*damping)*h;
+            value+=rate*h;
+        }
+
+        static Quaternion SurfaceRotation(Quaternion yaw,Vector3 slope)
+        {
+            float pitch=-Mathf.Atan(Vector3.Dot(yaw*Vector3.forward,slope))*Mathf.Rad2Deg;
+            float roll=Mathf.Atan(Vector3.Dot(yaw*Vector3.right,slope))*Mathf.Rad2Deg;
+            return yaw*Quaternion.Euler(pitch,0,roll);
+        }
+
+        void Settle(ref Vector3 to,ref Quaternion yaw)
+        {
+            var side=yaw*Vector3.right*Track;
+            var front=to+yaw*Vector3.forward*Front;
+            var back=to+yaw*Vector3.forward*Rear;
+            float fl=Street.WheelHeight(front-side),fr=Street.WheelHeight(front+side);
+            float bl=Street.WheelHeight(back-side),br=Street.WheelHeight(back+side);
+            float ground=Street.Height(to);
+            // Do not sample the high side of the ramp when approaching its back.
+            if(fl>ground+.34f)fl=ground;
+            if(fr>ground+.34f)fr=ground;
+            if(bl>ground+.34f)bl=ground;
+            if(br>ground+.34f)br=ground;
+            float rise=(fl+fr-bl-br)/(2*Base);
+            float bank=(fr+br-fl-bl)/(4*Track);
+            to.y=(fl+fr+bl+br)*.25f-rise*Middle;
+            yaw*=Quaternion.Euler(-Mathf.Atan(rise)*Mathf.Rad2Deg,0,Mathf.Atan(bank)*Mathf.Rad2Deg);
+            bounce=Mathf.Clamp(bounce+root.position.y-to.y,-.072f,.072f);
+        }
+
+        void Fly(ref Vector3 to,ref Quaternion next,float h)
+        {
+            next*=Quaternion.AngleAxis(airYaw*h*Mathf.Rad2Deg,Vector3.up);
+            airYaw*=Mathf.Exp(-1.7f*h);
+            to+=launch*h;
+            to.y+=(vertical-.5f*Gravity*h)*h;
+            vertical-=Gravity*h;
+            bool onLip=lip.Support(ref to,ref launch,ref vertical,next,Length,Width,h,Gravity,out var plane);
+            var local=Quaternion.Inverse(next)*launch;
+            Speed=local.z;
+            float ground=Street.Height(to);
+            if(!onLip && vertical<0 && to.y<=ground)
+            {
+                audio.Land(-vertical);
+                bounceRate=-Mathf.Min(1.7f,-vertical*.35f);
+                tyres.TouchDown(local);
+                Airborne=false;
+                vertical=0;
+                Settle(ref to,ref next);
+                return;
+            }
+            if(onLip)next=SurfaceRotation(next,plane);
+            else
+            {
+                float desired=-Mathf.Atan2(vertical,Mathf.Max(6,launch.magnitude))*Mathf.Rad2Deg;
+                float airPitch=Mathf.MoveTowardsAngle(root.eulerAngles.x,Mathf.Clamp(desired,-19,8),17*h);
+                next*=Quaternion.Euler(airPitch,0,0);
+            }
+        }
+
+        internal void View(float dt)
+        {
+            if(!occupied || dt<=0)return;
+            var cam=walk.view;
+            float mx=Probe.Active?0:Input.GetAxisRaw("Mouse X")*2.35f*walk.menu.Sensitivity;
+            float my=Probe.Active?0:Input.GetAxisRaw("Mouse Y")*1.93f*walk.menu.Sensitivity;
+            orbit=Mathf.DeltaAngle(0,orbit+mx);
+            look=Mathf.Clamp(look-my,-18,36);
+            if(Mathf.Abs(mx)+Mathf.Abs(my)>.01f)lookDelay=1.35f;
+            else lookDelay-=dt;
+            if(lookDelay<0 && Mathf.Abs(Speed)>.6f)
+            {
+                float settle=1-Mathf.Exp(-3.1f*dt);
+                orbit=Mathf.LerpAngle(orbit,0,settle);
+                look=Mathf.Lerp(look,0,settle);
+            }
+            float chase=Speed>5 && !Airborne?tyres.ChaseOffset:0;
+            follow=Mathf.LerpAngle(follow,root.eulerAngles.y+chase,1-Mathf.Exp(-6.3f*dt));
+            drop=Mathf.Lerp(drop,Airborne?Mathf.Clamp(-vertical*.6f,-6,9):0,1-Mathf.Exp(-6*dt));
+            float pace=Mathf.InverseLerp(2,27,Mathf.Abs(Speed));
+            var pivot=root.position+Vector3.up*2.06f;
+            float pitch=19+look+drop;
+            var rotation=Quaternion.Euler(pitch,follow+orbit,0);
+            float max=10.6f+1.35f*pace;
+            float length=Car.ClearBoom(pivot,rotation*Vector3.back,max);
+            reach=Mathf.Min(length,Mathf.MoveTowards(reach,length,dt*6.6f));
+            // Rise over the roof if the rear is parked against a wall.
+            float tight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,4.9f,reach));
+            if(tight>0)
+            {
+                pitch=Mathf.Lerp(pitch,Mathf.Max(pitch,69),tight);
+                rotation=Quaternion.Euler(pitch,follow+orbit,0);
+                length=Car.ClearBoom(pivot,rotation*Vector3.back,Mathf.Max(reach,5.3f));
+            }
+            else length=reach;
+            cam.cullingMask=~0;
+            cam.nearClipPlane=.09f;
+            cam.fieldOfView=57+6*pace+12*tight;
+            cam.transform.SetPositionAndRotation(pivot+rotation*Vector3.back*length,rotation);
+        }
+
+        public void Dispose()
+        {
+            audio.Dispose();
+            dust.Dispose();
+            foreach(var beam in beams)if(beam)Object.Destroy(beam.gameObject);
+        }
+    }
+}

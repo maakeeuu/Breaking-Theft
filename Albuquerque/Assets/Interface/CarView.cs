@@ -334,10 +334,9 @@ namespace ABQ
         int fuelTenths=-1;
         string fuelText;
 
-        void FuelGauge(float x,float y)
+        void FuelGauge(float x,float y,double litres,bool empty)
         {
-            double litres=car.FuelLitres;
-            int tenths=car.OutOfFuel?0:Mathf.Clamp(Mathf.RoundToInt((float)(litres*10)),1,500);
+            int tenths=empty?0:Mathf.Clamp(Mathf.RoundToInt((float)(litres*10)),1,500);
             if(fuelTenths!=tenths)
             {
                 fuelTenths=tenths;
@@ -420,7 +419,7 @@ namespace ABQ
             float x=Phone.Open || Phone.Visible ? 370 : sw-354, y=sh-232;
             int speed=Mathf.RoundToInt(Mathf.Abs(car.Speed)*3.6f);
             Box(x,y,291,177,Black);
-            FuelGauge(x+16,y+134);
+            FuelGauge(x+16,y+134,car.FuelLitres,car.OutOfFuel);
             Box(x+16,y+17,53,53,car.Handbrake?Gold:car.Running?Lime:Muted);
             Text(x+16,y+16,53,53,car.Gear,32,Ink,true,Centre);
             if(speed!=lastHudSpeed)

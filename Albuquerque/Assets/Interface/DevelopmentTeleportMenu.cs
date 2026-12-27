@@ -59,7 +59,7 @@ namespace ABQ
             if(!developmentTeleportOpen)
             {
                 if(!HitDev(KeyCode.F6))return false;
-                if(Paused || Choosing || SleepBusy || Health.Dead || WalletOpen || Phone.Open || Phone.Visible)return true;
+                if(Paused || Choosing || SleepBusy || Health.Dead || WalletOpen || Phone.Open || Phone.Visible || FilmPlaying || HasCase)return true;
                 SetPaused(true);
                 developmentTeleportOpen=true;
                 developmentTeleportFocus=0;

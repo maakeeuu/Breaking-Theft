@@ -338,8 +338,9 @@ namespace ABQ
         void Call(Mobile m)
         {
             bool ringing=m.State==Mobile.Line.Ringing, talking=m.State==Mobile.Line.Talking;
+            bool greeting=talking && !m.JesseCall;
             Header(talking?$"Разговор   {m.Seconds/60:00}:{m.Seconds%60:00}":ringing?"Входящий вызов":"Набор номера");
-            if(star || !talking)
+            if(star || !greeting)
             {
                 Avatar(w/2,Size(65,274),Size(43,200));
                 Centre(m.Caller.Name,Size(101,427),Size(15,42),ink);
@@ -349,7 +350,7 @@ namespace ABQ
                 Avatar(16,54,23);
                 Text(m.Caller.Name,32,54,13,ink,125);
             }
-            if(talking)Paragraph(m.Caller.Greeting,Size(69,483),Bottom-2,Size(13,32),Size(15,39),Size(4,24),ink);
+            if(greeting)Paragraph(m.Caller.Greeting,Size(69,483),Bottom-2,Size(13,32),Size(15,39),Size(4,24),ink);
             else Centre(m.Caller.Line,Size(121,500),Size(13,35),muted);
             if(ringing)
             {
@@ -359,7 +360,7 @@ namespace ABQ
                 Text("Принять",0,cy,Size(13,32),white,w/2,1);
                 Text("Отклонить",w/2,cy,Size(12,32),white,w/2,1);
             }
-            else Keys(talking?"Завершить":"Отмена","");
+            else if(!talking || greeting)Keys(talking?"Завершить":"Отмена","");
         }
 
         internal Color32[] DrawAlarm(PhoneAlarm alarm,DateTime now)

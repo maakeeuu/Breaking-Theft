@@ -163,6 +163,7 @@ namespace ABQ
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
+            if(!Probe.Active || PauseMenu.StoryTest)Rv=new Motorhome(this);
             ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
@@ -191,6 +192,7 @@ namespace ABQ
                 dust.Dispose();
             }
             Vending?.Dispose();
+            Rv?.Dispose();
             JesseCar?.Dispose();
             MesaCar?.Dispose();
             MesaCar?.World?.Dispose();
@@ -285,7 +287,7 @@ namespace ABQ
         internal bool PrepareHeroSwitch(out HeroCheckpoint incoming)
         {
             incoming=default;
-            if(!CanSwitchHero)return false;
+            if(!CanSwitchHero || Rv?.Inside==true)return false;
             Physics.SyncTransforms();
             if(!heroSession.TrySwitch(actorCast.IsJesse,CurrentCheckpoint,SupportedCheckpoint,FindHome,out incoming))return false;
             // Stow the old hero's hand props before changing ownership. The
@@ -345,6 +347,7 @@ namespace ABQ
 
         void Revive()
         {
+            Rv?.Abort();
             Fall?.Clear();
             if(driver!=null){driver.AbortForRespawn();driver=null;}
             Physics.SyncTransforms();
@@ -380,7 +383,7 @@ namespace ABQ
         {
             get
             {
-                if(Car.Occupied)return "Сначала выйдите из автомобиля.";
+                if(Car.Occupied || Rv?.Inside==true)return "Сначала выйдите из автомобиля.";
                 if(Vending.HandBusy || Fuel.Active || Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
                     !body.enabled || !body.isGrounded || menu.SleepBusy || menu.Choosing ||
                     Keys.Busy || Cash.Busy || Weapon.Reloading || Weapon.Aiming)
@@ -434,7 +437,7 @@ namespace ABQ
         void Update()
         {
             Quality();
-            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame)
+            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame || menu.BatchClosedThisFrame || menu.FilmReleased)
             {
                 if(ambienceActive){ambience.Reset();ambienceActive=false;}
                 return;
@@ -467,6 +470,14 @@ namespace ABQ
 
         void SimulateFrame(float elapsed)
         {
+            if(menu.FilmPlaying)
+            {
+                velocity=Vector3.zero;
+                vertical=turnRate=jumpGather=0;
+                ground.Rest();
+                if(!menu.Paused)motion.Drive(0,elapsed);
+                return;
+            }
             if(Fuel.Active && (Health.Dead || Fall.Active))Fuel.Cancel();
             if(Vending.HandBusy && (Health.Dead || Fall.Active || Pool.Wet || Car.Occupied))Vending.Interrupt();
             if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
@@ -526,9 +537,19 @@ namespace ABQ
                 Car.Advance(elapsed,elapsed);
                 return;
             }
+            if(Rv!=null)
+            {
+                if(menu.Paused || menu.Choosing || elapsed<=0)
+                {
+                    if(Rv.Inside)return;
+                }
+                else if(Rv.Advance(elapsed,CanSwitchHero && body.isGrounded && !menu.StoryInputUsed &&
+                    !WorldSeatActive && !WorldTraversalActive && !Vending.HandBusy && !Fuel.Active && !Weapon.Reloading && !Weapon.Aiming))
+                    return;
+            }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
             if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
-            Weapon.Show(!Vending.HandBusy && !Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
+            Weapon.Show(!menu.HasCase && !Vending.HandBusy && !Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
                 !Jumping && !Pool.Wet && motion.Swim <= 0 && !access.Moving && !access.Below);
             if (menu.Choosing)
             {
@@ -557,7 +578,7 @@ namespace ABQ
             motion.Injury=Health.Injury;
             if(AdvanceWorldTraversal(dt))return;
             var position=transform.position;
-            bool free = !Vending.HandBusy && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            bool free = !Vending.HandBusy && !menu.StoryInputUsed && !menu.HasCase && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
             // F/G already belong to cash or keys when one of those controls is active.
@@ -584,6 +605,7 @@ namespace ABQ
             if (use && menu.HatchHint != null) Keys.Pocket();
             bool jump=edges && (Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space));
             bool toggle=edges && (Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl));
+            if(menu.HasCase)use=toggle=jump=quiet=false;
             menu.MovementHint=null;
             Pool.Flex(dt,body.enabled && body.isGrounded);
             if(!Pool.Wet && access.Tick(dt,use))
@@ -740,7 +762,7 @@ namespace ABQ
             if(!Jumping)
             {
                 // Swimming, ladders, vehicles, interactions and ragdoll retain their existing root owners.
-                bool restricted=Vending.HandBusy || Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
+                bool restricted=Vending.HandBusy || menu.HasCase || Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
                 if(restricted)RequestedGait=GroundGait.Walk;
                 float speed=GroundLocomotion.Speed(RequestedGait,groundCast && groundCast.IsJesse);
                 speed=ground.Pace(desired.sqrMagnitude>.0001f?speed:0,dt);
@@ -838,7 +860,8 @@ namespace ABQ
         void LateUpdate()
         {
             bool flying=SwitchFlightRunning;
-            UpdateView();
+            if(menu.HasCase && !menu.Paused)motion.HoldCase();
+            if(!menu.StoryView())UpdateView();
             MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,flying);
         }
 
@@ -851,6 +874,7 @@ namespace ABQ
                 return;
             }
             if(menu.Paused || menu.Choosing)return;
+            if(Rv?.Inside==true && !Health.Dead){Rv.View(Time.deltaTime);return;}
             using(AnimationLabCost.Open(1))Dynamics.CaptureFinalPose(Time.deltaTime);
             dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}

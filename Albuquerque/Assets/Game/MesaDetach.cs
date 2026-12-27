@@ -23,6 +23,20 @@ namespace ABQ
         internal string Last{get;private set;}
         internal Rigidbody Latest{get;private set;}
 
+        internal void Restore()
+        {
+            foreach(var d in loose)d.Release();
+            loose.Clear();
+            foreach(var p in parts)
+            {
+                if(p.Filter)p.Filter.sharedMesh=p.Source;
+                if(p.Owned)Object.Destroy(p.Owned);
+                p.Owned=null;
+                if(p.View)p.View.enabled=true;
+            }
+            removed=0;Count=0;Last=null;Latest=null;enabled=false;
+        }
+
         sealed class Part
         {
             internal MeshRenderer View;

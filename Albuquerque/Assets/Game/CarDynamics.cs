@@ -50,8 +50,10 @@ namespace ABQ
         internal int DetachedParts=>model.DetachedParts;
         internal string LastDetachedPart=>model.LastDetachedPart;
         internal Rigidbody LatestDebris=>model.LatestDebris;
-        internal float EnginePull=>Mathf.Lerp(.48f,1f,Condition);
+        internal float EnginePull=>Mathf.Lerp(.48f,1f,Condition)*(1f+.10f*EngineLevel);
         internal float SteeringTravel=>Mathf.Lerp(.80f,1f,Condition);
+        internal float BrakePower=>1f+.12f*BrakeLevel;
+        internal float SuspensionStiffness=>1f+.18f*SuspensionLevel;
         int direction=1,gear=1;
         static readonly float[] Ratios={0,2.92f,1.57f,1,.71f};
         static readonly string[] DriveLabels={"P","D1","D2","D3","D4"};
@@ -287,8 +289,8 @@ namespace ABQ
                 speed=Mathf.Max(-7.8f,speed+gas*direction*drive*h);
             // Limit the integrated speed, not the pre-drag speed; the latter
             // made a full-throttle limiter read differently at different tick rates.
-            if(IsJesse)speed=Mathf.Min(ElCaminoLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
-            else speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*brake+(Handbrake?6.6f:0))));
+            if(IsJesse)speed=Mathf.Min(ElCaminoLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*BrakePower*brake+(Handbrake?6.6f*BrakePower:0))));
+            else speed=Mathf.Min(ForwardLimit,Mathf.MoveTowards(speed,0,h*(resist+8.45f*BrakePower*brake+(Handbrake?6.6f*BrakePower:0))));
             if(!Running && !unattended && !OutOfFuel)speed=0;
 
             tyres.Step(input.x,speed,gas,brake,Handbrake,unattended,IsJesse,model.Wheelbase,
@@ -480,9 +482,10 @@ namespace ABQ
             }
             pitch-=acceleration*(IsJesse?.175f:.235f);
             roll+=Mathf.Clamp(side*(IsJesse?.28f:.35f),-5.8f,5.8f);
-            Spring(ref tilt,ref tiltRate,pitch,IsJesse?119:98,14,h);
-            Spring(ref lean,ref leanRate,roll,IsJesse?108:85,12,h);
-            Spring(ref bounce,ref bounceRate,0,IsJesse?172:138,14,h);
+            float stiffness=SuspensionStiffness;
+            Spring(ref tilt,ref tiltRate,pitch,(IsJesse?119:98)*stiffness,14*(1f+.10f*SuspensionLevel),h);
+            Spring(ref lean,ref leanRate,roll,(IsJesse?108:85)*stiffness,12*(1f+.10f*SuspensionLevel),h);
+            Spring(ref bounce,ref bounceRate,0,(IsJesse?172:138)*stiffness,14*(1f+.10f*SuspensionLevel),h);
             if(bounce<-.095f){bounce=-.095f;bounceRate=Mathf.Max(0,bounceRate);}
             if(bounce>.11f){bounce=.11f;bounceRate=Mathf.Min(0,bounceRate);}
             model.Root.SetPositionAndRotation(centre,rot);

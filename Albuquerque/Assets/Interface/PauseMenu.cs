@@ -14,7 +14,7 @@ namespace ABQ
         internal string MovementHint;
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
-        bool CanUsePhone => !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
+        bool CanUsePhone => !CabinActive && !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
                             (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
@@ -162,6 +162,7 @@ namespace ABQ
             Wheel = new InventoryWheel(this, cast, cues, walker.Weapon);
             gun = walker.Weapon;
             wheelSkin = new MenuTexture("WheelSkin");
+            StartStory();
         }
 
         static int Get(string key, int fallback, int min, int max)
@@ -270,6 +271,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
+            if(!value){workshopOpen=false;workshopVehicle=null;EndBatch();}
             if (value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
@@ -293,6 +295,7 @@ namespace ABQ
         void OnApplicationFocus(bool value)
         {
             if (Probe.Active) return;
+            if (batch != null && !value) SuspendBatch();
             if (!value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
@@ -300,6 +303,7 @@ namespace ABQ
 
         void OnDisable()
         {
+            if(batch!=null)SetPaused(false);
             if(walker)walker.AbortSwitchFlight();
             Wheel?.Cancel();
             Selector?.Cancel();
@@ -312,6 +316,9 @@ namespace ABQ
 
         void OnDestroy()
         {
+            DisposeStory();
+            mixingAudio?.Dispose();
+            bench?.Dispose();
             if (Ledger!=null) Ledger.Changed -= Transaction;
             Wheel?.Dispose();
             Selector?.Dispose();
@@ -449,7 +456,9 @@ namespace ABQ
         internal void Submit() => Adjust(focus, 1);
         internal void Back()
         {
-            if (exitPrompt) { exitPrompt=false; cues.Back(); }
+            if (batch!=null) BackFromBatch();
+            else if (exitPrompt) { exitPrompt=false; cues.Back(); }
+            else if(workshopOpen)CloseWorkshop();
             else SetPaused(!Paused);
         }
 
@@ -467,6 +476,7 @@ namespace ABQ
             AdvanceFps(Time.unscaledDeltaTime);
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
+            if(batch!=null){UpdateBatch();return;}
             if(HandleSwitchInput(probeKey))return;
             if(AdvanceDevelopmentTeleport(probeKey))return;
             if(!Paused&&player)
@@ -476,6 +486,7 @@ namespace ABQ
             }
             if(Health.Dead && !Paused)
             {
+                if(OnJob)SuspendStory("Уолтер попал в больницу");
                 Phone.Advance(Time.unscaledDeltaTime);
                 return;
             }
@@ -484,6 +495,7 @@ namespace ABQ
                 AdvanceSleep(Time.unscaledDeltaTime);
                 return;
             }
+            if(!Paused && AdvanceScene(Time.deltaTime,!Probe.Active && Hit(KeyCode.Space)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -495,6 +507,12 @@ namespace ABQ
                 int owner=cast.IsJesse?1:0;
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
+                bool useStory=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.K) && CanStartBatch);
+                if(AdvanceStory(Time.deltaTime,useStory,!Probe.Active && Input.GetKey(KeyCode.Backspace)))
+                {
+                    if(useStory)storyActionFrame=Time.frameCount;
+                    return;
+                }
             }
             // Capture runs ignore hardware input. An explicitly queued edge uses
             // the same handset permission and action as regular keyboard input.
@@ -504,11 +522,12 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 if (probeKey==KeyCode.None) return;
             }
-            if (!probe && !Paused && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
+            if (!probe && !Paused && !CabinActive && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if (Wheel.HandleKeys() || Selector.HandleKeys()) return;
+                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
+            if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
             if (probe ? probeKey==KeyCode.Escape :
                 Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
@@ -524,6 +543,8 @@ namespace ABQ
                 if (Hit(KeyCode.H)) { Adjust(Row.Hud, 1); Save(); }
                 return;
             }
+
+            if(workshopOpen){UpdateWorkshopInput();return;}
 
             Measure();
             Vector2 raw = Input.mousePosition;
@@ -628,13 +649,16 @@ namespace ABQ
             bool filling=walker && walker.Fuel?.ShowQuote==true;
             bool hose=walker && walker.Fuel?.Active==true;
             bool showFuelPayment=filling || (!HudVisible && car!=null && car.Seated && car.FuelProgress>0);
-            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment && !hose)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment && !hose && !StoryVisible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
+            else if (batch!=null) DrawBatch();
+            else if (Paused && workshopOpen) DrawWorkshop();
             else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
+            else if (FilmPlaying) DrawScene();
             else if (SleepBusy) DrawSleep();
             else if (WalletOpen) DrawWallet();
             else if (Wheel.Focus.Visible) DrawWheel();
@@ -648,7 +672,10 @@ namespace ABQ
                     Text(sw*.5f-175,sh-121,350,55,MovementHint,22,Ivory,true,Centre);
                 }
                 if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
+                if(StoryVisible && !Phone.Visible)DrawStory();
+                if(!Phone.Visible && HudVisible)DrawRvHud();
                 if (Phone.Visible) Phone.Draw();
+                if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
             if (fpsVisible) DrawFps();
             GUI.color = saved;
@@ -758,6 +785,9 @@ namespace ABQ
             ("Лечь спать или выйти по лестнице бассейна", "E"),
             ("Пройти через люк в подсобке без телефона", "E"),
             ("Кошелёк и лечение в ITEMS", "Tab   +   E"),
+            ("Дверь автодома и водительское кресло", "E"),
+            ("Предметы и перенос кейса", "F"),
+            ("Рабочий стол в автодоме за Уолтера", "F   /   K"),
             ("Вращать камеру", "Мышь"),
             ("Дистанция камеры", "Колесо мыши"),
             ("Скрыть или показать интерфейс", "H"),
@@ -816,7 +846,7 @@ namespace ABQ
                 }
                 if(tab==2)
                 {
-                    const float rowHeight = 41;
+                    float rowHeight = 656f / Controls.Length;
                     for (int i = 0; i < Controls.Length; i++)
                     {
                         float py = y + i * rowHeight;
@@ -1024,8 +1054,10 @@ namespace ABQ
                 Box(mini.x,mini.y-39,180,36,Opacity(Color.black,.76f));
                 Text(mini.x+13,mini.y-39,164,36,"Тихий шаг",20,Lime,true);
             }
-            string prompt=MovementHint??HatchHint;
-            if(prompt!=null && !Phone.Visible)
+            if(Time.unscaledTime<noticeUntil)
+                Strong(sw*.5f-365,y-63,730,56,tableNotice,23,Gold,Centre);
+            string prompt=Time.unscaledTime<noticeUntil ? null : MovementHint??HatchHint;
+            if(prompt!=null && !Phone.Visible && !CabinActive && Rv?.ByDoor!=true)
             {
                 float middle=sw*.5f;
                 Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
@@ -1037,6 +1069,7 @@ namespace ABQ
                 if(car.Seated)DrawDashboard();
                 return;
             }
+            if(CabinActive || Rv?.ByDoor==true || StoryVisible)return;
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
             if(a<=0 || Phone.Visible)return;

@@ -417,6 +417,11 @@ namespace ABQ
                 }
             }
 
+            public void HoldCase()
+            {
+                ReachPalm(new Vector3(Side*.239f,1.055f,.385f),new Vector3(-Side*.38f,.06f,1),1);
+            }
+
             void ReachPalm(Vector3 contact, Vector3 direction, float weight)
             {
                 Vector3 wrist = contact - direction.normalized * .078f;
@@ -690,6 +695,12 @@ namespace ABQ
 
         // The controller owns the root. Bone posing only changes its descendants.
         Quaternion poseRotation;
+        internal void HoldCase()
+        {
+            first.HoldCase();
+            second.HoldCase();
+        }
+
         Joint hips, spine, chest, neck, head;
         Limb first, second;
         Cast cast;

@@ -37,6 +37,32 @@ namespace ABQ
         readonly GameClock clock;
         readonly PhoneAudio calls;
         internal readonly Mobile Comms;
+        internal bool AwaitJesseCall
+        {
+            get => Comms.AwaitJesseCall;
+            set => Comms.AwaitJesseCall=value;
+        }
+        internal bool JesseCallConnected => Comms.JesseCall && Comms.State==Mobile.Line.Talking;
+        internal void JesseMessage(string text) => Comms.JesseMessage(text);
+
+        internal void DialJesse()
+        {
+            SyncOwner();
+            if(Alarm.Editing || !Comms.DialJesse())return;
+            if(!Open)Toggle();
+            else Refresh();
+        }
+
+        internal void EndJesseCall()
+        {
+            if(Comms.JesseCall)
+            {
+                if(Open)Toggle();
+                else Comms.HangUp();
+            }
+            AwaitJesseCall=false;
+        }
+
         readonly PhoneAlarm[] alarms={new(),new()};
         internal PhoneAlarm Alarm => alarms[Comms.Star?1:0];
         internal string AlarmBanner { get; private set; }
@@ -260,7 +286,7 @@ namespace ABQ
             CheckAlarm();
             // Most probes suppress unsolicited messages and calls. CharacterActing explicitly
             // exercises a real connected call, so its Mobile clock must advance normally too.
-            if (!Probe.Active || Probe.Comms || Probe.CharacterActing) Comms.Advance();
+            if (!Probe.Active || Probe.Comms || Probe.CharacterActing || AwaitJesseCall) Comms.Advance();
             reading=Mathf.MoveTowards(reading,(Comms.InApp || Alarm.Editing) && Open?1:0,dt*6);
             actor.PhonePose = Mathf.MoveTowards(actor.PhonePose, Open ? 1f : 0f, dt / (Open ? .58f : .45f));
             bool call=Open && (Comms.State==Mobile.Line.Talking || Comms.State==Mobile.Line.Dialing);

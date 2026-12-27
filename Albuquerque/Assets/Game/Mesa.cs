@@ -42,6 +42,16 @@ namespace ABQ
             dents.Stamp(point,inward,severity);
             Windows.GeometryChanged();
         }
+        internal void RestoreCosmeticDamage()
+        {
+            detach.Restore();
+            dents.Restore();
+            Tires.Restore();
+            Windows.Restore();
+        }
+        internal void RestoreBodyDamage(){detach.Restore();dents.Restore();}
+        internal void RestoreTires(){Tires.Restore();}
+        internal void RestoreGlass(){Windows.Restore();}
         int lampState=-1;
         static readonly int Emission=Shader.PropertyToID("_EmissiveColor");
         static readonly Vector3 Column=new(0,-.343f,.939f);

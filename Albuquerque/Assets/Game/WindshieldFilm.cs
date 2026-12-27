@@ -356,6 +356,17 @@ namespace ABQ
             }
             EnsureSheet();scraps.Write(sheet);if(cracks)cracks.enabled=false;Fraction=scraps.area/area;Impacts=2;CrackCoverage=0;
         }
+
+        internal void Restore()
+        {
+            if(glazing)Object.Destroy(glazing.gameObject);
+            if(cracks)Object.Destroy(cracks.gameObject);
+            if(sheet)Object.Destroy(sheet);
+            if(lines)Object.Destroy(lines);
+            if(fracture)Object.Destroy(fracture);
+            glazing=null;cracks=null;sheet=null;lines=null;fracture=null;
+            wound=null;Impacts=0;Fraction=1;Branches=Rings=0;CrackCoverage=0;ImpactPoint=default;
+        }
         void EnsureSheet(){if(!glazing)glazing=Child("Mesa staged glass",source.sharedMaterial,out sheet);}
         MeshRenderer Child(string name,Material material,out Mesh m)
         {

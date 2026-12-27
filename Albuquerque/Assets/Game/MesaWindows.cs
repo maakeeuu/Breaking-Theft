@@ -161,6 +161,38 @@ namespace ABQ
         }
         internal void GeometryChanged() => ++damageVersion;
 
+        internal bool Damaged
+        {
+            get
+            {
+                for(int i=0;i<names.Length;i++)if(films[i]!=null && films[i].Impacts>0)return true;
+                return false;
+            }
+        }
+
+        internal float Health
+        {
+            get
+            {
+                float sum=0;int count=0;
+                for(int i=0;i<names.Length;i++)if(films[i]!=null){sum+=films[i].Fraction;count++;}
+                return count==0?1:sum/count;
+            }
+        }
+
+        internal void Restore()
+        {
+            foreach(var film in films)film?.Restore();
+            foreach(var p in parts)
+            {
+                if(p.Filter)p.Filter.sharedMesh=p.Original;
+                if(p.BrokenCopy)Object.Destroy(p.BrokenCopy);
+                p.BrokenCopy=null;p.PrivateSolid=null;p.LastVersion=0;
+                if(p.View)p.View.enabled=true;
+            }
+            removed=0;Broken=0;damageVersion++;
+        }
+
         // Each El Camino pane is a separately authored mesh, not a guessed
         // component of Mesa's combined material groups. All its real triangles
         // get the same pane identity, so cracking/shatter and occlusion share

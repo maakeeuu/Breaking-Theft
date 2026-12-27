@@ -297,3 +297,50 @@ VendingCycle owns the transaction state; DrinkVending owns interaction and grip;
 ## 2026-12-27 | Automatic multi-cabinet vending
 
 Supersedes single-cabinet scope: activate existing cabinets only. CityBuildings and FuelStations register the existing nine at their fitted fronts; Street exposes that read-only list. Each VendingMachine owns its own VendingCycle; DrinkVending selects the nearest reachable cabinet, locks input throughout a single transaction, then releases automatically. Paid interrupted products remain on their respective trays. No manual carry or drink key. Uses existing hand rig with local can/pull-tab grips only. QA03 actual 137/137, both protagonists at Sol Mesa and A1A, all eight station cabinets and A1A tested. Evidence in QA/VendingAuto03-player.log and twelve native frames under QA/VendingAuto03-player.
+
+### 2026-12-26 | Service Bay
+
+`CarService.cs` хранит сессионные уровни двигателя, тормозов и подвески. `WorkshopMenu.cs` рисует F1-меню через существующий IMGUI-путь `PauseMenu`. Ремонт возвращает двигатель, кузов, отдельные детали, шины и стёкла к исходной геометрии, сбрасывает развал и отключает накопленный пар из-под капота. Тюнинг доступен только при полном здоровье и стоит 0 $.
+
+Следующий отдельный шаг после этой точки — разрешить добровольный выход из машины в воздухе. Не смешивать его с будущей системой сохранений уровней.
+
+### 2026-12-26 | Airborne bailout
+
+`Car.Leave()` now branches before the old airborne guard. It samples the current sprung pose, passes the car trajectory into `DriverFall.Start`, keeps `Airborne` and marks the car unattended. This is intentionally a small focused fix and does not change ordinary ground exits or the camera system.
+
+### 27 декабря 2026 · Пробная партия
+
+Вход за Уолтера через `PauseMenu.TryBeginBatch()` по F или K у стола внутри автодома. Обычная пауза останавливает мир и часы. Стол использует unscaledDeltaTime. `MixingSession` отвечает за ввод и точность, `FrozenSheet` за карту ударов. Чистота хранится целым числом десятых долей процента от 400 до 991. Только Cue.Seal вызывает InventoryWheel.RecordSample. Хранилище существует на время сеанса. В игре один вымышленный состав, без названий реальных веществ и физических параметров.
+
+В свободной игре стол доступен в салоне. В миссии «Старый знакомый» засчитывается только новая партия на этапе автодома. Исходники изображений в SourceArt/MixingTable.py, MixingProps.py и Mallet.py. Для лотка у MixingTable.py есть флаг `-- --tray`.
+
+### 27 декабря 2026 · Осколки и пакет
+
+`SourceArt/MixingTable.py -- --shards` в фоновом Blender 5.3 создаёт Shards.jpg с той же камерой, что у FreezingTray.jpg. Отдельный скрипт SamplePouch.py рендерит только плёнку с альфа-каналом. В FrozenGlass.cginc координаты и время ударов задают фронт трещин, а значение Closure управляет появлением пакета, наполнением и застёжкой. Лоток и осколки используют одну проекцию, смена положения камеры требует обновить оба рендера.
+
+### 27 декабря 2026 · 3D-стол после полировки
+
+Сохранены объёмный процедурный рендер, запасная 2D-сборка и прежние звуки.
+
+Важные файлы последнего прохода `Assets/Interface/BenchDraw.cs`, `TableScene.cs`, `TableSet.cs`, `TableLiquid.cs`, `Resources/NM/Bench.shader`. Исправление индексов цилиндрических крышек затрагивает весь процедурный рендер, поэтому при следующей смене профиля нужно проверить только кадры с цилиндрами, а не весь проект.
+
+Для ручной проверки подойдите за Уолтера к столу в салоне и нажмите F. Пройдите Inspect, Zero, Powder, Pour, Stir, Warm, Freeze, Crack, Assay и Wrap. Проверьте палочку, стакан и регулятор крупным планом. Для сравнения сохранена отдельная 2D-сборка `Windows-2D-a277285/Breaking Theft.exe`.
+Последняя Windows-сборка собрана после полировки материалов. Используйте `outputs/Windows/Breaking Theft.exe`. Player агентом не запускался. Для визуального сравнения оставлены кадры `mix-material-check-3/Stir.jpg`, `Warm.jpg`, `Pour.jpg` в рабочей папке проверки.
+### Сбор осколков и визуальный ревью
+
+Ручной пинцет, zip-пакет и отдельная стадия `Collect` отменены. `MixingSession` переводит стол напрямую из `Crack` в `Assay`. В `TableShards.Draw` осколки автоматически сходятся к центру лотка в течение `Assay`, затем открывается обычный `Wrap`. Ввод пользователя для сбора не нужен.
+
+Нижние подсказки остаются компактными пиктограммами, длинные `TableTip` и `TableKeys` по-прежнему не рисуются в каждом кадре. При следующей правке стола не возвращайте `Tweezers`, `ZipBag`, `PickCrystal` или `Cue.Pickup` без отдельного согласования.
+
+После отката ручного сбора выполнена только точечная проверка исходного маршрута смешивания. Player оставлен для ручной проверки владельцем.
+### Ограничение поверхности после визуального ревью
+
+`TableLiquid` жёстко ограничивает смесь внутренним радиусом стакана. `TableShards` оставляет эмалевый отступ у замороженного объёма, а плёнка раскола получила холодный полупрозрачный материал. Кадры повторной проверки находятся в `mix-collect-check-5` в рабочей папке сессии. Проверка выполнена только в 1920×1080 через D3D12. Серые кадры из отдельного прогона с `-nographics` не использовать как доказательство качества.
+
+## Первая миссия в main
+
+[«Старый знакомый»](OldFriend.md) начинается за Уолтера по F у счёта на кухне. При встрече у A1A и при передаче у торгового ряда разговор начинается по приближению. Автодом стоит в пустыне за Sol Mesa. E у двери ведёт в салон, второе E у кресла сажает за руль. После работы F берёт кейс со стола или возвращает его на место.
+
+В `Albuquerque/Assets/Game` за вход и кресло отвечает `Motorhome.cs`, за езду `RvDrive.cs`, за интерьер `RvWorkshop.cs`. Геометрия из Blender создаётся в [Tools/rv_fixtures.py](Tools/rv_fixtures.py) и [Tools/rv_case.py](Tools/rv_case.py). Вместе с кодом переносите `Resources/Rv/Workshop.bytes`, `Resources/Rv/TransitCase.bytes`, остальные ресурсы RV, атлас OldFriendPrint и файлы .meta. Учитывайте привязку кейса к столу в движущемся автодоме, ладоням, багажнику и поддону.
+
+Для этих изменений достаточно [маршрута первой миссии](Testing.md#первая-миссия). Друг и его агент ведут код и журнал `Astra-Handoff.md` в своей ветке `astra/dev`.
