@@ -48,7 +48,6 @@ namespace ABQ
         internal Car JesseCar { get; private set; }
         internal FuelInteraction Fuel {get; private set;}
         internal DrinkVending Vending {get; private set;}
-        internal bool TestDropDrink;
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
         internal bool CanSwitchHero => !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
@@ -160,7 +159,7 @@ namespace ABQ
                 Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
             vehicles=new[]{MesaCar,JesseCar};
             Fuel=new FuelInteraction(this,motion);
-            Vending=new DrinkVending(this,motion,MesaCar.World.Stations.DrinkMachine);
+            Vending=new DrinkVending(this,motion,MesaCar.World.VendingMachines);
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
@@ -617,9 +616,7 @@ namespace ABQ
             }
             if(Fuel.OwnsInput)canEnter=false;
             if(Fuel.Active)toggle=jump=false;
-            bool dropDrink=edges && (Probe.Active?TestDropDrink:Input.GetKeyDown(KeyCode.G));
-            if(edges)TestDropDrink=false;
-            if(Vending.Tick(dt,edges,use,canEnter && !Keys.InHand && !Cash.InHand && !menu.HandsBusy,dropDrink))
+            if(Vending.Tick(dt,edges,use,canEnter && !Keys.InHand && !Cash.InHand && !menu.HandsBusy,false))
             {
                 ground.Rest();velocity=Vector3.zero;turnRate=jumpGather=0;
                 menu.Quiet=quiet=false;return;
@@ -823,7 +820,6 @@ namespace ABQ
             if((flags&CollisionFlags.Sides)!=0 && Vector3.Dot(velocity,GroundActualVelocity)<velocity.sqrMagnitude*.23f)
                 velocity=Vector3.ClampMagnitude(GroundActualVelocity,velocity.magnitude);
             Fuel.CarryPose();
-            Vending.CarryPose();
             using(AnimationLabCost.Open(1)){
                 motion.SubmitFootSupport(body.isGrounded && !Jumping, Time.frameCount);
                 motion.DriveGround(Jumping?Vector3.zero:transform.InverseTransformDirection(GroundActualVelocity),

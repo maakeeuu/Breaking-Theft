@@ -9,6 +9,7 @@ namespace ABQ
     internal sealed class VendingMachine : System.IDisposable
     {
         internal readonly Transform Root;
+        internal readonly VendingCycle Cycle=new();
         readonly List<Material> mats=new();
         readonly List<Mesh> ownedMesh=new();
         readonly List<Texture2D> textures=new();
@@ -30,9 +31,12 @@ namespace ABQ
             var p=Root.InverseTransformPoint(feet);
             return Mathf.Abs(p.x)<.72f && p.z<-.30f && p.z>-1.12f && Mathf.Abs(p.y)<.31f;
         }
-        internal VendingMachine(Transform station,float x)
+        internal VendingMachine(Transform station,float x):this(station,new Vector3(x,0,6.337f),0,1){}
+        internal VendingMachine(Transform station,Vector3 position,float yaw,float width)
         {
-            Root=Child(station,"Working drink vending machine",new Vector3(x,0,6.337f));
+            Root=Child(station,"Working drink vending machine",position);
+            Root.localRotation=Quaternion.Euler(0,yaw,0);
+            Root.localScale=new Vector3(width,1,1);
             var temp=GameObject.CreatePrimitive(PrimitiveType.Cube);
             temp.SetActive(false);cube=temp.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(temp);
             metal=Mat("Vending satin aluminum",new Color(.72f,.75f,.76f),.73f,.48f);
@@ -205,10 +209,11 @@ namespace ABQ
             p.y+=Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.56f)/.44f))*.022f;
             Product.SetPositionAndRotation(Root.TransformPoint(p),Quaternion.Slerp(Root.rotation,TrayRotation,Mathf.SmoothStep(0,1,down)));
         }
-        internal void OpenProduct()
+        internal void OpenProduct(float amount)
         {
-            if(productHole)productHole.gameObject.SetActive(true);
-            if(productTab)productTab.localRotation=Quaternion.Euler(-14,0,0);
+            amount=Mathf.Clamp01(amount);
+            if(productHole)productHole.gameObject.SetActive(amount>.72f);
+            if(productTab)productTab.localRotation=Quaternion.Euler(-32*Mathf.Sin(amount*Mathf.PI*.65f),0,0);
         }
         internal void Play(float pitch=1)
         {if(sound&&sound.clip){sound.pitch=pitch;sound.PlayOneShot(sound.clip,.18f);}}

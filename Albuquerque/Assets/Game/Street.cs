@@ -90,6 +90,7 @@ namespace ABQ
         readonly RoadNetwork roads;
         readonly CityBuildings buildings;
         internal FuelStations Stations=>buildings.Stations;
+        internal System.Collections.Generic.IReadOnlyList<VendingMachine> VendingMachines=>buildings.VendingMachines;
         readonly DistrictVisibility districts;
         internal void UpdateDistricts(Camera view,Vector3 feet,bool highFps,bool inFlight)
             =>districts.Update(view,feet,highFps,inFlight);

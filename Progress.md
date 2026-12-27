@@ -514,3 +514,8 @@ Dedicated VEX checkout only, baseline b806975. Six Astra 6.2 Ultra roles supplie
 ## 2026-12-27 | First functional Sol Mesa vending machine (VEX)
 
 Reused the right cabinet at the first station near Walter; the other seven cabinets remain decorative. Cash purchase costs $1; E pays, collects and drinks, G discards. Actual can, hand contacts, cash insertion, unsupported duplicate transactions rejected, no new health effect. Isolated QA02: 48 PASS, zero FAIL, both heroes including walking, drinking, real dropped-can landing and four HDRP captures. The initial candidate was corrected for inverted price label and carry-walk test; existing door, bird, road, key and F6 regressions passed. See Tools/VendingPlan.md.
+
+
+## 2026-12-27 | Automatic vending interaction and all existing cabinets (VEX)
+
+One E now executes payment, delivery, natural crouch/reach, physical pickup, free-hand pull-tab opening, drink and release. Nine existing cabinets upgraded: two each at four Sol Mesa sites, and the original A1A lobby cabinet with a narrower fitted front. No new cabinet placement. Per-cabinet paid state and existing cash ledger; no additional buffs or paid services. QA03 137 PASS / 0 FAIL, 11 actual cycles (all nine sites plus both actors at the near station and car wash), correct debit and same can, grounded, max vertical step 3.2 mm, lip target max residual 2.9 mm, palm target max residual 1.0 mm at full sip. Twelve native HDRP captures. QA02 had one missed pickup; adaptive crouch and contact-gated transfer corrected it. Existing 28 targeted regressions passed.

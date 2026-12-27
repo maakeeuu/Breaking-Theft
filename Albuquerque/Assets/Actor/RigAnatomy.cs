@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum AnatomyGrip { Relaxed, Open, Fist, Phone, Door, Wheel, Support }
+    internal enum AnatomyGrip { Relaxed, Open, Fist, Phone, Door, Wheel, Support, Can, PullTab }
 
     // One skinning palette, two calibrated neutral hand/jaw positions. All WW joints
     // are untouched; deformation helpers follow the completed authoritative pose.
@@ -102,7 +102,9 @@ namespace ABQ
                     float baseA=d==0?2f:3f+1.6f*d;
                     float a=g==AnatomyGrip.Open?-3f:g==AnatomyGrip.Support?-5f:g==AnatomyGrip.Fist?(d==0?24f:52f):
                             g==AnatomyGrip.Door?(d==0?13f:32f+d*1.6f):g==AnatomyGrip.Wheel?(d==0?12f:31f):
-                            g==AnatomyGrip.Phone?(d==0?3f:d==1?13f:22f):baseA;
+                            g==AnatomyGrip.Phone?(d==0?3f:d==1?13f:22f):
+                            g==AnatomyGrip.Can?(d==0?19f:40f+d*1.6f):
+                            g==AnatomyGrip.PullTab?(d==0?15f:d==1?26f:7f):baseA;
                     a=Mathf.Lerp(baseA,a,w)*(seg==0?.62f:seg==1?1f:.52f);
                     // Previously sculpted hand-on-object morphs already curl around
                     // the measured prop; do not curl the same finger a second time.

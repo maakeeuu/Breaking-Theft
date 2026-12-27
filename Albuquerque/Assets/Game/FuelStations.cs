@@ -14,7 +14,7 @@ namespace ABQ
             new(-12118, -.039f, -11128f)     // East of Los Pollos
         };
         readonly Market[] shops=new Market[sites.Length];
-        internal VendingMachine DrinkMachine {get;}
+        internal readonly System.Collections.Generic.List<VendingMachine> DrinkMachines=new();
 
         internal FuelStations(Transform parent)
         {
@@ -26,7 +26,8 @@ namespace ABQ
                 station.name="Sol Mesa";
                 station.transform.localPosition=sites[i];
                 shops[i]=new Market(station.transform);
-                if(i==0)DrinkMachine=new VendingMachine(station.transform,10.854f);
+                DrinkMachines.Add(new VendingMachine(station.transform,10.854f));
+                DrinkMachines.Add(new VendingMachine(station.transform,-10.854f));
             }
         }
 

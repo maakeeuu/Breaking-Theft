@@ -1,29 +1,32 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
 namespace ABQ
 {
+    // One active actor action, independent paid state at each physical cabinet.
     internal sealed class DrinkVending : System.IDisposable
     {
         readonly Walk walk;
         readonly WalterMotion motion;
         readonly CharacterController body;
         readonly Cast cast;
-        readonly VendingCycle cycle=new();
-        internal VendingMachine Machine {get;}
-        internal VendingPhase Phase=>cycle.Phase;
-        internal bool HandBusy=>Phase==VendingPhase.Pay || Phase==VendingPhase.PickUp ||
-            Phase==VendingPhase.Full || Phase==VendingPhase.Drink || Phase==VendingPhase.Empty || Phase==VendingPhase.Throw;
-        internal bool OwnsInput=>HandBusy || inReach;
-        bool inReach,owner,attached,emptyThrow;
+        internal IReadOnlyList<VendingMachine> Machines {get;}
+        internal VendingMachine Machine {get;private set;}
+        VendingCycle cycle=>Machine.Cycle;
+        internal VendingPhase Phase=>Machine==null?VendingPhase.Idle:cycle.Phase;
+        internal bool HandBusy=>Phase!=VendingPhase.Idle&&Phase!=VendingPhase.Ready;
+        internal bool OwnsInput=>HandBusy||inReach;
+        bool inReach,owner,attached;
         Transform bill;
-        float notice;
+        float notice,grabAge,grabDepth;
         string message;
-        readonly Vector3 heldLocal=new(.27f,1.055f,.30f);
+        readonly Vector3 heldLocal=new(.19f,1.10f,.32f);
+        readonly Vector3 pocket=new(.25f,.82f,.17f);
         Transform Actor=>walk.transform;
 
-        internal DrinkVending(Walk w,WalterMotion m,VendingMachine machine)
-        {walk=w;motion=m;Machine=machine;body=w.GetComponent<CharacterController>();cast=w.GetComponent<Cast>();}
+        internal DrinkVending(Walk w,WalterMotion m,IReadOnlyList<VendingMachine> machines)
+        {walk=w;motion=m;Machines=machines;body=w.GetComponent<CharacterController>();cast=w.GetComponent<Cast>();}
         static float E(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         void Hint(string text){walk.menu.MovementHint=text;}
         void Notify(string text){message=text;notice=1.6f;Hint(text);}
@@ -32,87 +35,78 @@ namespace ABQ
             walk.Keys.Pocket();walk.Cash.Pocket();walk.menu.Wheel.FreeHand();walk.Weapon.Show(false);
             walk.menu.HandsBusy=true;motion.ClearVendingPose();
         }
+        void ClearBill(){if(bill)Object.Destroy(bill.gameObject);bill=null;}
         void ClearHand()
         {
-            if(bill)Object.Destroy(bill.gameObject);bill=null;
-            motion.ClearVendingPose();motion.Crouch=0;walk.menu.HandsBusy=false;attached=false;
+            ClearBill();motion.ClearVendingPose();motion.Crouch=0;walk.menu.HandsBusy=false;attached=false;
         }
         internal void Interrupt()
         {
-            if(Machine==null)return;
+            if(!HandBusy)return;
             var old=Phase;
-            if(old==VendingPhase.Idle||old==VendingPhase.Ready||old==VendingPhase.Deliver)return;
             var result=cycle.Interrupt();
             if(result==VendingPhase.Ready){Machine.Roll(1);}
-            else if(Machine.Product){Machine.Drop(Actor.forward*.45f+Vector3.up*.15f,old==VendingPhase.Empty||emptyThrow);}
+            else if(Machine.Product){Machine.Drop(Actor.forward*.45f+Vector3.up*.15f,old==VendingPhase.Throw);}
             ClearHand();notice=0;
         }
         internal void AdvanceWorld(float dt)
+        {if(notice>0&&dt>0)notice=Mathf.Max(0,notice-dt);}
+        VendingMachine Nearest()
         {
-            if(Machine==null||dt<=0)return;
-            if(notice>0)notice=Mathf.Max(0,notice-dt);
-            if(Phase==VendingPhase.Deliver)
+            VendingMachine best=null;float d=float.PositiveInfinity;
+            foreach(var m in Machines)if(m.Root&&m.CanReach(Actor.position))
             {
-                cycle.Advance(dt);Machine.Roll(cycle.Age/.88f);
-                if(cycle.Age>=.88f){Machine.Roll(1);cycle.FinishDelivery();Machine.Play(.86f);}
+                float s=(m.Stance-Actor.position).sqrMagnitude;
+                if(s<d){d=s;best=m;}
             }
+            return best;
         }
-        bool Align(float dt,float max=.50f)
+        bool Align(float dt)
         {
             var stance=Machine.Stance;stance.y=Actor.position.y;
             var d=Vector3.ProjectOnPlane(stance-Actor.position,Vector3.up);
             var step=Vector3.ClampMagnitude(d,dt*1.35f);
-            body.Move(step-Vector3.up*(dt*.6f)); // actual capsule, no teleport
+            body.Move(step-Vector3.up*(dt*.6f)); // actual capsule, never teleport
             Actor.rotation=Quaternion.RotateTowards(Actor.rotation,Machine.Root.rotation,dt*520);
             return Vector3.ProjectOnPlane(stance-Actor.position,Vector3.up).magnitude<.11f &&
                 Quaternion.Angle(Actor.rotation,Machine.Root.rotation)<12f && body.isGrounded;
         }
-        void Pose(Transform prop,Vector3 goal,Quaternion rot,float weight,bool follow,bool paper=false,float sip=0)
+        void Pose(Transform prop,Vector3 goal,Quaternion rot,float weight,bool follow,bool paper=false,float sip=0,float open=0,float look=0)
         {
             motion.SetVendingPose(prop,Actor.InverseTransformPoint(goal),Quaternion.Inverse(Actor.rotation)*rot,
-                Mathf.Clamp01(weight),follow,paper,sip);
+                Mathf.Clamp01(weight),follow,paper,sip,open,look);
         }
-        void CarryTarget(float amount=1,float sip=0)
+        void CarryTarget(float amount=1,float sip=0,float open=0,float tilt=0)
         {
             if(!Machine.Product)return;
-            var angle=Actor.rotation*Quaternion.Euler(-60f*sip,0,-2f*(1-sip));
-            Pose(Machine.Product,Actor.TransformPoint(heldLocal),angle,amount,true,false,sip);
+            var angle=Actor.rotation*Quaternion.Euler(-tilt,0,-2f*(1-sip));
+            Pose(Machine.Product,Actor.TransformPoint(heldLocal),angle,amount,true,false,sip,open,open*.45f);
         }
-        internal void CarryPose()
-        {
-            if(Phase==VendingPhase.Full||Phase==VendingPhase.Empty)CarryTarget();
-        }
-        // Returns true only for the short stationary interactions. Carrying uses
-        // normal walking with exactly one busy hand, not a second movement motor.
+
         internal bool Tick(float dt,bool edges,bool use,bool available,bool drop)
         {
-            if(Machine==null)return false;
             inReach=false;
-            if(Phase==VendingPhase.Idle||Phase==VendingPhase.Deliver||Phase==VendingPhase.Ready)
+            if(!HandBusy)
             {
-                inReach=available&&Machine.CanReach(Actor.position);
-                if(!inReach)return false;
-                if(Phase==VendingPhase.Deliver){Hint("\u0412\u044b\u0434\u0430\u0447\u0430...");return false;}
+                var near=available?Nearest():null;
+                if(near!=Machine){notice=0;Machine=near;}
+                if(Machine==null)return false;
+                inReach=true;
                 if(notice>0){Hint(message);if(!use)return false;}
-                if(Phase==VendingPhase.Idle){
-                    var cash=walk.menu.Ledger.For(cast.IsJesse).Cash;
+                if(Phase==VendingPhase.Idle)
+                {
+                    int cash=walk.menu.Ledger.For(cast.IsJesse).Cash;
                     Hint(cash>=VendingCycle.Price?"E   \u041a\u0443\u043f\u0438\u0442\u044c Mesa Cola  $1":"\u041d\u0435\u0442 \u043d\u0430\u043b\u0438\u0447\u043d\u044b\u0445");
                     if(!use||!cycle.BeginPurchase(cash))return false;
                     owner=cast.IsJesse;Prep();bill=walk.Cash.MakeBillVisual();bill.gameObject.SetActive(false);
                     motion.Crouch=0;notice=0;
-                }else{
+                }
+                else if(Phase==VendingPhase.Ready)
+                {
                     Hint("E   \u0417\u0430\u0431\u0440\u0430\u0442\u044c \u0431\u0430\u043d\u043a\u0443");
                     if(!use||!cycle.BeginPickup())return false;
                     Prep();attached=false;notice=0;
                 }
-            }
-            if(Phase==VendingPhase.Full||Phase==VendingPhase.Empty)
-            {
-                walk.menu.HandsBusy=true;CarryTarget();
-                Hint(Phase==VendingPhase.Full?"E   \u0412\u044b\u043f\u0438\u0442\u044c   /   G   \u0412\u044b\u0431\u0440\u043e\u0441\u0438\u0442\u044c":"G   \u0412\u044b\u0431\u0440\u043e\u0441\u0438\u0442\u044c \u043f\u0443\u0441\u0442\u0443\u044e \u0431\u0430\u043d\u043a\u0443");
-                if(drop){emptyThrow=Phase==VendingPhase.Empty;cycle.BeginThrow();}
-                else if(use&&Phase==VendingPhase.Full){cycle.BeginDrink();}
-                else return false;
             }
             cycle.Advance(dt);float age=cycle.Age;
             walk.menu.HandsBusy=true;motion.Sneak=0;walk.Doors.Tick(Vector3.zero,dt);
@@ -121,61 +115,84 @@ namespace ABQ
             {
                 case VendingPhase.Pay:
                     aligned=Align(dt);
-                    var cashGoal=Vector3.Lerp(Actor.TransformPoint(.27f,1.04f,.25f),Machine.Payment-Machine.Root.forward*.033f,E(.20f,.68f,age));
-                    if(bill&&age>=.17f)bill.gameObject.SetActive(true);
-                    Pose(bill,cashGoal,Machine.Root.rotation,E(.07f,.34f,age),true,true);
+                    var cashGoal=Vector3.Lerp(Actor.TransformPoint(pocket),Machine.Payment-Machine.Root.forward*.033f,E(.20f,.83f,age));
+                    if(bill&&age>=.18f)bill.gameObject.SetActive(true);
+                    Pose(bill,cashGoal,Machine.Root.rotation,E(.04f,.32f,age),true,true,0,0,.24f);
                     Hint("\u041e\u043f\u043b\u0430\u0442\u0430...");
                     motion.Drive(0,dt);
-                    if(age>=.74f)
+                    if(age>=.91f)
                     {
                         if(!aligned||motion.VendingPalmError>.105f){cycle.Interrupt();ClearHand();Notify("\u041f\u043e\u0434\u043e\u0439\u0434\u0438 \u0431\u043b\u0438\u0436\u0435");return true;}
                         if(cycle.CommitPurchase(()=>walk.menu.Ledger.SpendCash(owner,VendingCycle.Price,"Sol Mesa Cola")))
-                        {Machine.CreateDelivery();Machine.Play(1.05f);}
-                        else Notify("\u041d\u0435\u0442 \u043d\u0430\u043b\u0438\u0447\u043d\u044b\u0445");
-                        ClearHand();
+                        {Machine.CreateDelivery();ClearBill();Machine.Play(1.05f);}
+                        else{ClearHand();Notify("\u041d\u0435\u0442 \u043d\u0430\u043b\u0438\u0447\u043d\u044b\u0445");}
                     }
+                    return true;
+                case VendingPhase.Deliver:
+                    Align(dt);
+                    // Follow through from cash slot to selection button, then
+                    // retract while the can rolls into the real tray.
+                    var press=Vector3.Lerp(Machine.Payment-Machine.Root.forward*.033f,Machine.Button-Machine.Root.forward*.022f,E(0,.24f,age));
+                    var retract=E(.31f,.85f,age);
+                    Pose(null,Vector3.Lerp(press,Actor.TransformPoint(pocket),retract),Machine.Root.rotation,1-retract,false,true,0,0,.20f);
+                    Machine.Roll((age-.22f)/.88f);
+                    Hint("\u0412\u044b\u0434\u0430\u0447\u0430...");
+                    motion.Drive(0,dt);
+                    if(age>=1.12f)
+                    {Machine.Roll(1);cycle.FinishDelivery();cycle.BeginPickup();attached=false;Machine.Play(.86f);}
                     return true;
                 case VendingPhase.PickUp:
                     aligned=Align(dt);
-                    motion.Crouch=.57f*(E(.03f,.42f,age)-E(.64f,1.16f,age));
-                    var reach=E(.1f,.48f,age);
-                    var goal=Vector3.Lerp(Actor.TransformPoint(.30f,.91f,.23f),Machine.Tray,reach);
+                    float pickupAge=attached?age-grabAge:0;
+                    float depth=attached?grabDepth:.57f+.15f*E(.66f,1.24f,age);
+                    motion.Crouch=depth*E(.02f,.44f,age)*(1-E(.12f,.79f,pickupAge));
+                    var reach=E(.06f,.54f,age);
+                    var goal=Vector3.Lerp(Actor.TransformPoint(new Vector3(.26f,.87f,.21f)),Machine.Tray,reach);
                     var angle=Quaternion.Slerp(Actor.rotation,Machine.TrayRotation,reach);
-                    if(age>=.58f)
+                    if(!attached&&age>=.66f&&aligned&&motion.VendingPalmError<.045f){attached=true;grabDepth=depth;grabAge=age;pickupAge=0;}
+                    if(!attached&&age>=1.50f)
                     {
-                        if(!attached&&(!aligned||motion.VendingPalmError>.105f)){cycle.Interrupt();Machine.Roll(1);ClearHand();Notify("\u041f\u043e\u0434\u043e\u0439\u0434\u0438 \u0431\u043b\u0438\u0436\u0435");return true;}
-                        attached=true;float lift=E(.58f,1.16f,age);
-                        goal=Vector3.Lerp(Machine.Tray,Actor.TransformPoint(heldLocal),lift);
+                        Debug.LogWarning("Vending pickup contact unavailable: grounded="+body.isGrounded+" aligned="+aligned+" palm="+motion.VendingPalmError+" station="+Machine.Root.position);
+                        cycle.Interrupt();Machine.Roll(1);ClearHand();Notify("\u041f\u043e\u0434\u043e\u0439\u0434\u0438 \u0431\u043b\u0438\u0436\u0435");return true;
+                    }
+                    if(attached)
+                    {
+                        float lift=E(0,.79f,pickupAge);
+                        // Pull out of the lip before lifting to avoid clipping the tray.
+                        var extract=Machine.Tray-Machine.Root.forward*.21f;
+                        goal=Vector3.Lerp(Vector3.Lerp(Machine.Tray,extract,E(0,.22f,pickupAge)),Actor.TransformPoint(heldLocal),lift);
                         angle=Quaternion.Slerp(Machine.TrayRotation,Actor.rotation,lift);
                     }
-                    Pose(Machine.Product,goal,angle,reach,attached);
+                    Pose(Machine.Product,goal,angle,reach,attached,false,0,0,.52f*(1-E(.14f,.79f,pickupAge)));
                     Hint("\u0417\u0430\u0431\u0438\u0440\u0430\u044e \u0431\u0430\u043d\u043a\u0443");
                     motion.Drive(0,dt);
-                    if(age>=1.19f){cycle.FinishPickup();motion.Crouch=0;CarryTarget();}
+                    if(attached&&pickupAge>=.79f){cycle.FinishPickup();motion.Crouch=0;CarryTarget();}
                     return true;
                 case VendingPhase.Drink:
-                    if(age>=.17f)Machine.OpenProduct();
-                    float sip=E(.2f,.78f,age)-E(1.66f,2.18f,age);
-                    CarryTarget(1,sip);Hint("\u041f\u044c\u044e Mesa Cola...");
+                    // Left fingers lift the tab; right hand carries one continuous
+                    // shoulder/elbow arc, then tips the can during two swallows.
+                    float opening=E(.02f,.38f,age)-E(.52f,.83f,age);
+                    Machine.OpenProduct(E(.31f,.58f,age));
+                    float sip=E(.56f,1.15f,age)-E(2.40f,2.95f,age);
+                    float tilting=sip*(57+7*Mathf.Sin(Mathf.Clamp01((age-1.15f)/1.25f)*Mathf.PI*2));
+                    CarryTarget(1,sip,opening,tilting);Hint("\u041f\u044c\u044e Mesa Cola...");
                     motion.Drive(0,dt);
-                    if(age>=2.22f)cycle.FinishDrink();
+                    if(age>=3.0f)cycle.FinishDrink();
                     return true;
                 case VendingPhase.Throw:
-                    var release=E(0,.27f,age);
-                    if(Machine.Product)
-                    {
-                        var toss=Vector3.Lerp(heldLocal,new Vector3(.38f,1.04f,.61f),release);
-                        Pose(Machine.Product,Actor.TransformPoint(toss),Actor.rotation*Quaternion.Euler(12,0,-18*release),1,true);
-                    }
-                    else motion.ClearVendingPose();
+                    float wind=E(0,.17f,age),release=E(.17f,.43f,age),recover=E(.43f,.93f,age);
+                    var windup=Vector3.Lerp(heldLocal,new Vector3(.33f,.98f,.15f),wind);
+                    var toss=Vector3.Lerp(windup,new Vector3(.41f,1.02f,.56f),release);
+                    Pose(Machine.Product,Actor.TransformPoint(toss),Actor.rotation*Quaternion.Euler(12*release,0,-2-16*release),
+                        1-recover,Machine.Product!=null);
                     motion.Drive(0,dt);
-                    if(age>=.27f&&Machine.Product)
-                    {Machine.Drop(Actor.forward*1.65f+Actor.right*.75f+Vector3.up*.25f,emptyThrow);motion.ClearVendingPose();}
-                    if(age>=.54f){cycle.FinishThrow();ClearHand();}
+                    if(age>=.43f&&Machine.Product)
+                    {Machine.Drop(-Actor.forward*.15f+Actor.right*1.25f+Vector3.up*.20f,true);}
+                    if(age>=.93f){cycle.FinishThrow();ClearHand();}
                     return true;
             }
             return false;
         }
-        public void Dispose(){ClearHand();Machine?.Dispose();}
+        public void Dispose(){ClearHand();foreach(var m in Machines)m.Dispose();}
     }
 }

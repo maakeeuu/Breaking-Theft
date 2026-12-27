@@ -292,3 +292,8 @@ Authoring: `SourceArt/LosPollosHermanos/`, runtime art `Albuquerque/Assets/Art/L
 ## 2026-12-27 | Sol Mesa single vending cabinet
 
 VendingCycle owns the transaction state; DrinkVending owns interaction and grip; VendingMachine owns original cabinet retrofit and bounded discarded cans. FuelStations installs one machine, at the first right cabinet only. Wallet uses existing CashCarry, not bank; E and G integrate with existing Walk hand ownership. Opt-in QA: -abqTest -abqVending -abqOutput <fresh directory>. QA02 ran 48/48 actual checks; do not activate other cabinets without explicit scope change. Existing legal latch effect only; additional sound design deferred to Astra.
+
+
+## 2026-12-27 | Automatic multi-cabinet vending
+
+Supersedes single-cabinet scope: activate existing cabinets only. CityBuildings and FuelStations register the existing nine at their fitted fronts; Street exposes that read-only list. Each VendingMachine owns its own VendingCycle; DrinkVending selects the nearest reachable cabinet, locks input throughout a single transaction, then releases automatically. Paid interrupted products remain on their respective trays. No manual carry or drink key. Uses existing hand rig with local can/pull-tab grips only. QA03 actual 137/137, both protagonists at Sol Mesa and A1A, all eight station cabinets and A1A tested. Evidence in QA/VendingAuto03-player.log and twelve native frames under QA/VendingAuto03-player.

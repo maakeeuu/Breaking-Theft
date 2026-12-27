@@ -15,9 +15,9 @@ public static class VendingContract {
   Check(x.BeginPurchase(cash)&&x.CommitPurchase(debit)&&!x.CommitPurchase(debit)&&cash==2&&debits==1,"one debit only");
   Check(x.Interrupt()==ABQ.VendingPhase.Ready,"paid product stays available on interrupt");
   Check(!x.BeginPurchase(cash)&&x.BeginPickup()&&x.Interrupt()==ABQ.VendingPhase.Ready,"no duplicate while tray occupied");
-  Check(x.BeginPickup()&&x.FinishPickup()&&x.Phase==ABQ.VendingPhase.Full,"collect real product");
-  Check(x.BeginDrink()&&!x.BeginDrink()&&x.FinishDrink()&&x.Phase==ABQ.VendingPhase.Empty,"drink once");
-  Check(!x.BeginDrink()&&x.BeginThrow()&&x.FinishThrow()&&x.Phase==ABQ.VendingPhase.Idle,"discard empty");
+  Check(x.BeginPickup()&&x.FinishPickup()&&x.Phase==ABQ.VendingPhase.Drink,"pickup automatically starts drink");
+  Check(x.FinishDrink()&&!x.FinishDrink()&&x.Phase==ABQ.VendingPhase.Throw,"drink automatically starts discard");
+  Check(x.FinishThrow()&&x.Phase==ABQ.VendingPhase.Idle,"discard empty automatically");
   Check(x.BeginPurchase(cash)&&x.CommitPurchase(debit)&&x.FinishDelivery()&&x.BeginPickup()&&x.FinishPickup(),"second purchase");
   Check(x.Interrupt()==ABQ.VendingPhase.Idle && cash==1 && debits==2,"held item cleared on interruption, no double debit");
   Check(x.BeginPurchase(cash)&&!x.CommitPurchase(()=>false)&&x.Phase==ABQ.VendingPhase.Idle,"ledger refuses, no product");

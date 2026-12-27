@@ -11,6 +11,7 @@ namespace ABQ
         readonly GameObject root = new("Albuquerque landmarks");
         internal Transform Root => root.transform;
         internal readonly FuelStations Stations;
+        internal readonly List<VendingMachine> VendingMachines=new();
         readonly List<GameObject> generated = new();
         readonly List<Material> materials = new();
         readonly Material wall, roof, glass, asphalt, pavement, accent;
@@ -65,6 +66,7 @@ namespace ABQ
             JesseHouse(JesseHouseSite.Centre);
             LosPollos(LosPollosCentre);
             Stations=new FuelStations(root.transform);
+            VendingMachines.AddRange(Stations.DrinkMachines);
         }
 
         static Material Find(string name)
@@ -101,6 +103,9 @@ namespace ABQ
             var site = Object.Instantiate(asset, root.transform, false);
             site.name = "A1A Car Wash site";
             site.transform.localPosition = centre;
+            // Existing Lobby_SodaVend is on the west wall, facing east.
+            // Match its narrower fascia; do not move or duplicate its cabinet.
+            VendingMachines.Add(new VendingMachine(site.transform,new Vector3(-22.974f,.064f,-.90f),-90f,.78f));
         }
 
         void SaulOffice(Vector3 centre)
