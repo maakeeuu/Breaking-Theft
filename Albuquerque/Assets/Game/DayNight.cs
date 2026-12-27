@@ -17,6 +17,7 @@ namespace ABQ
         readonly ShadowsMidtonesHighlights tones;
         readonly ColorAdjustments grade;
         readonly Fog haze;
+        readonly CustomPassVolume distanceMist;
         readonly float indoorEV;
         readonly List<(Light light,float intensity,Color color)> windows=new();
         readonly List<(Light light,float intensity)> fixtures=new();
@@ -59,6 +60,12 @@ namespace ABQ
             sky.updateMode.Override(EnvironmentUpdateMode.Realtime);
             sky.updatePeriod.Override(2f);
             sky.exposure.Override(0);
+
+            // Camera-local. Reflection probes and the sky lighting cubemap stay clean.
+            distanceMist=walk.view.gameObject.AddComponent<CustomPassVolume>();
+            distanceMist.targetCamera=walk.view;
+            distanceMist.injectionPoint=CustomPassInjectionPoint.BeforePreRefraction;
+            distanceMist.customPasses.Add(new ValleyMist(sky));
 
             foreach(var l in Object.FindObjectsByType<Light>())
             {
@@ -211,6 +218,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            if(distanceMist)Object.Destroy(distanceMist);
             foreach(var (light,_) in fixtures)if(light)Object.Destroy(light.gameObject);
             foreach(var (light,intensity,color) in windows)
                 if(light){light.intensity=intensity;light.color=color;}

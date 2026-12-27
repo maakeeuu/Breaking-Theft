@@ -8,6 +8,35 @@ namespace ABQ
 {
     public sealed partial class Probe
     {
+        IEnumerator MistOnly()
+        {
+            var cam=walker.view;
+            var world=walker.MesaCar.World;
+            walker.enabled=false;
+            CapturingHead=true;
+            cam.cullingMask&=~(1<<8);
+            Check(Screen.width==1920 && Screen.height==1080,"1080p");
+            IEnumerator Shot(string name,Vector3 eye,Vector3 aim,float far,double time,float wait)
+            {
+                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+                cam.fieldOfView=61;
+                cam.farClipPlane=far;
+                HDCamera.GetOrCreate(cam).Reset();
+                walker.Sky.Advance(time,eye,1f);
+                world.Stations.Advance(eye,walker.Sky.Sun.y,1);
+                world.UpdateDistricts(cam,eye,false,false);
+                yield return new WaitForSecondsRealtime(wait);
+                yield return Snap(name);
+            }
+            foreach(int far in new[]{150,1500,36000})
+                yield return Shot("Road"+far,new(52,5,-23),new(160,2,-23),far,950,.32f);
+            foreach(int far in new[]{150,400})
+                yield return Shot("Menaul"+far,new(300,35,-1806),new(0,0,-1799),far,950,.28f);
+            yield return Shot("Sunset",new(75,3,-23),new(111,4,0),150,1290,.75f);
+            yield return Shot("Night",new(75,3,-23),new(111,4,0),150,40,2.2f);
+            CapturingHead=false;
+        }
+
         IEnumerator HorizonOnly()
         {
             var menu=walker.menu;

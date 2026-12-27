@@ -81,23 +81,25 @@ Shader "Hidden/ABQ/SandiaSky"
         return float3(10,11,12.5)*albedo*(.14+.86*light);
     }
 
+    // The last visible terrain and the bottom of the sky share the same
+    // scattering colour. Warm airborne dust below a cooler mountain ridge.
+    float3 Valley(float3 v)
+    {
+        float day=_AbqClimate.x, dusk=_AbqClimate.y, dark=_AbqClimate.z;
+        float warmth=saturate(dot(v,_AbqSun.xyz));
+        float low=smoothstep(.0,.32,-v.y);
+        float3 tint=lerp(float3(.16,.22,.35),float3(33,34,40),day);
+        tint+=day*lerp(float3(3,.6,-1.7),float3(11,2,-9),low);
+        tint+=dusk*(float3(3.9,2.1,2.6)+float3(17,5,1.5)*warmth*warmth);
+        tint+=day*float3(9,6.1,3.8)*pow(warmth,5);
+        return tint*(1-.28*dark*low);
+    }
+
     float3 Radiance(float3 v,bool screen)
     {
         float day=_AbqClimate.x, dusk=_AbqClimate.y, dark=_AbqClimate.z;
         float3 ground=lerp(float3(.06,.069,.095),float3(16,10.2,6.1),day);
-        // Fill only empty sky pixels below the horizon. At short draw ranges an
-        // elevated camera otherwise sees a purple void immediately beyond the road.
-        if(screen && v.y<0)
-        {
-            float range=max(_WorldSpaceCameraPos.y+.05,.05)/max(.00001,-v.y);
-            float3 haze=lerp(float3(.19,.26,.39),float3(33,36,43),day)+dusk*float3(6.6,3.8,3.2);
-            float altitude=saturate(_AbqSun.y);
-            float lux=altitude*(255+1180*altitude/.866);
-            float3 sand=float3(.205,.14,.083);
-            float3 light=lerp(float3(1.05,1.6,2.4),float3(15,18,24),day);
-            light+=lux*lerp(float3(1,.17,.028),float3(1,.86,.68),smoothstep(.0,.71,altitude))*.31831;
-            return lerp(haze,sand*light,exp(-range/(5850-1400*dusk+1500*dark)))*_AbqIntensity;
-        }
+        if(screen && v.y<0) return Valley(v)*_AbqIntensity;
         // Here the horizon blend is identically zero. Cubemap fragments use
         // no screen-space derivatives, so this early return is safe at the edge.
         if(!screen && v.y<=-.24) return ground*_AbqIntensity;
@@ -173,6 +175,30 @@ Shader "Hidden/ABQ/SandiaSky"
         return lerp(ground,sky,smoothstep(-.24,.006,v.y))*_AbqIntensity;
     }
 
+    float4 DistanceMist(Varyings input):SV_Target
+    {
+        float raw=LoadCameraDepth(uint2(input.positionCS.xy));
+        // Blend on both sides of the clip plane, after HDRP's separate sky
+        // and opaque lighting paths. Use distance along each ray so the end
+        // of a road doesn't change brightness as it moves across the view.
+        bool sky=raw==UNITY_RAW_FAR_CLIP_VALUE;
+        float depth=LinearEyeDepth(raw,_ZBufferParams)*_ProjectionParams.w;
+        float3 ray=-GetSkyViewDirWS(input.positionCS.xy);
+        if(sky && ray.y>.085) return 0;
+        float ratio=depth/max(.01,dot(ray,-UNITY_MATRIX_V[2].xyz));
+        // A ground-level camera can see the edge of the terrain long before
+        // the far plane. Soften just the last few pixels below the skyline.
+        float distance=ratio*_ProjectionParams.z;
+        if(!sky && ratio<=.64 && (distance<=600 || ray.y>=0 || ray.y<=-.008)) return 0;
+        float opacity=sky ? 1-smoothstep(.0,.062,ray.y) : smoothstep(.64,.97,ratio);
+        if(!sky && ray.y<0)
+            opacity=max(opacity,smoothstep(600,1800,distance)*(1-smoothstep(.001,.008,-ray.y)));
+        // Keep the solar disc visible just above the ridge.
+        if(sky && ray.y>0)
+            opacity*=smoothstep(.012,.044,length(ray-_AbqSun.xyz));
+        return float4(Valley(ray)*GetCurrentExposureMultiplier(),opacity);
+    }
+
     float4 Cube(Varyings input):SV_Target
     {
         float3 ambient=Radiance(-GetSkyViewDirWS(input.positionCS.xy),false);
@@ -204,6 +230,16 @@ Shader "Hidden/ABQ/SandiaSky"
             ZTest LEqual
             HLSLPROGRAM
             #pragma fragment ScreenSky
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DistanceMist"
+            ZTest Always
+            Blend SrcAlpha OneMinusSrcAlpha
+            ColorMask RGB
+            HLSLPROGRAM
+            #pragma fragment DistanceMist
             ENDHLSL
         }
     }

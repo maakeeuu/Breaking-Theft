@@ -995,6 +995,16 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(args,"-abqMist")>=0)
+            {
+                bool previousFailure=failed;
+                failed=false;
+                yield return MistOnly();
+                Debug.Log($"ABQ MIST complete. Passed = {!failed}; evidence={folder}");
+                failed|=previousFailure;
+                Application.Quit(failed?1:0);
+                yield break;
+            }
             if(Array.IndexOf(args,"-abqHorizon")>=0)
             {
                 yield return HorizonOnly();
