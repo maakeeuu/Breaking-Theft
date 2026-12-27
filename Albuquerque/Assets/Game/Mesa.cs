@@ -230,7 +230,7 @@ namespace ABQ
                 hub.y=radius-droop;
                 return axlePlane*hub;
             }
-            float offset=Street.WheelHeight(Root.TransformPoint(hub))-Root.position.y;
+            float offset=Street.WheelHeight(Root.TransformPoint(hub),radius)-Root.position.y;
             hub.y=radius+(offset>.24f?0:Mathf.Clamp(offset,-.19f,.19f));
             return hub;
         }

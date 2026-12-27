@@ -305,8 +305,8 @@ namespace ABQ
             var side=yaw*Vector3.right*Track;
             var front=to+yaw*Vector3.forward*Front;
             var back=to+yaw*Vector3.forward*Rear;
-            float fl=Street.WheelHeight(front-side),fr=Street.WheelHeight(front+side);
-            float bl=Street.WheelHeight(back-side),br=Street.WheelHeight(back+side);
+            float fl=Street.WheelHeight(front-side,Radius),fr=Street.WheelHeight(front+side,Radius);
+            float bl=Street.WheelHeight(back-side,Radius),br=Street.WheelHeight(back+side,Radius);
             float ground=Street.Height(to);
             // Do not sample the high side of the ramp when approaching its back.
             if(fl>ground+.34f)fl=ground;

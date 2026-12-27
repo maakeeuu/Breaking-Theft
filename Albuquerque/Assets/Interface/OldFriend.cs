@@ -52,7 +52,7 @@ namespace ABQ
         static bool Within(Vector3 a,Vector3 b,float radius) =>
             Mathf.Abs(a.y-b.y)<1.2f && (a-b).sqrMagnitude<radius*radius;
         bool Near(Vector3 point,float radius) => Within(player.position,point,radius);
-        bool Parked(Vector3 point) => !Mesa.Occupied && Mesa.CanService && Within(Mesa.Position,point,29);
+        bool Parked(Vector3 point) => !Mesa.Occupied && !Mesa.OnSide && Mesa.CanService && Within(Mesa.Position,point,29);
         bool NeedKeys => !Keys.Owned && !Keys.InIgnition;
         bool CanStartBatch => !cast.IsJesse && Rv?.ByTable==true && (!OnJob || job==Job.Trailer && !sealedOrder);
         bool ByCaseSlot
@@ -315,7 +315,7 @@ namespace ABQ
                     if(!suspended || checkpoint is Job.Parking or Job.Dial)
                     {
                         if(!Camino.CanService){StoryNotice("Дождитесь остановки El Camino");return true;}
-                        if(Camino.Condition<=0){StoryNotice("Почините El Camino за Джесси  ·  F1");return true;}
+                        if(Camino.Condition<=0 || Camino.OnSide){StoryNotice("Почините El Camino за Джесси  ·  F1");return true;}
                     }
                     if(checkpoint!=Job.Home && Keys.WithOtherHero)
                     {StoryNotice("Сначала оставьте ключи от Mesa за Джесси");return true;}
@@ -413,7 +413,7 @@ namespace ABQ
                     SuspendStory(null);
                     return true;
                 }
-                if(job is Job.Parking or Job.Inspect && (!Within(Camino.Position,Stall,5) || Camino.Condition<=0))
+                if(job is Job.Parking or Job.Inspect && (!Within(Camino.Position,Stall,5) || Camino.OnSide || Camino.Condition<=0))
                 {
                     SuspendStory("El Camino недоступна");
                     return true;

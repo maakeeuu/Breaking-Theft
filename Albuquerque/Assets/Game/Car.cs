@@ -228,6 +228,11 @@ namespace ABQ
             if(!available || unattended)return false;
             Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
             if(local.sqrMagnitude>100)return false;
+            if(OnSide)
+            {
+                if(local.sqrMagnitude<=25)walk.menu.MovementHint="F1   Поставить на колёса";
+                return false;
+            }
             bool keys=CanUseKey;
             bool canBoard=OwnsActor && (keys || (!locked && HasIgnitionKey));
             bool byDoor=AtDriverDoor(local);
@@ -265,6 +270,22 @@ namespace ABQ
 
         void Leave()
         {
+            if(OnSide && !Airborne)
+            {
+                if(!RolledExitPoint(out var spot)){Tell("Нет места для выхода");return;}
+                if(Inside)HDCamera.GetOrCreate(walk.view).Reset();
+                state=State.Parked;Inside=hazards=cancelArmed=Handbrake=false;
+                signal=0;manualLight=null;audio.Horn(false);
+                walk.transform.SetPositionAndRotation(spot,Quaternion.Euler(0,Heading,0));
+                walk.view.fieldOfView=walkFov;
+                walk.view.nearClipPlane=walkNear;
+                walk.view.cullingMask=~0;
+                walk.SetOrbit(Heading+90,10,2.1f);
+                walk.menu.HandsBusy=false;
+                controller.enabled=true;
+                pose.Drive(0,.016f);
+                return;
+            }
             if(Airborne)
             {
                 // E in flight is a voluntary bailout. Keep the vehicle's actual
@@ -460,7 +481,7 @@ namespace ABQ
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
                 FuelService(elapsed,changeKey || input!=Vector2.zero);
-                if(changeKey)
+                if(changeKey && !OnSide)
                 {
                     if(Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");
                     else if(HasIgnitionKey && !Running && !Cranking && !OutOfFuel)Power(true);
@@ -607,7 +628,7 @@ namespace ABQ
             // Keep the horizon level and give the driver a view of the landing.
             float descent=Airborne?Mathf.Clamp(-verticalSpeed*.64f,-5,9):0;
             landingBlend=Mathf.Lerp(landingBlend,descent,1-Mathf.Exp(-6*dt));
-            var pivot=model.Body.position+Vector3.up*.92f;
+            var pivot=freeBody || OnSide ? Position+model.Root.up*MassHeight+Vector3.up*(.92f-MassHeight) : model.Body.position+Vector3.up*.92f;
             float yaw=followYaw+orbit+side;
             var rotation=Quaternion.Euler(17+lookPitch+landingBlend,yaw,0);
             Vector3 back=rotation*Vector3.back;

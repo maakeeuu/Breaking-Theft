@@ -1,0 +1,189 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace ABQ
+{
+    internal sealed partial class Car
+    {
+        // Start each short approach with a known velocity, then use the real
+        // substeps, road colliders, damage, coast and recovery paths.
+        internal void ProbeApproach(Vector3 start,float approach)
+        {
+            if(!Probe.Active)return;
+            start.y=Street.Height(start);
+            Root.SetPositionAndRotation(start,Quaternion.Euler(0,90,0));
+            unattended=true;
+            ResetSkid();
+            speed=approach;
+            tyres.TouchDown(Vector3.forward*speed);
+            Physics.SyncTransforms();
+        }
+
+        internal bool ProbeEscape()
+        {
+            if(!Probe.Active || !OnSide)return false;
+            // Put a driver in the settled car, then exercise the E input path.
+            controller.enabled=false;
+            unattended=false;
+            state=State.Driving;
+            walk.menu.HandsBusy=true;
+            walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
+            Probe.UseHatch=true;
+            try { Advance(1f/60,1f/60); }
+            finally { Probe.UseHatch=false; }
+            bool exited=!Occupied && controller.enabled && !walk.menu.HandsBusy;
+            controller.enabled=false;
+            return exited && Street.CanStand(walk.transform.position);
+        }
+
+        internal float ProbeFullThrottle(out float sprint)
+        {
+            sprint=0;
+            if(!Probe.Active)return 0;
+            ProbeApproach(new Vector3(-7500,0,-5800),0);
+            unattended=false;
+            state=State.Driving;
+            Running=true;
+            direction=gear=1;
+            gas=brake=shiftWait=0;
+            const float dt=1f/60;
+            for(int i=1;i<=75*60;i++)
+            {
+                Dynamics(Vector2.up,false,dt);
+                if(sprint==0 && speed>=100/3.6f)sprint=i*dt;
+                if(speed>=MaximumSpeed-.001f || crashClosing>0)break;
+            }
+            float result=speed;
+            Power(false);
+            state=State.Parked;
+            speed=0;
+            ResetSkid();
+            return result;
+        }
+
+        internal bool ProbeRoof(Vector3 p)
+        {
+            if(!Probe.Active)return false;
+            ProbeApproach(p,0);
+            airRoll=175f;
+            StartFlight(Position+Vector3.up*2.15f,Root.rotation,Vector3.right*3,0,.15f);
+            for(int i=0;i<720 && Airborne;i++)Coast(1f/120);
+            return OnSide && Root.up.y<-.9f && !Running;
+        }
+
+        internal string ProbeMotion=>$"v={FlightVelocity:F2} spin={spin:F2} quiet={quietTime:F2}";
+    }
+
+    public sealed partial class PauseMenu
+    {
+        internal bool ProbeService(Car target,bool tuning)
+        {
+            if(!Probe.Active)return false;
+            OpenWorkshop();
+            workshopTab=tuning?1:0;
+            return WorkshopTarget==target && workshopOpen;
+        }
+    }
+
+    public sealed partial class Probe
+    {
+        IEnumerator VehicleContactOnly()
+        {
+            var cam=walker.view;
+            var menu=walker.menu;
+            walker.enabled=false;
+            walker.GetComponent<CharacterController>().enabled=false;
+            CapturingHead=true;
+            walker.Sky.Advance(950,new Vector3(200,2,-25),1);
+            void Aim(Car car)
+            {
+                var centre=car.Position+car.Root.up*.65f;
+                Vector3 eye=centre+new Vector3(4,1.65f,5.6f);
+                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(centre-eye));
+                cam.fieldOfView=53;
+                HDCamera.GetOrCreate(cam).Reset();
+                car.World.UpdateDistricts(cam,eye,false,false);
+            }
+            const float dt=1f/120;
+            var underLip=new Vector3(Street.LaunchEnd-.5f,0,Street.LaunchZ);
+            Check(Street.BodyHeight(underLip,.355f)<.2f,"wheel below ramp lip stays below deck");
+            foreach(var car in walker.Vehicles)
+            {
+                string label=car.IsJesse?"Camino":"Mesa";
+                float stock=car.ProbeFullThrottle(out float stockSprint);
+                Check(stock>=car.MaximumSpeed-.01f && stockSprint>0,$"{label} stock {stock*3.6f:F1} km/h 0-100 {stockSprint:F2}s");
+                var step=new GameObject("QA 20 cm parking stop");
+                var collider=step.AddComponent<BoxCollider>();
+                var road=new Vector3(80,0,-22.7f);
+                road.y=Street.Height(road);
+                step.transform.position=road+Vector3.up*.10f;
+                collider.size=new Vector3(.65f,.2f,3.8f);
+                car.ProbeApproach(road-Vector3.right*4,4);
+                float rise=0;
+                for(int i=0;i<320;i++)
+                {
+                    car.Coast(dt);
+                    rise=Mathf.Max(rise,car.Position.y-road.y);
+                }
+                Check(car.Position.x>83 && rise>.08f && car.Condition==1,$"{label} passes step x={car.Position.x:F2} rise={rise:F3}");
+                collider.enabled=false;
+                Object.Destroy(step);
+
+                Check(car.ProbeRoof(new Vector3(95,0,-22.7f)),label+" settles on roof");
+                Check(car.Repair(ServicePart.All) && !car.OnSide,label+" roof recovery");
+                foreach(float offset in new[]{0f,2.4f,2.62f})
+                {
+                    car.ProbeApproach(new Vector3(160,0,Street.LaunchZ+offset),23);
+                    bool flew=false,shot=false;
+                    float low=1,maxJump=0;
+                    for(int i=0;i<120*16;i++)
+                    {
+                        var before=car.Position;
+                        car.Coast(dt);
+                        low=Mathf.Min(low,car.Root.up.y);
+                        maxJump=Mathf.Max(maxJump,Mathf.Abs(car.Position.y-before.y));
+                        flew|=car.Airborne;
+                        if(!shot && low<.15f && offset==2.4f)
+                        {
+                            Aim(car);yield return Snap(label+"Roll");shot=true;
+                        }
+                        if(flew && !car.Airborne)break;
+                    }
+                    Debug.Log($"ABQ ROLL {label} offset={offset:F2} minUp={low:F3} maxYStep={maxJump:F3} finalUp={car.Root.up.y:F3} x={car.Position.x:F1} speed={car.Speed:F2} airborne={car.Airborne} overturned={car.OnSide}");
+                    Check(flew && !car.Airborne && maxJump<.22f,$"{label} continuous ramp departure and landing {offset}");
+                    if(car.Airborne){Debug.Log("ABQ ROLL timeout "+car.ProbeMotion);yield break;}
+                    if(offset==0)
+                        Check(!car.OnSide && low>.85f && car.Speed>12,label+" central jump carries speed");
+                    if(!car.OnSide)continue;
+                    var pose=new Pose(car.Position,car.Root.rotation);
+                    for(int i=0;i<360;i++)car.Coast(dt);
+                    Check(pose.position==car.Position && Quaternion.Angle(pose.rotation,car.Root.rotation)<.05f &&
+                        car.OnSide && car.CanService && !car.Running && !car.Tune(ServicePart.Engine,3),label+" remains overturned and blocks tuning");
+                    Aim(car);yield return Snap(label+"Rest"+(int)(offset*100));
+                    Check(car.ProbeEscape(),label+" clear pedestrian exit");
+                    CapturingHead=false;
+                    Check(menu.ProbeService(car,false),label+" nearest workshop target");
+                    if(!car.IsJesse)yield return Snap("Recovery");
+                    Check(car.Repair(ServicePart.All) && car.Root.up.y>.999f && !car.OnSide,label+" explicit service recovery");
+                    Check(car.Tune(ServicePart.Engine,3) && car.MaximumSpeed==Car.SpeedLimit(car.IsJesse,3),label+" installs full engine");
+                    menu.SetPaused(false);
+                    if(car.IsJesse)
+                    {
+                        Check(menu.ProbeService(car,true),"tuning panel");
+                        yield return Snap("Service");
+                        menu.SetPaused(false);
+                    }
+                    CapturingHead=true;
+                    break;
+                }
+                Check(car.EngineLevel==3,label+" offset launch reaches stable rollover and recovery");
+                float tuned=car.ProbeFullThrottle(out float tunedSprint);
+                Check(Mathf.Abs(tuned-stock*1.25f)<.01f && tunedSprint>0 && tunedSprint<stockSprint,
+                    $"{label} tuned {tuned*3.6f:F1} km/h 0-100 {tunedSprint:F2}s");
+                car.Root.position=new Vector3(-1300,0,-1000);
+            }
+            CapturingHead=false;
+        }
+    }
+}

@@ -7,28 +7,23 @@ namespace ABQ
         bool workshopOpen;
         int workshopTab,workshopFocus;
         Car workshopVehicle;
+        string workshopRepairNote;
 
-        Car WorkshopTarget
-        {
-            get
-            {
-                if(workshopVehicle!=null && workshopVehicle.CanService)return workshopVehicle;
-                var active=car;
-                if(active!=null && active.CanService)return active;
-                var nearby=walker?.NearbyVehicle(5f);
-                return nearby!=null && nearby.CanService?nearby:null;
-            }
-        }
+        Car WorkshopTarget=>workshopVehicle!=null && workshopVehicle.CanService?workshopVehicle:null;
 
         void OpenWorkshop()
         {
-            var target=WorkshopTarget;
-            if(target==null)
+            // On foot, Walk.Car is the hero's default vehicle regardless of distance.
+            var active=car;
+            bool occupied=active!=null && active.Occupied;
+            var target=occupied?active:walker?.NearbyVehicle(5f);
+            if(target==null || !target.CanService)
             {
-                MovementHint="Остановите машину рядом, чтобы открыть SERVICE BAY";
+                StoryNotice(occupied?"Полностью остановите машину":"Подойдите к стоящей машине на расстояние до 5 м");
                 return;
             }
-            workshopVehicle=target;workshopTab=0;workshopFocus=0;workshopOpen=true;
+            workshopVehicle=target;workshopRepairNote=null;
+            workshopTab=0;workshopFocus=0;workshopOpen=true;
             SetPaused(true);
         }
 
@@ -50,24 +45,25 @@ namespace ABQ
                 int count=workshopTab==0?1:3;
                 workshopFocus=(workshopFocus+move+count)%count;cues.Tick();return;
             }
-            if(workshopTab==1 && horizontal!=0)
-            {
-                var target=WorkshopTarget;if(target==null)return;
-                int current=workshopFocus==0?target.EngineLevel:workshopFocus==1?target.BrakeLevel:target.SuspensionLevel;
-                target.Tune(workshopFocus==0?ServicePart.Engine:workshopFocus==1?ServicePart.Tires:ServicePart.Body,
-                    Mathf.Clamp(current+horizontal,0,3));
-                cues.Accept();return;
-            }
-            if(!Hit(KeyCode.Return)&&!Hit(KeyCode.KeypadEnter)&&!Hit(KeyCode.Space))return;
+            bool apply=Hit(KeyCode.Return)||Hit(KeyCode.KeypadEnter)||Hit(KeyCode.Space);
+            if(!apply && (workshopTab==0 || horizontal==0))return;
             var vehicle=WorkshopTarget;if(vehicle==null)return;
             if(workshopTab==0)
             {
-                if(vehicle.Repair(ServicePart.All))cues.Accept();
+                if(!vehicle.NeedsRepair(ServicePart.All))return;
+                bool overturned=vehicle.OnSide;
+                if(!vehicle.Repair(ServicePart.All))
+                {
+                    workshopRepairNote=overturned?"Недостаточно места, чтобы поставить машину на колёса":"Ремонт недоступен";
+                    return;
+                }
+                workshopRepairNote=overturned?"Машина отремонтирована и снова на колёсах":"Ремонт завершён";
+                cues.Accept();
                 return;
             }
             int level=workshopFocus==0?vehicle.EngineLevel:workshopFocus==1?vehicle.BrakeLevel:vehicle.SuspensionLevel;
-            vehicle.Tune(workshopFocus==0?ServicePart.Engine:workshopFocus==1?ServicePart.Tires:ServicePart.Body,Mathf.Min(3,level+1));
-            cues.Accept();
+            var part=workshopFocus==0?ServicePart.Engine:workshopFocus==1?ServicePart.Tires:ServicePart.Body;
+            if(vehicle.Tune(part,level+(horizontal==0?1:horizontal)))cues.Accept();
         }
 
         void DrawWorkshop()
@@ -121,36 +117,39 @@ namespace ABQ
             }
             float by=y+325;bool needs=vehicle.NeedsRepair(ServicePart.All);
             Box(x+25,by,w-50,58,needs?Lime:Opacity(Ivory,.16f));
-            Text(x+25,by,w-50,58,needs?"ПОЧИНИТЬ ВСЁ — 0 $":"АВТОМОБИЛЬ ИСПРАВЕН",20,needs?Ink:Muted,true,TextAnchor.MiddleCenter);
-            Text(x+25,by+92,w-50,52,needs?"После ремонта станут доступны настройки тюнинга":"Тюнинг можно открыть во вкладке справа",18,Muted);
+            string action=vehicle.OnSide?"ПОСТАВИТЬ НА КОЛЁСА И ПОЧИНИТЬ — 0 $":needs?"ПОЧИНИТЬ ВСЁ — 0 $":"АВТОМОБИЛЬ ИСПРАВЕН";
+            Text(x+25,by,w-50,58,action,20,needs?Ink:Muted,true,TextAnchor.MiddleCenter);
+            string hint=needs?"После ремонта станут доступны настройки тюнинга":"Тюнинг можно открыть во вкладке справа";
+            Text(x+25,by+92,w-50,52,workshopRepairNote??hint,18,workshopRepairNote==null?Muted:needs?Gold:Lime);
         }
 
         void DrawTunePanel(Car vehicle,float x,float y,float w)
         {
             bool blocked=vehicle.NeedsRepair(ServicePart.All);
             Text(x+25,y+18,w-50,36,"НАСТРОЙКА ХОДОВОЙ",21,Ivory,true);
-            string[] labels={"Двигатель","Тормоза","Подвеска"};
+            string[] labels={"Двигатель","Тормоза","Жёсткость подвески"};
             int[] levels={vehicle.EngineLevel,vehicle.BrakeLevel,vehicle.SuspensionLevel};
             for(int i=0;i<labels.Length;i++)
             {
-                float py=y+72+i*68;Color c=blocked?Muted:i==workshopFocus?Gold:Ivo; // replaced below
+                float py=y+72+i*68;
                 Box(x+25,py,w-50,1,Rule);
-                Text(x+25,py+5,w-190,35,labels[i],21,blocked?Muted:Ivo,i==workshopFocus);
+                Text(x+25,py+5,w-310,35,labels[i],21,blocked?Muted:Ivory,i==workshopFocus);
+                Text(x+w-275,py+5,110,35,"+"+Car.TunePercent(levels[i])+"%",21,blocked?Muted:Gold,true,TextAnchor.MiddleRight);
                 Text(x+w-160,py+5,135,35,levels[i]+" / 3",22,blocked?Muted:(i==workshopFocus?Lime:Ivory),true,TextAnchor.MiddleRight);
                 for(int n=0;n<3;n++)Box(x+25+n*30,py+46,22,6,n<levels[i]?(blocked?Muted:Gold):Rule);
             }
+            string limit=$"Предел скорости   {vehicle.MaximumSpeed*3.6f:0.#} км/ч     ·     С завода   {Car.SpeedLimit(vehicle.IsJesse,0)*3.6f:0.#} км/ч";
             if(blocked)
             {
                 Box(x+25,y+315,w-50,66,Opacity(Gold,.16f));
                 Text(x+40,y+320,w-80,55,"Сначала выполните ремонт",22,Gold,true,TextAnchor.MiddleCenter);
+                Text(x+40,y+395,w-80,55,limit,18,Muted,false,TextAnchor.MiddleCenter);
             }
             else
             {
                 Box(x+25,y+315,w-50,66,Opacity(Lime,.12f));
-                Text(x+40,y+320,w-80,55,"Каждый уровень усиливает выбранный узел",18,Muted,false,TextAnchor.MiddleCenter);
+                Text(x+40,y+320,w-80,55,limit,20,Ivory,true,TextAnchor.MiddleCenter);
             }
         }
-
-        static Color Ivo => new Color32(249,246,228,255);
     }
 }

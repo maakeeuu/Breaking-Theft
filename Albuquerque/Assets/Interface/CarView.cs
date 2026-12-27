@@ -446,6 +446,7 @@ namespace ABQ
                 FuelPrompt(x,y-158,car.FuelOffer);
             Box(x,y-48,291,38,Black);
             string hint=Phone.Open ? "P / Esc   Убрать телефон" : Phone.Visible ? "Телефон убирается" :
+                car.OnSide ? "E   Выйти     F1   Ремонт" :
                 car.FuelProgress>0 ? "Отпустите Y для отмены" :
                 car.Cranking ? "Запуск двигателя…" :
                 car.AtPump && car.FuelLitres<=49.99 && car.FuelOffer.Volume==0 ?

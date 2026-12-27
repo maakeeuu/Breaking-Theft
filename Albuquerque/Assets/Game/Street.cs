@@ -97,14 +97,12 @@ namespace ABQ
             districts.Update(view,feet,highFps,inFlight);
         }
         readonly LaunchRamp launch;
-        static readonly HashSet<Collider> lowEdges=new();
         static readonly List<(Bounds area,List<(BoxCollider box,Bounds bounds)> boxes)> pavements=new();
 
-        // Only static road furniture is driveable. Keep bollards, planters, door
-        // sills and the pool boundary solid even if a particular box is short.
+        // The cheap point queries used by dust, foot positions and ground props
+        // retain their authored landmarks. Wheel contacts are sampled separately.
         static void CachePavement(Transform root)
         {
-            lowEdges.Clear();
             pavements.Clear();
             Physics.SyncTransforms();
             foreach(Transform site in root)
@@ -124,7 +122,7 @@ namespace ABQ
                         n.StartsWith("COL_GarageDrive_") || n.StartsWith("COL_A1A_LotSlab_") ||
                         n is "COL_Walk" or "COL_Apron" or "COL_RearApron" or "COL_LobbyWalkway" or "COL_TunnelSlab"))continue;
                     if(boxes.Count==0)region=bounds;else region.Encapsulate(bounds);
-                    boxes.Add((box,bounds));lowEdges.Add(box);
+                    boxes.Add((box,bounds));
                 }
                 if(boxes.Count==0)continue;
                 region.Expand(.7f);
@@ -132,9 +130,7 @@ namespace ABQ
             }
         }
 
-        // The circular tyre reaches a kerb before its centre crosses the edge.
-        // Project onto the real, sometimes rotated, box rather than its AABB.
-        static float Support(Vector3 p,float radius)
+        internal static float Height(Vector3 p)
         {
             float y=BaseHeight(p);
             p.y=0;
@@ -148,10 +144,7 @@ namespace ABQ
                     float top=bounds.max.y;
                     if(top<=y)continue;
                     p.y=top;
-                    if(bounds.SqrDistance(p)>radius*radius+.000001f)continue;
-                    float d2=(box.ClosestPoint(p)-p).sqrMagnitude;
-                    if(d2<=radius*radius+.000001f)
-                        y=Mathf.Max(y,top-radius+Mathf.Sqrt(Mathf.Max(0,radius*radius-d2)));
+                    if(bounds.SqrDistance(p)<.000001f && (box.ClosestPoint(p)-p).sqrMagnitude<.000001f)y=top;
                 }
                 break;
             }
@@ -163,12 +156,68 @@ namespace ABQ
         static bool SideDrive(Vector3 p,float x,float z)=>In(p.x,x-6.64f,x-1.42f) && In(p.z,WalkFront,z);
 
         internal static bool IsRamp(Vector3 p)=>In(p.x,LaunchStart,LaunchEnd) && In(p.z,LaunchZ-LaunchHalfWidth,LaunchZ+LaunchHalfWidth);
-        internal static float Height(Vector3 p)=>Support(p,0);
         internal static bool RampSurface(Vector3 p,out float height,out Vector3 uphill)=>LaunchRamp.Surface(p,out height,out uphill);
-        internal static float WheelHeight(Vector3 p)=>Support(p,.335f);
+        const float StepLimit=.235f;
+        static RaycastHit[] supportHits=new RaycastHit[12];
+
+        // Test the whole obstacle, not just the point of contact. The bottom of
+        // a wall or a suspended bumper must never become a low step. Gameplay
+        // and collision queries use the same height limit relative to the road.
+        static bool CanClimb(Bounds bounds,float road)
+            =>bounds.max.y<=road+StepLimit+.0001f && bounds.min.y<=road+.10f;
+
+        internal static float WheelHeight(Vector3 p)=>WheelHeight(p,.335f);
+        internal static float WheelHeight(Vector3 p,float radius)
+        {
+            if(RampSurface(p,out float deck,out _))return deck;
+            return ContactHeight(p,radius);
+        }
+
+        internal static float BodyHeight(Vector3 p,float radius=0)
+        {
+            // A corner outside the ramp can swing under the high lip. Do not
+            // teleport it to the deck while the actual chassis hits the wall.
+            if(RampSurface(p,out float deck,out _) && p.y>=deck-.40f)return deck;
+            return ContactHeight(p,radius);
+        }
+
+        static float ContactHeight(Vector3 p,float radius)
+        {
+            // Cast down from above the highest permitted step, even if a
+            // rotating hull has already penetrated a few centimetres. Sweeping
+            // the tyre sphere gives the correct circular rise at a kerb corner,
+            // including diagonal edges, narrow parking stops and sloped faces.
+            float road=RoadHeight(p);
+            const float lift=StepLimit+.025f;
+            p.y=road+lift+radius;
+            int count;
+            do
+            {
+                count=radius>0
+                    ? Physics.SphereCastNonAlloc(p,radius,Vector3.down,supportHits,lift,1,QueryTriggerInteraction.Ignore)
+                    : Physics.RaycastNonAlloc(p,Vector3.down,supportHits,lift,1,QueryTriggerInteraction.Ignore);
+                if(count<supportHits.Length)break;
+                supportHits=new RaycastHit[supportHits.Length*2];
+            }while(true);
+            float height=road;
+            for(int i=0;i<count;i++)
+            {
+                ref readonly var hit=ref supportHits[i];
+                float foot=road+lift-hit.distance;
+                if(foot<=height+.0001f || hit.distance<=0 || hit.normal.y<.15f)continue;
+                if(CanClimb(hit.collider.bounds,road))height=foot;
+            }
+            return height;
+        }
+
         static float BaseHeight(Vector3 p)
         {
             if(RampSurface(p,out float deck,out _))return deck;
+            return RoadHeight(p);
+        }
+
+        static float RoadHeight(Vector3 p)
+        {
             if(FuelStations.OnLot(p))return -.039f;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
@@ -397,8 +446,10 @@ namespace ABQ
                 top=Mathf.Max(top,middle.y+size.y*.5f);
             }
             Vector3 side=next*Vector3.right*halfWidth, nose=next*Vector3.forward*halfLength;
-            if(Mathf.Abs(to.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
-               Mathf.Abs(to.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
+            var roof=next*Vector3.up*(top*.5f);
+            var centre=to+roof;
+            if(Mathf.Abs(centre.x)+Mathf.Abs(roof.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
+               Mathf.Abs(centre.z)+Mathf.Abs(roof.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
             if(In(to.x,0,18) && In(to.z,4,22))
             {
                 // The pool is an actual hole in the deck, never an invisible drivable plane.
@@ -406,24 +457,22 @@ namespace ABQ
                 for(int i=0;i<4;i++)
                 {
                     var wheel=to+(i%2==0?track:-track)+(i<2?axle:-axle);
+                    wheel.y=RoadHeight(wheel);
                     if(!Physics.Raycast(wheel+Vector3.up*.35f,Vector3.down,out var support,.85f,1,QueryTriggerInteraction.Ignore) ||
                         support.collider.name=="Detail Pool rim")return true;
                 }
             }
-            // Radius encloses both shapes even while turning. Grow once for
-            // dense streets, then reuse the buffer for subsequent substeps.
-            // A tall motorhome must stop at a low canopy even when the posts
-            // clear both mirrors. Keep the existing road clearance at the bottom.
-            var centre=to+Vector3.up*((top+.07f)*.5f);
-            float radius=Mathf.Max(2.55f,Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength)+.05f);
-            var extent=new Vector3(radius,(top-.07f)*.5f,radius);
+            // The broad phase rotates with the chassis. An upright query above
+            // the pivot would miss walls beside a rolling or inverted roof.
+            var extent=new Vector3(halfWidth,top*.5f,halfLength)+Vector3.one*.015f;
             int count;
-            while((count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore))==candidates.Length)
+            while((count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,next,1,QueryTriggerInteraction.Ignore))==candidates.Length)
                 candidates=new Collider[candidates.Length*2];
+            float road=RoadHeight(to);
             for(int i=0;i<count;i++)
             {
                 var other=candidates[i];
-                if(other.gameObject==ground || lowEdges.Contains(other))continue;
+                if(other.gameObject==ground || CanClimb(other.bounds,road))continue;
                 if(other==launch.Deck && !LaunchRamp.ApproachingWall(from,to))continue;
                 other.transform.GetPositionAndRotation(out var pos,out var rot);
                 foreach(var hull in hulls)
@@ -431,18 +480,20 @@ namespace ABQ
                     if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
                     if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth)
                         && depth<=oldDepth)continue; // allow backing out of contact
-                    hitPoint=other==launch.Deck?other.ClosestPointOnBounds(to+next*hull.center):other.ClosestPoint(to+next*hull.center);
+                    hitPoint=other is MeshCollider mesh && !mesh.convex
+                        ? other.ClosestPointOnBounds(to+next*hull.center):other.ClosestPoint(to+next*hull.center);
                     hitNormal=normal;
                     return true;
                 }
             }
             // Registered vehicle roots are kinematic. Compare their current
             // transforms directly rather than rely on a stale physics broadphase.
+            float radius=Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength+top*top);
             foreach(var otherVehicle in vehicleHulls)
             {
                 if(otherVehicle.Length==0 || !otherVehicle[0] || otherVehicle[0].transform==hulls[0].transform)continue;
-                // The RV bumper corners sweep a radius of 5.01 m.
-                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+5.2f)*(radius+5.2f))continue;
+                // Include the RV's tall roof when either vehicle is on its side.
+                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+6.5f)*(radius+6.5f))continue;
                 foreach(var other in otherVehicle)
                 {
                     if(!other || !other.enabled)continue;
@@ -464,7 +515,7 @@ namespace ABQ
 
         public void Dispose()
         {
-            lowEdges.Clear();pavements.Clear();
+            pavements.Clear();
             districts?.Dispose();
             launch?.Dispose();
             buildings?.Dispose();
