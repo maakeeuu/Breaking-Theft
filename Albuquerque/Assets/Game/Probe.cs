@@ -995,6 +995,13 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(args,"-abqOldFriend")>=0)
+            {
+                yield return menu.CheckOldFriend(Check,CaptureActualCamera);
+                Debug.Log($"ABQ OLD FRIEND complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
             int seed=Array.IndexOf(args,"-abqSeedRecovery");
             if(seed>=0)
             {

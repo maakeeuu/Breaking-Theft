@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace ABQ
@@ -16,6 +17,9 @@ namespace ABQ
         readonly Cast cast;
         readonly Transform head, neck;
         readonly Transform player;
+        readonly Exposure exposure;
+        Light bounce;
+        float gameplayEV, sceneEV;
         Partner partner;
         Transform seat;
         Shot shot;
@@ -32,6 +36,7 @@ namespace ABQ
             this.walk=walk;
             player=walk.transform;
             camera=walk.view;
+            walk.lighting.profile.TryGet(out exposure);
             motion=walk.GetComponent<WalterMotion>();
             cast=walk.GetComponent<Cast>();
             foreach(var t in player.GetComponentsInChildren<Transform>(true))
@@ -104,6 +109,29 @@ namespace ABQ
             side=Vector3.Cross(Vector3.up,axis);
             camera.cullingMask=mask|(1<<8);
             camera.nearClipPlane=.034f;
+            // The canopy casts a hard diagonal shadow across just one actor.
+            // Balance the two faces without changing daylight in the street.
+            if(shot is Shot.Meet or Shot.Inspect or Shot.Deal)
+            {
+                if(!bounce)
+                {
+                    bounce=new GameObject("Old Friend • bounce").AddComponent<Light>();
+                    bounce.type=LightType.Point;
+                    bounce.gameObject.AddComponent<HDAdditionalLightData>().EnableShadows(false);
+                    bounce.lightUnit=LightUnit.Candela;
+                    bounce.shapeRadius=.46f;
+                    bounce.range=3.85f;
+                    bounce.color=new Color(1,.93f,.84f);
+                }
+                float daylight=Mathf.Clamp01(walk.sun.intensity/1050f);
+                gameplayEV=exposure.fixedExposure.value;
+                sceneEV=gameplayEV+daylight*(shot==Shot.Deal?.42f:.83f);
+                exposure.fixedExposure.value=sceneEV;
+                bounce.transform.position=Vector3.Lerp(player.position,partner.root.position,.47f)
+                    +side*.75f+Vector3.up*1.94f;
+                bounce.intensity=Mathf.Lerp(10f,shot==Shot.Deal?137f:350f,daylight);
+                bounce.enabled=true;
+            }
         }
 
         View Pick(int line)
@@ -163,6 +191,8 @@ namespace ABQ
             if(line!=previousLine){lineTime=seconds;previousLine=line;}
             Perform(seconds,line,jesseSpeaking,dt);
             View view=Pick(line);
+            if(bounce && bounce.enabled)
+                exposure.fixedExposure.value=sceneEV+(view==View.Jesse && shot!=Shot.Deal?.52f*(sceneEV-gameplayEV):0);
             bool cut=view!=last;
             if(cut){cutTime=seconds;last=view;}
             float push=Beat(seconds-cutTime,5.6f);
@@ -175,8 +205,8 @@ namespace ABQ
                 case View.Paper:
                     // The payment sits on the bottom third. Keep the amount in
                     // the upper half of the same composition on the return home.
-                    target=focus+Vector3.forward*(shot==Shot.Home?-.025f:.006f);
-                    offset=new Vector3(.016f-.024f*push,.51f,-.174f);
+                    target=focus+Vector3.forward*(shot==Shot.Home?-.005f:.006f);
+                    offset=new Vector3(.016f-.024f*push,.565f,-.174f);
                     lens=35-3*push;
                     break;
                 case View.Kitchen:
@@ -198,7 +228,7 @@ namespace ABQ
                     target=(face+other)*.5f-Vector3.up*.28f;
                     offset=side*(Mathf.Max(2.15f,Vector3.Distance(face,other)*.94f)-.15f*push)
                         +axis*(.39f-.25f*push)+Vector3.up*.17f;
-                    lens=42;
+                    lens=shot==Shot.Meet?46:42;
                     break;
                 case View.Case:
                 case View.Payment:
@@ -209,7 +239,7 @@ namespace ABQ
                 default:
                     bool jesse=view==View.Jesse;
                     Vector3 toward=jesse?-axis:axis;
-                    target=(jesse?other:face)+toward*.107f-Vector3.up*.034f;
+                    target=(jesse?other:face)+toward*.107f+Vector3.up*.008f;
                     offset=toward*(1.06f-.095f*push)+side*(.66f+.06f*push)+Vector3.up*(jesse?.07f:-.036f);
                     lens=28;
                     break;
@@ -239,6 +269,11 @@ namespace ABQ
         {
             if(!active)return;
             active=false;
+            if(bounce && bounce.enabled)
+            {
+                bounce.enabled=false;
+                if(exposure)exposure.fixedExposure.value=gameplayEV;
+            }
             if(!camera)return;
             camera.transform.SetPositionAndRotation(saved.position,saved.rotation);
             camera.nearClipPlane=near;
@@ -250,6 +285,7 @@ namespace ABQ
         public void Dispose()
         {
             End();
+            if(bounce)Object.Destroy(bounce.gameObject);
             if(partner!=null && partner.root)Object.Destroy(partner.root.gameObject);
             partner=null;
         }

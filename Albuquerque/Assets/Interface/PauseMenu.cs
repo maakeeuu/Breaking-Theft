@@ -520,7 +520,7 @@ namespace ABQ
             }
             if (!probe && !Paused && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if (!HasCase && Wheel.HandleKeys() || !OnJob && Selector.HandleKeys()) return;
+                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && Hit(KeyCode.K))
@@ -677,6 +677,7 @@ namespace ABQ
                 if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
                 if(StoryVisible && !Phone.Visible)DrawStory();
                 if (Phone.Visible) Phone.Draw();
+                if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
             if (fpsVisible) DrawFps();
             GUI.color = saved;

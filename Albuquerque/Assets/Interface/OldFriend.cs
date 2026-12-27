@@ -20,7 +20,7 @@ namespace ABQ
         Job job, checkpoint;
         Shot? scene;
         int line, releaseFrame=-1, roadLine;
-        float filmTime, lineTime, roadTime, sceneOut, bannerTime, leaveTime, awayTime;
+        float filmTime, lineTime, roadTime, sceneOut, sceneReturn, bannerTime, leaveTime, awayTime;
         bool sentText, parkedTruck, rewardPaid, suspended, sealedOrder, storyTable;
         Pose parkedAt;
         string interruption;
@@ -32,11 +32,12 @@ namespace ABQ
         internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
-        bool StoryVisible => props!=null && !cast.IsJesse && (OnJob || bannerTime>0 || Near(props.BillStand,12));
+        bool StoryVisible => props!=null && !cast.IsJesse && (OnJob || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12));
         bool Standing => !car.Occupied && !walker.WorldTraversalActive && !walker.WorldSeatActive &&
             !walker.Jumping && !walker.Pool.Wet && !walker.Fall.Active && !walker.Fuel.Active &&
             !UsingHatch && !HandsBusy && !Cash.Busy && !Keys.Busy && !gun.Reloading && !gun.Aiming;
-        bool Ready => Standing && walker.CanSwitchHero && Phone.Comms.State==Mobile.Line.Idle;
+        bool Ready => Standing && walker.CanSwitchHero &&
+            (Phone.Comms.State==Mobile.Line.Idle || HasCase && Phone.Comms.State==Mobile.Line.Ringing);
         Car Mesa => walker.MesaCar;
         Car Camino => walker.JesseCar;
         Vector3 Trunk => Mesa.Root.TransformPoint(new Vector3(0,0,-2.84f));
@@ -124,6 +125,7 @@ namespace ABQ
                     props.Carry(player);
                     break;
                 case Job.Deliver:
+                    ReturnCamino();
                     props.OnMesa(Mesa);
                     props.ShowDrop(Pallet);
                     film.RideAlong();
@@ -139,6 +141,7 @@ namespace ABQ
                     RouteTo(OutsideHome);
                     break;
                 case Job.Done:
+                    props.HideDrop();
                     RouteTo(null);
                     bannerTime=6.2f;
                     Phone.JesseMessage("Есть ещё один заказ. Намного больше.");
@@ -156,6 +159,7 @@ namespace ABQ
 
         void BeginScene(Shot shot,Vector3 focus,Vector3? mark=null,float heading=0)
         {
+            if(Phone.Comms.State==Mobile.Line.Ringing)Phone.Comms.HangUp(true);
             FreeHands();
             if(mark.HasValue)walker.StageActor(mark.Value,heading);
             scene=shot;
@@ -172,6 +176,7 @@ namespace ABQ
             film.End();
             scene=null;
             releaseFrame=Time.frameCount;
+            sceneReturn=.28f;
             switch(shot)
             {
                 case Shot.Bill:
@@ -263,7 +268,6 @@ namespace ABQ
             suspended=manualRoute=false;
             interruption=null;
             bannerTime=0;
-            if(checkpoint is Job.Trailer or Job.Load or Job.Deliver)film.RideAlong();
             // The sealed order survives a retry. Retrieve it at the trailer, not at home.
             if(checkpoint==Job.Load)
             {
@@ -279,7 +283,15 @@ namespace ABQ
             switch(job)
             {
                 case Job.Bill when Near(props.BillStand,1.42f):
-                    if(!Camino.CanService){StoryNotice("Дождитесь остановки El Camino");return true;}
+                    if(!suspended || checkpoint is Job.Parking or Job.Dial)
+                    {
+                        if(!Camino.CanService){StoryNotice("Дождитесь остановки El Camino");return true;}
+                        if(Camino.Condition<=0){StoryNotice("Почините El Camino за Джесси  ·  F1");return true;}
+                    }
+                    if(checkpoint!=Job.Home && Keys.WithOtherHero)
+                    {StoryNotice("Сначала оставьте ключи от Mesa за Джесси");return true;}
+                    if(suspended && checkpoint==Job.Deliver && Mesa.Condition<=0)
+                    {StoryNotice("Сначала почините Mesa  ·  F1");return true;}
                     if(suspended)ResumeStory();
                     else BeginScene(Shot.Bill,props.Bill,props.BillStand);
                     break;
@@ -324,7 +336,12 @@ namespace ABQ
         {
             if(props==null || cast.IsJesse || Paused || Choosing || WalletOpen || SleepBusy)return false;
             bannerTime=Mathf.Max(0,bannerTime-dt);
-            if(job==Job.Done)return false;
+            sceneReturn=Mathf.Max(0,sceneReturn-dt);
+            if(job==Job.Done)
+            {
+                if(bannerTime<=0 && !Near(props.BillStand,8))props.ShowCash(false);
+                return false;
+            }
             if(parkedTruck && job==Job.Trailer && !Near(Stall,95))ReturnCamino();
             if(job==Job.Dial)
             {

@@ -151,7 +151,7 @@ namespace ABQ
                 x=Vector3.Dot(cam.transform.right,point-cam.transform.position)<0?-sw:sw;
                 y=0;
             }
-            float clipped=Mathf.Max(1,Mathf.Abs(x)/(sw*.5f-96),Mathf.Abs(y)/(sh*.5f-198));
+            float clipped=Mathf.Max(1,Mathf.Max(Mathf.Abs(x)/(sw*.5f-96),Mathf.Abs(y)/(sh*.5f-198)));
             x=sw*.5f+x/clipped;
             y=sh*.5f+y/clipped-28+Mathf.Sin(Time.time*3)*3;
             var saved=GUI.matrix;

@@ -145,9 +145,9 @@ namespace ABQ
 
         internal void Reset()
         {
-            passing.Stop();
-            bed.Stop();
-            bed.volume=0;
+            // The scene can release the audio root before Walk.OnDisable runs.
+            if(passing)passing.Stop();
+            if(bed){bed.Stop();bed.volume=0;}
             started=false;
             delay=Range(6,12);
             sampleAt=0;

@@ -33,6 +33,7 @@ namespace ABQ
         internal bool InHand => state == State.Held;
         internal bool Busy => gesture != Gesture.None;
         internal bool Owned => (InHand || state == State.Pocket) && ownerIsJesse == cast.IsJesse;
+        internal bool WithOtherHero => (InHand || state == State.Pocket) && ownerIsJesse != cast.IsJesse;
         internal bool CanTake { get; private set; }
         internal bool CanPlace { get; private set; }
         internal bool AtTable => returningHome;

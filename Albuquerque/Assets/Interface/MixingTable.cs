@@ -116,8 +116,7 @@ namespace ABQ
                 case MixingSession.Cue.Switch: mixingAudio.Click();break;
                 case MixingSession.Cue.Strike: mixingAudio.Strike(batch.Sheet.Count);break;
                 case MixingSession.Cue.Seal:
-                    Wheel.RecordSample(batch.Number,batch.Quality);
-                    if(storyTable)sealedOrder=true;
+                    RecordSealedBatch();
                     mixingAudio.Quiet();mixingAudio.Seal();break;
             }
             switch(batch.Phase)
@@ -236,6 +235,12 @@ namespace ABQ
                 Box(x+value*w-2,y-6,4,19,Ivory);
                 if(batch.Phase==Stage.Stir)Box(x,y+15,batch.Blend*w,3,Gold);
             }
+        }
+
+        void RecordSealedBatch()
+        {
+            Wheel.RecordSample(batch.Number,batch.Quality);
+            if(storyTable)sealedOrder=true;
         }
 
         string TableSubtitle()

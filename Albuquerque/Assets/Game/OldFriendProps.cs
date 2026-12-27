@@ -50,7 +50,10 @@ namespace ABQ
             HideDrop();
         }
 
-        internal void ShowCash(bool visible) => cash.gameObject.SetActive(visible);
+        internal void ShowCash(bool visible)
+        {
+            if(cash.gameObject.activeSelf!=visible)cash.gameObject.SetActive(visible);
+        }
 
         void Attach(Transform parent, Vector3 centre, Quaternion orientation)
         {
