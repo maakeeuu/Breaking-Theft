@@ -721,7 +721,7 @@ namespace ABQ
             if(!access.Below)
             {
                 bool nearBoard=position.x>13 && position.x<15.62f && Mathf.Abs(position.z-12.475f)<.78f;
-                float step=Jumping?0:nearBoard?.39f:groundStep;
+                float step=Jumping||PollosSite.FlatBoHDoorAisle(position)?0:nearBoard?.39f:groundStep;
                 if(body.stepOffset!=step)body.stepOffset=step;
             }
             if(!Jumping)

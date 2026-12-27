@@ -1,0 +1,111 @@
+{
+  "staffLandingSupportSamples": 30,
+  "staffApproachClearanceRays": 120,
+  "staffLandingRampTopSamples": 33,
+  "staffLandingDepth": 1.56,
+  "staffLandingSlopePercent": 7.8,
+  "fbxBytes": 2398636,
+  "basis": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "slabBounds": [
+    [
+      -8.399999618530273,
+      8.399999618530273
+    ],
+    [
+      -6.75,
+      21.799999237060547
+    ],
+    [
+      -0.0720035508275032,
+      0.11500110477209091
+    ]
+  ],
+  "doors": {
+    "EXT_ENTRY_L": {
+      "hinge": [
+        -5.289999961853027,
+        -3.747999906539917,
+        0.1289999932050705
+      ],
+      "tip": [
+        -5.289999961853027,
+        -4.704999923706055,
+        0.12900014221668243
+      ],
+      "panes": [
+        "PANE_EXT_ENTRY_L_UPPER",
+        "PANE_EXT_ENTRY_L_BOTTOM"
+      ],
+      "opaqueProxies": [
+        "COL_EXT_ENTRY_L_transom",
+        "COL_EXT_ENTRY_L_kick",
+        "COL_EXT_ENTRY_L_mid",
+        "COL_EXT_ENTRY_L_stile0",
+        "COL_EXT_ENTRY_L_stile1"
+      ]
+    },
+    "EXT_ENTRY_R": {
+      "hinge": [
+        5.289999961853027,
+        -4.711999893188477,
+        0.1289999932050705
+      ],
+      "tip": [
+        5.289999961853027,
+        -3.755000114440918,
+        0.12899984419345856
+      ],
+      "panes": [
+        "PANE_EXT_ENTRY_R_BOTTOM",
+        "PANE_EXT_ENTRY_R_UPPER"
+      ],
+      "opaqueProxies": [
+        "COL_EXT_ENTRY_R_transom",
+        "COL_EXT_ENTRY_R_mid",
+        "COL_EXT_ENTRY_R_stile1",
+        "COL_EXT_ENTRY_R_stile0",
+        "COL_EXT_ENTRY_R_kick"
+      ]
+    },
+    "EXT_STAFF": {
+      "hinge": [
+        -3.2179999351501465,
+        18.149999618530273,
+        0.1289999932050705
+      ],
+      "tip": [
+        -4.175000190734863,
+        18.149999618530273,
+        0.1289999932050705
+      ],
+      "panes": [],
+      "opaqueProxies": [
+        "COL_EXT_STAFF_serviceSkin"
+      ]
+    }
+  },
+  "independentApertures": 20,
+  "allPaneCentresFreeOfOpaqueShell": true,
+  "driveSegmentsSweepRays": 99,
+  "driveSweepHits": 0,
+  "physicalProxyCount": 127,
+  "walkMarkers": 10,
+  "driveMarkers": 12,
+  "scope": "Independent reimport of the exported FBX via Blender; not Unity physics proof."
+}

@@ -1,0 +1,240 @@
+{
+  "materials": [
+    {
+      "name": "LPK_Floor",
+      "baseColor": "#ffffff",
+      "metallic": 0,
+      "smoothness": 0.53,
+      "baseMap": "Textures/LPK_Quarry_Base.png",
+      "normalMap": "Textures/LPK_Quarry_Normal.png",
+      "maskMap": "Textures/LPK_Quarry_Mask.png"
+    },
+    {
+      "name": "LPK_WindowlessBlock",
+      "baseColor": "#ffffff",
+      "metallic": 0,
+      "smoothness": 0.21999999999999997,
+      "baseMap": "Textures/LPK_Block_Base.png",
+      "normalMap": "Textures/LPK_Block_Normal.png",
+      "maskMap": "Textures/LPK_Block_Mask.png"
+    },
+    {
+      "name": "LPK_Ceiling",
+      "baseColor": "#ffffff",
+      "metallic": 0,
+      "smoothness": 0.21999999999999997,
+      "baseMap": "Textures/LPK_Acoustic_Base.png",
+      "normalMap": "Textures/LPK_Acoustic_Normal.png",
+      "maskMap": "Textures/LPK_Acoustic_Mask.png"
+    },
+    {
+      "name": "LPK_Wood",
+      "baseColor": "#ffffff",
+      "metallic": 0,
+      "smoothness": 0.51,
+      "baseMap": "Textures/LPK_Walnut_Base.png",
+      "normalMap": "Textures/LPK_Walnut_Normal.png",
+      "maskMap": "Textures/LPK_Walnut_Mask.png"
+    },
+    {
+      "name": "LPK_Parchment",
+      "baseColor": "#d9d3ba",
+      "metallic": 0,
+      "smoothness": 0.16000000000000003
+    },
+    {
+      "name": "LPK_Primer",
+      "baseColor": "#c3bfaf",
+      "metallic": 0,
+      "smoothness": 0.28
+    },
+    {
+      "name": "LPK_Lip",
+      "baseColor": "#a9a9a2",
+      "metallic": 0.59,
+      "smoothness": 0.52
+    },
+    {
+      "name": "LPK_Steel",
+      "baseColor": "#ffffff",
+      "metallic": 0.84,
+      "smoothness": 0.61,
+      "baseMap": "Textures/LPK_Steel_Base.png",
+      "normalMap": "Textures/LPK_Steel_Normal.png",
+      "maskMap": "Textures/LPK_Steel_Mask.png"
+    },
+    {
+      "name": "LPK_Buffed",
+      "baseColor": "#bcbdb9",
+      "metallic": 0.88,
+      "smoothness": 0.73
+    },
+    {
+      "name": "LPK_Blacksteel",
+      "baseColor": "#47494a",
+      "metallic": 0.58,
+      "smoothness": 0.5800000000000001
+    },
+    {
+      "name": "LPK_Galv",
+      "baseColor": "#9faaa3",
+      "metallic": 0.69,
+      "smoothness": 0.44999999999999996
+    },
+    {
+      "name": "LPK_Oil",
+      "baseColor": "#51351c",
+      "metallic": 0.06,
+      "smoothness": 0.78
+    },
+    {
+      "name": "LPK_Black",
+      "baseColor": "#282925",
+      "metallic": 0.03,
+      "smoothness": 0.45999999999999996
+    },
+    {
+      "name": "LPK_Vinyl",
+      "baseColor": "#393b35",
+      "metallic": 0.025,
+      "smoothness": 0.53
+    },
+    {
+      "name": "LPK_Rubber",
+      "baseColor": "#232421",
+      "metallic": 0,
+      "smoothness": 0.17000000000000004
+    },
+    {
+      "name": "LPK_Paper",
+      "baseColor": "#eee9db",
+      "metallic": 0,
+      "smoothness": 0.12
+    },
+    {
+      "name": "LPK_Ink",
+      "baseColor": "#3b3e39",
+      "metallic": 0,
+      "smoothness": 0.24
+    },
+    {
+      "name": "LPK_Whiteware",
+      "baseColor": "#dddccf",
+      "metallic": 0,
+      "smoothness": 0.74
+    },
+    {
+      "name": "LPK_Kraft",
+      "baseColor": "#b09268",
+      "metallic": 0,
+      "smoothness": 0.10999999999999999
+    },
+    {
+      "name": "LPK_Tape",
+      "baseColor": "#bfa57d",
+      "metallic": 0,
+      "smoothness": 0.45999999999999996
+    },
+    {
+      "name": "LPK_Darkred",
+      "baseColor": "#873d33",
+      "metallic": 0,
+      "smoothness": 0.38
+    },
+    {
+      "name": "LPK_Teal",
+      "baseColor": "#535c53",
+      "metallic": 0,
+      "smoothness": 0.32999999999999996
+    },
+    {
+      "name": "LPK_Cream",
+      "baseColor": "#c5c2a8",
+      "metallic": 0,
+      "smoothness": 0.43999999999999995
+    },
+    {
+      "name": "LPK_Keycap",
+      "baseColor": "#726f62",
+      "metallic": 0,
+      "smoothness": 0.45999999999999996
+    },
+    {
+      "name": "LPK_LCD",
+      "baseColor": "#687768",
+      "metallic": 0.03,
+      "smoothness": 0.5800000000000001
+    },
+    {
+      "name": "LPK_Amber",
+      "baseColor": "#e8aa46",
+      "metallic": 0,
+      "smoothness": 0.65
+    },
+    {
+      "name": "LPK_Enamel",
+      "baseColor": "#e2dfcb",
+      "metallic": 0.12,
+      "smoothness": 0.48
+    },
+    {
+      "name": "LPK_Light",
+      "baseColor": "#e7e9d8",
+      "metallic": 0,
+      "smoothness": 0.52,
+      "emissionColor": "#e7e9d8",
+      "emissionIntensity": 0.8
+    },
+    {
+      "name": "LPK_MidGrey",
+      "baseColor": "#74766f",
+      "metallic": 0.1,
+      "smoothness": 0.37
+    },
+    {
+      "name": "LPK_Glaze",
+      "baseColor": "#9f7050",
+      "metallic": 0,
+      "smoothness": 0.45999999999999996
+    },
+    {
+      "name": "LPK_Yellow",
+      "baseColor": "#b8a453",
+      "metallic": 0,
+      "smoothness": 0.33999999999999997
+    },
+    {
+      "name": "LPK_Burgundy",
+      "baseColor": "#803630",
+      "metallic": 0,
+      "smoothness": 0.36
+    },
+    {
+      "name": "LPK_CardBlue",
+      "baseColor": "#354c6a",
+      "metallic": 0,
+      "smoothness": 0.28
+    },
+    {
+      "name": "LPK_PaperPrint",
+      "baseColor": "#ffffff",
+      "baseMap": "Textures/LPK_PaperPrint.png",
+      "metallic": 0,
+      "smoothness": 0.13
+    },
+    {
+      "name": "LPK_KraftPrint",
+      "baseColor": "#ffffff",
+      "baseMap": "Textures/LPK_KraftPrint.png",
+      "metallic": 0,
+      "smoothness": 0.10999999999999999
+    },
+    {
+      "name": "LPK_MugPrint",
+      "baseColor": "#ffffff",
+      "baseMap": "Textures/LPK_MugPrint.png",
+      "metallic": 0,
+      "smoothness": 0.72
+    }
+  ]
+}

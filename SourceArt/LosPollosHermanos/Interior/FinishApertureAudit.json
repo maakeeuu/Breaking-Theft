@@ -1,0 +1,30 @@
+{
+  "modelA": "39c421ffd000f99e858b5671bddbd7714907d3f7c416c4016fa92716180dc8c4",
+  "modelB": "82f92f23c60ad69dc5e107f912c215b1890470e9d2a730f6b37e8193b2eea72c",
+  "identicalColliderCoordinates": 76,
+  "identicalMarkerWorldPositions": 89,
+  "distinctApertures": 18,
+  "unobstructedRays": 450,
+  "inwardWallNormalsAndCasings": 34,
+  "openings": [
+    "FLANK_L1",
+    "FLANK_L2",
+    "FLANK_L3",
+    "FLANK_L4",
+    "RECESS_L1",
+    "RECESS_L2",
+    "CENTRAL_RETURN_L",
+    "PORCH_ENTRY_L",
+    "CENTRAL_L",
+    "FLANK_R1",
+    "FLANK_R2",
+    "FLANK_R3",
+    "FLANK_R4",
+    "RECESS_R1",
+    "RECESS_R2",
+    "CENTRAL_RETURN_R",
+    "PORCH_ENTRY_R",
+    "CENTRAL_R"
+  ],
+  "engine": "Blender FBX import, directed BVH ray casts on actual new interior finish mesh; not runtime bullet or dynamic simulation."
+}

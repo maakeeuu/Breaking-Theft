@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market }
+    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market, Pollos }
 
     // Classification of the player's position, not whole landmark parcels.
     // Derive the horizontal footprint from the existing static floor colliders.
@@ -14,6 +14,7 @@ namespace ABQ
     internal sealed class WorldInterior
     {
         readonly List<(InteriorKind kind,Bounds bounds)> regions=new();
+        readonly Transform pollos;
 
         internal WorldInterior()
         {
@@ -21,6 +22,7 @@ namespace ABQ
             // the first physics tick. Bounds must reflect those world transforms
             // even when Physics.autoSyncTransforms is disabled.
             Physics.SyncTransforms();
+            pollos=GameObject.Find(PollosSite.RootName)?.transform;
             Add("Jesse Pinkman house site",InteriorKind.Jesse,JesseHeight);
             Add("Saul Goodman office site",InteriorKind.Saul,name=>name=="COL_Floor" ? 4.31f : 0f);
             Add("A1A Car Wash site",InteriorKind.CarWash,name=>name=="COL_LobbySlab" ? 3.41f :
@@ -65,6 +67,13 @@ namespace ABQ
         {
             if(!HousePlan.Outside(position.x,position.z))return InteriorKind.Walter;
             if(FuelStations.InShop(position))return InteriorKind.Market;
+            // Do not classify the parcel's continuous foundation collider as
+            // indoors: it also carries the two recessed entry porches and walks.
+            if(pollos && (position-pollos.position).sqrMagnitude<35f*35f)
+            {
+                if(PollosSite.InsideLocal(pollos.InverseTransformPoint(position)))
+                    return InteriorKind.Pollos;
+            }
             foreach(var (kind,bounds) in regions)
                 if(bounds.Contains(position))return kind;
             return InteriorKind.Outside;

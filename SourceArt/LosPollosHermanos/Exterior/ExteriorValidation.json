@@ -1,0 +1,43 @@
+{
+  "screenEra": "Breaking Bad S2 Mandala / S3 green-light-era restaurant",
+  "facadeMeters": 14.49,
+  "depthMeters": 23.24,
+  "rearExtensionMeters": [
+    3.45,
+    2.33
+  ],
+  "frontRecesses": 2,
+  "sideFacingGlazedEntranceDoors": 2,
+  "rearServiceDoor": 1,
+  "breakablePanes": [
+    "PANE_EXT_ENTRY_L_BOTTOM",
+    "PANE_EXT_ENTRY_L_UPPER",
+    "PANE_EXT_ENTRY_R_BOTTOM",
+    "PANE_EXT_ENTRY_R_UPPER",
+    "PANE_EXT_FLANK_L1",
+    "PANE_EXT_FLANK_L2",
+    "PANE_EXT_FLANK_L3",
+    "PANE_EXT_FLANK_L4",
+    "PANE_EXT_FLANK_R1",
+    "PANE_EXT_FLANK_R2",
+    "PANE_EXT_FLANK_R3",
+    "PANE_EXT_FLANK_R4",
+    "PANE_EXT_FRONT_10",
+    "PANE_EXT_FRONT_11",
+    "PANE_EXT_FRONT_20",
+    "PANE_EXT_FRONT_21",
+    "PANE_EXT_FRONT_30",
+    "PANE_EXT_FRONT_31",
+    "PANE_EXT_RETURN_L",
+    "PANE_EXT_RETURN_R"
+  ],
+  "visibleTriangles": 48052,
+  "degenerateTriAtTolerance1e10": 0,
+  "visibleMeshes": 186,
+  "proxies": 127,
+  "floorTop": 0.115,
+  "unmodifiedWorldAnchor": true,
+  "pbrMaterialCount": 42,
+  "allUVsPresent": true,
+  "finitePoints": true
+}

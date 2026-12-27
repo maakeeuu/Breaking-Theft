@@ -22,13 +22,14 @@ namespace ABQ
         internal static readonly Vector3 LosPollosCentre = new(-12260f, 0, -11127.9f);
         const float LosPollosWidth = 46f;
         const float LosPollosDepth = 34f;
+        const float LosPollosRear = 27.8f; // Rear service and drive-thru pavement; frontage remains fixed.
         // Just above the desert (-.05) and level with the asphalt shoulder.
         const float ParkingTop = -.043f;
         const float ParkingThickness = .06f;
 
         internal static bool LosPollosParking(Vector3 point) =>
             Within(point, LosPollosCentre, -LosPollosWidth * .5f, LosPollosWidth * .5f,
-                -LosPollosDepth * .5f, LosPollosDepth * .5f);
+                -LosPollosDepth * .5f, LosPollosRear);
 
         internal static bool CarWashLot(Vector3 point) =>
             Within(point, CarWashCentre, -38f, 38f, -19f, 19f);
@@ -131,12 +132,7 @@ namespace ABQ
 
         void LosPollos(Vector3 centre)
         {
-            var site = Site("Los Pollos Hermanos", centre, new Vector3(LosPollosWidth, .04f, LosPollosDepth), pavement);
-            Block(site, "Los Pollos restaurant", new Vector3(0, 3.2f, 3), new Vector3(38, 6.4f, 18), wall);
-            Block(site, "Los Pollos roof", new Vector3(0, 6.6f, 3), new Vector3(40, .5f, 20), roof);
-            Block(site, "Los Pollos windows", new Vector3(0, 3.1f, -6.1f), new Vector3(28, 2.8f, .18f), glass);
-            Sign(site, "LOS POLLOS", new Vector3(0, 7.3f, -6.4f), new Color(.92f, .78f, .18f), .8f);
-            Sign(site, "HERMANOS", new Vector3(0, 6.55f, -6.4f), Color.white, .58f);
+            PollosSite.Install(root.transform,centre);
         }
 
         GameObject Site(string name, Vector3 centre, Vector3 size, Material material)

@@ -78,7 +78,11 @@ namespace ABQ
                     bool track = Mathf.Abs(q.x) <= 23.7f && (Mathf.Abs(q.z - 2.38f) <= .15f ||
                         Mathf.Abs(Mathf.Abs(q.z - 2.38f) - .26f) <= .023f);
                     return drains || track ? Surface.Metal : Surface.Concrete;
+                case "COL_EXT_floor": case "COLM_EXT_floor":
+                    return PollosSite.InsideLocal(p-CityBuildings.LosPollosCentre) ? Surface.Tile : Surface.Concrete;
+                case "COL_EXT_annex_floor": return Surface.Tile;
                 case "Open world ground":
+                    if (CityBuildings.LosPollosParking(p)) return Surface.Asphalt;
                     if (RoadNetwork.IsPaved(p)) return Surface.Asphalt;
                     if (p.x >= -55 && p.x <= 60 && p.z >= -29.65f && p.z <= -15.65f)
                     {

@@ -1,0 +1,60 @@
+{
+  "renderMeshObjects": 81,
+  "triangleCount": 83925,
+  "boxProxies": 76,
+  "seatPairs": 20,
+  "doorLeaves": 1,
+  "periodMenus": 7,
+  "practicalMarkers": 22,
+  "walkPathFeet": [
+    [
+      "11_DINING_INNERRETURNR",
+      5.97,
+      0.115,
+      -4.23
+    ],
+    [
+      "12_DINING_TURNA",
+      5.97,
+      0.115,
+      -3.15
+    ],
+    [
+      "13_DINING_TURNB",
+      4.11,
+      0.115,
+      -3.15
+    ],
+    [
+      "14_DINING_PUBLICAISLE",
+      4.11,
+      0.115,
+      0.12
+    ],
+    [
+      "15_DINING_QUEUERIGHT",
+      4.11,
+      0.115,
+      5.34
+    ],
+    [
+      "16_COUNTER",
+      1.55,
+      0.115,
+      5.34
+    ],
+    [
+      "17_COUNTER_TURN",
+      4.63,
+      0.115,
+      5.32
+    ],
+    [
+      "18_DINING_STAFFAPPROACH",
+      5.075,
+      0.115,
+      8.52
+    ]
+  ],
+  "blenderBuild": "5.3.1"
+}

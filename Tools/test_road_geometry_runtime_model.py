@@ -46,7 +46,7 @@ class RoadLandmarkModel(unittest.TestCase):
         if not majors or max(majors) < 6:
             self.skipTest("requires .NET SDK 6+")
         sources = [ROOT / "Tools/RoadGeometryHarness.cs", ASSETS / "RoadNetwork.cs",
-                   ASSETS / "CityBuildings.cs", ASSETS / "JesseHouseSite.cs"]
+                   ASSETS / "CityBuildings.cs", ASSETS / "PollosSite.cs", ASSETS / "JesseHouseSite.cs"]
         # Extract the exact pure methods from Street.cs, omitting Unity-only physics.
         street = (ASSETS / "Street.cs").read_text(encoding="utf-8")
         constants = street[street.index("        internal const float Limit") : street.index("        const float TerrainTileSize")]

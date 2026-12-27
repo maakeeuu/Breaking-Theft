@@ -1,0 +1,93 @@
+{
+  "meters": 1,
+  "door_clear": 0.998,
+  "bays": 9,
+  "materials": 36,
+  "bad_vertices": 0,
+  "bad_polygons": 0,
+  "render_triangle_count": 58698,
+  "route": [
+    [
+      5.075,
+      9.35,
+      0.115
+    ],
+    [
+      5.075,
+      10.4,
+      0.115
+    ],
+    [
+      1.3,
+      11.25,
+      0.115
+    ],
+    [
+      -4.65,
+      11.25,
+      0.115
+    ],
+    [
+      -4.65,
+      14.4,
+      0.115
+    ],
+    [
+      -3.75,
+      16.3,
+      0.115
+    ],
+    [
+      -3.75,
+      11.25,
+      0.115
+    ],
+    [
+      5.075,
+      11.25,
+      0.115
+    ],
+    [
+      5.075,
+      13.5,
+      0.115
+    ],
+    [
+      5.075,
+      14.35,
+      0.115
+    ]
+  ],
+  "geometry": {
+    "SVC_Acoustic_LayIn": 24,
+    "SVC_Bench_CentrePrep": 1952,
+    "SVC_Bench_HotPrep": 1560,
+    "SVC_FlatTop_SheetPan": 1264,
+    "SVC_Gus_ManagerDesk": 6622,
+    "SVC_Gus_TaskChair": 1266,
+    "SVC_HeatedLanding": 1560,
+    "SVC_Manager_FileShelf": 2764,
+    "SVC_Office_Leaf": 572,
+    "SVC_OfficeAndWash_InsideFinish": 60,
+    "SVC_OrderPassAndGantry": 956,
+    "SVC_Quarry_SlipTile": 244,
+    "SVC_ReachInChiller": 1624,
+    "SVC_SideTable_TaskLight": 496,
+    "SVC_SteelBacksplash": 60,
+    "SVC_StoreOffice_Partitions": 444,
+    "SVC_TripleCompartment_Sink": 2612,
+    "SVC_Troffer_0": 416,
+    "SVC_Troffer_1": 416,
+    "SVC_Troffer_2": 416,
+    "SVC_Troffer_3": 416,
+    "SVC_Troffer_4": 416,
+    "SVC_TypeI_HoodAndBaffles": 3756,
+    "SVC_Vat_A": 4504,
+    "SVC_Vat_B": 4504,
+    "SVC_VisitorChair": 392,
+    "SVC_WireRack_Alcove": 9416,
+    "SVC_WireRack_OfficeSide": 9416,
+    "SVC_WrappedToGo": 550
+  },
+  "exported_colliders": 21
+}
