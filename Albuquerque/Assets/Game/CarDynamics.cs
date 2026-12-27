@@ -78,12 +78,12 @@ namespace ABQ
             return null;
         }
 
-        void Impact(Vector3 from,Quaternion rotation,Vector3 to,Quaternion next,
+        Vector3 Impact(Vector3 from,Quaternion rotation,Vector3 to,Quaternion next,
                     Vector3 point,Vector3 normal,float h,Car other=null)
         {
             // Zero normal is a play-area limit, not a physical object. Ordinary
             // wheel suspension, braking and supported curb transitions never enter here.
-            if(impactCooldown>0 || normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0)return;
+            if(impactCooldown>0 || normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0)return Vector3.zero;
             normal.Normalize();
             // The contacted hull point, not the car's total speed: a glancing pass
             // or slow parking bump must not take the same toll as a head-on crash.
@@ -93,12 +93,12 @@ namespace ABQ
             Vector3 motion=point-previousPoint;
             Vector3 relativeVelocity=other==null?motion/h:motion/h-other.VelocityAt(point);
             float closing=other==null?-Vector3.Dot(motion,normal)/h:-Vector3.Dot(relativeVelocity,normal);
-            if(closing<=2.4f)return;
+            if(closing<=2.4f)return Vector3.zero;
             if(other!=null)
             {
                 // One accepted contact per pair, even when both kinematic
                 // vehicles move in the same frame and test their hulls in turn.
-                if(pairCooldown>0 || other.pairCooldown>0)return;
+                if(pairCooldown>0 || other.pairCooldown>0)return Vector3.zero;
                 pairCooldown=other.pairCooldown=.42f;
                 other.ReceiveVehicleContact(point,-normal,-relativeVelocity,closing);
             }
@@ -140,6 +140,7 @@ namespace ABQ
             // A qualifying strike still sheds nothing when no attached piece is nearby.
             if(closing>=BreakawayClosing)
                 model.TryDetachPart(previousPoint,surfaceNormal,relativeVelocity);
+            return relativeVelocity;
         }
 
         // The contacted car receives the same accepted closing-speed dose on
@@ -307,9 +308,9 @@ namespace ABQ
             if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle))
             {
                 var other=OtherVehicle(hitVehicle);
-                Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);
+                var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);
                 if(other!=null)other.StopAfterVehicleContact();
-                if(Mathf.Abs(hitNormal.y)<.38f && Trip(Position,rotation,travel/h,hitNormal,1))return;
+                if(Trip(Position,rotation,travel/h,hitNormal,contact))return;
                 contactTime=.18f;
                 speed=gas=0;
                 tyres.ClearMotion();
@@ -375,9 +376,9 @@ namespace ABQ
                 out var hit,out var normal,out var vehicle))
             {
                 var other=OtherVehicle(vehicle);
-                Impact(Position,rotation,point,next,hit,normal,h,other);
+                var contact=Impact(Position,rotation,point,next,hit,normal,h,other);
                 other?.StopAfterVehicleContact();
-                if(!Trip(Position,rotation,airVelocity,normal,1))
+                if(!Trip(Position,rotation,airVelocity,normal,contact))
                     StartFlight(Position,rotation,Vector3.up*verticalSpeed,0,lipRoll);
                 return;
             }
@@ -435,13 +436,7 @@ namespace ABQ
                     if(bl>ceiling)bl=level;
                     if(br>ceiling)br=level;
                 }
-                if(Mathf.Abs(slip)>7)
-                {
-                    float sideSign=Mathf.Sign(slip);
-                    float step=(sideSign>0?Mathf.Max(fr,br):Mathf.Max(fl,bl))-Position.y;
-                    if(step>.075f && Trip(centre,rot,rot*tyres.Velocity,-(rot*Vector3.right)*sideSign,
-                        Mathf.InverseLerp(.035f,.15f,step)))return;
-                }
+                // A driveable step only loads the suspension, even in a slide.
                 centre.y=(fl+fr+bl+br)*.25f;
                 pitch=Mathf.Atan((bl+br-fl-fr)/(2*wheelbase))*Mathf.Rad2Deg;
                 roll=Mathf.Atan((fr+br-fl-bl)/(4*halfTrack))*Mathf.Rad2Deg;

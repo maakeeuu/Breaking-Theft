@@ -37,16 +37,24 @@ namespace ABQ
             model.SetAxlePlane(0,0,.001f);
         }
 
-        // A wheel stopped sideways by a kerb, or a side impact below the
-        // centre of mass, converts part of the lateral velocity into roll.
-        bool Trip(Vector3 p,Quaternion heading,Vector3 velocity,Vector3 normal,float leverage)
+        // Use the relative velocity of an accepted hull contact. Forward speed
+        // alone can give a diagonal scrape a large normal impulse.
+        internal static float ImpactRoll(bool pickup,Vector3 localNormal,Vector3 localContact)
         {
-            float closing=-Vector3.Dot(velocity,normal);
-            float side=Vector3.Dot(normal,heading*Vector3.right);
-            float lateral=closing*side;
-            if(Mathf.Abs(lateral)<(IsJesse?9.5f:7f) || closing<0)return false;
-            float roll=Mathf.Clamp(lateral*leverage*(IsJesse?.36f:.46f),-6.8f,6.8f);
-            if(Mathf.Abs(roll)<2.7f)return false;
+            if(Mathf.Abs(localNormal.y)>=.38f || Mathf.Abs(localNormal.x)<.70f)return 0;
+            float closing=-Vector3.Dot(localContact,localNormal);
+            float side=Mathf.Sign(localNormal.x);
+            float lateral=Mathf.Min(closing*Mathf.Abs(localNormal.x),-localContact.x*side);
+            if(lateral<(pickup?14f:12f))return 0;
+            return side*Mathf.Min(6.8f,lateral*(pickup?.30f:.36f));
+        }
+
+        bool Trip(Vector3 p,Quaternion heading,Vector3 velocity,Vector3 normal,Vector3 contact)
+        {
+            var inverse=Quaternion.Inverse(heading);
+            float roll=ImpactRoll(IsJesse,inverse*normal,inverse*contact);
+            if(roll==0)return false;
+            float closing=Mathf.Max(0,-Vector3.Dot(velocity,normal));
             airYaw=turnRate*.75f;
             Vector3 deflected=velocity+normal*(closing*1.08f);
             deflected.y=Mathf.Min(3.2f,.64f*Mathf.Abs(roll));

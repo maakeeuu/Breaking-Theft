@@ -20,6 +20,55 @@ namespace ABQ
             Physics.SyncTransforms();
         }
 
+        internal bool ProbeDrift(BoxCollider kerb,float turn,out float lateral,out float rise)
+        {
+            lateral=rise=0;
+            if(!Probe.Active)return false;
+            kerb.enabled=false;
+            ProbeApproach(new Vector3(-7500,0,-5800),36);
+            float road=Position.y;
+            unattended=false;
+            state=State.Driving;
+            Running=true;
+            direction=gear=1;
+            const float dt=1f/120;
+            for(int i=0;i<240;i++)
+            {
+                Dynamics(new Vector2(turn,0),true,dt);
+                if(Airborne || OnSide || Condition<1)return false;
+                // Put a low kerb just ahead of the sliding tyres at full slip.
+                if(!kerb.enabled && Mathf.Abs(slip)>10.5f)
+                {
+                    var side=Root.right*Mathf.Sign(slip);
+                    var centre=Position+side*(model.HalfTrack+1.15f);
+                    centre.y=road+.10f;
+                    kerb.transform.SetPositionAndRotation(centre,Root.rotation);
+                    kerb.size=new Vector3(1,.20f,18);
+                    kerb.enabled=true;
+                    Physics.SyncTransforms();
+                }
+                if(Position.y-road>rise){rise=Position.y-road;lateral=Mathf.Abs(slip);}
+            }
+            kerb.enabled=false;
+            Power(false);
+            state=State.Parked;
+            return rise>.08f && lateral>9.5f && speed>5 && Mathf.Abs(Position.y-road)<.01f;
+        }
+
+        internal bool ProbeSideHit(BoxCollider wall)
+        {
+            if(!Probe.Active)return false;
+            ProbeApproach(new Vector3(-7500,0,-5800),30);
+            tyres.TouchDown(new Vector3(18,0,24));
+            wall.transform.SetPositionAndRotation(Position+Root.right*1.65f+Vector3.up,Root.rotation);
+            wall.size=new Vector3(1,2,18);
+            wall.enabled=true;
+            Physics.SyncTransforms();
+            for(int i=0;i<12 && !Airborne;i++)Coast(1f/120);
+            wall.enabled=false;
+            return Condition<1 && Airborne && freeBody && spin.magnitude>3;
+        }
+
         internal bool ProbeEscape()
         {
             if(!Probe.Active || !OnSide)return false;
@@ -88,6 +137,29 @@ namespace ABQ
 
     public sealed partial class Probe
     {
+        void DriftOnly()
+        {
+            walker.enabled=false;
+            var obstacle=new GameObject("QA drift kerb").AddComponent<BoxCollider>();
+            foreach(var car in walker.Vehicles)
+            {
+                string label=car.IsJesse?"Camino":"Mesa";
+                foreach(float turn in new[]{-1f,1f})
+                {
+                    bool ok=car.ProbeDrift(obstacle,turn,out float lateral,out float rise);
+                    Check(ok,$"{label} drift {turn} lateral={lateral:F2} m/s rise={rise:F3} m");
+                    if(!ok)return;
+                }
+                var diagonal=new Vector3(-.8f,0,-.6f);
+                Check(Car.ImpactRoll(car.IsJesse,diagonal,Vector3.forward*40)==0 &&
+                      Car.ImpactRoll(car.IsJesse,Vector3.left,new Vector3(8,0,24))==0,
+                      label+" glancing contact stays grounded");
+                Check(car.ProbeSideHit(obstacle),label+" severe side impact starts rotation");
+                car.Root.position=new Vector3(-1300,0,-1000);
+            }
+            Object.Destroy(obstacle.gameObject);
+        }
+
         IEnumerator VehicleContactOnly()
         {
             var cam=walker.view;
