@@ -14,7 +14,7 @@ namespace ABQ
         internal string MovementHint;
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
-        bool CanUsePhone => !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
+        bool CanUsePhone => !CabinActive && !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
                             (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
@@ -507,8 +507,12 @@ namespace ABQ
                 int owner=cast.IsJesse?1:0;
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
-                if(AdvanceStory(Time.deltaTime,!Probe.Active && Hit(KeyCode.J),
-                    !Probe.Active && Input.GetKey(KeyCode.Backspace)))return;
+                bool useStory=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.K) && CanStartBatch);
+                if(AdvanceStory(Time.deltaTime,useStory,!Probe.Active && Input.GetKey(KeyCode.Backspace)))
+                {
+                    if(useStory)storyActionFrame=Time.frameCount;
+                    return;
+                }
             }
             // Capture runs ignore hardware input. An explicitly queued edge uses
             // the same handset permission and action as regular keyboard input.
@@ -518,19 +522,12 @@ namespace ABQ
                 if (!Paused) timeInRoom += Time.deltaTime;
                 if (probeKey==KeyCode.None) return;
             }
-            if (!probe && !Paused && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
+            if (!probe && !Paused && !CabinActive && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
                 if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
-            if (!Paused && !probe && Hit(KeyCode.K))
-            {
-                if(AtWork)StoryAction();
-                else if(!OnJob)TryBeginBatch();
-                else StoryNotice("Следуйте к цели задания");
-                return;
-            }
-            if (!Paused && !probe && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
+            if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
             if (probe ? probeKey==KeyCode.Escape :
                 Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
             {
@@ -676,6 +673,7 @@ namespace ABQ
                 }
                 if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
                 if(StoryVisible && !Phone.Visible)DrawStory();
+                if(!Phone.Visible && HudVisible)DrawRvHud();
                 if (Phone.Visible) Phone.Draw();
                 if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
@@ -787,7 +785,9 @@ namespace ABQ
             ("Лечь спать или выйти по лестнице бассейна", "E"),
             ("Пройти через люк в подсобке без телефона", "E"),
             ("Кошелёк и лечение в ITEMS", "Tab   +   E"),
-            ("Пробная партия за Уолтера", "K"),
+            ("Дверь автодома и водительское кресло", "E"),
+            ("Предметы и перенос кейса", "F"),
+            ("Рабочий стол в автодоме за Уолтера", "F   /   K"),
             ("Вращать камеру", "Мышь"),
             ("Дистанция камеры", "Колесо мыши"),
             ("Скрыть или показать интерфейс", "H"),
@@ -1057,7 +1057,7 @@ namespace ABQ
             if(Time.unscaledTime<noticeUntil)
                 Strong(sw*.5f-365,y-63,730,56,tableNotice,23,Gold,Centre);
             string prompt=Time.unscaledTime<noticeUntil ? null : MovementHint??HatchHint;
-            if(prompt!=null && !Phone.Visible)
+            if(prompt!=null && !Phone.Visible && !CabinActive && Rv?.ByDoor!=true)
             {
                 float middle=sw*.5f;
                 Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
@@ -1069,6 +1069,7 @@ namespace ABQ
                 if(car.Seated)DrawDashboard();
                 return;
             }
+            if(CabinActive || Rv?.ByDoor==true || StoryVisible)return;
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
             if(a<=0 || Phone.Visible)return;

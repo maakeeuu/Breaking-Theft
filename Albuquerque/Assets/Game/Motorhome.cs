@@ -12,7 +12,6 @@ namespace ABQ
         readonly CharacterController body;
         readonly RvArt art;
         readonly RvWorkshop workshop;
-        readonly RvWorkshopDetail workshopDetail;
         readonly VehicleSeatRig seat;
         readonly Transform actor, root;
         readonly Camera camera;
@@ -20,6 +19,7 @@ namespace ABQ
         readonly Vector3 centreSeat=new(-.655f,.96f,3.10f);
         internal readonly RvDrive Drive;
         internal Transform Root=>root;
+        internal Transform Coach=>art.Body;
         internal bool Inside=>state!=State.Outside;
         internal bool Driving=>state==State.Driver;
         internal bool MovingThroughDoor=>state==State.Boarding || state==State.Leaving;
@@ -73,7 +73,6 @@ namespace ABQ
             root.SetPositionAndRotation(p,Quaternion.Euler(0,-90,0));
             art=new RvArt(root);
             workshop=new RvWorkshop(art.Body);
-            workshopDetail=new RvWorkshopDetail(art.Body);
             // Register only the structural shell with traffic. A continuous floor also
             // keeps the active controller from falling into the step well.
             Solid(root,new(0,.62f,0),new(2.45f,.68f,9.54f));
@@ -264,13 +263,12 @@ namespace ABQ
             if(dt<=0)return Inside;
             noticeLeft=Mathf.Max(0,noticeLeft-dt);
             workshop.Light(Inside || (actor.position-root.position).sqrMagnitude<35*35);
-            workshopDetail.Light(Inside || (actor.position-root.position).sqrMagnitude<35*35);
             bool use=Probe.Active?TestUse:Input.GetKeyDown(KeyCode.E);
             TestUse=false;
             if(state==State.Outside)
             {
                 if(!use || !ByDoor || !allowBoard)return false;
-                if(walk.menu.HasCase){Warn("Сначала положите ящик в машину");return false;}
+                if(walk.menu.HasCase){Warn("Положите кейс в багажник Mesa");return false;}
                 OpenDoor(true);
             }
             else walk.Health.Advance(dt,false);
@@ -326,7 +324,6 @@ namespace ABQ
         {
             Drive.Dispose();
             workshop.Dispose();
-            workshopDetail.Dispose();
             art.Dispose();
             if(root)Object.Destroy(root.gameObject);
         }

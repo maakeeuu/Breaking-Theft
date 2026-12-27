@@ -83,6 +83,23 @@ namespace ABQ
         void ReadCoach(TextAsset data)
         {
             var tiers=new[]{new List<Renderer>(),new List<Renderer>(),new List<Renderer>()};
+            ReadGeometry(data,index=>finishes[index],(id,tier,pivot,mesh,mats)=>
+            {
+                if(!parts[id])parts[id]=Node(Names[id],id==0 || id>=3?rig:Body,pivot);
+                var part=Node(Names[id]+" "+tier,parts[id]);
+                mesh.name="RV "+part.name;
+                meshes.Add(mesh);
+                part.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var renderer=part.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials=mats;
+                tiers[tier].Add(renderer);
+            });
+            SetVisibility(tiers);
+        }
+
+        internal static void ReadGeometry(TextAsset data,Func<int,Material> finish,
+            Action<int,int,Vector3,Mesh,Material[]> attach)
+        {
             using var stream=new GZipStream(new MemoryStream(data.bytes,false),CompressionMode.Decompress);
             using var read=new BinaryReader(stream);
             if(read.ReadUInt32()!=0x32305652)throw new InvalidDataException("RV geometry version");
@@ -104,10 +121,7 @@ namespace ABQ
                 int id=read.ReadInt32(),tier=read.ReadInt32();
                 var pivot=new Vector3(read.ReadSingle(),read.ReadSingle(),read.ReadSingle());
                 int verts=read.ReadInt32(),indices=read.ReadInt32(),submeshes=read.ReadInt32();
-                if(!parts[id])parts[id]=Node(Names[id],id==0 || id>=3?rig:Body,pivot);
-                var part=Node(Names[id]+" "+tier,parts[id]);
-                var mesh=new Mesh{name="RV "+part.name};
-                meshes.Add(mesh);
+                var mesh=new Mesh{name=data.name};
                 mesh.SetVertexBufferParams(verts,new VertexAttributeDescriptor(VertexAttribute.Position),
                     new VertexAttributeDescriptor(VertexAttribute.Normal),
                     new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
@@ -121,7 +135,7 @@ namespace ABQ
                 int cursor=0;
                 for(int s=0;s<submeshes;s++)
                 {
-                    mats[s]=finishes[read.ReadInt32()];
+                    mats[s]=finish(read.ReadInt32());
                     int n=read.ReadInt32();
                     mesh.SetSubMesh(s,new SubMeshDescriptor(cursor,n));
                     cursor+=n;
@@ -129,11 +143,12 @@ namespace ABQ
                 mesh.RecalculateBounds();
                 mesh.RecalculateTangents();
                 mesh.UploadMeshData(true);
-                part.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var renderer=part.gameObject.AddComponent<MeshRenderer>();
-                renderer.sharedMaterials=mats;
-                tiers[tier].Add(renderer);
+                attach(id,tier,pivot,mesh,mats);
             }
+        }
+
+        void SetVisibility(List<Renderer>[] tiers)
+        {
             // Independent single-level groups keep wheel and door pivots intact.
             float[] heights={.015f,.132f,.23f};
             for(int t=0;t<tiers.Length;t++)

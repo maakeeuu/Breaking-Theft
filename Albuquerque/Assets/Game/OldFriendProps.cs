@@ -4,11 +4,12 @@ using Object = UnityEngine.Object;
 
 namespace ABQ
 {
-    // One draw for the mail, one for the travelling case, one for the pallet.
+    // The case is reparented between the truck, bench and Walter's hand targets.
     // The cash bundle borrows its mesh and material from CashCarry.
     internal sealed class OldFriendProps : System.IDisposable
     {
         readonly Transform mail, cash, crate, payment, drop;
+        readonly RvFixture caseModel;
         readonly List<Object> owned = new();
         internal Vector3 Bill => mail.position;
         internal Vector3 BillStand => new(8.738f, .13f, 3.93f);
@@ -41,10 +42,11 @@ namespace ABQ
             cash.SetParent(mail, false);
             cash.SetLocalPositionAndRotation(new Vector3(.022f, 0, -.076f), Quaternion.Euler(0, -8, 0));
             ShowCash(false);
-            crate = Prop("Equipment case NM 0184", Case(), .34f);
+            caseModel = new RvFixture("TransitCase", null);
+            crate = caseModel.Root;
             payment = walk.Cash.CreateDisplayBundle(600);
             payment.SetParent(crate, false);
-            payment.SetLocalPositionAndRotation(new Vector3(.012f, .135f, -.084f), Quaternion.Euler(0, 8, 0));
+            payment.SetLocalPositionAndRotation(new Vector3(0, .1355f, -.052f), Quaternion.Euler(0, 5, 0));
             HideBox();
             drop = Prop("Receiving pallet", Pallet(), .2f);
             HideDrop();
@@ -71,6 +73,9 @@ namespace ABQ
         internal void OnMesa(Car mesa) => Attach(mesa.Root.Find("Suspension"),
             new Vector3(0, .86f, -1.73f), Quaternion.identity);
 
+        internal void OnBench(Transform coach) => Attach(coach,
+            new Vector3(-.824f, 2.058f, -.552f), Quaternion.Euler(0, -90, 0));
+
         internal void Carry(Transform actor) => Attach(actor, new Vector3(0, 1.04f, .385f), Quaternion.identity);
 
         internal void PutDown(Vector3 point, Quaternion heading)
@@ -95,7 +100,7 @@ namespace ABQ
 
         public void Dispose()
         {
-            if (crate) Object.Destroy(crate.gameObject);
+            caseModel.Dispose();
             if (mail) Object.Destroy(mail.gameObject);
             if (drop) Object.Destroy(drop.gameObject);
             foreach (var item in owned) Object.Destroy(item);
@@ -112,42 +117,7 @@ namespace ABQ
             return g;
         }
 
-        static readonly Rect Shell = new(624,752,345,58), Lid = new(612,746,400,266),
-            Trim = new(420,800,60,60), Rubber = new(520,800,60,60),
-            Ochre = new(420,920,60,60), Steel = new(520,920,60,60);
-
-        static Geometry Case()
-        {
-            var g = new Geometry();
-            g.Block(Trim,   0,-.131f,0, .424f,.018f,.29f,.026f);
-            g.Block(Shell,  0,-.032f,0, .438f,.188f,.298f,.023f);
-            g.Block(Trim,   0, .061f,0, .456f,.018f,.316f,.026f);
-            g.Block(Rubber, 0, .073f,0, .450f,.008f,.310f,.024f);
-            g.Block(Shell,  0, .098f,0, .460f,.044f,.320f,.027f);
-            g.Block(Shell,  0, .127f,0, .434f,.016f,.294f,.023f,Lid);
-            for (int s = -1; s <= 1; s += 2)
-            {
-                // Reinforced corners, lid stiffeners, hinges and two cam latches.
-                for (int t = -1; t <= 1; t += 2)
-                {
-                    g.Block(Trim, s*.181f,-.034f,t*.148f, .027f,.18f,.016f,.005f);
-                    g.Block(Trim, s*.159f, .136f,t*.061f, .017f,.008f,.103f,.004f);
-                    g.Block(Trim, s*.218f,-.034f,t*.111f, .015f,.18f,.022f,.005f);
-                }
-                g.Block(Rubber,s*.123f,.071f, .156f, .071f,.066f,.021f,.005f);
-                g.Block(Steel, s*.123f,.073f, .167f, .061f,.016f,.009f);
-                g.Block(Rubber,s*.123f,.062f,-.159f, .064f,.108f,.015f,.004f);
-                g.Block(Ochre, s*.123f,.059f,-.169f, .043f,.075f,.012f,.004f);
-                g.Block(Steel, s*.123f,.081f,-.176f, .052f,.012f,.007f);
-                g.Block(Trim,  s*.123f,.047f,-.175f, .024f,.014f,.004f);
-                // Recesses under the side grips leave room for the actor's fingers.
-                g.Block(Rubber,s*.219f,-.004f,0, .008f,.081f,.153f,.003f);
-                for (int t = -1; t <= 1; t += 2)
-                    g.Block(Trim, s*.231f,.015f,t*.066f, .027f,.034f,.023f,.005f);
-                g.Block(Trim, s*.239f,.015f,0, .020f,.026f,.133f,.006f);
-            }
-            return g;
-        }
+        static readonly Rect Trim = new(420,800,60,60);
 
         static Geometry Pallet()
         {

@@ -5,13 +5,98 @@ namespace ABQ
 {
     public sealed partial class PauseMenu
     {
+        // Draw the same shaped line for the outline and coloured face. Colour tags
+        // never enter the shadow pass and never affect the shared menu GUIStyle.
+        readonly GUIContent storyPlain=new(), storyInk=new(), storyMeasure=new();
+        GUIStyle storyType;
+        string lastEmphasis, lastTint;
+        const string Amber="#FFD575", Sage="#BCE797", Coral="#FF8674";
+
+        GUIStyle StoryType(int size)
+        {
+            storyType??=new GUIStyle {font=sans,clipping=TextClipping.Clip};
+            storyType.fontSize=Mathf.RoundToInt(size*scale);
+            storyType.alignment=Centre;
+            storyType.richText=false;
+            storyType.wordWrap=false;
+            return storyType;
+        }
+
+        void OutlinedLine(string sentence,string emphasis,string tint,float y,float maxWidth,float alpha=1)
+        {
+            if(alpha<=0)return;
+            if(storyPlain.text!=sentence || lastEmphasis!=emphasis || lastTint!=tint)
+            {
+                storyPlain.text=sentence;
+                lastEmphasis=emphasis;
+                lastTint=tint;
+                storyInk.text=string.IsNullOrEmpty(emphasis)?sentence:
+                    sentence.Replace(emphasis,"<color="+tint+">"+emphasis+"</color>");
+            }
+
+            var font=StoryType(34);
+            float natural=font.CalcSize(storyPlain).x;
+            if(natural>maxWidth*scale)font.fontSize=Mathf.Max(12,Mathf.FloorToInt(font.fontSize*maxWidth*scale/natural));
+            var area=Pixels(new Rect((sw-maxWidth)*.5f-5,y-30,maxWidth+10,60));
+            int radius=Mathf.Max(1,Mathf.RoundToInt(2.45f*scale));
+            GUI.color=Opacity(Color.white,alpha);
+            font.normal.textColor=Color.black;
+            for(int i=-1;i<=1;i++)
+                for(int j=-1;j<=1;j++)
+                {
+                    if(i==0 && j==0)continue;
+                    var edge=area;
+                    edge.position+=new Vector2(i*radius,j*radius);
+                    GUI.Label(edge,storyPlain,font);
+                }
+            font.normal.textColor=Color.white;
+            font.richText=true;
+            GUI.Label(area,storyInk,font);
+            GUI.color=Color.white;
+        }
+
         void Caption(OldFriendDialogue.Line speech,float age,float y)
         {
             float alpha=Mathf.Clamp01(Mathf.Min(age/.11f,(speech.Duration-age)/.13f));
+            float width=FilmPlaying?sw-(scene==Shot.Call?730:150):sw-738;
             if(alpha<=0)return;
-            Strong(sw*.5f-210,y-28,420,32,speech.Jesse?"ДЖЕССИ":"УОЛТЕР",19,
+            Strong(sw*.5f-210,y-54,420,32,speech.Jesse?"ДЖЕССИ":"УОЛТЕР",19,
                 Opacity(speech.Jesse?Gold:Lime,alpha),Centre);
-            Strong(32,y,sw-64,55,speech.Text,32,Opacity(Ivory,alpha),Centre);
+            OutlinedLine(speech.Text,null,null,y,width,alpha);
+        }
+
+        void Objective(string text,string highlight,string color=Amber)
+        {
+            bool raised=Time.unscaledTime<noticeUntil || MovementHint!=null || HatchHint!=null;
+            OutlinedLine(text,highlight,color,sh-(raised?173:91),sw-738);
+        }
+
+        // Separate help from the destination. Keep the keyboard glyph inside
+        // its sentence and leave the phone alert and frame counter unobstructed.
+        void FieldHint(string intro,string key=null)
+        {
+            var font=StoryType(28);
+            font.alignment=TextAnchor.MiddleLeft;
+            font.wordWrap=true;
+            const float max=548,pad=19;
+            storyMeasure.text=intro;
+            float w=Mathf.Min(max,font.CalcSize(storyMeasure).x/scale+3);
+            float h=Mathf.Ceil(font.CalcHeight(storyMeasure,max*scale)/scale);
+            storyMeasure.text="нажмите";
+            float indent=font.CalcSize(storyMeasure).x/scale+10;
+            if(key!=null)w=Mathf.Max(w,indent+57);
+            float x=63,y=Phone.Comms.Alert?215:fpsVisible?64:44;
+            Box(x,y,w+2*pad,h+29+(key==null?0:41),Opacity(Color.black,.91f));
+            x+=pad;
+            y+=13;
+            font.normal.textColor=Color.white;
+            GUI.color=Color.white;
+            GUI.Label(Pixels(new Rect(x,y,w,h+1)),intro,font);
+            if(key==null)return;
+            y+=h+4;
+            GUI.Label(Pixels(new Rect(x,y,indent,38)),storyMeasure,font);
+            KeyCap(x+indent,y+3,35,key);
+            GUI.Label(Pixels(new Rect(x+indent+37,y,17,38)),".",font);
         }
 
         void DrawScene()
@@ -52,111 +137,135 @@ namespace ABQ
                     Strong(0,rect.yMax+3,sw,42,detail,23,Opacity(Ivory,alpha),Centre);
                 }
             }
-            if(!HudVisible || job==Job.Done || job==Job.Bill && !Near(props.BillStand,12))return;
+            if(!HudVisible || job==Job.Done)return;
             if(leaveTime>0)
             {
-                StoryPrompt("Отложить задание",null,null);
-                Box(sw*.5f-128,136,256*leaveTime/1.5f,4,Gold);
+                Objective("Отложить задание","задание");
+                Box(sw*.5f-128,sh-55,256,5,Black);
+                Box(sw*.5f-128,sh-55,256*Mathf.Clamp01(leaveTime/1.5f),5,Gold);
                 return;
             }
             if(awayTime>0)
             {
-                StoryPrompt("Вернитесь к месту встречи   "+Mathf.CeilToInt(20-awayTime)+" с",null,
-                    job==Job.Inspect?Greeting:job==Job.Load?Trunk:Delivery);
+                Objective("Вернитесь к месту встречи. Осталось "+Mathf.CeilToInt(20-awayTime)+" с","месту встречи",Coral);
                 return;
             }
-            if(job==Job.Deliver && Mesa.Seated && roadLine<OldFriendDialogue.Road.Length && roadTime>0)
-                Caption(OldFriendDialogue.Road[roadLine],roadTime-.1f,sh-175);
-
-            // Give the current vehicle controls priority over instructions for the next stop.
-            if(job is Job.Parking or Job.Trailer or Job.Deliver && !car.Occupied)
+            if(job==Job.Deliver && Mesa.Seated && roadLine<OldFriendDialogue.Road.Length && (roadTime>0 || roadLine>0))
             {
-                var place=job==Job.Parking?ParkingSpace:job==Job.Trailer?TrailerSpace:DeliverySpace;
-                if(!Parked(place))
-                {
-                    if(NeedKeys)StoryPrompt("Возьмите ключи от Mesa",Keys.CanTake?"F":null,Keys.Model.position);
-                    else StoryPrompt("Садитесь в Mesa",Near(Mesa.DriverThresholdWorld,1.3f)?"E":null,
-                        Mesa.DriverThresholdWorld+Vector3.up*.92f);
-                    return;
-                }
+                Caption(OldFriendDialogue.Road[roadLine],roadTime-.1f,sh-108);
+                return;
             }
-            string J(bool range) => range && Ready?"J":null;
+
+            bool cabin=Rv?.Inside==true;
+            bool house=!cabin && !car.Occupied && walker.Interior.At(player.position)==InteriorKind.Walter;
+            if(job is Job.Parking or Job.Deliver && !car.Occupied && !Parked(job==Job.Parking?ParkingSpace:DeliverySpace))
+            {
+                if(NeedKeys)
+                {
+                    Objective("Возьмите ключи от Mesa.","ключи");
+                    if(house && !Keys.ShowMarker)IndoorArrow(Keys.Model.position);
+                }
+                else Objective("Садитесь в Mesa.","Mesa");
+                return;
+            }
+
             switch(job)
             {
                 case Job.Bill:
-                    if(Near(props.BillStand,2.7f))
-                        StoryPrompt(suspended?"Продолжить задание":"Осмотреть счёт",J(Near(props.BillStand,1.42f)),props.Bill);
-                    else StoryMarker(props.Bill);
+                    if(!house || !Near(props.BillStand,12))break;
+                    IndoorArrow(props.Bill);
+                    if(Near(props.BillStand,1.42f) && Ready)
+                        FieldHint(suspended?"Чтобы продолжить задание,":"Чтобы осмотреть счёт,","F");
+                    else if(Near(props.BillStand,2.7f))Objective("Подойдите к счёту на столе.","счёту");
                     break;
                 case Job.Dial:
-                    StoryPrompt(Standing?"Позвоните Джесси":"Встаньте и позвоните Джесси",Standing?"J":null,null);
+                    Objective(Standing?"Позвоните Джесси.":"Встаньте и позвоните Джесси.","Джесси",Sage);
+                    if(Standing && CanUsePhone)FieldHint("Для быстрого набора","F");
                     break;
                 case Job.Parking:
-                    if(car.Occupied)DrivePrompt("Встретьтесь с Джесси у мойки A1A",ParkingSpace);
-                    else StoryPrompt("Поговорить с Джесси",J(Near(Greeting,2.5f)),Greeting+Vector3.up*.35f);
+                    if(car.Occupied)DrivePrompt("Встретьтесь с Джесси у мойки A1A.","мойки A1A",ParkingSpace);
+                    else Objective("Подойдите к Джесси у El Camino.","Джесси",Sage);
                     break;
                 case Job.Inspect:
-                    StoryPrompt("Осмотреть контейнер в кузове",J(Near(Tailgate,1.55f)),props.Box+Vector3.up*.18f);
+                    Objective("Осмотрите кейс в кузове.","кейс");
+                    if(Ready && Near(Tailgate,1.55f))FieldHint("Чтобы осмотреть кейс,","F");
                     break;
                 case Job.Trailer:
-                    if(car.Occupied)DrivePrompt("Езжайте к прицепу на Менол",TrailerSpace);
-                    else StoryPrompt(sealedOrder?"Забрать заказ":"Начать работу в прицепе",J(AtWork),
-                        Doorstep+new Vector3(0,1.52f,1.08f));
+                    if(Rv==null)break;
+                    if(cabin)
+                    {
+                        if(Rv.Driving)
+                        {
+                            if(Rv.Drive.CanExit)Objective("Встаньте с водительского кресла.","кресла");
+                            else Objective("Остановите автодом.","автодом");
+                        }
+                        else if(!Rv.MovingThroughDoor)
+                        {
+                            Objective(sealedOrder?"Заберите кейс со стола.":"Подойдите к рабочему столу.",
+                                sealedOrder?"кейс":"рабочему столу");
+                            IndoorArrow(sealedOrder?props.Box:Rv.Table);
+                        }
+                    }
+                    else if(car.Occupied)
+                        DrivePrompt(Within(Rv.Root.position,rvCamp,85)?"Езжайте к автодому Джесси в пустыне.":"Езжайте к автодому Джесси.",
+                            "автодому",Rv.OutsideParking);
+                    else if(Near(Rv.Entrance,35))Objective("Войдите в автодом через боковую дверь.","боковую дверь");
+                    else Objective("Найдите автодом Джесси по метке.","автодом");
                     break;
                 case Job.Load:
-                    StoryPrompt("Положить контейнер в багажник",J(Near(Trunk,1.85f)),Trunk+Vector3.up*.95f);
+                    if(cabin)Objective("Вынесите кейс через боковую дверь.","боковую дверь");
+                    else
+                    {
+                        Objective("Положите кейс в багажник Mesa.","багажник Mesa");
+                        if(Ready && Near(Trunk,1.85f))FieldHint("Чтобы погрузить кейс,","F");
+                    }
                     break;
                 case Job.Deliver:
-                    if(car.Occupied)DrivePrompt("Доставьте заказ к торговому ряду",DeliverySpace);
-                    else StoryPrompt("Забрать контейнер из багажника",J(Near(Trunk,1.85f)),Trunk+Vector3.up*.95f);
+                    if(car.Occupied)DrivePrompt("Доставьте заказ к торговому ряду.","торговому ряду",DeliverySpace);
+                    else
+                    {
+                        Objective("Заберите кейс из багажника.","кейс");
+                        if(Ready && Near(Trunk,1.85f))FieldHint("Чтобы забрать кейс,","F");
+                    }
                     break;
                 case Job.Carry:
-                    StoryPrompt("Передать заказ",J(Near(Delivery,1.7f)),Pallet+Vector3.up*.81f);
+                    Objective("Отнесите заказ Джесси.","Джесси",Sage);
                     break;
                 case Job.Home:
-                    bool home=Near(props.BillStand,24);
-                    StoryPrompt(home?"Положить деньги рядом со счётом":"Вернитесь домой",
-                        J(Near(props.BillStand,1.42f)),home?props.Bill:OutsideHome);
+                    if(!house)Objective("Вернитесь домой.","домой");
+                    else
+                    {
+                        Objective("Положите деньги рядом со счётом.","счётом");
+                        IndoorArrow(props.Bill);
+                        if(Ready && Near(props.BillStand,1.42f))FieldHint("Чтобы положить деньги,","F");
+                    }
                     break;
             }
         }
 
-        void DrivePrompt(string text,Vector3 point)
+        void DrivePrompt(string text,string highlight,Vector3 point)
         {
-            if(!Within(Mesa.Position,point,28))StoryPrompt(text,null,point);
-            else if(Mathf.Abs(Mesa.Speed)>.1f)StoryPrompt("Припаркуйтесь рядом",null,point);
-            else StoryPrompt("Выйдите из Mesa","E",null);
-        }
-
-        void StoryPrompt(string text,string key,Vector3? target)
-        {
-            if(target.HasValue)StoryMarker(target.Value);
-            style.font=display;
-            style.fontSize=Mathf.RoundToInt(24*scale);
-            float width=style.CalcSize(new GUIContent(text)).x/scale+(key==null?40:89);
-            float x=(sw-width)*.5f;
-            Box(x,82,width,54,Opacity(Color.black,.72f));
-            Box(x,82,4,54,Gold);
-            if(key!=null)KeyCap(x+15,93,35,key);
-            Text(x+(key==null?20:64),82,width-18,54,text,24,Ivory,true);
-        }
-
-        void StoryMarker(Vector3 point)
-        {
-            var cam=walker.view;
-            Vector3 p=cam.WorldToViewportPoint(point);
-            float x=(p.x-.5f)*sw,y=(.5f-p.y)*sh;
-            if(p.z<=0)
+            if(!Within(Mesa.Position,point,28))Objective(text,highlight);
+            else if(Mathf.Abs(Mesa.Speed)>.1f)Objective("Припаркуйтесь рядом.","Припаркуйтесь");
+            else
             {
-                x=Vector3.Dot(cam.transform.right,point-cam.transform.position)<0?-sw:sw;
-                y=0;
+                Objective("Выйдите из Mesa.","Mesa");
+                if(Mesa.Seated)FieldHint("Чтобы выйти из машины,","E");
             }
-            float clipped=Mathf.Max(1,Mathf.Max(Mathf.Abs(x)/(sw*.5f-96),Mathf.Abs(y)/(sh*.5f-198)));
-            x=sw*.5f+x/clipped;
-            y=sh*.5f+y/clipped-28+Mathf.Sin(Time.time*3)*3;
-            var saved=GUI.matrix;
-            GUIUtility.RotateAroundPivot(clipped>1?Mathf.Atan2(y-sh*.5f,x-sw*.5f)*Mathf.Rad2Deg-90:0,
-                new Vector2(x,y)*scale);
+        }
+
+        void IndoorArrow(Vector3 point)
+        {
+            // Only a visible, local object gets an arrow. Routes stay on the map.
+            if(car.Occupied || Rv?.Driving==true || !Near(point,8))return;
+            Vector3 eye=walker.view.transform.position;
+            Vector3 target=point+Vector3.up*.14f;
+            Vector3 p=walker.view.WorldToViewportPoint(target);
+            if(p.z<=0 || p.x<.025f || p.x>.975f || p.y<.16f || p.y>.92f)return;
+            const int solid=(1<<0)|(1<<9);
+            if(Physics.Linecast(eye,target,solid,QueryTriggerInteraction.Ignore) ||
+               Physics.Linecast(player.position+Vector3.up*1.52f,target,solid,QueryTriggerInteraction.Ignore))return;
+            float x=p.x*sw,y=(1-p.y)*sh-12+Mathf.Sin(Time.time*3)*3;
             void Bar(float offset,float angle)
             {
                 var before=GUI.matrix;
@@ -167,10 +276,58 @@ namespace ABQ
             }
             Bar(-7,33);
             Bar(7,-33);
-            GUI.matrix=saved;
-            float metres=Vector3.Distance(point,player.position);
-            if(metres>4)Strong(x-72,y-43,144,36,metres>=1000?(metres/1000).ToString("0.0")+" км":
-                Mathf.CeilToInt(metres)+" м",20,Gold,Centre);
+        }
+
+        void DrawRvHud()
+        {
+            if(Rv==null || !HudVisible || Phone.Visible || car.Occupied)return;
+            if(Rv.Driving)DrawRvDashboard();
+            if(!string.IsNullOrEmpty(Rv.Notice))
+            {
+                FieldHint(HasCase && Rv.Inside?"Дверь заблокирована. Верните кейс на стол и переставьте автодом.":Rv.Notice);
+                return;
+            }
+            if(Rv.Driving)
+            {
+                if(!Rv.Drive.CanExit || Rv.Drive.Cranking)return;
+                if(Rv.Drive.FuelLitres<=.001)FieldHint("Бак пуст. Для доставки топлива","F");
+                else if(!Rv.Drive.Running)FieldHint("Чтобы запустить двигатель,","F");
+                else FieldHint("Чтобы встать с кресла,","E");
+                return;
+            }
+            if(!Rv.Inside)
+            {
+                if(Rv.ByDoor && !HasCase && Standing)FieldHint("Чтобы войти в автодом,","E");
+                return;
+            }
+            if(Rv.ByDoor)FieldHint("Чтобы выйти из автодома,","E");
+            else if(!HasCase && Rv.BySeat)FieldHint("Чтобы сесть за руль,","E");
+            else if(Ready && job==Job.Load && ByCaseSlot)FieldHint("Чтобы вернуть кейс на стол,","F");
+            else if(Ready && job==Job.Trailer && ByCaseSlot)FieldHint("Чтобы взять кейс,","F");
+            else if(Ready && CanStartBatch)FieldHint("Чтобы начать работу,","F");
+        }
+
+        void DrawRvDashboard()
+        {
+            var motor=Rv.Drive;
+            float x=sw-354,y=sh-221;
+            int speed=Mathf.RoundToInt(Mathf.Abs(motor.Speed)*3.6f);
+            if(lastHudSpeed!=speed)
+            {
+                lastHudSpeed=speed;
+                hudSpeedText=speed.ToString();
+            }
+            bool empty=motor.FuelLitres<=.001;
+            string gear=speed==0?"P":motor.Speed<0?"R":"D";
+            Box(x,y,291,166,Black);
+            Box(x+16,y+17,53,53,motor.Running?Lime:Muted);
+            Text(x+16,y+16,53,53,gear,32,Ink,true,Centre);
+            Text(x+73,y-5,135,86,hudSpeedText,71,Ivory,true,Right);
+            Text(x+215,y+38,70,34,"км/ч",22,Muted);
+            Text(x+16,y+78,123,36,"АВТОДОМ",21,Gold,true);
+            Text(x+128,y+78,147,36,empty?"Бак пуст":motor.Cranking?"Запуск":!motor.Running?"Мотор выкл.":motor.CanExit?"F  Заглушить":"В пути",
+                18,empty?Pink:Muted,false,Right);
+            FuelGauge(x+16,y+121,motor.FuelLitres,empty);
         }
     }
 }

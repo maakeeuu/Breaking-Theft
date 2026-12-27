@@ -384,8 +384,14 @@ namespace ABQ
                                 out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle)
         {
             hitPoint=to;hitNormal=Vector3.zero;hitVehicle=null;
-            float halfWidth=.94f,halfLength=2.30f;
-            foreach(var hull in hulls)(halfWidth,halfLength)=VehicleWorldPolicy.ExtendEnvelope(halfWidth,halfLength,hull.center,hull.size);
+            float halfWidth=.94f,halfLength=2.30f,top=1.75f;
+            foreach(var hull in hulls)
+            {
+                var middle=hull.center;
+                var size=hull.size;
+                (halfWidth,halfLength)=VehicleWorldPolicy.ExtendEnvelope(halfWidth,halfLength,middle,size);
+                top=Mathf.Max(top,middle.y+size.y*.5f);
+            }
             Vector3 side=next*Vector3.right*halfWidth, nose=next*Vector3.forward*halfLength;
             if(Mathf.Abs(to.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
                Mathf.Abs(to.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
@@ -402,9 +408,11 @@ namespace ABQ
             }
             // Radius encloses both shapes even while turning. Grow once for
             // dense streets, then reuse the buffer for subsequent substeps.
-            var centre=to+Vector3.up*.91f;
+            // A tall motorhome must stop at a low canopy even when the posts
+            // clear both mirrors. Keep the existing road clearance at the bottom.
+            var centre=to+Vector3.up*((top+.07f)*.5f);
             float radius=Mathf.Max(2.55f,Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength)+.05f);
-            var extent=new Vector3(radius,.84f,radius);
+            var extent=new Vector3(radius,(top-.07f)*.5f,radius);
             int count;
             while((count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore))==candidates.Length)
                 candidates=new Collider[candidates.Length*2];
@@ -429,7 +437,8 @@ namespace ABQ
             foreach(var otherVehicle in vehicleHulls)
             {
                 if(otherVehicle.Length==0 || !otherVehicle[0] || otherVehicle[0].transform==hulls[0].transform)continue;
-                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+4f)*(radius+4f))continue;
+                // The RV bumper corners sweep a radius of 5.01 m.
+                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+5.2f)*(radius+5.2f))continue;
                 foreach(var other in otherVehicle)
                 {
                     if(!other || !other.enabled)continue;

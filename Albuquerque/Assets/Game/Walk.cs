@@ -161,6 +161,7 @@ namespace ABQ
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
+            if(!Probe.Active || PauseMenu.StoryTest)Rv=new Motorhome(this);
             ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
@@ -187,6 +188,7 @@ namespace ABQ
                 motion.OnStep-=dust.Step;
                 dust.Dispose();
             }
+            Rv?.Dispose();
             JesseCar?.Dispose();
             MesaCar?.Dispose();
             MesaCar?.World?.Dispose();
@@ -281,7 +283,7 @@ namespace ABQ
         internal bool PrepareHeroSwitch(out HeroCheckpoint incoming)
         {
             incoming=default;
-            if(!CanSwitchHero)return false;
+            if(!CanSwitchHero || Rv?.Inside==true)return false;
             Physics.SyncTransforms();
             if(!heroSession.TrySwitch(actorCast.IsJesse,CurrentCheckpoint,SupportedCheckpoint,FindHome,out incoming))return false;
             // Stow the old hero's hand props before changing ownership. The
@@ -341,6 +343,7 @@ namespace ABQ
 
         void Revive()
         {
+            Rv?.Abort();
             Fall?.Clear();
             if(driver!=null){driver.AbortForRespawn();driver=null;}
             Physics.SyncTransforms();
@@ -376,7 +379,7 @@ namespace ABQ
         {
             get
             {
-                if(Car.Occupied)return "Сначала выйдите из автомобиля.";
+                if(Car.Occupied || Rv?.Inside==true)return "Сначала выйдите из автомобиля.";
                 if(Fuel.Active || Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
                     !body.enabled || !body.isGrounded || menu.SleepBusy || menu.Choosing ||
                     Keys.Busy || Cash.Busy || Weapon.Reloading || Weapon.Aiming)
@@ -528,6 +531,16 @@ namespace ABQ
                 Car.Advance(elapsed,elapsed);
                 return;
             }
+            if(Rv!=null)
+            {
+                if(menu.Paused || menu.Choosing || elapsed<=0)
+                {
+                    if(Rv.Inside)return;
+                }
+                else if(Rv.Advance(elapsed,CanSwitchHero && body.isGrounded && !menu.StoryInputUsed &&
+                    !WorldSeatActive && !WorldTraversalActive && !Fuel.Active && !Weapon.Reloading && !Weapon.Aiming))
+                    return;
+            }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
             if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
             Weapon.Show(!Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
@@ -559,7 +572,7 @@ namespace ABQ
             motion.Injury=Health.Injury;
             if(AdvanceWorldTraversal(dt))return;
             var position=transform.position;
-            bool free = !menu.HasCase && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            bool free = !menu.StoryInputUsed && !menu.HasCase && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
             // F/G already belong to cash or keys when one of those controls is active.
@@ -848,6 +861,7 @@ namespace ABQ
                 return;
             }
             if(menu.Paused || menu.Choosing)return;
+            if(Rv?.Inside==true && !Health.Dead){Rv.View(Time.deltaTime);return;}
             using(AnimationLabCost.Open(1))Dynamics.CaptureFinalPose(Time.deltaTime);
             dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}

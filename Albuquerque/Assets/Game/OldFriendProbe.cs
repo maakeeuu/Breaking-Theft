@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using Shot = ABQ.OldFriendFilm.Shot;
 using Stage = ABQ.MixingSession.Stage;
 
@@ -8,19 +9,28 @@ namespace ABQ
 {
     public sealed partial class PauseMenu
     {
-        // Only -abqTest -abqOldFriend. Move between locations instead of testing all city roads.
+        // Only -abqTest -abqOldFriend. Skip intercity drives, but use the real
+        // controller, door, seats, camera, wheel input and cargo in the RV.
         internal IEnumerator CheckOldFriend(Action<bool,string> check,Func<string,IEnumerator> save)
         {
             if(!StoryTest)yield break;
-            IEnumerator Photo(string title)
+            bool failed=false;
+            void Require(bool ok,string reason)
             {
-                yield return save(title);
+                check(ok,reason);
+                if(!ok)failed=true;
+            }
+            IEnumerator Until(Func<bool> ready,float limit,string reason)
+            {
+                float deadline=Time.realtimeSinceStartup+limit;
+                while(!ready() && Time.realtimeSinceStartup<deadline)yield return null;
+                Require(ready(),reason);
             }
             IEnumerator At(Vector3 mark,float yaw=0)
             {
                 walker.StageActor(mark,yaw);
                 for(int i=0;i<4;i++)yield return null;
-                check(Near(mark,.58f),"actor can stand at "+mark);
+                Require(Near(mark,.58f),"actor can stand at "+mark);
             }
             void MoveCar(Vector3 target)
             {
@@ -28,97 +38,209 @@ namespace ABQ
                 Mesa.Root.SetPositionAndRotation(target,Quaternion.identity);
                 Physics.SyncTransforms();
             }
-            IEnumerator Cut(Shot expected,string name)
+            bool PressF()
             {
-                check(scene==expected,"entered "+expected);
+                bool consumed=AdvanceStory(0,true,false);
+                if(consumed)storyActionFrame=Time.frameCount;
+                return consumed;
+            }
+            IEnumerator Cut(Shot expected)
+            {
+                yield return Until(()=>scene==expected,3,"entered "+expected);
                 if(scene!=expected)yield break;
-                float deadline=Time.realtimeSinceStartup+4;
-                while(scene.HasValue && lineTime<.26f && Time.realtimeSinceStartup<deadline)yield return null;
-                yield return Photo(name);
-                if(expected is Shot.Meet or Shot.Deal or Shot.Home)
-                {
-                    if(expected==Shot.Meet){line=2;lineTime=.55f;yield return Photo(name+"_Jesse");}
-                    line=expected==Shot.Meet?4:1;
-                    lineTime=.55f;
-                    yield return Photo(name+"_Reverse");
-                }
+                yield return Until(()=>filmTime>.45f,3,"skip available in "+expected);
+                if(expected==Shot.Inspect)yield return save("00_Case_Inspect");
                 if(scene.HasValue)AdvanceScene(.01f,true);
-                deadline=Time.realtimeSinceStartup+5;
-                while(scene.HasValue && Time.realtimeSinceStartup<deadline)yield return null;
-                check(!scene.HasValue,"exited "+expected);
+                yield return Until(()=>!scene.HasValue,4,"exited "+expected);
                 yield return null;
             }
+            IEnumerator Approach(Vector3 start,Shot expected)
+            {
+                yield return At(start);
+                Require(!scene.HasValue,"outside "+expected+" conversation radius");
+                Probe.InputVector=Vector2.up;
+                yield return Until(()=>scene.HasValue,3,"walk up without F for "+expected);
+                Probe.InputVector=Vector2.zero;
+                if(!failed)yield return Cut(expected);
+            }
+            IEnumerator Use()
+            {
+                Rv.TestUse=true;
+                yield return null;
+                yield return Until(()=>!Rv.TestUse && !Rv.MovingThroughDoor,5,"RV consumes one E press");
+            }
+
             int balance=Ledger.For(false).Cash;
             Vector2 previous=new(75,-1800);
             SetNavigationDestination(Vector2.zero,previous);
             yield return At(props.BillStand);
-            yield return Photo("01_BillPrompt");
-            check(AdvanceStory(0,true,false),"start at bill");
-            yield return Cut(Shot.Bill,"02_Bill");
-            if(job!=Job.Dial)yield break;
-            check(AdvanceStory(0,true,false),"J dials Jesse");
-            float wait=Time.realtimeSinceStartup+6;
-            while(!scene.HasValue && Time.realtimeSinceStartup<wait)yield return null;
-            yield return Cut(Shot.Call,"03_Call");
-            if(job!=Job.Parking)yield break;
-            check(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to A1A");
-            yield return new WaitForSeconds(.65f);
+            Require(PressF(),"F reads bill");
+            yield return Cut(Shot.Bill);
+            if(failed || job!=Job.Dial)yield break;
+            Require(PressF(),"F dials Jesse");
+            yield return Until(()=>scene.HasValue,6,"Jesse picks up");
+            yield return Cut(Shot.Call);
+            if(failed || job!=Job.Parking)yield break;
+            Require(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to A1A");
+            yield return Until(()=>!Phone.Visible,3,"phone lowered");
             yield return At(new Vector3(-.41f,.13f,-1.23f));
+            Require(!PressF(),"story leaves F available at the key ring");
             Probe.TakeKeys=true;
             yield return null;
             Probe.TakeKeys=false;
-            yield return new WaitForSeconds(1);
-            check(Keys.Owned,"Walter takes physical keys");
+            yield return Until(()=>Keys.Owned && !Keys.Busy,4,"Walter takes physical keys");
             MoveCar(ParkingSpace);
-            yield return At(Greeting+Vector3.back*.75f,35);
-            check(StoryAction(),"greet Jesse on foot");
-            yield return Cut(Shot.Meet,"04_Meet");
+            yield return Approach(JesseAtLot+Vector3.back*2.95f,Shot.Meet);
+            if(failed)yield break;
             yield return At(Tailgate);
-            check(StoryAction(),"reach container");
-            yield return Cut(Shot.Inspect,"05_Inspect");
-            if(job!=Job.Trailer)yield break;
-            check(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to trailer");
-            MoveCar(TrailerSpace);
-            yield return At(Doorstep+Vector3.back*3.5f);
-            yield return Photo("06_Trailer");
-            check(!StoryAction(),"table blocked outside entrance");
-            yield return At(Doorstep);
-            check(StoryAction() && storyTable,"open mission table");
+            Require(PressF(),"F inspects container");
+            yield return Cut(Shot.Inspect);
+            Require(job==Job.Trailer && navigationHasTarget && navigationRawTarget==jobRoute,"GPS to RV");
+            if(failed)yield break;
+
+            MoveCar(Rv.OutsideParking);
+            var side=(Rv.OutsideParking-Rv.Entrance).normalized;
+            var forward=Vector3.Cross(side,Vector3.up);
+            yield return At(Rv.Entrance,Quaternion.LookRotation(-side).eulerAngles.y);
+            Require(Rv.ByDoor && !Rv.Inside && !CanStartBatch && !PressF() && batch==null,"no outside table shortcut");
+            if(failed)yield break;
+
+            // Use the live camera for a single unobstructed three-quarter exterior.
+            // Every other frame is the normal cabin or chase camera.
+            var cam=walker.view;
+            var oldPose=new Pose(cam.transform.position,cam.transform.rotation);
+            float oldLens=cam.fieldOfView;
+            int oldMask=cam.cullingMask;
+            SetPaused(true);
+            try
+            {
+                var centre=Rv.Entrance-side*2.06f-forward*1.40f;
+                var eye=centre+side*8.6f+forward*8.1f+Vector3.up*2.25f;
+                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(centre+Vector3.up*1.54f-eye));
+                cam.cullingMask=~(1<<8);
+                cam.fieldOfView=36;
+                HDCamera.GetOrCreate(cam).Reset();
+                yield return save("01_RV_Exterior");
+            }
+            finally
+            {
+                cam.cullingMask=oldMask;
+                cam.fieldOfView=oldLens;
+                cam.transform.SetPositionAndRotation(oldPose.position,oldPose.rotation);
+                HDCamera.GetOrCreate(cam).Reset();
+                SetPaused(false);
+            }
+            yield return null;
+            yield return Use();
+            Require(Rv.Inside && !Rv.Driving && Rv.ByDoor && cam.nearClipPlane<.06f,"first E enters aisle only");
+            if(failed)yield break;
+
+            Vector2 Offset(Vector3 spot)
+            {
+                var delta=spot-player.position;
+                return new Vector2(Vector3.Dot(delta,side),Vector3.Dot(delta,forward));
+            }
+            IEnumerator WalkAisle(Vector3 spot,string label)
+            {
+                Rv.Face(0);
+                float until=Time.realtimeSinceStartup+9;
+                while(Offset(spot).sqrMagnitude>.12f*.12f && Time.realtimeSinceStartup<until)
+                {
+                    Rv.TestMove=Vector2.ClampMagnitude(Offset(spot)*2.1f,1);
+                    yield return null;
+                }
+                Rv.TestMove=Vector2.zero;
+                yield return new WaitForSecondsRealtime(.22f);
+                Require(Offset(spot).magnitude<.27f && Rv.Inside && !Rv.Driving,label);
+            }
+            Rv.Face(-168,13);
+            yield return save("02_RV_Aisle");
+            yield return WalkAisle(Rv.SeatSpot,"walk to driver's seat");
+            Require(Rv.BySeat && !Rv.ByDoor && !PressF(),"chair reachable, no work prompt");
+            if(failed)yield break;
+            Rv.Face(-25,29);
+            yield return save("03_RV_Cockpit");
+            yield return Use();
+            Require(Rv.Driving,"second E sits down");
+            yield return Until(()=>Rv.Drive.Running,5,"starter catches");
+            if(failed)yield break;
+            Vector3 start=Rv.Entrance;
+            double litres=Rv.Drive.FuelLitres;
+            Rv.TestMove=Vector2.up;
+            yield return Until(()=>Rv.Drive.Speed>=2.6f,4,"RV accelerates");
+            Rv.TestMove=Vector2.zero;
+            if(failed)yield break;
+            yield return Use();
+            Require(Rv.Driving,"cannot stand up at speed");
+            yield return save("04_RV_Driving");
+            Rv.TestMove=Vector2.down;
+            yield return Until(()=>Rv.Drive.CanExit,4,"RV brakes to a stop");
+            Rv.TestMove=Vector2.zero;
+            Require(Vector3.Distance(start,Rv.Entrance)>1 && Within(Rv.Entrance,Mesa.Position,18) &&
+                Rv.Drive.FuelLitres<litres,"RV advances on fuel near parked Mesa");
+            if(failed)yield break;
+            yield return Use();
+            Require(Rv.Inside && !Rv.Driving && !Rv.Drive.Running,"E restores first person in aisle");
+            if(failed)yield break;
+            yield return WalkAisle(Rv.WorkSpot+forward*.74f+side*.20f,"walk to workbench");
+            if(failed)yield break;
+            Rv.Face(-131,29);
+            yield return save("05_RV_Workbench");
+            Require(Rv.ByTable && PressF() && storyTable,"F opens mission table inside the RV");
             if(batch==null)yield break;
             SetPaused(false);
-            check(!sealedOrder && job==Job.Trailer,"cancel is not a seal");
+            Require(!sealedOrder && job==Job.Trailer && Rv.Inside,"cancel is not a seal");
             yield return null;
-            check(StoryAction() && storyTable,"return to work");
+            Require(PressF() && storyTable,"return to work");
             if(batch==null)yield break;
             try { PlayOrder(); }
-            catch(InvalidOperationException ex) { check(false,ex.Message); }
-            check(sealedOrder && batch.Scored,"fresh seal recorded");
+            catch(InvalidOperationException ex) { Require(false,ex.Message); }
+            Require(sealedOrder && batch.Scored,"fresh seal recorded");
             SetPaused(false);
-            if(job!=Job.Load)yield break;
+            yield return null;
+            Vector3 onBench=props.Box;
+            bool OnBench()=>job==Job.Trailer && sealedOrder && !HasCase && !CanStartBatch &&
+                ByCaseSlot && (props.Box-onBench).sqrMagnitude<.0001f;
+            Require(OnBench() && (onBench-Rv.Table).sqrMagnitude<2f,"sealed case waits on bench, hands free");
+            if(failed)yield break;
+            Rv.Face(-56,29);
+            yield return save("06_RV_Case");
+            Require(PressF() && job==Job.Load && HasCase && (props.Box-onBench).sqrMagnitude>.04f,
+                "F takes the case from the bench");
+            yield return null;
+            Require(PressF() && OnBench(),"F returns case to bench to free the driver's hands");
+            yield return null;
+            Require(PressF() && HasCase,"recover case before suspension");
+            SuspendStory(null);
+            ResumeStory();
+            Require(OnBench(),"resume restores sealed case without a second batch");
+            yield return null;
+            Require(PressF() && job==Job.Load && Rv.Inside && HasCase,"carry sealed case inside");
+            if(failed)yield break;
+            yield return WalkAisle(Rv.DoorSpot,"carry case back to side door");
+            Require(Rv.ByDoor,"door reachable with case");
+            if(failed)yield break;
+            yield return Use();
+            Require(!Rv.Inside && HasCase && Near(Rv.Entrance,1.3f),"E exits with case at new RV position");
+            if(failed)yield break;
             yield return At(Trunk+Vector3.back*.6f);
-            yield return Photo("07_Load");
-            check(StoryAction() && job==Job.Deliver,"load Mesa");
-            check(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to handoff");
+            Require(PressF() && job==Job.Deliver,"F loads Mesa");
+            Require(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to handoff");
             MoveCar(DeliverySpace);
             yield return At(Trunk+Vector3.back*.48f);
-            check(StoryAction() && job==Job.Carry,"unload Mesa");
-            yield return At(Delivery+Vector3.back*3);
-            yield return Photo("08_Carry");
-            yield return At(Delivery);
-            check(StoryAction(),"handoff");
-            yield return Cut(Shot.Deal,"09_Deal");
-            check(job==Job.Home && Ledger.For(false).Cash==balance+600,"one cash payment");
-            if(job!=Job.Home)yield break;
+            Require(PressF() && job==Job.Carry,"F unloads Mesa");
+            yield return Approach(JesseAtDrop+Vector3.back*2.30f,Shot.Deal);
+            Require(job==Job.Home && Ledger.For(false).Cash==balance+600,"one cash payment");
+            if(failed)yield break;
             SuspendStory(null);
-            check(navigationRawTarget==previous,"waypoint restored on suspension");
+            Require(navigationRawTarget==previous,"waypoint restored on suspension");
             yield return At(props.BillStand);
-            check(StoryAction() && job==Job.Home,"resume after payment");
-            check(StoryAction(),"put down money");
-            yield return Cut(Shot.Home,"10_Home");
-            yield return new WaitForSeconds(.54f);
-            yield return Photo("11_Finale");
-            check(navigationRawTarget==previous,"waypoint restored after final scene");
-            check(job==Job.Done && !OnJob && !StoryAction() && Ledger.For(false).Cash==balance+600 &&
+            Require(PressF() && job==Job.Home,"resume after payment");
+            yield return null;
+            Require(PressF(),"F puts down money");
+            yield return Cut(Shot.Home);
+            Require(navigationRawTarget==previous,"waypoint restored after final scene");
+            Require(job==Job.Done && !OnJob && !PressF() && Ledger.For(false).Cash==balance+600 &&
                 !parkedTruck && !HasCase && !Phone.AwaitJesseCall,"free roam, no duplicate reward");
         }
 
