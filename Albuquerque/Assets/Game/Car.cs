@@ -270,6 +270,7 @@ namespace ABQ
 
         void Leave()
         {
+            if(rocking){Tell("Дождитесь остановки машины");return;}
             if(OnSide && !Airborne)
             {
                 if(!RolledExitPoint(out var spot)){Tell("Нет места для выхода");return;}
@@ -480,7 +481,8 @@ namespace ABQ
                 var input=Probe.Active?Probe.InputVector:new Vector2(
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-                FuelService(elapsed,changeKey || input!=Vector2.zero);
+                if(OnSide && (walk.menu.Phone.Open || walk.menu.Phone.Visible))input=Vector2.zero;
+                FuelService(elapsed,OnSide || changeKey || input!=Vector2.zero);
                 if(changeKey && !OnSide)
                 {
                     if(Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");

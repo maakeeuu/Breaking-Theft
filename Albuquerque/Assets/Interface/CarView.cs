@@ -113,7 +113,7 @@ namespace ABQ
             ("Вставить / вынуть ключ на стоянке", "F"),
             ("Газ", "W"),
             ("Тормоз и задний ход", "S"),
-            ("Руль", "A  /  D"),
+            ("Руль / раскачка после переворота", "A  /  D"),
             ("Ручник", "Пробел"),
             ("Камера", "C"),
             ("Фары", "L"),
@@ -441,12 +441,18 @@ namespace ABQ
             if(car.Lights)Text(x+207,y+97,68,35,"ФАРЫ",17,Lime,true,Right);
             TurnArrow(x+216,y+25,-1,car.LeftBlink);
             TurnArrow(x+273,y+25,1,car.RightBlink);
+            if(car.OnSide && !Phone.Open && !Phone.Visible)
+            {
+                Box(x,y-76,291,66,Black);
+                Text(x,y-75,291,32,car.ReleaseSteering?"Отпустите руль":"A / D   Раскачать машину",19,Gold,true,Centre);
+                Text(x,y-44,291,32,car.Rocking?"Удерживайте направление":"E   Выйти     F1   Ремонт",17,Ivory,true,Centre);
+                return;
+            }
             if(speed>1)return;
             if(!Phone.Open && !Phone.Visible && car.FuelOffer.Volume>0)
                 FuelPrompt(x,y-158,car.FuelOffer);
             Box(x,y-48,291,38,Black);
             string hint=Phone.Open ? "P / Esc   Убрать телефон" : Phone.Visible ? "Телефон убирается" :
-                car.OnSide ? "E   Выйти     F1   Ремонт" :
                 car.FuelProgress>0 ? "Отпустите Y для отмены" :
                 car.Cranking ? "Запуск двигателя…" :
                 car.AtPump && car.FuelLitres<=49.99 && car.FuelOffer.Volume==0 ?

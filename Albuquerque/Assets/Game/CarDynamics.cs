@@ -241,9 +241,7 @@ namespace ABQ
             if(impactCooldown>0)impactCooldown=Mathf.Max(0,impactCooldown-h);
             if(rolledOver)
             {
-                // A car on its side or roof is a stable physical state. Do not
-                // apply throttle, steering or the old upright suspension solver.
-                speed=gas=brake=0;Power(false);tyres.ClearMotion();
+                RockFromRest(input.x,h);
                 return;
             }
             if(Airborne)
@@ -364,7 +362,7 @@ namespace ABQ
             gas=Mathf.MoveTowards(gas,Running?Mathf.Abs(input.y):0,6*h);
             float freeRev=Running?760+gas*4910:0;
             Rpm=Mathf.Lerp(Rpm,freeRev,freeRev>Rpm?rpmBlend:1-Mathf.Exp(-2.2f*h));
-            if(freeBody){StepBody(h);return;}
+            if(freeBody){StepBody(h,input.x);return;}
             var rotation=Root.rotation;
             var next=rotation*Quaternion.AngleAxis(airYaw*h*Mathf.Rad2Deg,Vector3.up);
             var point=Position+airVelocity*h;

@@ -8,9 +8,12 @@ namespace ABQ
         // road level, so integrate about the mass centre and rebuild the pivot.
         Vector3 spin;
         float quietTime,lipRoll;
-        bool freeBody,rolledOver;
+        bool freeBody,rolledOver,rocking,releaseSteering;
+        float rockHold;
         float MassHeight=>IsJesse?.57f:.70f;
-        internal bool OnSide=>rolledOver;
+        internal bool OnSide=>rolledOver || rocking;
+        internal bool Rocking=>rocking;
+        internal bool ReleaseSteering=>rolledOver && releaseSteering;
         Vector3 FlightVelocity=>airVelocity+Vector3.up*verticalSpeed;
 
         struct Contact
@@ -80,11 +83,11 @@ namespace ABQ
             return rotation*new Vector3(local.x*(IsJesse?.42f:.49f),local.y*.40f,local.z*(IsJesse?2.36f:1.98f));
         }
 
-        float Impulse(Quaternion q,Vector3 arm,Vector3 normal,float delta,ref Vector3 velocity)
+        float Impulse(Quaternion q,Vector3 arm,Vector3 normal,float delta,ref Vector3 velocity,float cap=float.PositiveInfinity)
         {
             var axis=Vector3.Cross(arm,normal);
             var change=InverseInertia(q,axis);
-            float amount=delta/(1+Vector3.Dot(axis,change));
+            float amount=Mathf.Min(cap,delta/(1+Vector3.Dot(axis,change)));
             velocity+=normal*amount;
             spin+=change*amount;
             return amount;
@@ -146,6 +149,9 @@ namespace ABQ
             count=n;wheels=tyresDown;impact=closing;
             if(n==0)return;
             p.y+=deepest;
+            // A tumbling corner has a short contact patch. Full sliding grip
+            // on its first impact would turn the forward speed into a second flip.
+            bool sliding=tread<.5f && (rocking || (closing<=1.3f && spin.sqrMagnitude<2.25f));
             // Alternate the order to avoid a left/right bias on flat landings.
             // Bodywork scrapes along the road. Free-spinning tyres roll forward.
             var forward=Vector3.ProjectOnPlane(q*Vector3.forward,Vector3.up).normalized;
@@ -161,12 +167,34 @@ namespace ABQ
                 skid.y=0;
                 if(patch.tyre)skid-=forward*(tread*Vector3.Dot(skid,forward));
                 float v=skid.magnitude;
-                if(v>.0001f)
+                if(v<=.0001f)continue;
+                // A door, roof or sidewall sliding on asphalt resists motion
+                // in either direction. Limit the impulse after accounting for inertia.
+                if(sliding)
+                    Impulse(q,arm,-skid/v,v,ref velocity,load*(patch.tyre?.83f:.94f));
+                else
                     Impulse(q,arm,-skid/v,Mathf.Min(v,load*(patch.tyre?.56f:.78f)),ref velocity);
             }
         }
 
-        void StepBody(float h)
+        void RockFromRest(float steering,float h)
+        {
+            if(!Seated || Mathf.Abs(steering)<.1f)
+            {
+                releaseSteering=false;
+                rockHold=0;
+                return;
+            }
+            // Steering held through a crash must not right the car on its own.
+            if(releaseSteering)return;
+            rockHold+=h;
+            if(rockHold<.15f)return;
+            rockHold=quietTime=0;
+            rolledOver=false;
+            rocking=Airborne=freeBody=true;
+        }
+
+        void StepBody(float h,float steering)
         {
             var rotation=Root.rotation;
             float omega=spin.magnitude;
@@ -211,6 +239,15 @@ namespace ABQ
             if(contacts==0){quietTime=0;return;}
             spin*=Mathf.Exp(-1.35f*h);
             var up=next*Vector3.up;
+            if(rocking && Seated && up.y<.56f && Mathf.Abs(steering)>.1f)
+            {
+                // Drive the roll axis only while supported. The same contact
+                // solver keeps the lower edge planted and checks nearby walls.
+                var axis=next*Vector3.forward;
+                float current=Vector3.Dot(spin,axis);
+                float target=-steering*(IsJesse?2.45f:2.25f);
+                spin+=axis*Mathf.Clamp(target-current,-42*h,42*h);
+            }
             // Hand the last few degrees to the suspension without changing
             // the visible pose. A roof or door contact cannot trigger this.
             bool settled=velocity.sqrMagnitude<=.035f && spin.sqrMagnitude<=.04f;
@@ -231,7 +268,7 @@ namespace ABQ
                 tyres.TouchDown(Quaternion.Inverse(heading)*airVelocity);
                 tyres.Yaw=Mathf.Clamp(spin.y,-1.7f,1.7f);
                 speed=Mathf.Sign(tyres.Velocity.z)*tyres.Velocity.magnitude;
-                Airborne=freeBody=false;
+                Airborne=freeBody=rocking=false;
                 verticalSpeed=airYaw=0;spin=Vector3.zero;
                 Suspend(point,heading,0,0,h,true);
                 return;
@@ -242,7 +279,9 @@ namespace ABQ
             quietTime+=h;
             if(quietTime<.32f)return;
             rolledOver=true;
-            Airborne=freeBody=false;
+            releaseSteering=Seated && Mathf.Abs(steering)>.1f;
+            rockHold=0;
+            Airborne=freeBody=rocking=false;
             Power(false);
             airVelocity=spin=Vector3.zero;
             verticalSpeed=airYaw=speed=gas=brake=Rpm=0;

@@ -69,6 +69,39 @@ namespace ABQ
             return Condition<1 && Airborne && freeBody && spin.magnitude>3;
         }
 
+        internal bool ProbeRock(float roll,float steer)
+        {
+            if(!Probe.Active)return false;
+            ProbeApproach(new Vector3(80,0,-22.7f),0);
+            rolledOver=rocking=unattended=false;
+            state=State.Driving;
+            tilt=lean=airPitch=airYaw=0;
+            airRoll=roll;
+            float startX=Position.x;
+            StartFlight(Position+Vector3.up*(Mathf.Abs(roll)>150?1.7f:.95f),Root.rotation,Vector3.right*12,0,0);
+            const float dt=1f/120;
+            var input=new Vector2(steer,0);
+            for(int i=0;i<720 && !rolledOver;i++)Dynamics(input,false,dt);
+            float slide=Position.x-startX;
+            var rest=new Pose(Position,Root.rotation);
+            // Holding a turn through the crash must not count as a new command.
+            for(int i=0;i<60;i++)Dynamics(input,false,dt);
+            bool stayed=rolledOver && Position==rest.position && Quaternion.Angle(rest.rotation,Root.rotation)<.05f;
+            Dynamics(Vector2.zero,false,dt);
+            float angle=0,elapsed=0;
+            for(int i=0;i<720 && OnSide;i++)
+            {
+                var previous=Root.rotation;
+                Dynamics(input,false,dt);
+                elapsed+=dt;
+                angle=Mathf.Max(angle,Quaternion.Angle(previous,Root.rotation));
+            }
+            Debug.Log($"ABQ ROCK {DisplayName} roll={roll} steer={steer} slide={slide:F2} stayed={stayed} time={elapsed:F2} maxStep={angle:F1} up={Root.up.y:F3} {ProbeMotion}");
+            state=State.Parked;
+            return stayed && slide>3 && slide<13 && !OnSide && !Airborne && !Running &&
+                Root.up.y>.99f && elapsed>.4f && angle<7 && Condition==1;
+        }
+
         internal bool ProbeEscape()
         {
             if(!Probe.Active || !OnSide)return false;
@@ -137,6 +170,20 @@ namespace ABQ
 
     public sealed partial class Probe
     {
+        void RockOnly()
+        {
+            walker.enabled=false;
+            foreach(var car in walker.Vehicles)
+            {
+                foreach(float sign in new[]{-1f,1f})
+                {
+                    Check(car.ProbeRock(90*sign,sign),$"{car.DisplayName} side {sign}");
+                    Check(car.ProbeRock(180,sign),$"{car.DisplayName} roof {sign}");
+                }
+                car.Root.position=new Vector3(-1300,0,-1000);
+            }
+        }
+
         void DriftOnly()
         {
             walker.enabled=false;
