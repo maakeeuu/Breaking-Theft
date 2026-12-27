@@ -1,0 +1,99 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace ABQ
+{
+    public sealed partial class Probe
+    {
+        IEnumerator HorizonOnly()
+        {
+            var menu=walker.menu;
+            var cam=walker.view;
+            var world=walker.MesaCar.World;
+            Check(Screen.width==1920 && Screen.height==1080,"1080p");
+            Check(cam.farClipPlane==1500,"default 1.5 km");
+            menu.SetPaused(true);
+            menu.Page(1);
+            Check(menu.ProbeNavigateTo("DrawDistance") && menu.ProbeSamplingLayout(),"distance row fits");
+            foreach(int metres in new[]{2000,3000,5000,10000,36000,150,400,800,1500})
+            {
+                menu.Navigate(1,0);
+                yield return new WaitForEndOfFrame();
+                Check(menu.DrawDistance==metres && cam.farClipPlane==metres,"distance "+metres);
+                if(metres==36000)yield return Snap("Menu");
+            }
+            menu.Navigate(-1,0);
+            Check(menu.DrawDistance==800,"previous distance");
+            menu.Navigate(1,0);
+            menu.SetPaused(false);
+            yield return null;
+            walker.enabled=false;
+            cam.cullingMask&=~(1<<8);
+            var centre=CityBuildings.CarWashCentre;
+            var shell=GameObject.Find("Horizon A1ACarWash").GetComponent<MeshRenderer>();
+            var filter=shell.GetComponent<MeshFilter>();
+            var station=GameObject.Find("Horizon SolMesa");
+            Check(station && shell.sharedMaterial==station.GetComponent<Renderer>().sharedMaterial &&
+                shell.sharedMaterial.enableInstancing,"shared horizon material");
+            Check(QualitySettings.streamingMipmapsActive && Texture.streamingTextureCount>0,"streaming maps "+Texture.streamingTextureCount);
+            Debug.Log($"ABQ HORIZON SRP batching={GraphicsSettings.useScriptableRenderPipelineBatching}, active GPU={SystemInfo.graphicsDeviceName}");
+            void PlaceEye(Vector3 eye,Vector3 aim,float far,double time=950)
+            {
+                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+                cam.fieldOfView=61;
+                cam.farClipPlane=far;
+                HDCamera.GetOrCreate(cam).Reset();
+                walker.Sky.Advance(time,eye,1f);
+                world.Stations.Advance(eye,walker.Sky.Sun.y,1);
+                world.UpdateDistricts(cam,eye,false,false);
+            }
+            var frames=new FrameTiming[1];
+            IEnumerator Sample()
+            {
+                for(int i=0;i<30;i++)yield return null;
+                var values=new float[64];
+                double gpu=0;
+                int measured=0;
+                for(int i=0;i<values.Length;i++)
+                {
+                    FrameTimingManager.CaptureFrameTimings();
+                    yield return null;
+                    values[i]=Time.unscaledDeltaTime*1000;
+                    if(FrameTimingManager.GetLatestTimings(1,frames)>0 && frames[0].gpuFrameTime>0)
+                    {gpu+=frames[0].gpuFrameTime;measured++;}
+                }
+                Array.Sort(values);
+                Debug.Log($"ABQ HORIZON SAMPLE {cam.farClipPlane} m, n=64 median={values[32]:F2}ms p95={values[60]:F2}ms GPU mean={(measured>0?gpu/measured:0):F2}ms samples={measured}");
+            }
+            Vector3 street=new(52,5,-23);
+            Vector3 ahead=new(160,2,-23);
+            foreach(int far in new[]{150,1500,36000})
+            {
+                PlaceEye(street,ahead,far);
+                yield return Sample();
+                if(far!=1500)yield return CaptureActualCamera("Road"+far);
+            }
+            PlaceEye(centre+new Vector3(-75,18,-540),centre,150);
+            Check(!shell.enabled,"outside minimum");
+            PlaceEye(centre+new Vector3(-75,18,-540),centre,1500);
+            Check(shell.enabled && filter.sharedMesh.name=="A1ACarWash","medium shell");
+            yield return CaptureActualCamera("Middle");
+            PlaceEye(centre+Vector3.back*2600,centre,36000);
+            Check(shell.enabled && filter.sharedMesh.name=="A1ACarWashSkyline","skyline");
+            var front=centre+new Vector3(-31,5.5f,-42);
+            PlaceEye(front,centre+Vector3.up*2,1500);
+            Check(!shell.enabled,"restored close view");
+            for(int i=0;i<24;i++)yield return null;
+            yield return CaptureActualCamera("Day");
+            PlaceEye(new Vector3(75,3,-23),new Vector3(111,4,0),36000,1290);
+            yield return CaptureActualCamera("Sunset");
+            PlaceEye(new Vector3(75,3,-23),new Vector3(111,4,0),36000,40);
+            yield return CaptureActualCamera("Night");
+            PlaceEye(new Vector3(221,105,-58),new Vector3(50,0,9),36000,970);
+            yield return CaptureActualCamera("Overlook");
+        }
+    }
+}

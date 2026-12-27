@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ABQ
 {
@@ -9,17 +10,38 @@ namespace ABQ
     {
         readonly List<Site> sites=new();
         readonly List<(LODGroup group,float size)> levels=new();
+        readonly Dictionary<Texture2D,int> requests=new();
+        readonly bool streaming=QualitySettings.streamingMipmapsActive;
         bool reduced;
 
         internal DistrictVisibility(Transform landmarks)
         {
+            var material=Resources.Load<Material>("Horizon/Horizon");
+            QualitySettings.streamingMipmapsActive=true;
             foreach(Transform address in landmarks)
             {
-                sites.Add(new Site(address));
-                // Keep single-level shells, signs and movable panes intact.
+                string key=address.name switch
+                {
+                    "A1A Car Wash site"=>"A1ACarWash",
+                    "Saul Goodman office site"=>"SaulOffice",
+                    "Jesse Pinkman house site"=>"JesseHouse",
+                    "Sol Mesa"=>"SolMesa",
+                    "Walter White exterior site"=>"WalterExterior",
+                    _=>null
+                };
+                sites.Add(new Site(address,key,material,requests));
                 foreach(var group in address.GetComponentsInChildren<LODGroup>())
                     if(group.lodCount>1)levels.Add((group,group.size));
             }
+            var home=GameObject.Find("WhiteHouse");
+            if(home)sites.Add(new Site(home.transform,"WhiteHouse",material,requests));
+        }
+
+        internal void Dispose()
+        {
+            foreach(var site in sites)site.Restore();
+            foreach(var texture in requests.Keys)if(texture)texture.ClearRequestedMipmapLevel();
+            QualitySettings.streamingMipmapsActive=streaming;
         }
 
         internal void Update(Camera view,Vector3 feet,bool highFps,bool inFlight)
@@ -32,39 +54,74 @@ namespace ABQ
             }
 
             // Distance to the far corner, not the centre of the clip plane.
-            // Include room for shadows, reflection rays and a camera boom.
-            // The switch camera can fly kilometres away from both actors.
-            float halfHeight=view.farClipPlane*Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);
-            float reach=Mathf.Sqrt(view.farClipPlane*view.farClipPlane+
-                halfHeight*halfHeight*(1+view.aspect*view.aspect))+240f;
+            // Base projected error on output pixels, independent of render scale.
+            float slope=Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);
+            float reach=view.farClipPlane*Mathf.Sqrt(1+slope*slope*(1+view.aspect*view.aspect))+48;
+            float pixels=Mathf.Max(540,view.pixelHeight)*.5f/slope;
+            float range=Mathf.Clamp(pixels/920,.55f,4f)*(highFps?.72f:1);
             var eye=view.transform.position;
             foreach(var site in sites)
-                site.Update(feet,eye,reach,highFps,inFlight);
+                site.Update(eye,feet,reach,range,highFps,inFlight);
         }
 
         sealed class Site
         {
             readonly Bounds area;
-            readonly List<Renderer> building=new(), fittings=new(), stock=new();
+            readonly List<Renderer> building=new(), fittings=new(), stock=new(), interior=new();
             readonly Vector3 origin;
             readonly List<Light> lights=new();
-            bool visible=true,detailed=true,stockVisible=true;
+            readonly MeshRenderer horizon;
+            readonly MeshFilter shell;
+            readonly Mesh middle,skyline;
+            readonly Dictionary<Texture2D,int> requests;
+            readonly HashSet<Texture2D> maps=new();
+            bool visible=true,detailed=true,stockVisible=true,rooms=true,prefetch;
+            static readonly int[] MapIds={Shader.PropertyToID("_BaseColorMap"),
+                Shader.PropertyToID("_NormalMap"),Shader.PropertyToID("_MaskMap")};
 
-            internal Site(Transform address)
+            internal Site(Transform address,string key,Material material,Dictionary<Texture2D,int> requests)
             {
+                this.requests=requests;
                 origin=address.position;
                 area=new Bounds(origin,Vector3.zero);
-                bool station=address.name=="Sol Mesa";
+                bool station=key=="SolMesa";
+                var seen=new HashSet<Material>();
                 foreach(var surface in address.GetComponentsInChildren<Renderer>(true))
                 {
                     if(surface.forceRenderingOff)continue;
                     area.Encapsulate(surface.bounds);
-                    if(station && surface.name.StartsWith("SM_Mercado_",System.StringComparison.Ordinal))stock.Add(surface);
-                    else if(station && CloseDetail(surface.name))fittings.Add(surface);
+                    var mat=surface.sharedMaterial;
+                    if(mat && seen.Add(mat))
+                        foreach(int id in MapIds)
+                            if(mat.HasProperty(id) && mat.GetTexture(id) is Texture2D t && t.streamingMipmaps)
+                                maps.Add(t);
+                    var name=surface.name;
+                    if(station && name.StartsWith("SM_Mercado_",System.StringComparison.Ordinal))stock.Add(surface);
+                    else if(station && CloseDetail(name))fittings.Add(surface);
+                    else if(name.StartsWith("Interior_",System.StringComparison.Ordinal))interior.Add(surface);
                     else building.Add(surface);
                 }
-                // FuelStations owns the switches and day/night dimming of
-                // its fixtures. Only the baked always-on lamps are ours.
+                if(key!=null && material)
+                {
+                    middle=Resources.Load<Mesh>("Horizon/"+key);
+                    skyline=Resources.Load<Mesh>("Horizon/"+key+"Skyline");
+                    if(middle && skyline)
+                    {
+                        var obj=new GameObject("Horizon "+key);
+                        obj.transform.SetParent(address,false);
+                        shell=obj.AddComponent<MeshFilter>();
+                        shell.sharedMesh=middle;
+                        horizon=obj.AddComponent<MeshRenderer>();
+                        horizon.enabled=false;
+                        horizon.sharedMaterial=material;
+                        horizon.shadowCastingMode=ShadowCastingMode.Off;
+                        horizon.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
+                        horizon.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+                        horizon.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                        horizon.lightProbeUsage=LightProbeUsage.Off;
+                    }
+                }
+                // FuelStations owns the switches and day/night dimming of its fixtures.
                 if(station)return;
                 foreach(var lamp in address.GetComponentsInChildren<Light>())
                 {
@@ -78,35 +135,71 @@ namespace ABQ
                 || name.StartsWith("SM_Fan",System.StringComparison.Ordinal)
                 || name.StartsWith("SM_Loop",System.StringComparison.Ordinal);
 
-            internal void Update(Vector3 feet,Vector3 eye,float reach,bool highFps,bool flight)
+            // A station shares all its maps with the other three. Releasing one
+            // request cannot downgrade the textures of a different nearby shop.
+            void RequestMaps(bool active)
             {
-                float distance=area.SqrDistance(feet);
-                float radius=reach+(visible?72:0);
-                bool show=flight || distance<=radius*radius;
+                if(prefetch==active)return;
+                prefetch=active;
+                foreach(var t in maps)
+                {
+                    requests.TryGetValue(t,out int users);
+                    if(active && users==0)t.requestedMipmapLevel=0;
+                    if(!active && users==1)t.ClearRequestedMipmapLevel();
+                    requests[t]=users+(active?1:-1);
+                }
+            }
+
+            static void Display(List<Renderer> parts,bool show,ref bool current)
+            {
+                if(show==current)return;
+                current=show;
+                // Keep renderer.enabled intact for shattered panes and movable parts.
+                foreach(var part in parts)if(part)part.forceRenderingOff=!show;
+            }
+
+            internal void Update(Vector3 eye,Vector3 feet,float reach,float scale,bool highFps,bool flight)
+            {
+                float distance=area.SqrDistance(eye);
+                static float Square(float n)=>n*n;
+                // Pre-fetch using the vehicle/hero as well as the actual lens during a switch.
+                RequestMaps(Mathf.Min(distance,area.SqrDistance(feet))<Square(prefetch?175:125));
+                bool within=distance<=Square(reach+(visible?40:0));
+                bool show=within && (!horizon || distance<Square((visible?480:425)*scale));
+                if(horizon)
+                {
+                    bool far=within && !show;
+                    if(far)
+                    {
+                        var mesh=distance>Square((shell.sharedMesh==middle?1640:1460)*scale)?skyline:middle;
+                        if(shell.sharedMesh!=mesh)shell.sharedMesh=mesh;
+                    }
+                    if(horizon.enabled!=far)horizon.enabled=far;
+                }
                 if(show!=visible)
                 {
-                    visible=show;
-                    // Do not write renderer.enabled: shattered panes and
-                    // lettering must stay broken when the player returns.
-                    foreach(var part in building)if(part)part.forceRenderingOff=!show;
+                    Display(building,show,ref visible);
                     foreach(var lamp in lights)if(lamp)lamp.enabled=show;
                 }
+                Display(interior,show && distance<Square((rooms?235:206)*scale),ref rooms);
                 if(fittings.Count==0 && stock.Count==0)return;
-                bool detail=show && (!highFps || flight || distance<=(detailed?58*58:48*48));
-                if(detail!=detailed)
-                {
-                    detailed=detail;
-                    foreach(var part in fittings)if(part)part.forceRenderingOff=!detail;
-                }
-                // Sol Mesa has a glazed front at z=7.6 and solid side and
-                // rear walls. Only suppress the retail stock through those
-                // walls in the opt-in mode, since it can contribute to GI.
+                float limit=highFps && !flight?(detailed?58:48):(detailed?166:144)*scale;
+                bool detail=show && distance<=Square(limit);
+                Display(fittings,detail,ref detailed);
+                // Only solid shop walls occlude stock. Retain the near GI contribution
+                // in standard mode. A camera on the glazed side always sees through.
                 var local=eye-origin;
                 bool blocked=local.z>15.5f || (local.z>8 && Mathf.Abs(local.x)>12.5f);
-                bool display=detail && (!highFps || flight || !blocked);
-                if(display==stockVisible)return;
-                stockVisible=display;
-                foreach(var part in stock)if(part)part.forceRenderingOff=!display;
+                Display(stock,detail && (!blocked || (!highFps && distance<32*32)),ref stockVisible);
+            }
+
+            internal void Restore()
+            {
+                Display(building,true,ref visible);
+                Display(fittings,true,ref detailed);
+                Display(stock,true,ref stockVisible);
+                Display(interior,true,ref rooms);
+                if(horizon)Object.Destroy(horizon.gameObject);
             }
         }
     }

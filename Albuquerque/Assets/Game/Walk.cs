@@ -849,6 +849,9 @@ namespace ABQ
             bool flying=SwitchFlightRunning;
             if(menu.HasCase && !menu.Paused)motion.HoldCase();
             if(!menu.StoryView())UpdateView();
+            // The switch flight owns its temporary zoom and restores the saved camera.
+            if(!flying && view.farClipPlane!=menu.DrawDistance)
+                view.farClipPlane=menu.DrawDistance;
             MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,flying);
         }
 

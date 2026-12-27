@@ -92,7 +92,10 @@ namespace ABQ
         internal FuelStations Stations=>buildings.Stations;
         readonly DistrictVisibility districts;
         internal void UpdateDistricts(Camera view,Vector3 feet,bool highFps,bool inFlight)
-            =>districts.Update(view,feet,highFps,inFlight);
+        {
+            roads.UpdateVisibility(view);
+            districts.Update(view,feet,highFps,inFlight);
+        }
         readonly LaunchRamp launch;
         static readonly HashSet<Collider> lowEdges=new();
         static readonly List<(Bounds area,List<(BoxCollider box,Bounds bounds)> boxes)> pavements=new();
@@ -461,6 +464,7 @@ namespace ABQ
         public void Dispose()
         {
             lowEdges.Clear();pavements.Clear();
+            districts?.Dispose();
             launch?.Dispose();
             buildings?.Dispose();
             roads?.Dispose();

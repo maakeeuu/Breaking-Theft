@@ -4,15 +4,16 @@ using UnityEngine;
 
 namespace ABQ
 {
-    // A lightweight road skeleton for the open desert. Geometry is split into
-    // 2.5 km tiles so distant sections can be culled by Unity's normal bounds.
-    // Buildings and authored yard geometry remain holes in this network.
+    // Keep continuous asphalt in coarse 2.5 km tiles. Subpixel paint uses
+    // finer sectors, independent of the physical road and camera clip limit.
     internal sealed class RoadNetwork : IDisposable
     {
         const float Limit = 12500f;
         const float Tile = 2500f;
         const float Surface = -.045f;
         const float ShoulderExtraWidth = 2.2f;
+        const float PaintWidth = .075f;
+        const int DashesPerSector = 32; // 512 m along one road
         const float BlockMinX = -7.0f;
         const float BlockMaxX = 22.2f;
         const float BlockMinZ = -18.0f;
@@ -28,6 +29,30 @@ namespace ABQ
         readonly List<Mesh> meshes = new();
         readonly Material asphalt;
         readonly Material marking;
+        readonly List<(MeshRenderer renderer, Bounds bounds)> paintSectors = new();
+        Vector3 lastEye;
+        float lastReach = -1;
+
+        internal void UpdateVisibility(Camera view)
+        {
+            // Use output pixels rather than the dynamic render resolution.
+            // A corner can be considerably farther than the centre at wide FOV.
+            var eye = view.transform.position;
+            float slope = Mathf.Tan(view.fieldOfView * (.5f * Mathf.Deg2Rad));
+            float depth = PaintWidth * view.pixelHeight / (2 * slope * .25f);
+            float reach = Mathf.Min(depth, view.farClipPlane) *
+                Mathf.Sqrt(1 + slope * slope * (1 + view.aspect * view.aspect)) + 16f;
+            if (Mathf.Abs(lastReach - reach) < 4f && (eye - lastEye).sqrMagnitude < 64f) return;
+            lastEye = eye;
+            lastReach = reach;
+            float enter = reach * reach, leave = (reach + 48f) * (reach + 48f);
+            foreach (var (renderer, bounds) in paintSectors)
+            {
+                float distance = bounds.SqrDistance(eye);
+                if (distance > leave && renderer.enabled) renderer.enabled = false;
+                else if (distance < enter && !renderer.enabled) renderer.enabled = true;
+            }
+        }
 
         readonly struct Line
         {
@@ -170,7 +195,6 @@ namespace ABQ
             }
 
             CreateSurface($"Road asphalt {ix},{iz}", road, roadIndices, asphalt);
-            CreateSurface($"Road markings {ix},{iz}", paint, paintIndices, marking);
             foreach (var segment in colliders)
             {
                 var obj = new GameObject("Road collision");
@@ -185,7 +209,7 @@ namespace ABQ
             }
         }
 
-        static void AddParts(bool vertical, float coordinate, float start, float end, Line line,
+        void AddParts(bool vertical, float coordinate, float start, float end, Line line,
                       List<Vector3> road, List<int> roadIndices,
                       List<Vector3> paint, List<int> paintIndices,
                       List<(bool vertical, float coordinate, float start, float end, float width)> colliders)
@@ -201,22 +225,33 @@ namespace ABQ
                 Split(ranges, BlockMinX, BlockMaxX);
             if (vertical && coordinate >= BlockMinX && coordinate <= BlockMaxX)
                 Split(ranges, BlockMinZ, BlockMaxZ);
+            // Road shoulders have the same material and world-space UVs.
+            // The Jesse and Saul access lanes partly overlap wider roads.
+            // Omit their covered asphalt while retaining all gameplay boxes.
+            var visible = new List<Vector2>(ranges);
+            foreach (var prior in colliders)
+                if (prior.vertical == vertical && prior.coordinate == coordinate && prior.width >= line.width)
+                    Split(visible, prior.start, prior.end);
+            foreach (var piece in visible)
+                AddStrip(vertical, coordinate, piece.x, piece.y, line.width + ShoulderExtraWidth, Surface + .002f, road, roadIndices);
+
             foreach (var range in ranges)
             {
                 if (range.y - range.x < 2f) continue;
-                // The old shoulder covered the entire lane with the identical
-                // UV projection and material. Keep its exact top surface and
-                // the original lane-width box, without a second asphalt pass
-                // or an overlapping mesh collider at the very same height.
-                AddStrip(vertical, coordinate, range.x, range.y, line.width + ShoulderExtraWidth, Surface + .002f, road, roadIndices);
                 colliders.Add((vertical, coordinate, range.x, range.y, line.width));
-                if (!line.major) continue;
+                if (!line.major || !marking) continue;
                 float cursor = range.x + 8f;
                 while (cursor < range.y - 3f)
                 {
                     float dashEnd = Mathf.Min(cursor + 7f, range.y);
-                    AddQuad(vertical, coordinate, cursor, dashEnd, .075f, Surface + .006f, paint, paintIndices);
+                    AddQuad(vertical, coordinate, cursor, dashEnd, PaintWidth, Surface + .006f, paint, paintIndices);
                     cursor += 16f;
+                    if (paint.Count < 4 * DashesPerSector && cursor < range.y - 3f) continue;
+                    var renderer = CreateSurface($"Road markings {paintSectors.Count}", paint, paintIndices, marking);
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    paintSectors.Add((renderer, renderer.bounds));
+                    paint.Clear();
+                    paintIndices.Clear();
                 }
             }
         }
@@ -264,9 +299,9 @@ namespace ABQ
                 AddQuad(vertical, coordinate, cursor, Mathf.Min(cursor + MaxSegment, end), width, y, vertices, indices);
         }
 
-        void CreateSurface(string name, List<Vector3> vertices, List<int> indices, Material material)
+        MeshRenderer CreateSurface(string name, List<Vector3> vertices, List<int> indices, Material material)
         {
-            if (vertices.Count == 0 || !material) return;
+            if (vertices.Count == 0 || !material) return null;
             var obj = new GameObject(name);
             obj.transform.SetParent(root.transform, false);
             var mesh = new Mesh { name = name };
@@ -284,8 +319,10 @@ namespace ABQ
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
-            obj.AddComponent<MeshRenderer>().sharedMaterial = material;
+            var renderer = obj.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
             mesh.UploadMeshData(true);
+            return renderer;
         }
 
         public void Dispose()
@@ -294,6 +331,7 @@ namespace ABQ
             foreach (var mesh in meshes)
                 if (mesh) UnityEngine.Object.Destroy(mesh);
             meshes.Clear();
+            paintSectors.Clear();
         }
     }
 }

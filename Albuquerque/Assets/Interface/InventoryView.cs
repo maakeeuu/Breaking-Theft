@@ -155,14 +155,14 @@ namespace ABQ
                     Box(r.x,r.yMax-bar,w,bar,Panel);
                     if (weapon)
                     {
-                        Text(x-68,r.yMax-bar-2,56,34,gun.Loaded.ToString(),25,Ivory,true,Right);
+                        Text(x-68,r.yMax-bar-2,56,34,HudNumber(gun.Loaded),25,Ivory,true,Right);
                         Box(x-1,r.yMax-23,2,15,Muted);
-                        Text(x+11,r.yMax-bar-2,67,34,gun.Reserve.ToString(),25,Muted,true);
+                        Text(x+11,r.yMax-bar-2,67,34,HudNumber(gun.Reserve),25,Muted,true);
                     }
                     else
                     {
                         int count=gear switch { Gear.Keys=>1, Gear.Samples=>Wheel.SampleCount, _=>Health.Count(gear==Gear.Pills) };
-                        Text(r.x,r.yMax-bar-1,w,bar,count.ToString(),23,Ivory,true,Centre);
+                        Text(r.x,r.yMax-bar-1,w,bar,HudNumber(count),23,Ivory,true,Centre);
                     }
                 }
             }
@@ -204,7 +204,7 @@ namespace ABQ
             if(weapon)
             {
                 GunRow(x,y+94,"БАРАБАН",gun.Loaded+" / 5",gun.Loaded,5,accent);
-                GunRow(x,y+158,"ЗАПАС",gun.Reserve.ToString(),gun.Reserve,20,Ivory);
+                GunRow(x,y+158,"ЗАПАС",HudNumber(gun.Reserve),gun.Reserve,20,Ivory);
                 GunRow(x,y+222,"ПЕРЕЗАРЯДКА","2,15 С",gun.Reloading?gun.ReloadProgress:1,1,Ivory);
             }
             else
@@ -316,8 +316,8 @@ namespace ABQ
             if (!gun.Drawn) return;
             Text(sw-378,174,309,34,gun.DropBlocked?"Нет места для предмета":"G   Выбросить револьвер",17,Muted,true,Right);
             float x=sw-65;
-            Strong(x-190,48,121,54,gun.Loaded.ToString(),43,Ivory,Right);
-            Strong(x-64,57,64,43,gun.Reserve.ToString(),31,new Color32(214,221,210,255),Right);
+            Strong(x-190,48,121,54,HudNumber(gun.Loaded),43,Ivory,Right);
+            Strong(x-64,57,64,43,HudNumber(gun.Reserve),31,new Color32(214,221,210,255),Right);
             for (int i=0;i<5;i++)
             {
                 Box(x-123+i*25,104,21,6,Black);

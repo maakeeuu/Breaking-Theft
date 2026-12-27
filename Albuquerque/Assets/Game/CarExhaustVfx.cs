@@ -13,6 +13,7 @@ namespace ABQ
     internal sealed partial class CarExhaustVfx : IDisposable
     {
         const int Capacity = 64;
+        internal const int MaxQuads = Capacity;
         static readonly Vector3[] Outlet =
         {
             new(-.59f, .20f, -2.235f),
@@ -36,7 +37,6 @@ namespace ABQ
         readonly List<Vector3> vertices = new(Capacity * 4);
         readonly List<Color> colors = new(Capacity * 4);
         readonly List<Vector4> uv = new(Capacity * 4);
-        readonly List<int> indices = new(Capacity * 6);
         readonly System.Random random = new();
         int count;
 
@@ -56,7 +56,8 @@ namespace ABQ
             this.body = body;
             this.outlets=outlets??Outlet;this.hoodOutlets=hoodOutlets;this.vehicleLabel=vehicleLabel;
             budget=new float[this.outlets.Length];
-            view = camera ? camera : (Camera.main ? Camera.main.transform : body);
+            var fallback = camera ? null : Camera.main;
+            view = camera ? camera : (fallback ? fallback.transform : body);
             root = new GameObject(vehicleLabel+" exhaust gas", typeof(MeshFilter), typeof(MeshRenderer));
             root.layer = body.gameObject.layer;
             mesh = new Mesh { name = vehicleLabel+" exhaust gas billboards" };
@@ -188,7 +189,7 @@ namespace ABQ
 
         void Rebuild()
         {
-            vertices.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
+            vertices.Clear(); colors.Clear(); uv.Clear();
             if (count == 0 || !material || !view)
             {
                 renderer.enabled = false;
@@ -204,7 +205,6 @@ namespace ABQ
                 float c = Mathf.Cos(p.angle), s = Mathf.Sin(p.angle);
                 Vector3 x = (side * c + up * s) * radius;
                 Vector3 y = (side * -s + up * c) * radius;
-                int at = vertices.Count;
                 vertices.Add(p.point - x - y);
                 vertices.Add(p.point - x + y);
                 vertices.Add(p.point + x + y);
@@ -217,14 +217,9 @@ namespace ABQ
                 uv.Add(new Vector4(-1, 1, 1, t));
                 uv.Add(new Vector4(1, 1, 1, t));
                 uv.Add(new Vector4(1, -1, 1, t));
-                indices.Add(at); indices.Add(at + 1); indices.Add(at + 2);
-                indices.Add(at); indices.Add(at + 2); indices.Add(at + 3);
             }
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
+            BillboardBatch.Upload(mesh, vertices, colors);
             mesh.SetUVs(0, uv);
-            mesh.SetTriangles(indices, 0, true);
             renderer.enabled = true;
         }
 

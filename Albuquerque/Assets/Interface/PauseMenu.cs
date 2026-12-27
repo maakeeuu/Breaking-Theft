@@ -21,6 +21,7 @@ namespace ABQ
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
         internal bool HighFps => highFps;
+        internal float DrawDistance => DistanceSteps[distanceStep].metres;
         bool lighterShadows = true, lighterLighting = true;
         internal RenderBudget Budget => new(GraphicsLevel,HighFps,lighterShadows,lighterLighting);
         internal GraphicsUpscaler Upscaler { get; } = new GraphicsUpscaler();
@@ -76,14 +77,20 @@ namespace ABQ
         static readonly Color Muted = new Color32(189, 202, 189, 255);
         static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
-        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, Play, Quit }
+        // The last step spans the diagonal of the 25 km world, including a camera boom.
+        static readonly (float metres, string label)[] DistanceSteps = {
+            (150, "150 м"), (400, "400 м"), (800, "800 м"),
+            (1500, "1,5 км"), (2000, "2 км"), (3000, "3 км"),
+            (5000, "5 км"), (10000, "10 км"), (36000, "Без ограничений")
+        };
+        enum Row { Sound, Look, Quality, DrawDistance, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, Play, Quit }
         static readonly string[] Labels = {
-            "Громкость звука", "Чувствительность мыши", "Качество графики", "Масштабирование",
+            "Громкость звука", "Чувствительность мыши", "Качество графики", "Дальность прорисовки", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
             "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
-            "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение",
+            "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение", "Как далеко видны дороги и здания",
             "Исходное разрешение или доступное масштабирование FSR / DLSS", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
             "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Меньше мелких деталей вдали",
@@ -97,7 +104,7 @@ namespace ABQ
         GUIStyle style;
         bool vsync, full, rayTracing, exitPrompt, confirm, dirty, fpsVisible, highFps, upscalerUnavailable, upscalerRecovery;
         UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData samplingCamera;
-        int volume, sensitivity, resolution;
+        int volume, sensitivity, resolution, distanceStep;
         UpscalerBackend upscalerPreference;
         const string UpscalerBootAttemptKey = "upscalerBootAttempt";
         float scale, left, top, sw, sh, timeInRoom, nextRepeat;
@@ -130,6 +137,7 @@ namespace ABQ
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
             GraphicsLevel = Get("quality", useHigh ? 1 : 2, 0, 2);
+            distanceStep = Get("drawDistance", 3, 0, DistanceSteps.Length - 1);
             vsync = Get("sync", Probe.Active ? 0 : 1, 0, 1) != 0;
             rayTracing = Get("rt", 0, 0, 1) != 0;
             HudVisible = Get("hud", 1, 0, 1) != 0;
@@ -254,6 +262,7 @@ namespace ABQ
             PlayerPrefs.SetInt(Prefix + "volume", volume);
             PlayerPrefs.SetInt(Prefix + "sensitivity", sensitivity);
             PlayerPrefs.SetInt(Prefix + "quality", GraphicsLevel);
+            PlayerPrefs.SetInt(Prefix + "drawDistance", distanceStep);
             PlayerPrefs.SetInt(Prefix + "sync", vsync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "rt", rayTracing ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "hud", HudVisible ? 1 : 0);
@@ -380,6 +389,7 @@ namespace ABQ
                     volume = Mathf.Clamp(volume + dir * 5, 0, 100);
                     AudioListener.volume = volume * .01f; break;
                 case Row.Quality: GraphicsLevel = (GraphicsLevel + 3 + dir) % 3; break;
+                case Row.DrawDistance: distanceStep = (distanceStep + DistanceSteps.Length + dir) % DistanceSteps.Length; break;
                 case Row.Upscaler:
                 {
                     var requested = Upscaler.NextSupported(upscalerPreference, dir);
@@ -681,6 +691,15 @@ namespace ABQ
             GUI.color = saved;
         }
 
+        // HUD and inventory share the same small integers. Keep the cache bounded
+        // and preserve the original display for unusually large counts or speeds.
+        static readonly string[] HudNumbers = new string[256];
+        static string HudNumber(int value)
+        {
+            if ((uint)value >= HudNumbers.Length) return value.ToString();
+            return HudNumbers[value] ??= value.ToString();
+        }
+
         void DrawFps()
         {
             const float x=63, y=15, width=220, height=37;
@@ -929,6 +948,7 @@ namespace ABQ
                     if (shownLook != sensitivity) { shownLook=sensitivity; lookLabel=sensitivity+"%"; }
                     return lookLabel;
                 case Row.Quality: return Quality[GraphicsLevel];
+                case Row.DrawDistance: return DistanceSteps[distanceStep].label;
                 case Row.Upscaler:
                 {
                     string active = Upscaler.StatusText;

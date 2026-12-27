@@ -18,8 +18,8 @@ namespace ABQ
         int[] mapPerfDashCalls;
         int mapPerfSampleCount;
         bool mapPerfFreezeClock;
-        int lastHudSpeed=-1, lastHudRpm=-1;
-        string hudSpeedText, hudRpmText;
+        int lastHudRpm=-1;
+        string hudRpmText;
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
         static bool BeyondNeighborhood(Vector3 p)=>p.x< -65 || p.x>66.2f || p.z< -80 || p.z>27;
         static bool UsesStreetMap(Vector3 p,bool occupied)=>occupied || BeyondPlot(p) || p.y>-.5f && p.z< -7.5f;
@@ -422,12 +422,7 @@ namespace ABQ
             FuelGauge(x+16,y+134,car.FuelLitres,car.OutOfFuel);
             Box(x+16,y+17,53,53,car.Handbrake?Gold:car.Running?Lime:Muted);
             Text(x+16,y+16,53,53,car.Gear,32,Ink,true,Centre);
-            if(speed!=lastHudSpeed)
-            {
-                hudSpeedText=speed.ToString();
-                lastHudSpeed=speed;
-            }
-            Text(x+73,y-5,135,86,hudSpeedText,71,Ivory,true,Right);
+            Text(x+73,y-5,135,86,HudNumber(speed),71,Ivory,true,Right);
             Text(x+215,y+38,70,34,"км/ч",22,Muted);
             int bars=Mathf.RoundToInt(Mathf.Clamp01(car.Rpm/6000)*30);
             for(int i=0;i<30;i++)

@@ -13,6 +13,7 @@ namespace ABQ
     internal sealed class DesertDust : IDisposable
     {
         const int Capacity = 160;
+        internal const int MaxQuads = Capacity + DynamicEnvironment.MaxQuads;
         const float WheelTrack = .794f, WheelBaseHalf = 1.375f;
         readonly Transform actor, view;
         readonly float wheelTrack,wheelBaseHalf;
@@ -23,10 +24,9 @@ namespace ABQ
         internal DynamicEnvironment Weather;
         readonly Puff[] puffs = new Puff[Capacity];
         readonly float[] wheelBudget = new float[4];
-        readonly List<Vector3> vertices = new( Capacity * 4 );
-        readonly List<Color> colors = new( Capacity * 4 );
-        readonly List<Vector2> uv = new( Capacity * 4 );
-        readonly List<int> indices = new( Capacity * 6 );
+        readonly List<Vector3> vertices = new(MaxQuads * 4);
+        readonly List<Color> colors = new(MaxQuads * 4);
+        readonly List<Vector2> uv = new(MaxQuads * 4);
         readonly System.Random random = new();
         int count;
         float rinseBudget;
@@ -82,6 +82,13 @@ namespace ABQ
         {
             if (!actor || dt <= 0f) return;
             float motion = running ? Mathf.InverseLerp(.75f, 3.8f, Mathf.Abs(speed)) : 0f;
+            if (motion <= 0f)
+            {
+                // Parked vehicles have no tyre events. Keep old dust and rinse spray alive.
+                Array.Clear(wheelBudget, 0, wheelBudget.Length);
+                Advance(dt);
+                return;
+            }
             float stress = Mathf.Clamp01(Mathf.Abs(slip) * .34f + (handbrake ? .65f : 0f) + (braking ? .16f : 0f));
             float rate = motion * (4.8f + 16.0f * stress + 8.2f * motion);
             for (int i = 0; i < 4; i++)
@@ -170,9 +177,11 @@ namespace ABQ
         {
             if (count == 0 && Weather?.Visible != true)
             {
-                renderer.enabled = false;
+                if (renderer.enabled) renderer.enabled = false;
                 return;
             }
+            float damping = Mathf.Exp(-dt * .92f);
+            var wind = DynamicEnvironment.WindVector;
             for (int i = count - 1; i >= 0; i--)
             {
                 ref Puff p = ref puffs[i];
@@ -188,11 +197,10 @@ namespace ABQ
                     p.point+=p.velocity*dt;
                     continue;
                 }
-                float damping = Mathf.Exp(-dt * .92f);
                 p.velocity *= damping;
                 float swirl = p.age * 4.1f + p.angle;
-                p.velocity += new Vector3(Mathf.Sin(swirl), .18f * Mathf.Cos(swirl), Mathf.Cos(swirl)) * (dt * .16f);
-                var wind = DynamicEnvironment.WindVector;
+                float c = Mathf.Cos(swirl);
+                p.velocity += new Vector3(Mathf.Sin(swirl), .18f * c, c) * (dt * .16f);
                 p.velocity += wind * (dt * (.22f + .18f * Mathf.Clamp01(p.age / p.lifetime)));
                 p.velocity.y += dt * .24f;
                 p.point += p.velocity * dt;
@@ -210,42 +218,40 @@ namespace ABQ
 
         void Rebuild()
         {
-            vertices.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
+            vertices.Clear(); colors.Clear(); uv.Clear();
             if ((count == 0 && Weather?.Visible != true) || !material || !view)
             {
                 renderer.enabled = false;
                 return;
             }
-            Vector3 side = view.right, up = view.up;
+            view.GetPositionAndRotation(out var eye, out var rotation);
+            Vector3 side = rotation * Vector3.right, up = rotation * Vector3.up;
             for (int i = 0; i < count; i++)
             {
                 Puff p = puffs[i];
                 float t = Mathf.Clamp01(p.age / p.lifetime);
                 float radius = p.size * Mathf.Lerp(.62f, 2.05f, t);
                 float fade = (1f - Mathf.SmoothStep(.46f, 1f, t)) * (1f - .14f * t);
-                Vector3 x = (side * Mathf.Cos(p.angle) + up * Mathf.Sin(p.angle)) * radius;
-                Vector3 y = (side * -Mathf.Sin(p.angle) + up * Mathf.Cos(p.angle)) * radius;
+                float c = Mathf.Cos(p.angle), s = Mathf.Sin(p.angle);
+                Vector3 x = (side * c + up * s) * radius;
+                Vector3 y = (side * -s + up * c) * radius;
                 Color tint = p.color;
                 tint.a *= fade;
                 Quad(p.point,x,y,tint);
             }
-            Weather?.Draw(this,view);
+            Weather?.Draw(this, eye, side, up);
             if(vertices.Count==0)
             {
                 renderer.enabled=false;
                 return;
             }
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
+            BillboardBatch.Upload(mesh, vertices, colors);
             mesh.SetUVs(0, uv);
-            mesh.SetTriangles(indices, 0, true);
             renderer.enabled = true;
         }
 
         internal void Quad(Vector3 centre,Vector3 x,Vector3 y,Color tint,float u=0,float width=1)
         {
-            int at=vertices.Count;
             vertices.Add(centre-x-y);
             vertices.Add(centre-x+y);
             vertices.Add(centre+x+y);
@@ -254,8 +260,6 @@ namespace ABQ
             // The second UV island selects printed paper in the pooled shader.
             uv.Add(new Vector2(u,0));uv.Add(new Vector2(u,1));
             uv.Add(new Vector2(u+width,1));uv.Add(new Vector2(u+width,0));
-            indices.Add(at);indices.Add(at+1);indices.Add(at+2);
-            indices.Add(at);indices.Add(at+2);indices.Add(at+3);
         }
 
         public void Dispose()

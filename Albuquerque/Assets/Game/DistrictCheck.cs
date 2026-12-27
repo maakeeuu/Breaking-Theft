@@ -38,6 +38,7 @@ namespace ABQ
             Expect(!nozzle.forceRenderingOff && group.size==original,"unchanged baseline");
             districts.Update(view,Vector3.zero,true,false);
             Expect(nozzle.forceRenderingOff && group.size<original,"optional detail");
+            view.transform.position=root.GetChild(1).position;
             districts.Update(view,root.GetChild(1).position,true,false);
             Expect(!nozzle.forceRenderingOff,"pump detail on approach");
             var station=root.GetChild(1);
@@ -51,13 +52,23 @@ namespace ABQ
             view.transform.position=station.position+new Vector3(15,1.8f,11);
             districts.Update(view,station.position,false,false);
             Expect(!goods.forceRenderingOff,"stock restored in standard mode");
+            view.farClipPlane=36000;
+            view.transform.position=centre+Vector3.right*3200;
             districts.Update(view,Vector3.zero,false,true);
+            var proxy=wash.transform.Find("Horizon A1ACarWash").GetComponent<Renderer>();
+            Expect(proxy.enabled && pane.Glass.forceRenderingOff && !lamp.enabled,"distant aerial shell");
+            view.transform.position=centre;
+            districts.Update(view,Vector3.zero,false,true);
+            Expect(!proxy.enabled,"full facade restored");
             Expect(!pane.Glass.forceRenderingOff && lamp.enabled && group.size==original,"aerial wake and LOD restore");
             Expect(pane.Shatter(pane.Query),"glass setup");
+            view.transform.position=Vector3.zero;
             districts.Update(view,Vector3.zero,false,false);
+            view.transform.position=centre;
             districts.Update(view,centre,false,false);
             Expect(!pane.Glass.enabled && !pane.Query.enabled && !pane.Movement.enabled && lamp.enabled,"broken glass retained");
 
+            districts.Dispose();
             var tar=GameObject.CreatePrimitive(PrimitiveType.Cube);
             tar.name="Street__FtTar";
             tar.transform.position=Vector3.up*30;

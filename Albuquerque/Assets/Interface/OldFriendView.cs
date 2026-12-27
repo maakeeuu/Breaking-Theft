@@ -312,17 +312,12 @@ namespace ABQ
             var motor=Rv.Drive;
             float x=sw-354,y=sh-221;
             int speed=Mathf.RoundToInt(Mathf.Abs(motor.Speed)*3.6f);
-            if(lastHudSpeed!=speed)
-            {
-                lastHudSpeed=speed;
-                hudSpeedText=speed.ToString();
-            }
             bool empty=motor.FuelLitres<=.001;
             string gear=speed==0?"P":motor.Speed<0?"R":"D";
             Box(x,y,291,166,Black);
             Box(x+16,y+17,53,53,motor.Running?Lime:Muted);
             Text(x+16,y+16,53,53,gear,32,Ink,true,Centre);
-            Text(x+73,y-5,135,86,hudSpeedText,71,Ivory,true,Right);
+            Text(x+73,y-5,135,86,HudNumber(speed),71,Ivory,true,Right);
             Text(x+215,y+38,70,34,"км/ч",22,Muted);
             Text(x+16,y+78,123,36,"АВТОДОМ",21,Gold,true);
             Text(x+128,y+78,147,36,empty?"Бак пуст":motor.Cranking?"Запуск":!motor.Running?"Мотор выкл.":motor.CanExit?"F  Заглушить":"В пути",

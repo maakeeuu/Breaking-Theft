@@ -8,6 +8,7 @@ namespace ABQ
     public sealed partial class DynamicEnvironment : IDisposable
     {
         const int Capacity=24;
+        internal const int MaxQuads=2*Capacity; // Each folded sheet draws two halves.
         struct Drift
         {
             public Vector3 point,velocity;
@@ -163,12 +164,12 @@ namespace ABQ
             }
         }
 
-        internal void Draw(DesertDust batch,Transform camera)
+        internal void Draw(DesertDust batch,Vector3 eye,Vector3 cameraRight,Vector3 cameraUp)
         {
             for(int i=0;i<count;i++)
             {
                 ref var d=ref pieces[i];
-                float distance=(camera.position-d.point).sqrMagnitude;
+                float distance=(eye-d.point).sqrMagnitude;
                 float alpha=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2,12,distance))*
                     Mathf.SmoothStep(0,1,Mathf.InverseLerp(2500,1000,distance))*
                     Mathf.Clamp01(d.age*3)*Mathf.Clamp01((d.life-d.age)*1.5f);
@@ -197,7 +198,7 @@ namespace ABQ
                     tint.a=alpha*.16f*Mathf.Sin(Mathf.PI*d.age/d.life);
                     float width=d.size*(.8f+d.age*.45f);
                     float height=width*(.16f+.04f*Mathf.Sin(4*d.age+d.phase));
-                    batch.Quad(d.point+Vector3.up*(height*.65f),camera.right*width,camera.up*height,tint);
+                    batch.Quad(d.point+Vector3.up*(height*.65f),cameraRight*width,cameraUp*height,tint);
                 }
             }
         }

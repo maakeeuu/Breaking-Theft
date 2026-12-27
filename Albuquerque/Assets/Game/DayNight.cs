@@ -13,6 +13,10 @@ namespace ABQ
         readonly SandiaSky sky;
         readonly Exposure exposure;
         readonly IndirectLightingController indirect;
+        readonly WhiteBalance white;
+        readonly ShadowsMidtonesHighlights tones;
+        readonly ColorAdjustments grade;
+        readonly Fog haze;
         readonly float indoorEV;
         readonly List<(Light light,float intensity,Color color)> windows=new();
         readonly List<(Light light,float intensity)> fixtures=new();
@@ -35,6 +39,21 @@ namespace ABQ
             profile.TryGet(out exposure);
             profile.TryGet(out indirect);
             indoorEV=exposure.fixedExposure.value;
+            profile.TryGet(out grade);
+            if(!profile.TryGet(out white))white=profile.Add<WhiteBalance>();
+            if(!profile.TryGet(out tones))tones=profile.Add<ShadowsMidtonesHighlights>();
+            if(!profile.TryGet(out haze))haze=profile.Add<Fog>();
+            // Analytic height fog uses the current sky cubemap. No froxel volume.
+            haze.enabled.Override(true);
+            haze.enableVolumetricFog.Override(false);
+            haze.colorMode.Override(FogColorMode.SkyColor);
+            haze.mipFogNear.Override(300);
+            haze.mipFogFar.Override(7000);
+            haze.mipFogMaxMip.Override(.36f);
+            haze.baseHeight.Override(5);
+            haze.maximumHeight.Override(165);
+            haze.maxFogDistance.Override(40000);
+            haze.tint.Override(new Color(.89f,.88f,.86f));
             profile.TryGet<VisualEnvironment>(out var env);
             if(!profile.TryGet(out sky))sky=profile.Add<SandiaSky>(true);
             env.skyType.Override(SandiaSky.Id);
@@ -158,6 +177,17 @@ namespace ABQ
                 }
             }
             float yardWeight=Mathf.SmoothStep(0,1,outside);
+            // HDRP folds these controls into its existing ACES grading LUT.
+            // Retain cool shadow detail against sunlit ochre and keep indoor whites neutral.
+            float sunMix=yardWeight*(1-dark);
+            float amber=sunMix*(.76f*blue+golden);
+            white.temperature.Override(1.2f+8.5f*amber-2.2f*dark*yardWeight);
+            white.tint.Override(.6f+1.6f*sunMix);
+            grade.contrast.value=5+4*sunMix-2*dark;
+            tones.shadows.Override(new Vector4(.973f-.025f*sunMix,1.003f,1.022f+.028f*sunMix,.002f));
+            tones.midtones.Override(new Vector4(1.009f+.022f*amber,1,.997f-.019f*amber,0));
+            tones.highlights.Override(new Vector4(1.018f+.029f*amber,1.002f,.987f-.035f*amber,0));
+            haze.meanFreePath.Override(5850f-1400f*golden+1500f*dark);
             float gain=Mathf.Lerp(.066f,1,yardWeight);
             // A small diffuse fill in shadow. As the original window bounce
             // dies out, keep the rooms readable without lifting the bright sky.
