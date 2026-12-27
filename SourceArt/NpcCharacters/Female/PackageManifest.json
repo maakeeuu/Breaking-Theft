@@ -1,0 +1,518 @@
+{
+  "exportFrozenSHA256": "04f9ec145aa0d5bb49364c4731f4089caed5823de1eea5f821f919abf7b3c284",
+  "nativeEditable": {
+    "path": "source/NPCFemale.blend",
+    "bytes": 27200231,
+    "sha256": "b266b062ee4de73470b45bc865ca16bdb83de0f3f694d5dfb08c84fed44ac3a6"
+  },
+  "nativeOptimized": {
+    "path": "source/NPCFemale_GameLOD0.blend",
+    "bytes": 27129495,
+    "sha256": "5d0dcc0d4b7417f0f803006e3d778073116bd5204bbbaaf505e667bd2fbe0ca3"
+  },
+  "moduleCount": 15,
+  "defaultEnabled": 11,
+  "defaultHidden": [
+    "NPF_CoveredByFootwear",
+    "NPF_CoveredByPants",
+    "NPF_CoveredByShirt",
+    "NPF_SageTee_CoveredByVest"
+  ],
+  "boneCount": 17,
+  "visibleTris": 56578,
+  "includingHiddenTris": 67120,
+  "drawSectionsBeforeUnityOptimization": 17,
+  "materialCount": 11,
+  "externalMapsCount": 27,
+  "payload": {
+    "Textures/NPF_CharcoalDenim_Base.png": {
+      "path": "export/Textures/NPF_CharcoalDenim_Base.png",
+      "bytes": 1204871,
+      "sha256": "7eda2b09a78ad708053d34d6373e7cf015efe762b6deb3c752c6523219b958e6",
+      "type": "texture",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_CharcoalDenim_Mask.png": {
+      "path": "export/Textures/NPF_CharcoalDenim_Mask.png",
+      "bytes": 510187,
+      "sha256": "fa6c839a4f36af23e8ad61fb2ddbf7a01dbe0f3a2d36648d26a6ba638c979113",
+      "type": "mask",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_CharcoalDenim_Normal.png": {
+      "path": "export/Textures/NPF_CharcoalDenim_Normal.png",
+      "bytes": 543386,
+      "sha256": "e8700c0a4a21bb0167aea334a1c491218caf0e47ada0c5ce6aff63e0052565cf",
+      "type": "normal",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_ClayCanvas_Base.png": {
+      "path": "export/Textures/NPF_ClayCanvas_Base.png",
+      "bytes": 1179295,
+      "sha256": "f26eb781d9d457236f7d9e338ed72ae61a48a3fbcb194c4b2709f4aa6b11c716",
+      "type": "texture",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_ClayCanvas_Mask.png": {
+      "path": "export/Textures/NPF_ClayCanvas_Mask.png",
+      "bytes": 187181,
+      "sha256": "a6aaf5207cf3f6fb8264826220046b73c8b92751c88d09d874fe7b2c76692ae1",
+      "type": "mask",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_ClayCanvas_Normal.png": {
+      "path": "export/Textures/NPF_ClayCanvas_Normal.png",
+      "bytes": 993461,
+      "sha256": "c5277f732248591ec3a2b9283cd5a8eb46c57c271ad7ed180ce7bfb9865a0a74",
+      "type": "normal",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_CollarCord_Base.png": {
+      "path": "export/Textures/NPF_CollarCord_Base.png",
+      "bytes": 300002,
+      "sha256": "31dfc15e7009824777e2772def633f6b03f23ae071928664b96667559171f874",
+      "type": "texture",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_CollarCord_Mask.png": {
+      "path": "export/Textures/NPF_CollarCord_Mask.png",
+      "bytes": 10118,
+      "sha256": "a39c126c87c7f3bbc14cc14c0ab4a898e37f0f96c31245c835b00471dc315129",
+      "type": "mask",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_CollarCord_Normal.png": {
+      "path": "export/Textures/NPF_CollarCord_Normal.png",
+      "bytes": 133009,
+      "sha256": "ba77de93721a36cb74170e6093f712c9cff0ff7ecf3d7b29c230356b808856f6",
+      "type": "normal",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_Iris_Base.png": {
+      "path": "export/Textures/NPF_Iris_Base.png",
+      "bytes": 305894,
+      "sha256": "1eb5d34efbbeac399c9dffcb3d553dc563ee9ccc256e0d66c80bf90e37f8596f",
+      "type": "texture",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_Follicles_Base.png": {
+      "path": "export/Textures/NPF_Follicles_Base.png",
+      "bytes": 81773,
+      "sha256": "76491799c29fd60e22608124000b9e207a3b43daa5716b2a54bb624d0c286a7d",
+      "type": "texture",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_Follicles_Mask.png": {
+      "path": "export/Textures/NPF_Follicles_Mask.png",
+      "bytes": 2217,
+      "sha256": "60a56371a0094797d9ca9be8c529c5b7c3e227ed5835f3013e7ed59a08af78fa",
+      "type": "mask",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_GroomAtlas_Base.png": {
+      "path": "export/Textures/NPF_GroomAtlas_Base.png",
+      "bytes": 2287656,
+      "sha256": "28cf9d11150c8d760687582a8a92e657d1fee99f617dbf69a8a43e0ba66e6a0b",
+      "type": "texture",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_GroomAtlas_Mask.png": {
+      "path": "export/Textures/NPF_GroomAtlas_Mask.png",
+      "bytes": 1149093,
+      "sha256": "dfb1509e9116067c4adadde74e163e441fe1c22c423aeddbb8f805731c43de37",
+      "type": "mask",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_GroomAtlas_Normal.png": {
+      "path": "export/Textures/NPF_GroomAtlas_Normal.png",
+      "bytes": 705395,
+      "sha256": "eb27b6c0c6bfe4c027125d57a9593d831427e422645b280da73a6c949d662ad0",
+      "type": "normal",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_Tongue_Base.png": {
+      "path": "export/Textures/NPF_Tongue_Base.png",
+      "bytes": 187216,
+      "sha256": "29da876446bd141f9035909faeeb2dc556e5c5bdae050f0bc31a87d5b0720e8f",
+      "type": "texture",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_OxideBoot_Base.png": {
+      "path": "export/Textures/NPF_OxideBoot_Base.png",
+      "bytes": 749754,
+      "sha256": "ebfd6842339ef64a38f3dd5d874ed8d13dfc581cedbd8c69c39e3df4b56b7f7c",
+      "type": "texture",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_OxideBoot_Mask.png": {
+      "path": "export/Textures/NPF_OxideBoot_Mask.png",
+      "bytes": 351113,
+      "sha256": "36185e93a08236145e3b75ff5b72f8ecdd610174900709f53f75bffa90a6c380",
+      "type": "mask",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_OxideBoot_Normal.png": {
+      "path": "export/Textures/NPF_OxideBoot_Normal.png",
+      "bytes": 551017,
+      "sha256": "016e4173be052f2ed69e39815c76f9300d9dff44bc859514b2c6f51820c1d7aa",
+      "type": "normal",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_SageKnit_Base.png": {
+      "path": "export/Textures/NPF_SageKnit_Base.png",
+      "bytes": 1124783,
+      "sha256": "093325eba38f8a249fc2ee8db4ec4e37b40452f79dd5335b7988317d93ad446f",
+      "type": "texture",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_SageKnit_Mask.png": {
+      "path": "export/Textures/NPF_SageKnit_Mask.png",
+      "bytes": 296915,
+      "sha256": "f9b39013fee7da0c805d4ff628ff222479008ee1e1e0d524605528fcd1e35370",
+      "type": "mask",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_SageKnit_Normal.png": {
+      "path": "export/Textures/NPF_SageKnit_Normal.png",
+      "bytes": 352029,
+      "sha256": "3738e0b4585dbd3f4454d5fb3f2dc904e3858e1519d07b75f21d22025d2260a2",
+      "type": "normal",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_Complexion_Base.png": {
+      "path": "export/Textures/NPF_Complexion_Base.png",
+      "bytes": 4446044,
+      "sha256": "70dd4eef2f11010dda0a95b594dab575a5fd617ed6602c0fdd9a0f166e7a9b4d",
+      "type": "texture",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_Complexion_Mask.png": {
+      "path": "export/Textures/NPF_Complexion_Mask.png",
+      "bytes": 1226099,
+      "sha256": "3d71eff54470e82a1690f4d6e4ddf3872b57d0d72a5cfbd41b5b67e2b42593aa",
+      "type": "mask",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_Complexion_Normal.png": {
+      "path": "export/Textures/NPF_Complexion_Normal.png",
+      "bytes": 4702559,
+      "sha256": "a441d7843647c7c23832729453efbc0844c19ec722b75f0cf400bb1e0106f7df",
+      "type": "normal",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "Non-Color"
+    },
+    "Textures/NPF_UtilityTrim_Base.png": {
+      "path": "export/Textures/NPF_UtilityTrim_Base.png",
+      "bytes": 1392,
+      "sha256": "945513d853443319d3ab82e0b296b696a5c10948d66e0796a67d7aebb3de4290",
+      "type": "texture",
+      "dimensions": [
+        384,
+        384
+      ],
+      "mode": "RGB",
+      "shaderColorSpace": "sRGB"
+    },
+    "Textures/NPF_UtilityTrim_Mask.png": {
+      "path": "export/Textures/NPF_UtilityTrim_Mask.png",
+      "bytes": 1501,
+      "sha256": "2a59f2b76aa01617650ba7d76348c09088a334f47f2b3245f677ca3d294be83d",
+      "type": "mask",
+      "dimensions": [
+        384,
+        384
+      ],
+      "mode": "RGBA",
+      "shaderColorSpace": "Non-Color"
+    },
+    "NPCFemale.fbx": {
+      "path": "export/NPCFemale.fbx",
+      "bytes": 5658684,
+      "sha256": "04f9ec145aa0d5bb49364c4731f4089caed5823de1eea5f821f919abf7b3c284"
+    },
+    "Materials.json": {
+      "path": "export/Materials.json",
+      "bytes": 3775,
+      "sha256": "37669733d8b2df50446146106167d3f161dd5eb925f3a90072d2f1810fe66f60"
+    },
+    "Rig.json": {
+      "path": "export/Rig.json",
+      "bytes": 10978,
+      "sha256": "31e8ae41c767fc25ac5ebfbda5651b8a08477372a63e66f9f58a7d20cceb0f18"
+    },
+    "Geometry.json": {
+      "path": "export/Geometry.json",
+      "bytes": 4139,
+      "sha256": "8e7fb88499fe256b37f50cc7de40497979dc63d862611cf07ae2cf20448907d6"
+    },
+    "Provenance.md": {
+      "path": "export/Provenance.md",
+      "bytes": 3771,
+      "sha256": "8191ba5b5ffedd22bbc8cd10a6f1bd4f3254905d9c2375d808e3473783a28528"
+    },
+    "Provenance.json": {
+      "path": "export/Provenance.json",
+      "bytes": 11987,
+      "sha256": "762555435f36c8fae83278af15ee76fa800ff005883fcf8b805bf61238f14980"
+    },
+    "Portrait.png": {
+      "path": "export/Portrait.png",
+      "bytes": 462320,
+      "sha256": "8b1dc8b1c7fa8c6bd38d6722a0090af8660feb9b21a7f37ae696abeb92104d42"
+    }
+  },
+  "lod": {
+    "1": {
+      "triangles": 27149,
+      "meshes": 11,
+      "bones": 17,
+      "orphanVertices": 0,
+      "maxWeights": 4,
+      "maxWeightSumError": 4.7031790018081665e-08,
+      "badVertices": 0,
+      "source": "NPCFemale.fbx",
+      "modules": [
+        {
+          "module": "NPF_ClayChoreVest",
+          "sourceTri": 8454,
+          "LODtri": 4057
+        },
+        {
+          "module": "NPF_Eyes",
+          "sourceTri": 2160,
+          "LODtri": 1036
+        },
+        {
+          "module": "NPF_Head",
+          "sourceTri": 8644,
+          "LODtri": 4148
+        },
+        {
+          "module": "NPF_Oral",
+          "sourceTri": 2128,
+          "LODtri": 1020
+        },
+        {
+          "module": "NPF_SagePocketTee",
+          "sourceTri": 3838,
+          "LODtri": 1841
+        },
+        {
+          "module": "NPF_SmallHoops",
+          "sourceTri": 240,
+          "LODtri": 114
+        },
+        {
+          "module": "NPF_BodyVisible",
+          "sourceTri": 8368,
+          "LODtri": 4016
+        },
+        {
+          "module": "NPF_FacialHair",
+          "sourceTri": 2320,
+          "LODtri": 1113
+        },
+        {
+          "module": "NPF_MesaBraid",
+          "sourceTri": 14546,
+          "LODtri": 6982
+        },
+        {
+          "module": "NPF_OxideBoots",
+          "sourceTri": 3880,
+          "LODtri": 1862
+        },
+        {
+          "module": "NPF_StraightDenim",
+          "sourceTri": 2000,
+          "LODtri": 960
+        }
+      ],
+      "materials": "use LOD0 Materials.json",
+      "intent": "Distance-only clothed NPC; head and hand blend shapes removed. Runtime LOD transitions not configured."
+    },
+    "2": {
+      "triangles": 10024,
+      "meshes": 9,
+      "bones": 17,
+      "orphanVertices": 0,
+      "maxWeights": 4,
+      "maxWeightSumError": 4.7773937694728374e-08,
+      "badVertices": 0,
+      "source": "NPCFemale.fbx",
+      "modules": [
+        {
+          "module": "NPF_BodyVisible",
+          "sourceTri": 8368,
+          "LODtri": 1548
+        },
+        {
+          "module": "NPF_ClayChoreVest",
+          "sourceTri": 8454,
+          "LODtri": 1563
+        },
+        {
+          "module": "NPF_Eyes",
+          "sourceTri": 2160,
+          "LODtri": 398
+        },
+        {
+          "module": "NPF_Head",
+          "sourceTri": 8644,
+          "LODtri": 1599
+        },
+        {
+          "module": "NPF_FacialHair",
+          "sourceTri": 2320,
+          "LODtri": 428
+        },
+        {
+          "module": "NPF_MesaBraid",
+          "sourceTri": 14546,
+          "LODtri": 2691
+        },
+        {
+          "module": "NPF_OxideBoots",
+          "sourceTri": 3880,
+          "LODtri": 717
+        },
+        {
+          "module": "NPF_SagePocketTee",
+          "sourceTri": 3838,
+          "LODtri": 710
+        },
+        {
+          "module": "NPF_StraightDenim",
+          "sourceTri": 2000,
+          "LODtri": 370
+        }
+      ],
+      "materials": "use LOD0 Materials.json",
+      "intent": "Distance-only clothed NPC; head and hand blend shapes removed. Runtime LOD transitions not configured."
+    }
+  }
+}

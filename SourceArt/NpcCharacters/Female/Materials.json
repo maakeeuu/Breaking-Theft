@@ -1,0 +1,134 @@
+{
+  "materials": [
+    {
+      "name": "NPF_CharcoalDenim",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_CharcoalDenim_Base.png",
+      "mask": "Textures/NPF_CharcoalDenim_Mask.png",
+      "normal": "Textures/NPF_CharcoalDenim_Normal.png",
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "doubleSided": false,
+      "alphaClip": false,
+      "normalScale": 0.65
+    },
+    {
+      "name": "NPF_ClayCanvas",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_ClayCanvas_Base.png",
+      "mask": "Textures/NPF_ClayCanvas_Mask.png",
+      "normal": "Textures/NPF_ClayCanvas_Normal.png",
+      "metallic": 0.0,
+      "smoothness": 0.21,
+      "doubleSided": true,
+      "alphaClip": false,
+      "normalScale": 1.0
+    },
+    {
+      "name": "NPF_CorduroyCollar",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_CollarCord_Base.png",
+      "mask": "Textures/NPF_CollarCord_Mask.png",
+      "normal": "Textures/NPF_CollarCord_Normal.png",
+      "metallic": 0.0,
+      "smoothness": 0.14,
+      "doubleSided": true,
+      "alphaClip": false,
+      "normalScale": 1.0
+    },
+    {
+      "name": "NPF_Eyes",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_Iris_Base.png",
+      "mask": "",
+      "normal": "",
+      "metallic": 0.0,
+      "smoothness": 0.7,
+      "doubleSided": false,
+      "alphaClip": false
+    },
+    {
+      "name": "NPF_Follicles",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_Follicles_Base.png",
+      "mask": "Textures/NPF_Follicles_Mask.png",
+      "normal": "",
+      "metallic": 0,
+      "smoothness": 0.3,
+      "doubleSided": true,
+      "alphaClip": true,
+      "cutoff": 0.42
+    },
+    {
+      "name": "NPF_GroomAtlas",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_GroomAtlas_Base.png",
+      "mask": "Textures/NPF_GroomAtlas_Mask.png",
+      "normal": "Textures/NPF_GroomAtlas_Normal.png",
+      "metallic": 0,
+      "smoothness": 0.39,
+      "doubleSided": true,
+      "alphaClip": true,
+      "cutoff": 0.34,
+      "normalScale": 0.53
+    },
+    {
+      "name": "NPF_Oral",
+      "color": "#92615d",
+      "texture": "Textures/NPF_Tongue_Base.png",
+      "mask": "",
+      "normal": "",
+      "metallic": 0.0,
+      "smoothness": 0.51,
+      "doubleSided": false,
+      "alphaClip": false
+    },
+    {
+      "name": "NPF_OxideBoot",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_OxideBoot_Base.png",
+      "mask": "Textures/NPF_OxideBoot_Mask.png",
+      "normal": "Textures/NPF_OxideBoot_Normal.png",
+      "metallic": 0.0,
+      "smoothness": 0.37,
+      "doubleSided": false,
+      "alphaClip": false,
+      "normalScale": 0.65
+    },
+    {
+      "name": "NPF_SageKnit",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_SageKnit_Base.png",
+      "mask": "Textures/NPF_SageKnit_Mask.png",
+      "normal": "Textures/NPF_SageKnit_Normal.png",
+      "metallic": 0.0,
+      "smoothness": 0.27,
+      "doubleSided": false,
+      "alphaClip": false,
+      "normalScale": 0.8
+    },
+    {
+      "name": "NPF_Skin",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_Complexion_Base.png",
+      "mask": "Textures/NPF_Complexion_Mask.png",
+      "normal": "Textures/NPF_Complexion_Normal.png",
+      "metallic": 0.0,
+      "smoothness": 0.43,
+      "doubleSided": false,
+      "alphaClip": false,
+      "normalScale": 0.6
+    },
+    {
+      "name": "NPF_UtilityTrim",
+      "color": "#ffffff",
+      "texture": "Textures/NPF_UtilityTrim_Base.png",
+      "mask": "Textures/NPF_UtilityTrim_Mask.png",
+      "normal": "",
+      "metallic": 0,
+      "smoothness": 0.3,
+      "doubleSided": true,
+      "alphaClip": false
+    }
+  ]
+}

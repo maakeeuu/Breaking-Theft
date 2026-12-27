@@ -14,7 +14,7 @@ namespace ABQ
         internal string MovementHint;
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
-        bool CanUsePhone => !CabinActive && !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
+        bool CanUsePhone => !AppearanceControlLocked && !CabinActive && !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
                             (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
@@ -43,7 +43,7 @@ namespace ABQ
         internal CastSelector Selector { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal InventoryWheel Wheel { get; private set; }
-        internal bool Choosing => Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
+        internal bool Choosing => AppearanceChoosing || Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
         internal bool BeginSwitchFlight(bool jesse)=>walker && walker.BeginSwitchFlight(jesse);
         MenuAudio cues;
         internal GameClock Clock { get; } = new GameClock();
@@ -272,7 +272,7 @@ namespace ABQ
         public void SetPaused(bool value)
         {
             if(!value){workshopOpen=false;workshopVehicle=null;EndBatch();}
-            if (value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
+            if (value) { CloseAppearanceMenu(); if(walker)walker.ExitNpcSandbox(); Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
             // Keep an active road route when the pause map closes. The route
@@ -296,7 +296,7 @@ namespace ABQ
         {
             if (Probe.Active) return;
             if (batch != null && !value) SuspendBatch();
-            if (!value) { Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
+            if (!value) { CloseAppearanceMenu(); if(walker)walker.ExitNpcSandbox(); Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
         }
@@ -304,7 +304,8 @@ namespace ABQ
         void OnDisable()
         {
             if(batch!=null)SetPaused(false);
-            if(walker)walker.AbortSwitchFlight();
+            CloseAppearanceMenu();
+            if(walker){walker.ExitNpcSandbox();walker.AbortSwitchFlight();}
             Wheel?.Cancel();
             Selector?.Cancel();
             Save();
@@ -478,6 +479,7 @@ namespace ABQ
             TestPhoneKey=KeyCode.None;
             if(batch!=null){UpdateBatch();return;}
             if(HandleSwitchInput(probeKey))return;
+            if(HandleAppearanceInput(probeKey))return;
             if(AdvanceDevelopmentTeleport(probeKey))return;
             if(!Paused&&player)
             {
@@ -646,6 +648,14 @@ namespace ABQ
         {
             if (Probe.CapturingHead) return;
             if(!Paused && walker && walker.SwitchFlightRunning){walker.DrawSwitchFlight();return;}
+            if(!Paused && walker && Event.current.type==EventType.Repaint && (AppearanceMenuOpen || walker.NpcSandbox))
+            {
+                Measure();
+                style??=new GUIStyle {alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip};
+                Color prior=GUI.color;
+                if(AppearanceMenuOpen)DrawAppearanceMenu();else {DrawNpcSandboxHud();if(fpsVisible)DrawFps();}
+                GUI.color=prior;return;
+            }
             bool filling=walker && walker.Fuel?.ShowQuote==true;
             bool hose=walker && walker.Fuel?.Active==true;
             bool showFuelPayment=filling || (!HudVisible && car!=null && car.Seated && car.FuelProgress>0);
@@ -678,6 +688,7 @@ namespace ABQ
                 if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
             if (fpsVisible) DrawFps();
+            if(!Paused)DrawAppearanceDenied();
             GUI.color = saved;
         }
 
