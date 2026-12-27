@@ -1075,6 +1075,7 @@ namespace ABQ
                 yield break;
             }
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqRoadWalk")>=0){yield return RoadWalkOnly();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqVending")>=0){yield return VendingOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPollos")>=0){yield return PollosOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqBirds")>=0){yield return BirdsOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPhysicalDoors")>=0){yield return PhysicalDoorsOnly();yield break;}

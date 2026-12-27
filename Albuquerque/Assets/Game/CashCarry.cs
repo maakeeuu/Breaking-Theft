@@ -40,6 +40,7 @@ namespace ABQ
         internal int Amount => held?.Value ?? nearby?.Value ?? 0;
         internal int LooseCount => loose.Count;
         internal Texture2D Icon => art.WalletIcon;
+        internal Transform MakeBillVisual()=>art.Create(1);
         internal Vector3 Marker => walk.view.WorldToViewportPoint(
             (InHand?destination:marked.Model.position)+Vector3.up*.067f);
 

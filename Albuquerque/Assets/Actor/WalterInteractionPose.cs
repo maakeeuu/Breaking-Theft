@@ -280,6 +280,7 @@ namespace ABQ
 
         void FinishInteractionPose(bool seated)
         {
+            if(!seated && VendingWeight>.001f){ApplyVendingPose();return;}
             if(!seated && cast && Reach>.001f)cast.SetAnatomyGrip(ReachSide<0,SlidingPalm?AnatomyGrip.Support:AnatomyGrip.Door,Reach);
             // The visual device becomes hidden near the pocket; the elbow
             // still completes its actual return to the ordinary FK arm.

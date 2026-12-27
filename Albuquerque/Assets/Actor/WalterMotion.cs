@@ -41,7 +41,7 @@ namespace ABQ
         internal Vector3 KeyTarget;
         internal Vector3 KeyAnchor { get; private set; }
         bool HandlingKeys => HasKeys || HasCash || KeyReach > 0 || KeyThrow > 0;
-        internal bool RightHandBusy => HandlingKeys || PhonePose > 0f || (Revolver && Revolver.gameObject.activeSelf);
+        internal bool RightHandBusy => VendingWeight>.001f || HandlingKeys || PhonePose > 0f || (Revolver && Revolver.gameObject.activeSelf);
 
         readonly PoseBank2 phaseII = new PoseBank2();
         LandingVisualEnvelope landingVisual;
