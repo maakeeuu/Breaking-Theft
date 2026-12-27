@@ -14,7 +14,7 @@ namespace ABQ
         internal string MovementHint;
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
-        bool CanUsePhone => !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
+        bool CanUsePhone => !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
                             (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
@@ -162,6 +162,7 @@ namespace ABQ
             Wheel = new InventoryWheel(this, cast, cues, walker.Weapon);
             gun = walker.Weapon;
             wheelSkin = new MenuTexture("WheelSkin");
+            StartStory();
         }
 
         static int Get(string key, int fallback, int min, int max)
@@ -315,6 +316,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            DisposeStory();
             mixingAudio?.Dispose();
             bench?.Dispose();
             if (Ledger!=null) Ledger.Changed -= Transaction;
@@ -484,6 +486,7 @@ namespace ABQ
             }
             if(Health.Dead && !Paused)
             {
+                if(OnJob)SuspendStory("Уолтер попал в больницу");
                 Phone.Advance(Time.unscaledDeltaTime);
                 return;
             }
@@ -492,6 +495,7 @@ namespace ABQ
                 AdvanceSleep(Time.unscaledDeltaTime);
                 return;
             }
+            if(!Paused && AdvanceScene(Time.deltaTime,!Probe.Active && Hit(KeyCode.Space)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -503,6 +507,8 @@ namespace ABQ
                 int owner=cast.IsJesse?1:0;
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
+                if(AdvanceStory(Time.deltaTime,!Probe.Active && Hit(KeyCode.J),
+                    !Probe.Active && Input.GetKey(KeyCode.Backspace)))return;
             }
             // Capture runs ignore hardware input. An explicitly queued edge uses
             // the same handset permission and action as regular keyboard input.
@@ -514,10 +520,16 @@ namespace ABQ
             }
             if (!probe && !Paused && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if (Wheel.HandleKeys() || Selector.HandleKeys()) return;
+                if (!HasCase && Wheel.HandleKeys() || !OnJob && Selector.HandleKeys()) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
-            if (!Paused && !probe && Hit(KeyCode.K)) { TryBeginBatch(); return; }
+            if (!Paused && !probe && Hit(KeyCode.K))
+            {
+                if(AtWork)StoryAction();
+                else if(!OnJob)TryBeginBatch();
+                else StoryNotice("Следуйте к цели задания");
+                return;
+            }
             if (!Paused && !probe && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
             if (probe ? probeKey==KeyCode.Escape :
                 Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
@@ -640,7 +652,7 @@ namespace ABQ
             bool filling=walker && walker.Fuel?.ShowQuote==true;
             bool hose=walker && walker.Fuel?.Active==true;
             bool showFuelPayment=filling || (!HudVisible && car!=null && car.Seated && car.FuelProgress>0);
-            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment && !hose)) return;
+            if (Event.current.type != EventType.Repaint || (!Paused && !SleepBusy && !Health.Dead && !HudVisible && !fpsVisible && !Phone.Visible && !Selector.Visible && !Wheel.Focus.Visible && !showFuelPayment && !hose && !StoryVisible)) return;
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
@@ -649,6 +661,7 @@ namespace ABQ
             else if (Paused && workshopOpen) DrawWorkshop();
             else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
+            else if (FilmPlaying) DrawScene();
             else if (SleepBusy) DrawSleep();
             else if (WalletOpen) DrawWallet();
             else if (Wheel.Focus.Visible) DrawWheel();
@@ -662,6 +675,7 @@ namespace ABQ
                     Text(sw*.5f-175,sh-121,350,55,MovementHint,22,Ivory,true,Centre);
                 }
                 if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
+                if(StoryVisible && !Phone.Visible)DrawStory();
                 if (Phone.Visible) Phone.Draw();
             }
             if (fpsVisible) DrawFps();

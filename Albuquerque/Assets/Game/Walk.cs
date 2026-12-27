@@ -430,7 +430,7 @@ namespace ABQ
         void Update()
         {
             Quality();
-            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame || menu.BatchClosedThisFrame)
+            if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame || menu.BatchClosedThisFrame || menu.FilmReleased)
             {
                 if(ambienceActive){ambience.Reset();ambienceActive=false;}
                 return;
@@ -462,6 +462,14 @@ namespace ABQ
 
         void SimulateFrame(float elapsed)
         {
+            if(menu.FilmPlaying)
+            {
+                velocity=Vector3.zero;
+                vertical=turnRate=jumpGather=0;
+                ground.Rest();
+                if(!menu.Paused)motion.Drive(0,elapsed);
+                return;
+            }
             if(Fuel.Active && (Health.Dead || Fall.Active))Fuel.Cancel();
             if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
             if(Health.Dead)
@@ -551,7 +559,7 @@ namespace ABQ
             motion.Injury=Health.Injury;
             if(AdvanceWorldTraversal(dt))return;
             var position=transform.position;
-            bool free = !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            bool free = !menu.HasCase && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
             // F/G already belong to cash or keys when one of those controls is active.
@@ -578,6 +586,7 @@ namespace ABQ
             if (use && menu.HatchHint != null) Keys.Pocket();
             bool jump=edges && (Probe.Active?Probe.Jump:Input.GetKeyDown(KeyCode.Space));
             bool toggle=edges && (Probe.Active?Probe.ToggleQuiet:Input.GetKeyDown(KeyCode.LeftControl));
+            if(menu.HasCase)use=toggle=jump=quiet=false;
             menu.MovementHint=null;
             Pool.Flex(dt,body.enabled && body.isGrounded);
             if(!Pool.Wet && access.Tick(dt,use))
@@ -727,7 +736,7 @@ namespace ABQ
             if(!Jumping)
             {
                 // Swimming, ladders, vehicles, interactions and ragdoll retain their existing root owners.
-                bool restricted=Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
+                bool restricted=menu.HasCase || Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
                 if(restricted)RequestedGait=GroundGait.Walk;
                 float speed=GroundLocomotion.Speed(RequestedGait,groundCast && groundCast.IsJesse);
                 speed=ground.Pace(desired.sqrMagnitude>.0001f?speed:0,dt);
@@ -825,7 +834,8 @@ namespace ABQ
         void LateUpdate()
         {
             bool flying=SwitchFlightRunning;
-            UpdateView();
+            if(menu.HasCase && !menu.Paused)motion.HoldCase();
+            if(!menu.StoryView())UpdateView();
             MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,flying);
         }
 

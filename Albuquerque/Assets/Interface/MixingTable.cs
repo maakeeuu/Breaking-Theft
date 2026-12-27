@@ -69,6 +69,7 @@ namespace ABQ
         {
             if(batch==null)return;
             batchClosed=Time.frameCount;
+            FinishStoryTable();
             batch=null;
             mixingAudio.Quiet();
             tableImage.Release();
@@ -93,7 +94,7 @@ namespace ABQ
             if(batch.Scored)
             {
                 if(enter)SetPaused(false);
-                else if(Hit(KeyCode.R))NewBatch();
+                else if(!storyTable && Hit(KeyCode.R))NewBatch();
                 return;
             }
             Vector3 raw=Input.mousePosition;
@@ -116,6 +117,7 @@ namespace ABQ
                 case MixingSession.Cue.Strike: mixingAudio.Strike(batch.Sheet.Count);break;
                 case MixingSession.Cue.Seal:
                     Wheel.RecordSample(batch.Number,batch.Quality);
+                    if(storyTable)sealedOrder=true;
                     mixingAudio.Quiet();mixingAudio.Seal();break;
             }
             switch(batch.Phase)
@@ -286,7 +288,7 @@ namespace ABQ
             else if(batch.Scored)
             {
                 InputKey(x,y,58,"↵",true);x+=66;
-                InputKey(x,y,42,"R",true);x+=50;
+                if(!storyTable){InputKey(x,y,42,"R",true);x+=50;}
             }
             else switch(batch.Phase)
             {
@@ -294,6 +296,8 @@ namespace ABQ
                     MouseGlyph(x,y-3);x+=42;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;
                     InputKey(x,y,62,"␣");x+=70;break;
                 case Stage.Zero:
+                case Stage.Warm when batch.Repair:
+                    MouseGlyph(x,y-3);x+=42;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;break;
                 case Stage.Powder:
                 case Stage.Pour:
                 case Stage.Wrap:

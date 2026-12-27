@@ -292,7 +292,6 @@ namespace ABQ
                     Release(mark,source.Complete && previousCount==source.Count);
                 }
                 film.Reset();frost.Reset();loose.Reset();moving=false;
-                float gather=s.Phase>=MixingSession.Stage.Assay && s.Phase<MixingSession.Stage.Wrap ? 1 : s.Closure;
                 foreach(var piece in pieces)
                 {
                     if(piece.birth>s.Elapsed)
@@ -304,7 +303,7 @@ namespace ABQ
                     {
                         piece.Step(s.Elapsed);
                         moving|=!piece.settled;
-                        piece.Emit(loose,gather);
+                        piece.Emit(loose,s.Closure);
                     }
                 }
                 film.Upload();frost.Upload();loose.Upload();
