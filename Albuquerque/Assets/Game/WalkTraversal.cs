@@ -39,7 +39,11 @@ namespace ABQ
         Vector3 facePosition,bracePosition;
         Bounds supportBounds,landingBounds,faceBounds,braceBounds;
         float traverseClock,traverseDuration,oldTraversalStep,entrySpeed,peakFallSpeed;
-        float traversalCameraHeight,landingClearance;
+        float landingClearance;
+        float traversalOrbitY,traversalOrbitVelocity,lastOrbitY;
+        int lastOrbitFrame=-10000;
+        Vector3 lastOrbitRoot;
+        bool traversalOrbitFollowing,traversalCameraSettling;
         int traversalLookFrame=-1,traversalEvents;
         bool leadLeft, ownsTraversalStep;
         Collider launchGround;
@@ -69,6 +73,109 @@ namespace ABQ
         static float Smooth01(float x)=>Mathf.SmoothStep(0,1,Mathf.Clamp01(x));
         static float Segment(float a,float b,float t,float x,float y)=>Mathf.Lerp(x,y,TrRamp(a,b,t));
 
+        // Shape-preserving Hermite lift. Interior knots carry the same positive
+        // derivative on both sides, rather than stopping at each invisible waypoint.
+        static float TraversalHarmonic(float a,float b)=>a<=0||b<=0?0:2*a*b/(a+b);
+        static float TraversalHermite(float a,float b,float ma,float mb,float duration,float u)
+        {
+            u=Mathf.Clamp01(u);float u2=u*u,u3=u2*u;
+            return (2*u3-3*u2+1)*a+(u3-2*u2+u)*duration*ma+(-2*u3+3*u2)*b+(u3-u2)*duration*mb;
+        }
+        static float TraversalMonotoneLift(float t,float launch,float latch,float mid,float crest)
+        {
+            float slope0=(latch-launch)/.13f,slope1=(mid-latch)/.19f,slope2=(crest-mid)/.23f;
+            float m1=TraversalHarmonic(slope0,slope1),m2=TraversalHarmonic(slope1,slope2);
+            return t<=.13f?launch:t<.26f?TraversalHermite(launch,latch,0,m1,.13f,(t-.13f)/.13f):
+                t<.45f?TraversalHermite(latch,mid,m1,m2,.19f,(t-.26f)/.19f):
+                TraversalHermite(mid,crest,m2,0,.23f,(t-.45f)/.23f);
+        }
+
+        // Camera follows the real motor but keeps independent vertical inertia.
+        // It remains live through recovery; yaw, pitch and ordinary walking are unchanged.
+        void ResetTraversalOrbit()
+        {
+            traversalOrbitFollowing=false;traversalCameraSettling=false;traversalOrbitVelocity=0;lastOrbitFrame=-10000;
+        }
+        Vector3 TraversalOrbitPivot(Vector3 normal,float dt)
+        {
+            bool continuous=Time.frameCount-lastOrbitFrame<=2 &&
+                (transform.position-lastOrbitRoot).sqrMagnitude<2.25f;
+            if(!continuous){traversalOrbitFollowing=false;traversalCameraSettling=false;traversalOrbitVelocity=0;}
+            if(WorldTraversalActive&&!traversalOrbitFollowing)
+            {
+                traversalOrbitFollowing=true;traversalOrbitY=continuous?lastOrbitY:normal.y;
+                traversalOrbitVelocity=0;
+            }
+            Vector3 result=normal;
+            if(traversalOrbitFollowing)
+            {
+                // Crouch framing eases in/out across the actual phase, not a velocity step.
+                float p=TraversalProgress;
+                float framing=WorldTraversalActive&&HighTraversal?.18f*TrRamp(0,.27f,p)*(1-TrRamp(.71f,1,p)):0;
+                float target=normal.y-framing;
+                traversalOrbitY=Mathf.SmoothDamp(traversalOrbitY,target,ref traversalOrbitVelocity,
+                    .26f,2.60f,Mathf.Max(.001f,Mathf.Min(.08f,dt)));
+                result.y=Mathf.Clamp(traversalOrbitY,normal.y-.78f,normal.y+1.35f);
+                if(result.y!=traversalOrbitY)traversalOrbitY=result.y;
+                // Keep the spherecast origin outside solid geometry, including the ledge.
+                if(Mathf.Abs(result.y-normal.y)>.025f&&Physics.CheckSphere(result,.135f,World,QueryTriggerInteraction.Ignore))
+                {
+                    for(int i=1;i<=5;i++)
+                    {
+                        Vector3 candidate=Vector3.Lerp(result,normal,i/5f);
+                        if(!Physics.CheckSphere(candidate,.135f,World,QueryTriggerInteraction.Ignore)||i==5)
+                        {result=candidate;traversalOrbitY=result.y;traversalOrbitVelocity=0;break;}
+                    }
+                }
+                if(!WorldTraversalActive&&Mathf.Abs(result.y-normal.y)<.007f&&Mathf.Abs(traversalOrbitVelocity)<.035f)
+                {traversalOrbitFollowing=false;result=normal;traversalOrbitVelocity=0;}
+            }
+            lastOrbitFrame=Time.frameCount;lastOrbitRoot=transform.position;lastOrbitY=result.y;
+            return result;
+        }
+
+        // Preview only the known traversal path. Ease the boom inward before a
+        // wall would force an instantaneous 2 m retraction; the current cast
+        // remains a hard physical limit and mouse control stays live.
+        float TraversalOrbitReach(Vector3 pivot,Vector3 direction,float reach,float desiredReach,float dt)
+        {
+            if(!WorldTraversalActive&&!traversalOrbitFollowing&&!traversalCameraSettling)return reach;
+            float target=reach;
+            // Look at the future *settled* shoulder height, not the current lagging
+            // pivot. The latter missed a wall behind the actor until after landing.
+            float remaining=WorldTraversalActive?Mathf.Max(0,traverseDuration-traverseClock):0;
+            int count=WorldTraversalActive?7:1;
+            for(int i=1;i<=count;i++)
+            {
+                float look=WorldTraversalActive?Mathf.Min(remaining,i*.10f):0;
+                float futureProgress=WorldTraversalActive?Mathf.Min(1,TraversalProgress+look/Mathf.Max(.001f,traverseDuration)):1;
+                Vector3 futureRoot=WorldTraversalActive?TraversalPathAt(futureProgress):transform.position;
+                Vector3 futurePivot=futureRoot+Vector3.up*1.48f;
+                if(Physics.SphereCast(futurePivot,.133f,direction,out RaycastHit hit,desiredReach,World,QueryTriggerInteraction.Ignore))
+                {
+                    float futureReach=Mathf.Max(.048f,hit.distance-.034f);
+                    target=Mathf.Min(target,futureReach+look*3.8f);
+                }
+                if(look>=remaining)break;
+            }
+            return Mathf.Max(.048f,target);
+        }
+        // A hard collision must still win, but if the shortened boom permits it,
+        // preserve vertical inertia at the actual camera, not just at its pivot.
+        Vector3 TraversalSafeCameraPosition(Vector3 pivot,Vector3 desired,float dt)
+        {
+            if(!WorldTraversalActive&&!traversalOrbitFollowing&&!traversalCameraSettling)return desired;
+            float maxStep=3.35f*Mathf.Max(.001f,Mathf.Min(.080f,dt));
+            Vector3 candidate=desired;
+            candidate.y=Mathf.MoveTowards(view.transform.position.y,desired.y,maxStep);
+            Vector3 ray=candidate-pivot;
+            bool unobstructed=Mathf.Abs(candidate.y-desired.y)>.001f&&ray.sqrMagnitude>.0001f&&
+                !Physics.CheckSphere(candidate,.133f,World,QueryTriggerInteraction.Ignore)&&
+                !Physics.SphereCast(pivot,.133f,ray.normalized,out _,ray.magnitude,World,QueryTriggerInteraction.Ignore);
+            Vector3 result=unobstructed?candidate:desired;
+            traversalCameraSettling=Mathf.Abs(result.y-desired.y)>.006f;
+            return result;
+        }
         // Root clearance and timing are separate from animation pose. The
         // motion solver can move hips, shoulders and limbs while retaining
         // the true collision-resolved root and unscaled skeleton.
@@ -87,10 +194,9 @@ namespace ABQ
                 float latch=Mathf.Clamp(traverse.Lip.y-1.60f,traverse.Start.y,top);
                 float mid=Mathf.Clamp(traverse.Lip.y-.88f,latch,top);
                 // No diagonal crossing of the front face during hanging.
-                p.y=t<.26f?Segment(.13f,.26f,t,traverse.Start.y,latch):
-                    t<.45f?Segment(.26f,.45f,t,latch,mid):Segment(.45f,.68f,t,mid,top);
-                acrossStart=.68f;acrossEnd=traverse.Mount?.85f:.83f;
-                descentStart=acrossEnd;descentEnd=traverse.Mount?.93f:.97f;
+                p.y=TraversalMonotoneLift(t,traverse.Start.y,latch,mid,top);
+                acrossStart=.68f;acrossEnd=traverse.Mount?.89f:.80f;
+                descentStart=acrossEnd;descentEnd=traverse.Mount?.96f:.97f;
             }
             else
             {
@@ -176,7 +282,29 @@ namespace ABQ
             traverseDuration=baseTime*(jesse?tuning.jesseTimeScale:tuning.walterTimeScale)*runGain+
                 Mathf.Max(0,approach-.17f)/Mathf.Clamp(entrySpeed,1.3f,4.7f)+
                 Mathf.Max(0,depthTravel-1f)*.18f;
-            if(HighTraversal && !traverse.Mount)traverseDuration+=tuning.highCrossingExtra;
+            if(HighTraversal && !traverse.Mount)
+            {
+                traverseDuration+=tuning.highCrossingExtra;
+                // A far-side drop gets at least approximately the physical fall
+                // time before recovery. Compressing a 1.8m descent into 0.35s
+                // caused high root acceleration and a late snap into the plants.
+                float drop=Mathf.Max(0,crestFeet.y-traverse.End.y);
+                float descentTime=Mathf.Sqrt(2f*drop/9.81f);
+                traverseDuration=Mathf.Max(traverseDuration,descentTime/.17f);
+            }
+            if(!HighTraversal&&traverse.Kind!=TraversalKind.StepOver)
+            {
+                // The motor capsule is taller than the articulated crouched body.
+                // Give medium lifts and far-side drops enough travel time without
+                // turning a low vault into the extended high-climb animation.
+                float rise=Mathf.Max(0,crestFeet.y-traverse.Start.y);
+                traverseDuration=Mathf.Max(traverseDuration,Mathf.Sqrt(2f*rise/9.81f)*.60f/.22f);
+                if(!traverse.Mount)
+                {
+                    float drop=Mathf.Max(0,crestFeet.y-traverse.End.y);
+                    traverseDuration=Mathf.Max(traverseDuration,Mathf.Sqrt(2f*drop/9.81f)*.68f/.19f);
+                }
+            }
             traverseDuration=Mathf.Clamp(traverseDuration,.52f,tuning.maximumDuration);
             // Preflight the complete warped arc, at sub-capsule spacing, before
             // taking movement ownership. No physics state is modified on denial.
@@ -200,7 +328,7 @@ namespace ABQ
             traversalAudio??=new TraversalAudio(transform);
             traversalEvents=0;peakFallSpeed=0;traverseClock=0;
             oldTraversalStep=body.stepOffset;ownsTraversalStep=true;body.stepOffset=0;
-            traversalCameraHeight=1.48f;landingClearance=0;
+            landingClearance=0;
             WorldTraversalActive=true;TraversalDenial="";TraversalPhase="Alignment";traversalLookFrame=Time.frameCount;
             jumpGather=jumpPose=turnRate=0;menu.HandsBusy=true;velocity=Vector3.zero;vertical=0;
             Weapon.Show(false);motion.ResetFootContacts();ground.Rest();
@@ -286,7 +414,7 @@ namespace ABQ
                 traverse.HasFootSupport,traverse.Mount,leadLeft,dt,traverse.Depth,entrySpeed);
             TraversalPoseEvents(TraversalProgress,dt);
             menu.HandsBusy=true;
-            traversalCameraHeight=Mathf.MoveTowards(traversalCameraHeight,HighTraversal&&TraversalProgress<.87f?1.19f:1.48f,dt*1.65f);
+
             Doors.Tick(Vector3.zero,dt);
             TraversalMotorMs=(float)((System.Diagnostics.Stopwatch.GetTimestamp()-sw)*1000.0/System.Diagnostics.Stopwatch.Frequency);
             if(traverseClock>=traverseDuration)

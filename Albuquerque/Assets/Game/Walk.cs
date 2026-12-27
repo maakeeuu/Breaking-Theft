@@ -934,20 +934,25 @@ namespace ABQ
             pivot.y-=pose.Sneak*.14f+(NpcSandbox?pose.Land:pose.VisualLandingImpact)*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
             if(windowActive)pivot=WindowPivot(pivot);
-            if(WorldTraversalActive)pivot.y=transform.position.y+traversalCameraHeight;
+            if(!windowActive&&!NpcSandbox)pivot=TraversalOrbitPivot(pivot,dt);
+            else ResetTraversalOrbit();
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
-            float reach=ray.magnitude;
+            float desiredReach=ray.magnitude;
+            float reach=desiredReach;
             if(windowActive)reach=WindowCameraReach(pivot,ray.normalized,reach);
             else if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
-            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,dt*3.3f));
-            view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);
+            float boomTarget=TraversalOrbitReach(pivot,ray.normalized,reach,desiredReach,dt);
+            float boomSpeed=(WorldTraversalActive||traversalOrbitFollowing||traversalCameraSettling)&&boomTarget<boom?4.8f:3.3f;
+            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,boomTarget,dt*boomSpeed));
+            Vector3 cameraPosition=TraversalSafeCameraPosition(pivot,pivot+ray.normalized*boom,dt);
+            view.transform.SetPositionAndRotation(cameraPosition,rot);
             view.cullingMask=boom<.45f?~(1<<8):~0;
         }
         public void SetOrbit(float horizontal,float vertical,float range)
         {
-            yaw=horizontal;pitch=vertical;distance=range;boom=range;
+            yaw=horizontal;pitch=vertical;distance=range;boom=range;ResetTraversalOrbit();
         }
     }
 }

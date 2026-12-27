@@ -76,6 +76,31 @@ namespace ABQ
             }
         }
 
+        // Finite differences of actual sampled world poses; no synthetic motion.
+        sealed class TraversalPoseMotion
+        {
+            Vector3 position,velocity,acceleration;
+            float priorDt;
+            int samples;
+            internal Vector3 Velocity,Acceleration,Jerk;
+            internal bool ValidVelocity,ValidAcceleration,ValidJerk;
+            internal void Sample(Vector3 p,float dt)
+            {
+                ValidVelocity=samples>=1;ValidAcceleration=samples>=2;ValidJerk=samples>=3;
+                if(ValidVelocity)
+                {
+                    Velocity=(p-position)/dt;
+                    if(ValidAcceleration)
+                    {
+                        float centerDelta=Mathf.Max(.00001f,(dt+priorDt)*.5f);
+                        Acceleration=(Velocity-velocity)/centerDelta;
+                        if(ValidJerk)Jerk=(Acceleration-acceleration)/centerDelta;
+                    }
+                }
+                position=p;velocity=Velocity;acceleration=Acceleration;priorDt=dt;samples++;
+            }
+        }
+
         // Every accepted trial must be entered via the actual context jump command.
         // We inspect real controller motion and skeletons, never set traversal state.
         IEnumerator TraversalOnly()
@@ -96,7 +121,7 @@ namespace ABQ
             var origin=lab.Origin;var realWalter=transform.position;
             int savedVsync=QualitySettings.vSyncCount,savedTarget=Application.targetFrameRate;
             float savedCapture=Time.captureDeltaTime,savedFov=cam.fieldOfView;
-            var metrics=new StringBuilder("hero,trial,height,depth,requested_fps,measured_fps,gait,angle,started,completed,aborted,kind,reason,active_frames,duration_s,root_peak_y_m,goal_error_m,max_root_speed_mps,peak_joint_inside_m,peak_skin_inside_m,loaded_palm_samples,palm_p95_m,controller_restored,leading_foot_error_m,trailing_foot_error_m,max_survey_ms,max_motor_ms,peak_joint_name,peak_joint_phase,peak_joint_progress,peak_joint_x,peak_joint_y,peak_joint_z,peak_skin_name,peak_skin_phase,peak_skin_progress,peak_skin_x,peak_skin_y,peak_skin_z,skin_samples,audio_played,audio_suppressed,peak_skin_dominant_bone,peak_skin_bone_index,peak_skin_vertex\n");
+            var metrics=new StringBuilder("hero,trial,height,depth,requested_fps,measured_fps,gait,angle,started,completed,aborted,kind,reason,active_frames,duration_s,root_peak_y_m,goal_error_m,max_root_speed_mps,peak_joint_inside_m,peak_skin_inside_m,loaded_palm_samples,palm_p95_m,controller_restored,leading_foot_error_m,trailing_foot_error_m,max_survey_ms,max_motor_ms,peak_joint_name,peak_joint_phase,peak_joint_progress,peak_joint_x,peak_joint_y,peak_joint_z,peak_skin_name,peak_skin_phase,peak_skin_progress,peak_skin_x,peak_skin_y,peak_skin_z,skin_samples,audio_played,audio_suppressed,peak_skin_dominant_bone,peak_skin_bone_index,peak_skin_vertex,camera_peak_abs_vy,camera_peak_abs_ay,camera_peak_abs_jy,camera_relative_y_deviation,recovery_peak_abs_camera_vy,recovery_peak_camera_step_y,recovery_peak_camera_rise_y,recovery_seconds,root_peak_accel,joint_peak_speed,joint_peak_speed_name,joint_peak_accel,joint_peak_accel_name\n");
             var ci=CultureInfo.InvariantCulture;
             int caseCount=0,worldCount=0,filmChapter=0;
             var eof=new WaitForEndOfFrame();
@@ -193,7 +218,7 @@ namespace ABQ
                 var poseRows=new StringBuilder("frame,time_s,progress,phase,root_x,root_y,root_z,left_palm_load,left_palm_error,right_palm_load,right_palm_error,inside_joint,inside_skin,camera_x,camera_y,camera_z,leading_foot_load,leading_foot_error,trailing_foot_load,trailing_foot_error,wall_foot_load,wall_foot_error,survey_ms,motor_ms,joint_name,joint_x,joint_y,joint_z,skin_sampled,skin_name,skin_x,skin_y,skin_z,bounds_min_x,bounds_min_y,bounds_min_z,bounds_max_x,bounds_max_y,bounds_max_z,skin_dominant_bone,skin_bone_index,skin_vertex\n");
                 var skins=(rig?rig.GetComponentsInChildren<SkinnedMeshRenderer>(true):Array.Empty<SkinnedMeshRenderer>()).Where(s=>s.enabled&&s.gameObject.activeInHierarchy&&s.sharedMesh).ToArray();
                 if(skins.Length==0)skins=GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s=>s.enabled&&s.gameObject.activeInHierarchy&&s.sharedMesh).ToArray();
-                Mesh baked=(boxWitness&&((!quick&&!film&&expected==1&&height>=.6f&&height<=2.4f)||selectedHeight>0)&&skins.Length>0)?new Mesh():null;
+                Mesh baked=(boxWitness&&((!quick&&!film&&(expected==1||expected==2)&&height>=.2f-.0001f&&height<=2.4f+.0001f)||selectedHeight>0)&&skins.Length>0)?new Mesh():null;
                 var verts=new List<Vector3>(122000);
                 var dominantBones=new Dictionary<SkinnedMeshRenderer,int[]>();
                 var skinBones=new Dictionary<SkinnedMeshRenderer,Transform[]>();
@@ -232,6 +257,30 @@ namespace ABQ
                         observer.lens=44;observer.clearSight=true;
                     }
                 }
+                // Observe root, actual head/pelvis/hands/legs and final rendered
+                // camera continuously from the input edge through recovery.
+                var kinematicsRows=new StringBuilder("frame,time_s,dt_s,progress,phase,active,grounded,entity,x,y,z,vx,vy,vz,speed,ax,ay,az,accel,jx,jy,jz,jerk\n");
+                var tracked=new Dictionary<string,TraversalPoseMotion>();
+                var cameraMotion=new TraversalPoseMotion();var relativeCameraMotion=new TraversalPoseMotion();
+                var cameraRelativeAtPress=cam.transform.position-transform.position;
+                float cameraPeakSpeedY=0,cameraPeakAccelY=0,cameraPeakJerkY=0,cameraDeviationY=0,postCameraSpeedY=0,postCameraStepY=0,postCameraRiseY=0,recoveryAge=0;
+                float cameraAtLastActive=cam.transform.position.y,previousCameraY=cam.transform.position.y;
+                float rootPeakAcceleration=0,jointPeakSpeed=0,jointPeakAcceleration=0;string jointSpeedName="",jointAccelerationName="";
+                float Value(bool valid,float value)=>valid?value:float.NaN;
+                void MotionRow(string entity,Vector3 position,TraversalPoseMotion track,float dt,string phase,bool active)
+                {
+                    track.Sample(position,dt);
+                    kinematicsRows.AppendFormat(ci,"{0},{1:F6},{2:F6},{3:F5},{4},{5},{6},{7},{8:F6},{9:F6},{10:F6},{11:F5},{12:F5},{13:F5},{14:F5},{15:F5},{16:F5},{17:F5},{18:F5},{19:F5},{20:F5},{21:F5},{22:F5}\n",
+                        Time.frameCount,age,dt,lastProgress,Csv(phase),active?1:0,cc.isGrounded?1:0,Csv(entity),position.x,position.y,position.z,Value(track.ValidVelocity,track.Velocity.x),Value(track.ValidVelocity,track.Velocity.y),Value(track.ValidVelocity,track.Velocity.z),Value(track.ValidVelocity,track.Velocity.magnitude),Value(track.ValidAcceleration,track.Acceleration.x),Value(track.ValidAcceleration,track.Acceleration.y),Value(track.ValidAcceleration,track.Acceleration.z),Value(track.ValidAcceleration,track.Acceleration.magnitude),Value(track.ValidJerk,track.Jerk.x),Value(track.ValidJerk,track.Jerk.y),Value(track.ValidJerk,track.Jerk.z),Value(track.ValidJerk,track.Jerk.magnitude));
+                }
+                // root, relative camera, and individual joints have independent
+                // finite-difference state, initialized at the settled input edge.
+                tracked["Root"]=new TraversalPoseMotion();
+                foreach(var joint in joints)if(joint&&!tracked.ContainsKey(joint.name))tracked[joint.name]=new TraversalPoseMotion();
+                MotionRow("Root",transform.position,tracked["Root"],Mathf.Max(.00001f,Time.deltaTime),"Press",false);
+                MotionRow("Camera",cam.transform.position,cameraMotion,Mathf.Max(.00001f,Time.deltaTime),"Press",false);
+                MotionRow("CameraRelativeRoot",cameraRelativeAtPress,relativeCameraMotion,Mathf.Max(.00001f,Time.deltaTime),"Press",false);
+                foreach(var joint in joints)if(joint)MotionRow(joint.name,joint.position,tracked[joint.name],Mathf.Max(.00001f,Time.deltaTime),"Press",false);
                 InputVector=Vector2.up;Jump=true;
                 try
                 {
@@ -301,10 +350,35 @@ namespace ABQ
                         else if(started&&activeBefore)InputVector=Vector2.zero;
                         else if(age>.18f)InputVector=Vector2.zero;
                         reason=walker.TraversalDenial; surveyMs=Mathf.Max(surveyMs,walker.TraversalSurveyMs);motorMs=Mathf.Max(motorMs,walker.TraversalMotorMs);
-                        activeBefore=active;
+                        string observedPhase=active?walker.TraversalPhase:started?"Recovery":"PreActivation";
+                        if(started&&activeBefore&&!active)Debug.Log(FormattableString.Invariant($"TRAVERSAL EVIDENCE {label} recovery_input_frame={Time.frameCount} age={age:F5} final_progress={lastProgress:F4} camera_y={cam.transform.position.y:F5} root_y={position.y:F5} film_index={filmIndex}"));
+                        MotionRow("Root",position,tracked["Root"],dt,observedPhase,active);
+                        MotionRow("Camera",cam.transform.position,cameraMotion,dt,observedPhase,active);
+                        MotionRow("CameraRelativeRoot",cam.transform.position-position,relativeCameraMotion,dt,observedPhase,active);
+                        foreach(var joint in joints)
+                        {
+                            if(!joint)continue;
+                            var track=tracked[joint.name];MotionRow(joint.name,joint.position,track,dt,observedPhase,active);
+                            if(track.ValidVelocity&&track.Velocity.magnitude>jointPeakSpeed){jointPeakSpeed=track.Velocity.magnitude;jointSpeedName=joint.name;}
+                            if(track.ValidAcceleration&&track.Acceleration.magnitude>jointPeakAcceleration){jointPeakAcceleration=track.Acceleration.magnitude;jointAccelerationName=joint.name;}
+                        }
+                        if(tracked["Root"].ValidAcceleration)rootPeakAcceleration=Mathf.Max(rootPeakAcceleration,tracked["Root"].Acceleration.magnitude);
+                        if(cameraMotion.ValidVelocity)cameraPeakSpeedY=Mathf.Max(cameraPeakSpeedY,Mathf.Abs(cameraMotion.Velocity.y));
+                        if(cameraMotion.ValidAcceleration)cameraPeakAccelY=Mathf.Max(cameraPeakAccelY,Mathf.Abs(cameraMotion.Acceleration.y));
+                        if(cameraMotion.ValidJerk)cameraPeakJerkY=Mathf.Max(cameraPeakJerkY,Mathf.Abs(cameraMotion.Jerk.y));
+                        cameraDeviationY=Mathf.Max(cameraDeviationY,Mathf.Abs(cam.transform.position.y-position.y-cameraRelativeAtPress.y));
+                        if(active)cameraAtLastActive=cam.transform.position.y;
+                        if(started&&!active)
+                        {
+                            recoveryAge+=dt;
+                            postCameraSpeedY=Mathf.Max(postCameraSpeedY,Mathf.Abs(cameraMotion.Velocity.y));
+                            postCameraStepY=Mathf.Max(postCameraStepY,Mathf.Abs(cam.transform.position.y-previousCameraY));
+                            postCameraRiseY=Mathf.Max(postCameraRiseY,cam.transform.position.y-cameraAtLastActive);
+                        }
+                        previousCameraY=cam.transform.position.y;activeBefore=active;
                         if(climbFilm&&age>0)
                             captured&=RenderFilm(label,filmIndex++);
-                        if(started&&!active&&age>actionAge+.34f&&cc.isGrounded)break;
+                        if(started&&!active&&recoveryAge>=.70f&&cc.isGrounded)break;
                         if(!started&&age>1.8f&&cc.isGrounded)break;
                     }
                 }
@@ -331,7 +405,10 @@ namespace ABQ
                 metrics.AppendFormat(ci,"{0},{1},{2:F3},{3:F3},{4},{5:F2},{6},{7:F2},{8},{9},{10},{11},{12},{13},{14:F4},{15:F4},{16:F4},{17:F4},{18:F4},{19:F4},{20},{21:F4},{22},{23:F4},{24:F4},{25:F5},{26:F5} ",
                     cast.IsJesse?"Jesse":"Walter",Csv(label),height,depth,fps,measured,gait,bearing,started?1:0,completed,aborted,Csv(kind),Csv(reason),activeFrames,actionAge,peak,error,rootSpeed,peakJoint,skinSamples>0?peakSkin:float.NaN,palmErrors.Count,palmP95,restored?1:0,leadingError,trailingError,surveyMs,motorMs);
                 metrics.Length--;metrics.AppendFormat(ci,",{0},{1},{2:F5},{3:F5},{4:F5},{5:F5},{6},{7},{8:F5},{9:F5},{10:F5},{11:F5},{12},{13},{14},{15},{16},{17}\n",Csv(peakJointName),Csv(peakJointPhase),peakJointProgress,peakJointPosition.x,peakJointPosition.y,peakJointPosition.z,Csv(peakSkinName),Csv(peakSkinPhase),peakSkinProgress,peakSkinPosition.x,peakSkinPosition.y,peakSkinPosition.z,skinSamples,walker.TraversalAudioPlayed-audioPlayed,walker.TraversalAudioSuppressed-audioSuppressed,Csv(peakSkinBoneName),peakSkinBone,peakSkinVertex);
+                metrics.Length--;metrics.AppendFormat(ci,",{0:F5},{1:F5},{2:F5},{3:F5},{4:F5},{5:F5},{6:F5},{7:F5},{8:F5},{9:F5},{10},{11:F5},{12}\n",cameraPeakSpeedY,cameraPeakAccelY,cameraPeakJerkY,cameraDeviationY,postCameraSpeedY,postCameraStepY,postCameraRiseY,recoveryAge,rootPeakAcceleration,jointPeakSpeed,Csv(jointSpeedName),jointPeakAcceleration,Csv(jointAccelerationName));
                 if(started)File.WriteAllText(Path.Combine(folder,label+"-frames.csv"),poseRows.ToString());
+                File.WriteAllText(Path.Combine(folder,label+"-kinematics.csv"),kinematicsRows.ToString());
+                Debug.Log(FormattableString.Invariant($"TRAVERSAL KINEMATICS {label} cameraYspeed={cameraPeakSpeedY:F4} cameraYaccel={cameraPeakAccelY:F4} cameraYjerk={cameraPeakJerkY:F4} cameraRelativeYMax={cameraDeviationY:F4} postCameraSpeedY={postCameraSpeedY:F4} postCameraStepY={postCameraStepY:F4} postCameraRiseY={postCameraRiseY:F4} recovery={recoveryAge:F4}s rootAccel={rootPeakAcceleration:F4} jointSpeed={jointPeakSpeed:F4}({jointSpeedName}) jointAccel={jointPeakAcceleration:F4}({jointAccelerationName}) filmFrames={filmIndex}"));
                 Flush();
                 Debug.Log(FormattableString.Invariant($"TRAVERSAL CASE {label} started={started} completed={completed} aborted={aborted} kind={kind} denial={reason} active={activeFrames} t={actionAge:F3}s goalErr={error:F3} maxY={peak:F3} peakJoint={peakJoint:F3}[{peakJointName} {peakJointPhase} p={peakJointProgress:F3} xyz={peakJointPosition.x:F4}/{peakJointPosition.y:F4}/{peakJointPosition.z:F4}] peakSkin={peakSkin:F3}[{peakSkinName} {peakSkinPhase} p={peakSkinProgress:F3} xyz={peakSkinPosition.x:F4}/{peakSkinPosition.y:F4}/{peakSkinPosition.z:F4} samples={skinSamples} dominant={peakSkinBoneName}:{peakSkinBone} vertex={peakSkinVertex}] audio={walker.TraversalAudioPlayed-audioPlayed}/{walker.TraversalAudioSuppressed-audioSuppressed} palms={palmErrors.Count} p95={palmP95:F4} fps={measured:F1}"));
                 Check(finite&&enabled&&clockMonotone&&restored,label+" finite uninterrupted controller, monotone phase, grounded restored input");
@@ -384,7 +461,7 @@ namespace ABQ
                     if(!quick)
                     {
                         var collider=lab.Obstacles[5].GetComponent<BoxCollider>();float x=(6-8)*4f;
-                        foreach(var cfg in new[]{(GroundGait.Walk,30),(GroundGait.Run,60),(GroundGait.Sprint,120)})
+                        foreach(var cfg in (from gait in new[]{GroundGait.Walk,GroundGait.Run,GroundGait.Sprint} from rate in new[]{30,60,120} select (gait,rate)))
                             yield return Trial(hero+"_Rate"+cfg.Item2+"_"+cfg.Item1,collider,origin+new Vector3(x,0,-4.2f),0,Vector3.forward,1.2f,1.6f,cfg.Item1,cfg.Item2,1,true,moving:true,tapAgain:true,cameraTurn:true);
                     }
                     // Ordinary no-input walk-up must not start traversal.

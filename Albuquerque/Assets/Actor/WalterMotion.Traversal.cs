@@ -84,6 +84,7 @@ namespace ABQ
         }
 
         bool adaptiveTraversalActive;
+        Vector3 adaptiveTorsoCorrection;
         float adaptivePrevious;
         Vector3 traversalStartHip,traversalLeftStart,traversalRightStart;
         Quaternion traversalHipRotation,traversalSpineRotation,traversalChestRotation,traversalNeckRotation,traversalHeadRotation;
@@ -95,7 +96,7 @@ namespace ABQ
         internal float TraversalWallFootError {get;private set;}
         internal void ClearAdaptiveTraversalPose()
         {
-            adaptiveTraversalActive=false;adaptivePrevious=0;
+            adaptiveTraversalActive=false;adaptivePrevious=0;adaptiveTorsoCorrection=Vector3.zero;
             TraversalPalmLoad=TraversalPalmError=TraversalSecondPalmLoad=TraversalSecondPalmError=0;
             TraversalLeadingFootLoad=TraversalLeadingFootError=TraversalTrailingFootLoad=TraversalTrailingFootError=TraversalWallFootLoad=TraversalWallFootError=0;
             if(cast){cast.SetAnatomyGrip(true,AnatomyGrip.Relaxed,0);cast.SetAnatomyGrip(false,AnatomyGrip.Relaxed,0);}
@@ -106,6 +107,8 @@ namespace ABQ
         sealed partial class Limb
         {
             internal Vector3 AdaptiveAnkleWorld(WalterMotion actor)=>actor.transform.TransformPoint(foot.Position);
+            internal Vector3 AdaptiveHipWorld(WalterMotion actor)=>actor.transform.TransformPoint(thigh.Position);
+            internal float AdaptiveLegReach=>upperLength+lowerLength;
             internal Vector3 AdaptiveLandingOffset=>new Vector3(Mathf.Clamp(Mathf.Abs(foot.Rest.x),.083f,.17f)*Side,foot.Rest.y,foot.Rest.z);
             internal void AdaptiveCounterArm(float active,float prep,float settle,bool lead,bool high)
             {
@@ -152,11 +155,20 @@ namespace ABQ
                     }
                 target=best;pole=bestPole;
             }
-            internal void AdaptiveFreeArm(WalterMotion actor,Vector3 lip,Vector3 direction,float depth,bool mount)
+            Vector3 adaptiveLastHandWorld,adaptiveLastHandRoot;
+            Quaternion adaptiveLastHandRotation;
+            float adaptiveHandProgress=2f;
+            bool AdaptiveArmContinuous(float p,bool high)=>(high?((p>.040f&&p<.37f)||(p>.63f&&p<.992f)):((p>.045f&&p<.34f)||(p>.45f&&p<.992f)))&&adaptiveHandProgress<=p&&p-adaptiveHandProgress<.08f;
+            void RecordAdaptiveHand(WalterMotion actor,float p){adaptiveLastHandWorld=actor.transform.TransformPoint(hand.Position);adaptiveLastHandRotation=hand.Delta;adaptiveLastHandRoot=actor.transform.position;adaptiveHandProgress=p;}
+            Vector3 LimitAdaptiveWrist(WalterMotion actor,Vector3 local,bool mount,float p,bool high)
+            {var transported=adaptiveLastHandWorld; var rootDelta=actor.transform.position-adaptiveLastHandRoot;if(high){if(p<.37f)transported.y+=Mathf.Max(0,rootDelta.y);else if(!mount&&p>.79f)transported.y+=Mathf.Min(0,rootDelta.y);}else{if(p<.34f)transported.y+=Mathf.Max(0,rootDelta.y);else if(p>.45f)transported+=rootDelta;}var previous=actor.transform.InverseTransformPoint(transported);return previous+Vector3.ClampMagnitude(local-previous,Mathf.Max(.006f,Time.deltaTime*(high?(p<.37f?5.1f:4.25f):5.4f)));}
+            internal void AdaptiveFreeArm(WalterMotion actor,Vector3 lip,Vector3 direction,float depth,bool mount,float p,bool high)
             {
                 var tr=actor.transform;var world=tr.TransformPoint(hand.Position);
                 float along=Vector3.Dot(world-lip,direction);
-                if(along<-.18f||(!mount && along>depth+.19f)||world.y>lip.y+.16f)return;
+                bool clear=along<-.18f||(!mount && along>depth+.19f)||world.y>lip.y+.16f;
+                bool continuous=AdaptiveArmContinuous(p,high);
+                if(clear&&!continuous){RecordAdaptiveHand(actor,p);return;}
                 // Free counter-swing can reach through the wall before grip
                 // acquisition. Keep the whole glove/fingers outside its face,
                 // not only the mathematical wrist joint. This is free motion;
@@ -164,13 +176,17 @@ namespace ABQ
                 float clearance=Mathf.Lerp(-.155f,along,SmoothBand(lip.y+.045f,lip.y+.16f,world.y));
                 // During narrow-vault recovery use the far face instead.
                 if(!mount && along>depth*.65f)clearance=Mathf.Lerp(depth+.155f,along,SmoothBand(lip.y+.045f,lip.y+.16f,world.y));
-                Vector3 safe=world+direction*(clearance-along);
-                if(mount&&actor.transform.position.y>=lip.y-.015f&&along>-.12f)
+                Vector3 safe=clear?world:world+direction*(clearance-along);
+                if(!clear&&mount&&actor.transform.position.y>=lip.y-.015f&&along>-.12f)
                     safe=world+Vector3.up*Mathf.Max(0,lip.y+.16f-world.y);
                 Vector3 local=tr.InverseTransformPoint(safe);
                 var pole=new Vector3(Side*.84f,-.2f,-1f);
+                if(continuous)local=LimitAdaptiveWrist(actor,local,mount,p,high);
                 AdaptiveArmClearance(actor,ref local,ref pole,lip,direction,depth,mount,false);
+                if(continuous)local=LimitAdaptiveWrist(actor,local,mount,p,high);
                 Solve(arm,elbow,bicep,forearm,armLength,forearmLength,local,pole,1f);
+                if(continuous)hand.Rotate(Quaternion.RotateTowards(adaptiveLastHandRotation,hand.Delta,Time.deltaTime*650f));
+                RecordAdaptiveHand(actor,p);
             }
             internal float AdaptivePalm(WalterMotion actor,Vector3 surface,Vector3 direction,Vector3 lip,float depth,bool mount,
                 float load,bool jesse,bool high,float p)
@@ -196,7 +212,7 @@ namespace ABQ
                         // shoulder's true reach sphere clips that raised target.
                         float outside=Mathf.Lerp(-.145f,along,SmoothBand(lip.y+.03f,lip.y+.11f,w.y));
                         moving+=t.InverseTransformVector(direction*(Mathf.Min(along,outside)-along));
-                        moving+=t.InverseTransformVector(Vector3.up*Mathf.Max(0,lip.y+.05f-w.y)*SmoothBand(-.12f,.07f,along));
+                        moving+=t.InverseTransformVector(Vector3.up*Mathf.Max(0,lip.y+.05f-w.y)*SmoothBand(-.12f,.07f,along)*(high?SmoothBand(.18f,.76f,follow):1f));
                     }
                     // Open the hand toward the top before the fingertips travel
                     // across the near corner. Arc goes to zero at the exact pad
@@ -227,22 +243,39 @@ namespace ABQ
                     var pole=high?Vector3.Lerp(new Vector3(Side*.84f,-.42f,-.55f),
                         new Vector3(Side*.80f,.12f,-1f),SmoothBand(.43f,.70f,p)):
                         new Vector3(Side*.82f,.02f,-1f);
+                    bool continuous=follow<.985f&&AdaptiveArmContinuous(p,high);
+                    if(continuous)moving=LimitAdaptiveWrist(actor,moving,mount,p,high);
                     AdaptiveArmClearance(actor,ref moving,ref pole,lip,direction,depth,mount,follow>.985f);
+                    if(continuous)moving=LimitAdaptiveWrist(actor,moving,mount,p,high);
                     Solve(arm,elbow,bicep,forearm,armLength,forearmLength,moving,pole,1f);
                     hand.Mix(orientation,handOrientation);
+                    if(continuous)hand.Rotate(Quaternion.RotateTowards(adaptiveLastHandRotation,hand.Delta,Time.deltaTime*650f));
                 }
+                RecordAdaptiveHand(actor,p);
                 return Vector3.Distance(hand.Offset(PalmCentre(jesse)),local);
             }
             // Solve candidate poles with the SAME bend limits and temporal bank
             // as the live skeleton. The older ideal-circle search cannot predict
             // the actual knee when native axial limits transport its bend plane.
+            Vector3 adaptiveLastKneeWorld,adaptiveLastFootWorld,adaptiveLastLegRoot;
+            float adaptiveLegProgress=2f;
             void AdaptiveLegClearance(WalterMotion actor,ref Vector3 target,ref Vector3 pole,
-                Vector3 lip,Vector3 direction,float depth,bool mount,bool locked,float dt)
+                Vector3 lip,Vector3 direction,float depth,bool mount,bool locked,float dt,bool high,float p,bool step)
             {
                 var tr=actor.transform;var corner=tr.InverseTransformPoint(lip);
                 var face=tr.InverseTransformDirection(direction);
                 var hip=thigh.Position;var original=target;var originalPole=pole;
                 int frame=Time.frameCount;var prior=legHistory.Begin(frame);
+                bool continuous=!step&&!locked&&p>(high?.12f:.095f)&&p<.994f&&adaptiveLegProgress<=p&&p-adaptiveLegProgress<.08f;
+                // During narrow descent transport prior joints by actual falling root displacement;
+                // constrain relative limb articulation, not gravitational body travel.
+                Vector3 rootDelta=tr.position-adaptiveLastLegRoot;
+                Vector3 carry=high?(!mount&&p>.79f?Vector3.up*Mathf.Min(0,rootDelta.y):Vector3.zero):
+                    (p> .12f?new Vector3(p>.37f?rootDelta.x:0,rootDelta.y,p>.37f?rootDelta.z:0):Vector3.zero);
+                Vector3 priorFoot=tr.InverseTransformPoint(adaptiveLastFootWorld+carry),priorKnee=tr.InverseTransformPoint(adaptiveLastKneeWorld+carry);
+                float travel=Mathf.Clamp(dt,0,.065f)*(high?(p<.67f?3.55f:4.35f):5.1f);
+                Vector3 Limited(Vector3 end)=>continuous?priorFoot+Vector3.ClampMagnitude(end-priorFoot,travel):end;
+                original=Limited(original);target=original;
                 float Score(Vector3 end,Vector3 bend,out float penetration)
                 {
                     if(!AnatomicalChain.TrySolve(upper,lower,upperLength,lowerLength,end-hip,bend,true,Side,Time.deltaTime,frame,
@@ -251,14 +284,16 @@ namespace ABQ
                     penetration=LegPenalty(hip,knee,ankle,corner,face,depth,mount);
                     // Primary cost is actual limb clearance, with a small bias
                     // toward the authored path and a continuous bend direction.
-                    return penetration*3.8f+Vector3.Distance(end,original)*.12f+
+                    float change=continuous?(Mathf.Max(0,Vector3.Distance(knee,priorKnee)-travel*1.12f)*2.1f+Mathf.Max(0,Vector3.Distance(ankle,priorFoot)-travel)*2.4f):0;
+                    return penetration*3.8f+change+Vector3.Distance(end,original)*.12f+
                         Vector3.Angle(originalPole,bend)*.00028f+result.ReachError*.035f;
                 }
                 float score=Score(original,originalPole,out float gap);
-                if(gap<.012f)return;
+                if(gap<.012f&&(!continuous||score<.085f))return;
                 Vector3 best=original,bestPole=originalPole;
                 void Try(Vector3 end,Vector3 bend)
                 {
+                    end=Limited(end);
                     float s=Score(end,bend,out float d);
                     if(s+1e-5f<score){score=s;gap=d;best=end;bestPole=bend;}
                 }
@@ -272,7 +307,7 @@ namespace ABQ
                     Try(original,Vector3.Slerp(originalPole,back,k));
                     Try(original,Vector3.Slerp(originalPole,outward,k));
                 }
-                if(!locked && gap>.012f){
+                if(!locked && (gap>.012f||(continuous&&score>.085f))){
                     for(int i=1;i<=4;i++)for(int j=-3;j<=1;j++){
                         Vector3 end=original+Vector3.up*(i*.065f)+face*(j*.065f);
                         Try(end,bestPole);Try(end,up);Try(end,back);Try(end,outward);
@@ -285,28 +320,31 @@ namespace ABQ
                 target=best;pole=bestPole;
             }
             internal float AdaptiveShoe(WalterMotion actor,Vector3 ankleWorld,Vector3 lip,Vector3 direction,float depth,bool mount,
-                float p,float tuck,float solidLoad,float wallLoad,bool lead)
+                float p,float tuck,float solidLoad,float wallLoad,bool lead,bool high,bool step)
             {
                 var tr=actor.transform;
                 var target=tr.InverseTransformPoint(ankleWorld);
                 var requested=target;
                 var preferred=new Vector3(Side*(lead?.38f:.27f),tuck*.22f,1);
+                if(high)preferred=Vector3.Lerp(new Vector3(Side*.84f,.22f,.33f),new Vector3(Side*.36f,.42f,1f),SmoothBand(lead?.53f:.72f,lead?.73f:.90f,p));
+                else if(!step)preferred=Vector3.Lerp(new Vector3(Side*.68f,.24f,.45f),new Vector3(Side*.28f,.22f,1f),SmoothBand(lead?.33f:.49f,lead?.62f:.79f,p));
                 if(wallLoad>.01f)preferred=Vector3.Lerp(preferred,new Vector3(Side*.84f,.5f,-.58f),wallLoad);
                 var pole=preferred;
                 if(solidLoad>=.96f||wallLoad>=.96f)
                     pole=TraversePole(actor,target,preferred,lip,direction,depth,mount,out _);
-                else
+                else if(step)
                     ClearTraversalLeg(actor,p,ref target,ref pole,preferred,lip,direction,depth,mount);
-                AdaptiveLegClearance(actor,ref target,ref pole,lip,direction,depth,mount,solidLoad>=.96f||wallLoad>=.96f,Time.deltaTime);
+                AdaptiveLegClearance(actor,ref target,ref pole,lip,direction,depth,mount,solidLoad>=.96f||wallLoad>=.96f,Time.deltaTime,high,p,step);
                 Solve(thigh,shin,upper,lower,upperLength,lowerLength,target,pole,1f);
                 Quaternion facing=Quaternion.LookRotation(Vector3.ProjectOnPlane(tr.InverseTransformDirection(direction),Vector3.up).normalized);
                 float pitch=Mathf.Lerp(-14f*tuck,-90f,wallLoad);
                 foot.Rotate(Quaternion.Slerp(Quaternion.identity,facing*Quaternion.Euler(pitch,Side*4f*tuck,0),1f));
+                adaptiveLastFootWorld=tr.TransformPoint(foot.Position);adaptiveLastKneeWorld=tr.TransformPoint(shin.Position);adaptiveLastLegRoot=tr.position;adaptiveLegProgress=p;
                 return Vector3.Distance(foot.Position,requested);
             }
         }
 
-        Vector3 AdaptiveFootPath(Limb limb,bool leading,bool high,bool mount,float p,Vector3 startAnkle,Vector3 end,
+        Vector3 AdaptiveFootPath(Limb limb,bool leading,bool high,bool mount,bool step,float p,Vector3 startAnkle,Vector3 end,
             Vector3 lip,Vector3 direction,float depth,Vector3 footSupport,bool hasFootSupport,float entrySpeed,
             out float planted,out float wall,out float tuck)
         {
@@ -329,6 +367,7 @@ namespace ABQ
                 float over=SmoothBand(-.39f,-.21f,along)*(mount?1f:1f-SmoothBand(depth+.08f,depth+.26f,along));
                 float basePlane=Mathf.Lerp(startAnkle.y,finish.y,travel);
                 float apex=Mathf.Max(basePlane,lip.y+offset.y+.028f);
+                if(!step){float early=SmoothBand(leading?.12f:.22f,leading?.34f:.48f,p)*(mount?1f:1f-SmoothBand(depth+.08f,depth+.29f,along));over=Mathf.Max(over,early);}
                 point.y=Mathf.Lerp(basePlane,apex,over)+tuck*(.08f+(leading?.07f:.045f)+Mathf.Clamp01(entrySpeed/6f)*.04f);
                 // A far-side foot cannot plant while the pelvis is still above the
                 // descending collision envelope. Carry the ankle down with the body
@@ -340,43 +379,63 @@ namespace ABQ
                 planted=Mathf.Max(planted,SmoothBand(leading?.85f:.94f,leading?.93f:.985f,p)*grounded);
                 return point;
             }
-            // Hanging leg remains below/near the actual body until the knee
-            // swing. A rear foot may brace on an actual surveyed wall point.
-            float lift=SmoothBand(takeoffStart,.26f,p);
-            tuck=TraverseHold(p,.19f,leading?.45f:.37f,leading?.76f:.84f,.95f);
-            Vector3 floating=transform.position+side*(offset.x*(1+.16f*tuck))+
-                direction*(offset.z+(leading?.11f:-.10f)*tuck)+Vector3.up*(offset.y+(.23f+(leading?.14f:.03f))*tuck);
+            // High obstacles: push/pull with long legs instead of lifting both
+            // feet into a synchronized squat as the clearance capsule rises.
+            // The visual thigh is the support frame; its height is independent of
+            // the motor capsule while the hands carry weight during the pull.
+            float lift=SmoothBand(takeoffStart,.27f,p);
+            Vector3 thighWorld=limb.AdaptiveHipWorld(this);
+            float legReach=limb.AdaptiveLegReach;
+            float kneeLift=leading?SmoothBand(.33f,.54f,p):SmoothBand(.57f,.76f,p);
+            tuck=TraverseHold(p,leading?.32f:.57f,leading?.55f:.75f,leading?.72f:.88f,leading?.86f:.98f);
+            float hangLength=legReach*Mathf.Lerp(leading?.83f:.91f,leading?.57f:.70f,kneeLift);
+            float swingForward=Mathf.Lerp(leading?.075f:-.055f,leading?.16f:.055f,kneeLift);
+            Vector3 floating=thighWorld+side*(offset.x*.12f)+direction*swingForward-Vector3.up*hangLength;
+            // Keep the entire shoe behind the vertical face while its toe is
+            // below the ledge; the leading ankle is lifted before crossing.
+            float currentAlong=Vector3.Dot(floating-lip,direction);
+            if(floating.y<lip.y+offset.y+.035f && currentAlong>-.31f)
+                floating-=direction*(currentAlong+.31f);
+            floating.y=Mathf.Max(startAnkle.y,floating.y);
             var pointHigh=Vector3.Lerp(startAnkle,floating,lift);
             if(hasFootSupport && !leading)
             {
-                wall=TraverseHold(p,.30f,.39f,.49f,.59f);
-                // Sole rotated upward on the wall; it remains a fixed survey
-                // point during actual support, not a fictional free-floating pin.
+                wall=TraverseHold(p,.29f,.38f,.46f,.58f);
                 Vector3 wallAnkle=footSupport-direction*(Mathf.Abs(offset.y)+.015f)-Vector3.up*.055f;
                 pointHigh=Vector3.Lerp(pointHigh,wallAnkle,wall);
             }
-            float approach=SmoothBand(leading?.43f:.60f,leading?.63f:.79f,p);
-            float transfer=SmoothBand(leading?.57f:.70f,leading?.74f:.91f,p);
-            Vector3 nearAir=lip-direction*.31f+side*offset.x+Vector3.up*(offset.y+.15f);
-            pointHigh=Vector3.Lerp(pointHigh,nearAir,approach*(1-wall));
-            Vector3 overTop=mount?finish:lip+direction*Mathf.Clamp(depth*.48f,.07f,.23f)+side*offset.x+Vector3.up*(offset.y+.045f);
-            pointHigh=Vector3.Lerp(pointHigh,overTop,transfer);
-            if(!mount)
+            // Lead foot approaches the near edge in an upward arc; the rear
+            // leg remains long below the body for a visible stagger, then follows.
+            float raise=SmoothBand(leading?.38f:.60f,leading?.635f:.785f,p);
+            float transfer=SmoothBand(leading?.60f:(mount?.755f:.735f),leading?.765f:(mount?.93f:.875f),p);
+            Vector3 edgeAir=lip-direction*(leading?.33f:.34f)+side*offset.x+Vector3.up*(offset.y+(leading?.17f:.19f));
+            pointHigh=Vector3.Lerp(pointHigh,edgeAir,raise*(1-wall));
+            Vector3 topFoot=mount?finish:lip+direction*(depth+.19f)+side*offset.x+Vector3.up*(offset.y+.075f);
+            pointHigh=Vector3.Lerp(pointHigh,topFoot,transfer);
+            if(mount)
             {
-                float over=SmoothBand(leading?.76f:.83f,leading?.90f:.97f,p);
-                // Keep the sole up until the trailing edge of the obstacle is
-                // cleared; the low final landing is a separate motion phase.
+                // The first foot arrives and stays planted as the rear leg
+                // climbs. Both settle into native stand spacing only at the end.
+                pointHigh+=Vector3.up*(Mathf.Sin(Mathf.PI*transfer)*(leading?.055f:.075f));
+            }
+            else
+            {
+                float over=SmoothBand(leading?.77f:.81f,leading?.89f:.94f,p);
                 pointHigh=Vector3.Lerp(pointHigh,finish,over);
                 float along=Vector3.Dot(pointHigh-lip,direction);
+                float clearing=SmoothBand(depth+.10f,depth+.27f,along);
+                float descent=SmoothBand(leading?.79f:.80f,leading?.85f:.89f,p)*clearing;
+                float rootDrop=Mathf.Max(0,transform.position.y-end.y);
+                float carriedY=finish.y+rootDrop*(leading?.92f:1f)+(!leading?.065f*(1-SmoothBand(.89f,.96f,p)):0);
+                pointHigh.y=Mathf.Lerp(pointHigh.y,carriedY,descent);
                 float clearance=SmoothBand(-.31f,-.18f,along)*(1-SmoothBand(depth+.06f,depth+.27f,along));
-                pointHigh.y=Mathf.Lerp(pointHigh.y,Mathf.Max(pointHigh.y,lip.y+offset.y+.035f),clearance);
+                pointHigh.y=Mathf.Lerp(pointHigh.y,Mathf.Max(pointHigh.y,lip.y+offset.y+.045f),clearance);
             }
-            else pointHigh+=Vector3.up*(.075f*Mathf.Sin(Mathf.PI*transfer)*(1-wall));
             // Launch support ends before the root begins ascending. The narrow
             // landing step descends with the hip until the floor is reachable.
             float highFloor=Mathf.Max(0,transform.position.y-end.y);
             planted=Mathf.Max(1f-SmoothBand(takeoffStart,takeoffStart+.045f,p),
-                SmoothBand(mount?(leading?.78f:.90f):(leading?.91f:.95f),mount?(leading?.85f:.97f):(leading?.96f:.995f),p)*
+                SmoothBand(mount?(leading?.765f:.93f):(leading?.94f:.98f),mount?(leading?.81f:.98f):(leading?.97f:.998f),p)*
                 (mount?1f:1f-SmoothBand(.025f,.12f,highFloor)));
             if(!mount){float descent=SmoothBand(leading?.84f:.89f,leading?.91f:.96f,p);pointHigh.y=Mathf.Max(pointHigh.y,finish.y+highFloor*descent*.92f);}
             return pointHigh;
@@ -392,7 +451,7 @@ namespace ABQ
             var left=first.Side<0?first:second;var right=first.Side>0?first:second;
             if(!adaptiveTraversalActive||p+1e-5f<adaptivePrevious)
             {
-                adaptiveTraversalActive=true;traversalStartHip=hips.Position;
+                adaptiveTraversalActive=true;adaptiveTorsoCorrection=Vector3.zero;traversalStartHip=hips.Position;
                 traversalHipRotation=hips.Delta;traversalSpineRotation=spine.Delta;traversalChestRotation=chest.Delta;
                 traversalNeckRotation=neck.Delta;traversalHeadRotation=head.Delta;
                 traversalLeftStart=left.AdaptiveAnkleWorld(this);traversalRightStart=right.AdaptiveAnkleWorld(this);
@@ -424,6 +483,8 @@ namespace ABQ
                 -Vector3.up*(study.Drop+actorSag*active);
             float edgeHeight=transform.InverseTransformPoint(lip).y+study.EdgeY;
             wanted.y=Mathf.Lerp(wanted.y,edgeHeight,study.EdgeWeight);
+            if(high)wanted.y+=TraverseHold(p,.49f,.65f,.82f,.98f)*(mount?.15f:.095f);
+            else if(!step)wanted.y+=.060f*TraverseHold(p,.20f,.35f,.60f,.80f);
             if(step)
             {
                 // The clearance capsule lifts over a shin-height edge. The visual
@@ -435,8 +496,9 @@ namespace ABQ
             // unusual approach. The native skeleton is never scaled.
             wanted.y=Mathf.Clamp(wanted.y,.16f,hips.Rest.y+.18f);
             wanted.x+=lead*(jesse?.025f:.043f)*active*SmoothBand(.20f,.52f,p);
+            if(high)wanted.x+=lead*(mount?.050f:.025f)*TraverseHold(p,.44f,.67f,.81f,.96f);
             hips.Position=Vector3.Lerp(traversalStartHip,wanted,enter);
-            float twist=lead*study.Twist;
+            float twist=lead*(study.Twist+(high?7f*TraverseHold(p,.42f,.64f,.80f,.94f):0));
             float actorFold=(jesse?.94f:1.04f)*(step?1f:high?Mathf.Lerp(.29f,1f,SmoothBand(.13f,.24f,p)):Mathf.Lerp(.31f,1f,SmoothBand(.15f,.29f,p)));
             hips.Rotate(Quaternion.Slerp(traversalHipRotation,Quaternion.Euler(study.HipPitch*actorFold,twist*.42f,-lead*study.Twist*.12f),enter));
             spine.Rotate(Quaternion.Slerp(traversalSpineRotation,Quaternion.Euler(study.SpinePitch*actorFold,-twist*.38f,lead*study.Twist*.12f),enter));
@@ -451,13 +513,13 @@ namespace ABQ
                 {
                     if(mainLeft&&!hasLeft)mainLeft=false;
                     else if(!mainLeft&&!hasRight)mainLeft=true;
-                    float a=TraverseHold(p,.08f,.23f,.51f,.68f);
+                    float a=TraverseHold(p,.08f,.23f,.48f,.65f);
                     if(mainLeft&&hasLeft)l=a;else if(hasRight)r=a;
                 }
                 else
                 {
-                    float firstHold=high?TraverseHold(p,.10f,.27f,.68f,.82f):TraverseHold(p,.08f,.25f,.56f,.74f);
-                    float secondHold=high?TraverseHold(p,.14f,.31f,.65f,.80f):TraverseHold(p,.13f,.31f,.53f,.70f);
+                    float firstHold=high?TraverseHold(p,.045f,.27f,.68f,.82f):TraverseHold(p,.08f,.25f,.56f,.74f);
+                    float secondHold=high?TraverseHold(p,.075f,.31f,.65f,.80f):TraverseHold(p,.13f,.31f,.53f,.70f);
                     if(kind==TraversalKind.LowVault&&mount){firstHold=TraverseHold(p,.08f,.25f,.48f,.64f);secondHold=TraverseHold(p,.13f,.31f,.46f,.62f);}
                     if(hasLeft)l=mainLeft?firstHold:secondHold;
                     if(hasRight)r=mainLeft?secondHold:firstHold;
@@ -479,20 +541,27 @@ namespace ABQ
                 changed.y=Mathf.Max(.12f,changed.y);
                 hips.Position=changed;
             }
+            // Once hands depart, release reach compensation progressively instead of
+            // restoring a deeply shifted pelvis in one frame. Full load remains exact.
+            Vector3 desiredCorrection=hips.Position-before;
+            if(!step&&p>(high?.65f:.45f)&&Mathf.Max(l,r)<.90f){
+                adaptiveTorsoCorrection=Vector3.MoveTowards(adaptiveTorsoCorrection,desiredCorrection,dt*(high?1.42f:2.25f));
+                hips.Position=before+adaptiveTorsoCorrection;
+            }else adaptiveTorsoCorrection=desiredCorrection;
             left.AdaptiveCounterArm(active*(1-l),prep,settle,leadLeft,high);
             right.AdaptiveCounterArm(active*(1-r),prep,settle,!leadLeft,high);
-            if(l<.001f&&!step)left.AdaptiveFreeArm(this,lip,forward,depth,mount);
-            if(r<.001f&&!step)right.AdaptiveFreeArm(this,lip,forward,depth,mount);
+            if(l<.001f&&!step)left.AdaptiveFreeArm(this,lip,forward,depth,mount,p,high);
+            if(r<.001f&&!step)right.AdaptiveFreeArm(this,lip,forward,depth,mount,p,high);
             TraversalPalmLoad=l;TraversalSecondPalmLoad=r;
             TraversalPalmError=l>0?left.AdaptivePalm(this,leftPalm,forward,lip,depth,mount,l,jesse,high,p):0;
             TraversalSecondPalmError=r>0?right.AdaptivePalm(this,rightPalm,forward,lip,depth,mount,r,jesse,high,p):0;
-            if(cast){cast.SetAnatomyGrip(true,AnatomyGrip.Support,l);cast.SetAnatomyGrip(false,AnatomyGrip.Support,r);}
-            Vector3 lFoot=AdaptiveFootPath(left,leadLeft,high,mount,p,traversalLeftStart,end,lip,forward,depth,
+            if(cast){cast.SetAnatomyGrip(true,AnatomyGrip.TraversalSupport,l);cast.SetAnatomyGrip(false,AnatomyGrip.TraversalSupport,r);}
+            Vector3 lFoot=AdaptiveFootPath(left,leadLeft,high,mount,step,p,traversalLeftStart,end,lip,forward,depth,
                 footSupport,hasFootSupport,entrySpeed,out float lp,out float lw,out float lt);
-            Vector3 rFoot=AdaptiveFootPath(right,!leadLeft,high,mount,p,traversalRightStart,end,lip,forward,depth,
+            Vector3 rFoot=AdaptiveFootPath(right,!leadLeft,high,mount,step,p,traversalRightStart,end,lip,forward,depth,
                 footSupport,hasFootSupport,entrySpeed,out float rp,out float rw,out float rt);
-            float le=left.AdaptiveShoe(this,lFoot,lip,forward,depth,mount,p,lt,lp,lw,leadLeft);
-            float re=right.AdaptiveShoe(this,rFoot,lip,forward,depth,mount,p,rt,rp,rw,!leadLeft);
+            float le=left.AdaptiveShoe(this,lFoot,lip,forward,depth,mount,p,lt,lp,lw,leadLeft,high,step);
+            float re=right.AdaptiveShoe(this,rFoot,lip,forward,depth,mount,p,rt,rp,rw,!leadLeft,high,step);
             TraversalLeadingFootLoad=leadLeft?lp:rp;TraversalTrailingFootLoad=leadLeft?rp:lp;
             TraversalLeadingFootError=leadLeft?le:re;TraversalTrailingFootError=leadLeft?re:le;
             TraversalWallFootLoad=Mathf.Max(lw,rw);TraversalWallFootError=lw>rw?le:rw>0?re:0;

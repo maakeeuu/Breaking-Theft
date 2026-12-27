@@ -348,3 +348,7 @@ Supersedes single-cabinet scope: activate existing cabinets only. CityBuildings 
 ## VEX — contextual traversal (2026-12-27 UTC)
 
 Space-to-traversal re-enabled on explicit user approval: seven measured obstruction classes with one swept motor, original hero-specific runtime animation/IK, contact sounds, editable settings and F7 diagnostics. QA05 Windows player: 375/375 checks, 54 trials, both characters to 2.4 m, four real-world passes; 131 geometry checks. See [acceptance report](Tools/TraversalAcceptance.md) for proof, residual hand/sleeve contact and differences from the requested Animator/Blender workflow. No claim of GTA V parity. Existing walk/run, scene, doors, windows and graphics remain outside the requested change.
+
+## VEX — traversal presentation polish (2026-12-27 UTC)
+
+QA09 follows user feedback on abrupt camera and crest transfer. Reworked staggered lead/trailing limbs, continuity of exact IK candidates, coherent root descent, damped torso release, and traversal-only collision-aware camera inertia. 483/483 actual QA checks, 66 trials, all 18 gait/rate combinations, four actual map passages, 25 source regressions, 22 real film takes. H09 camera vertical spikes 26.38/23.08 to 3.17/3.17 m/s, H12 1.45/1.58 m/s. See [visual polish acceptance](Tools/TraversalPolishAcceptance.md) and [full metrics](Tools/TraversalPolishResults.csv). Remaining mesh witness up to ~4.2 cm (sleeve) and brief collision-induced close framing; not a claim of flawless motion or GTA V equivalence.

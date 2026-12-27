@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum AnatomyGrip { Relaxed, Open, Fist, Phone, Door, Wheel, Support, Can, PullTab }
+    internal enum AnatomyGrip { Relaxed, Open, Fist, Phone, Door, Wheel, Support, Can, PullTab, TraversalSupport }
 
     // One skinning palette, two calibrated neutral hand/jaw positions. All WW joints
     // are untouched; deformation helpers follow the completed authoritative pose.
@@ -105,6 +105,12 @@ namespace ABQ
                             g==AnatomyGrip.Phone?(d==0?3f:d==1?13f:22f):
                             g==AnatomyGrip.Can?(d==0?19f:40f+d*1.6f):
                             g==AnatomyGrip.PullTab?(d==0?15f:d==1?26f:7f):baseA;
+                    // Traversal is a flat, spread palm on a hard ledge. The native
+                    // Jesse ulnar digits sit lower; modest MCP extension flattens
+                    // that edge without changing the anchored palm/wrist or any
+                    // of the other supported shapes (doors, seats, window vault).
+                    if(g==AnatomyGrip.TraversalSupport)
+                        a=d>=3?(seg==0?(jesse?(d==4?-24f:-19f):(d==4?-15f:-12f)):seg==1?(jesse?-9f:-6f):-5f):-5f;
                     a=Mathf.Lerp(baseA,a,w)*(seg==0?.62f:seg==1?1f:.52f);
                     // Previously sculpted hand-on-object morphs already curl around
                     // the measured prop; do not curl the same finger a second time.
