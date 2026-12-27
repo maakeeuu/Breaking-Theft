@@ -65,9 +65,7 @@ namespace ABQ
             internal Quaternion rotation=Quaternion.identity;
             internal float radius,spin,height,freeze,seed,birth=float.PositiveInfinity,last;
             internal int layer;
-            internal bool settled,collected;
-            internal float pickupAt;
-            internal Vector3 pickupOrigin,pickupTarget;
+            internal bool settled;
 
             // Estimate the minimum required height using the actual tilted hull.
             internal void Step(float now)
@@ -282,29 +280,6 @@ namespace ABQ
             }
         }
 
-        internal bool PickCrystal(Vector2 canvas,float now)
-        {
-            Vector2 wanted=new((canvas.x-MixingSession.Centre.x)/Pixels,
-                (MixingSession.Centre.y-canvas.y)/Pixels);
-            int best=-1;float distance=.16f;
-            for(int i=0;i<pieces.Count;i++)
-            {
-                var piece=pieces[i];
-                if(piece.collected || piece.layer==0 || float.IsPositiveInfinity(piece.birth) || piece.birth>now)continue;
-                float d=Vector2.Distance(new Vector2(piece.position.x,piece.position.z),wanted);
-                if(d<distance){distance=d;best=i;}
-            }
-            if(best<0)return false;
-            var picked=pieces[best];
-            picked.collected=true;
-            picked.pickupAt=now;
-            picked.pickupOrigin=picked.position;
-            picked.pickupTarget=new Vector3(0,.155f,0);
-            picked.settled=true;
-            moving=true;
-            return true;
-        }
-
         internal void Draw(BenchDraw b,MixingSession s,Color tint)
         {
             if(source!=s.Sheet)Reset(s.Sheet,s.Number);
@@ -317,21 +292,9 @@ namespace ABQ
                     Release(mark,source.Complete && previousCount==source.Count);
                 }
                 film.Reset();frost.Reset();loose.Reset();moving=false;
-                float gather=s.Phase==MixingSession.Stage.Collect ?
-                    (s.AutoCollect>0?.55f+.45f*s.AutoCollect:0) :
-                    s.Phase>=MixingSession.Stage.Assay && s.Phase<MixingSession.Stage.Wrap ? 1 : s.Closure;
+                float gather=s.Phase>=MixingSession.Stage.Assay && s.Phase<MixingSession.Stage.Wrap ? 1 : s.Closure;
                 foreach(var piece in pieces)
                 {
-                    if(piece.collected)
-                    {
-                        float t=Clamp01((s.Elapsed-piece.pickupAt)/.34f);
-                        if(t>=1)continue;
-                        moving=true;
-                        Vector3 centre=Vector3.Lerp(piece.pickupOrigin,piece.pickupTarget,SmoothStep(0,1,t));
-                        centre.y+=.04f*Sin(PI*t);
-                        piece.EmitAt(loose,centre,Quaternion.Slerp(piece.rotation,Quaternion.identity,t),1-t);
-                        continue;
-                    }
                     if(piece.birth>s.Elapsed)
                     {
                         if(piece.layer==0)Intact(piece.freeze<=s.Frozen?frost:film,piece);

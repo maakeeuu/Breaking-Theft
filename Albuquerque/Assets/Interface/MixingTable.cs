@@ -114,9 +114,6 @@ namespace ABQ
                 case MixingSession.Cue.Fault:
                 case MixingSession.Cue.Switch: mixingAudio.Click();break;
                 case MixingSession.Cue.Strike: mixingAudio.Strike(batch.Sheet.Count);break;
-                case MixingSession.Cue.Pickup:
-                    bench.PickCrystal(batch.LastPickupPointer,batch.Elapsed);
-                    mixingAudio.Click();break;
                 case MixingSession.Cue.Seal:
                     Wheel.RecordSample(batch.Number,batch.Quality);
                     mixingAudio.Quiet();mixingAudio.Seal();break;
@@ -200,11 +197,6 @@ namespace ABQ
                     break;
                 case Stage.Warm:value=batch.Heat;label="ЦИКЛ";break;
                 case Stage.Freeze:value=batch.Frozen;break;
-                case Stage.Collect:
-                    value=(batch.Picked+(batch.Collecting?.45f:0))/MixingSession.RequiredPickups;
-                    if(batch.AutoCollect>0)value=1;
-                    label="СБОР";
-                    break;
                 case Stage.Crack:
                     if(batch.Charging){value=batch.Force;target=.775f;margin=.091f;label="СИЛА";}
                     else
@@ -302,8 +294,6 @@ namespace ABQ
                     MouseGlyph(x,y-3);x+=42;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;
                     InputKey(x,y,62,"␣");x+=70;break;
                 case Stage.Zero:
-                case Stage.Collect when batch.Repair:
-                    InputKey(x,y,48,"↕");x+=56;InputKey(x,y,42,"A");x+=50;InputKey(x,y,42,"D");x+=50;break;
                 case Stage.Powder:
                 case Stage.Pour:
                 case Stage.Wrap:
@@ -314,14 +304,6 @@ namespace ABQ
                 case Stage.Warm:
                 case Stage.Crack:
                     InputKey(x,y,62,"␣");x+=70;break;
-                case Stage.Collect:
-                    MouseGlyph(x,y-3);x+=42;InputKey(x,y,48,"⌁");x+=56;
-                    for(int i=0;i<MixingSession.RequiredPickups;i++)
-                    {
-                        Color dot=i<batch.Picked?Gold:Opacity(Ivory,.35f);
-                        Box(x+i*15,y+12,9,9,dot);
-                    }
-                    x+=62;break;
             }
             if(batch.Warning>0 || batch.Repair)
             {

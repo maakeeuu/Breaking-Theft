@@ -6,8 +6,8 @@ namespace ABQ
     // All values are dimensionless measures of input accuracy in the fictional game.
     internal sealed class MixingSession
     {
-        internal enum Stage { Inspect, Zero, Powder, Pour, Stir, SwitchOn, Warm, Rest, Freeze, Crack, Collect, Assay, Wrap, Done }
-        internal enum Cue { None, Glass, Switch, Strike, Pickup, Seal, Fault }
+        internal enum Stage { Inspect, Zero, Powder, Pour, Stir, SwitchOn, Warm, Rest, Freeze, Crack, Assay, Wrap, Done }
+        internal enum Cue { None, Glass, Switch, Strike, Seal, Fault }
 
         internal struct InputFrame
         {
@@ -42,21 +42,6 @@ namespace ABQ
         internal int Pick=1,Pass;
         internal float Dial,Lock,Force;
         internal bool Repair,Charging;
-        internal const int RequiredPickups=3;
-        internal int Picked {get;private set;}
-        internal float AutoCollect {get;private set;}
-        internal bool Collecting {get;private set;}
-        internal Vector2 CollectionPointer {get;private set;}
-        internal Vector2 LastPickupPointer {get;private set;}
-        internal static Vector2 PickTarget(int index)
-        {
-            return index switch {
-                0=>new Vector2(692,371),
-                1=>new Vector2(963,548),
-                _=>new Vector2(1241,394)
-            };
-        }
-        internal Vector2 CollectionTarget=>PickTarget(Picked);
         internal int Direction=>Pass==1?-1:1;
         internal float Speed=>Pass==0?3.5f:Pass==1?4.6f:3.9f;
         internal bool Reverse;
@@ -66,7 +51,7 @@ namespace ABQ
         readonly float[] penalties=new float[7];
         static readonly string[] skills={"Осмотр","Весы","Подача","Ритм","Контакт","Реакция","Удары"};
         readonly System.Random random;
-        bool resetKey,assistStrike,assistedCollect;
+        bool resetKey,assistStrike;
         float loss,rhythm,late,keySpeed,rotation,radius,stirTime,angle,turns,fixTime,turnDelay;
         int stops;
         const float Tau=2*PI;
@@ -96,11 +81,6 @@ namespace ABQ
             resetKey=true;
             if(Phase==Stage.Zero) Dial=Range(.55f,.95f)*(Number%2==0?1:-1);
             if(Phase==Stage.Stir)Pass=0;
-            if(Phase==Stage.Collect)
-            {
-                Picked=0;AutoCollect=0;Collecting=false;assistedCollect=false;
-                CollectionPointer=PickTarget(0);
-            }
         }
         internal void Release()
         {
@@ -176,7 +156,6 @@ namespace ABQ
                     if(Frozen>=1){Next();return Cue.Glass;}
                     break;
                 case Stage.Crack:return Strike(dt,input);
-                case Stage.Collect:return Collect(dt,input);
                 case Stage.Assay:
                     if(Age>=3-.0001f){Quality=PreviewQuality;Next();return Cue.Glass;}
                     break;
@@ -188,48 +167,6 @@ namespace ABQ
                     break;
             }
             return Cue.None;
-        }
-
-        Cue Collect(float dt,InputFrame input)
-        {
-            if(AutoCollect>0)
-            {
-                AutoCollect=MoveTowards(AutoCollect,1,dt/.78f);
-                CollectionPointer=PickTarget(RequiredPickups-1);
-                if(AutoCollect>=1){Next();return Cue.Glass;}
-                return Cue.None;
-            }
-            Vector2 target=CollectionTarget;
-            if(!Collecting)
-            {
-                if(input.AssistPressed)
-                {
-                    CollectionPointer=target;
-                    Collecting=true;assistedCollect=true;
-                    return Cue.None;
-                }
-                if(input.Press && (input.Pointer-target).magnitude<150)
-                {
-                    CollectionPointer=input.Pointer;assistedCollect=false;
-                    Collecting=true;
-                }
-                return Cue.None;
-            }
-            CollectionPointer=input.Assist?target:input.Pointer;
-            if(input.Held || input.Assist)return Cue.None;
-            bool assisted=assistedCollect || (input.Pointer-target).magnitude<155;
-            Collecting=false;
-            assistedCollect=false;
-            if(!assisted){Warning=.6f;return Cue.Fault;}
-            LastPickupPointer=target;
-            Picked++;
-            if(Picked>=RequiredPickups)
-            {
-                AutoCollect=.001f;
-                CollectionPointer=target;
-            }
-            else CollectionPointer=CollectionTarget;
-            return Cue.Pickup;
         }
 
         Cue Adjust(float dt,InputFrame input)
