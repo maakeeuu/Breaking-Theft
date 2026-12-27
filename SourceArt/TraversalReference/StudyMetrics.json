@@ -1,0 +1,42 @@
+[
+  {
+    "scene": "Walter_LowVault",
+    "frames": 30,
+    "duration_s": 0.98,
+    "obstacle_height_m": 0.72,
+    "fixed_length_max_error_m": 1.3479667487770186e-07,
+    "pinned_wrist_max_error_m": 7.450580596923828e-09,
+    "pinned_wrist_mean_error_m": 5.32184328351702e-09,
+    "free_requested_target_max_error_m": 0.06194872764232672
+  },
+  {
+    "scene": "Walter_HighMount",
+    "frames": 87,
+    "duration_s": 2.88,
+    "obstacle_height_m": 2.05,
+    "fixed_length_max_error_m": 2.2034364427492292e-07,
+    "pinned_wrist_max_error_m": 2.60770320892334e-08,
+    "pinned_wrist_mean_error_m": 4.856181996209281e-09,
+    "free_requested_target_max_error_m": 0.12700664064195843
+  },
+  {
+    "scene": "Jesse_LowVault",
+    "frames": 26,
+    "duration_s": 0.82,
+    "obstacle_height_m": 0.72,
+    "fixed_length_max_error_m": 1.605442828123138e-07,
+    "pinned_wrist_max_error_m": 6.365778852490731e-08,
+    "pinned_wrist_mean_error_m": 1.5576685152100436e-08,
+    "free_requested_target_max_error_m": 0.06540358984075614
+  },
+  {
+    "scene": "Jesse_HighMount",
+    "frames": 75,
+    "duration_s": 2.45,
+    "obstacle_height_m": 2.05,
+    "fixed_length_max_error_m": 2.321208525390972e-07,
+    "pinned_wrist_max_error_m": 3.3527612686157227e-08,
+    "pinned_wrist_mean_error_m": 5.811452865600586e-09,
+    "free_requested_target_max_error_m": 0.14452146669472937
+  }
+]

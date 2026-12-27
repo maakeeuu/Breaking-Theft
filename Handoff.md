@@ -344,3 +344,7 @@ Supersedes single-cabinet scope: activate existing cabinets only. CityBuildings 
 В `Albuquerque/Assets/Game` за вход и кресло отвечает `Motorhome.cs`, за езду `RvDrive.cs`, за интерьер `RvWorkshop.cs`. Геометрия из Blender создаётся в [Tools/rv_fixtures.py](Tools/rv_fixtures.py) и [Tools/rv_case.py](Tools/rv_case.py). Вместе с кодом переносите `Resources/Rv/Workshop.bytes`, `Resources/Rv/TransitCase.bytes`, остальные ресурсы RV, атлас OldFriendPrint и файлы .meta. Учитывайте привязку кейса к столу в движущемся автодоме, ладоням, багажнику и поддону.
 
 Для этих изменений достаточно [маршрута первой миссии](Testing.md#первая-миссия). Друг и его агент ведут код и журнал `Astra-Handoff.md` в своей ветке `astra/dev`.
+
+## VEX — contextual traversal (2026-12-27 UTC)
+
+Space-to-traversal re-enabled on explicit user approval: seven measured obstruction classes with one swept motor, original hero-specific runtime animation/IK, contact sounds, editable settings and F7 diagnostics. QA05 Windows player: 375/375 checks, 54 trials, both characters to 2.4 m, four real-world passes; 131 geometry checks. See [acceptance report](Tools/TraversalAcceptance.md) for proof, residual hand/sleeve contact and differences from the requested Animator/Blender workflow. No claim of GTA V parity. Existing walk/run, scene, doors, windows and graphics remain outside the requested change.

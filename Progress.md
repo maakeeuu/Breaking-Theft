@@ -606,3 +606,7 @@ One E now executes payment, delivery, natural crouch/reach, physical pickup, fre
 **Подсказки.** В проверенном маршруте F берёт и возвращает кейс, E у двери и кресла выполняет разные действия. Чёрная подложка сохраняет читаемость светлого текста у окна, янтарный цвет отмечает предмет, зелёный выделяет собеседника. Стрелка привязана к предмету в помещении и проверяет видимость. Тексты проверены по действиям вручную, сканеры unslop пропустили русский текст. Положение подсказок в кадре с HUD и полный проезд по дорогам остаются для ручной проверки.
 
 **Сборка Windows прошла без ошибок.** В обычной сборке проверены имя профиля ABQ / Breaking Theft и точное совпадение обоих файлов геометрии с данными в resources.assets. Саму обычную сборку не запускали. Служебные изменения настроек HDRP и пробелы в сторонних .meta после сборки исключены из коммита.
+
+## VEX — contextual traversal (2026-12-27 UTC)
+
+Space-to-traversal re-enabled on explicit user approval: seven measured obstruction classes with one swept motor, original hero-specific runtime animation/IK, contact sounds, editable settings and F7 diagnostics. QA05 Windows player: 375/375 checks, 54 trials, both characters to 2.4 m, four real-world passes; 131 geometry checks. See [acceptance report](Tools/TraversalAcceptance.md) for proof, residual hand/sleeve contact and differences from the requested Animator/Blender workflow. No claim of GTA V parity. Existing walk/run, scene, doors, windows and graphics remain outside the requested change.

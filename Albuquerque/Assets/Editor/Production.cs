@@ -89,7 +89,9 @@ public static class Production
                 " output="+folder+" frameTiming="+PlayerSettings.enableFrameTimingStats);
             // The scene processor's optional control flags must not reuse a
             // previously processed scene or static batches.
-            Run(MainScene,Path.Combine(folder,"Breaking Theft QA.exe"),BuildOptions.CleanBuildCache);
+            // Traversal test geometry is runtime-only; reuse scene artifacts for iterative pose fixes.
+            bool traversalIteration=System.Array.IndexOf(args,"-abqTraversalIncremental")>=0;
+            Run(MainScene,Path.Combine(folder,"Breaking Theft QA.exe"),traversalIteration?BuildOptions.None:BuildOptions.CleanBuildCache);
         }
         finally
         {

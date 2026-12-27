@@ -52,7 +52,7 @@ namespace ABQ
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
         internal bool CanSwitchHero => !NpcSandbox && !menu.AppearanceMenuOpen && !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
             Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
-            !menu.Paused && !menu.SleepBusy && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
+            !menu.Paused && !menu.SleepBusy && !WorldTraversalActive && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
             !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
         internal HeroCheckpoint CurrentCheckpoint => new(transform.position,transform.rotation,yaw,pitch,distance,access.Below);
         internal Car NearbyVehicle(float range)
@@ -174,6 +174,7 @@ namespace ABQ
         void OnDisable()
         {
             AbortSwitchFlight();
+            if(WorldTraversalActive)CancelWorldTraversal();
             ambience?.Reset();
             Fuel?.Cancel();
             Vending?.Interrupt();
@@ -182,6 +183,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            DisposeTraversalAudio();
             Dynamics?.Dispose();
             flight?.Dispose();
             Fall?.Dispose();
@@ -473,6 +475,7 @@ namespace ABQ
         {
             if(menu.FilmPlaying)
             {
+                if(WorldTraversalActive)CancelWorldTraversal();
                 velocity=Vector3.zero;
                 vertical=turnRate=jumpGather=0;
                 ground.Rest();
@@ -482,6 +485,7 @@ namespace ABQ
             if(Fuel.Active && (Health.Dead || Fall.Active))Fuel.Cancel();
             if(Vending.HandBusy && (Health.Dead || Fall.Active || Pool.Wet || Car.Occupied))Vending.Interrupt();
             if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
+            if(WorldTraversalActive && (Health.Dead || Fall.Active || Pool.Wet || Car.Occupied))CancelWorldTraversal();
             if(Health.Dead)
             {
                 if(menu.Paused)return;
@@ -517,6 +521,13 @@ namespace ABQ
                     SetOrbit(transform.eulerAngles.y,10,2.1f);
                     motion.Drive(0,elapsed);
                 }
+                return;
+            }
+            // Traversal owns input and controller motion until a supported landing or safe abort.
+            if(WorldTraversalActive)
+            {
+                if(!menu.Paused && !menu.Choosing && elapsed>0)
+                {Health.Advance(elapsed,false);AdvanceWorldTraversal(elapsed);}
                 return;
             }
             if(menu.SleepBusy)
@@ -701,6 +712,8 @@ namespace ABQ
                 RequestedGait=ReadGait(elapsed);
             }
             Vector3 desired=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(input.x,0,input.y),1);
+            // Keep the actual button direction; locomotion attenuation can become zero while turning away.
+            Vector3 traversalIntent=desired;
             if (Weapon.Aiming || Weapon.Raised > 0)
             {
                 float facing = Mathf.MoveTowardsAngle(transform.eulerAngles.y, yaw, 1000f*dt);
@@ -732,6 +745,8 @@ namespace ABQ
             // Only a supported outdoor stance can initiate a jump. Preserve
             // momentum in flight, with limited steering and no second takeoff.
             bool canLaunch=Interior.At(position)==InteriorKind.Outside && !access.Below && !Jumping && body.isGrounded;
+            // A deliberate Space edge (or its existing gather window) alone can start contextual traversal.
+            if((jump || jumpGather>0f) && canLaunch && canEnter && !quiet && TryBeginWorldTraversal(traversalIntent,dt))return;
             if(jump && canLaunch && jumpGather<=0f)jumpGather=.075f;
             bool launch=jumpGather>0 && jumpGather<=dt && canLaunch;
             jumpPose=jumpGather>0 && canLaunch?Mathf.Sin(Mathf.PI*.7f*(1-jumpGather/.075f)):
@@ -919,6 +934,7 @@ namespace ABQ
             pivot.y-=pose.Sneak*.14f+(NpcSandbox?pose.Land:pose.VisualLandingImpact)*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
             if(windowActive)pivot=WindowPivot(pivot);
+            if(WorldTraversalActive)pivot.y=transform.position.y+traversalCameraHeight;
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
             float reach=ray.magnitude;

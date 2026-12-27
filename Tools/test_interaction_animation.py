@@ -7,9 +7,15 @@ from test_driver_handset import meshes, ASSETS
 class InteractionAnimation(unittest.TestCase):
     def test_traversal_has_negative_cases_and_one_authority(self):
         src=(ASSETS/'Game/WalkTraversal.cs').read_text('utf-8')
+        survey=(ASSETS/'Game/TraversalSurvey.cs').read_text('utf-8')
+        walk=(ASSETS/'Game/Walk.cs').read_text('utf-8')
         for s in ('TryBeginWorldTraversal','AdvanceWorldTraversal','Physics.CapsuleCast',
-                  'SameHeight','body.Move','CancelWorldTraversal','handoff','WorldTraversalActive'):
+                  'TraversalSurvey.TryFind','body.Move','CancelWorldTraversal','TraversalSupportsValid',
+                  'WorldTraversalActive','body.stepOffset=oldTraversalStep','ClearAdaptiveTraversalPose'):
             self.assertIn(s,src)
+        for s in ('TopAt','LandingAt','CapsuleClear','SphereCastNonAlloc','RaycastNonAlloc','Classify'):
+            self.assertIn(s,survey)
+        self.assertIn('(jump || jumpGather>0f) && canLaunch',walk)
         self.assertNotIn('transform.position=',src)
         self.assertNotIn('body.enabled=false',src)
     def test_seating_uses_real_authored_proxy_and_cushion_not_proxy_top(self):
