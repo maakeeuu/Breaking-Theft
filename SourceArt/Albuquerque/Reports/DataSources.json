@@ -57,5 +57,44 @@
     "licence": "Separate rights per image, no assumption of commercial reuse",
     "use": "reference only, no texture extraction",
     "distribution": "links and original descriptions only"
+  },
+  {
+    "id": "NAIP2011",
+    "name": "USDA NAIP, New Mexico",
+    "accessed": "2026-12-27",
+    "vintage": "2011-05-22",
+    "urls": [
+      "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/nm_m_3510652_se_13_1_20110522_20110823"
+    ],
+    "resolution": "1 m, RGB + NIR",
+    "terms": "https://www.fsa.usda.gov/Internet/FSA_Notice/ap_26.pdf",
+    "use": "Dominant roof tones and backyard ground classes, see FinishEvidence.md and Yards.md.",
+    "distribution": "Derived categories and polygons only."
+  },
+  {
+    "id": "Finishes",
+    "name": "USDOT National Address Database and public building descriptions",
+    "accessed": "2026-12-27",
+    "vintage": "Later than June 2009",
+    "urls": [
+      "https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0"
+    ],
+    "use": "Match 28 wall descriptions to footprints. See wallSource for each item in GIS/FinishEvidence.json.",
+    "distribution": "Categories and attribution only. No listing text, photos or address dataset."
+  },
+  {
+    "id": "PolyHaven",
+    "name": "Poly Haven",
+    "accessed": "2026-12-27",
+    "urls": [
+      "https://polyhaven.com/a/gravel_floor",
+      "https://polyhaven.com/a/gravelly_sand",
+      "https://polyhaven.com/a/sparse_grass"
+    ],
+    "resolution": "2K",
+    "licence": "CC0",
+    "terms": "https://polyhaven.com/license",
+    "use": "Yard surfaces",
+    "distribution": "Diffuse and OpenGL normal JPG files."
   }
 ]

@@ -10,9 +10,9 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-// Build-copy only. Splitting at empty gaps lets Unity frustum-cull each group for
+// Build-copy only. Splitting disjoint geometry lets Unity frustum-cull each group for
 // each camera and shadow pass. There is deliberately no runtime visibility state.
-[BuildCallbackVersion(4)]
+[BuildCallbackVersion(6)]
 public sealed class StreetFoliageBuild : IProcessSceneWithReport
 {
     const string ScenePath = "Assets/WhiteResidence.unity";
@@ -43,8 +43,18 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             Partition(scene, false, "Street__FtLeaf1");
             Partition(scene, false, "Street__FtLeaf3");
             Partition(scene, false, "Street__FtLeaf4");
+            Partition(scene, false, "Street__FtShade");
         }
 #endif
+        if (HasArg("-abqOriginalBackyardBatch"))
+            Debug.Log("ABQ foliage: original backyard batches (A/B control).");
+        else
+        {
+            Partition(scene, false, "Backyard__YBrush");
+            Partition(scene, false, "Backyard__YGreen");
+            Partition(scene, false, "Backyard__YLime");
+            Partition(scene, false, "Backyard__YOlive");
+        }
 #endif
 #if ABQ_ORIGINAL_INTERIOR_BATCH
         Debug.Log("ABQ upholstery: original batch (A/B control).");
@@ -53,7 +63,12 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         if (HasArg("-abqOriginalExtraInteriorBatch"))
             Debug.Log("ABQ upholstery: original piping batch (A/B control).");
         else
+        {
             Partition(scene, true, "LnPiping");
+            Partition(scene, false, "Milk");
+            Partition(scene, false, "Brass");
+            Partition(scene, false, "Leaf");
+        }
 #endif
     }
 
@@ -76,11 +91,11 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         if (!seats && revised)
             return batch switch
             {
-                "Street__FtLeaf0" => (37356, 18678, new[] { 1786, 11990, 2196, 2706 }, -16f, "FtLeaf0"),
-                "Street__FtLeaf1" => (74564, 37282, new[] { 4124, 19102, 5898, 8158 }, -15.995f, "FtLeaf1"),
-                Batch => (65684, 32842, new[] { 3936, 14340, 5996, 8570 }, -16f, "FtLeaf2"),
-                "Street__FtLeaf3" => (25704, 12852, new[] { 1678, 4032, 2886, 4256 }, -16f, "FtLeaf3"),
-                "Street__FtLeaf4" => (10308, 5154, new[] { 268, 3256, 1088, 542 }, -16f, "FtLeaf4"),
+                "Street__FtLeaf0" => (37356, 18678, new[] { 1786, 10680, 2196, 2706, 1026, 284 }, -16f, "FtLeaf0"),
+                "Street__FtLeaf1" => (74564, 37282, new[] { 4124, 13086, 5898, 8158, 3950, 2066 }, -15.995f, "FtLeaf1"),
+                Batch => (65684, 32842, new[] { 3936, 7478, 5996, 8570, 4256, 2606 }, -16f, "FtLeaf2"),
+                "Street__FtLeaf3" => (25704, 12852, new[] { 1678, 230, 2886, 4256, 2280, 1522 }, -16f, "FtLeaf3"),
+                "Street__FtLeaf4" => (10308, 5154, new[] { 268, 2518, 1088, 542, 280, 458 }, -16f, "FtLeaf4"),
                 _ => throw new System.ArgumentException("Unknown revised street foliage batch", nameof(batch))
             };
 
@@ -91,6 +106,14 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             Batch => (125184, 62592, new[] { 3936, 42464, 7622, 8570 }, -16f, "FtLeaf2"),
             "Street__FtLeaf3" => (63164, 31582, new[] { 1678, 21834, 3814, 4256 }, -16f, "FtLeaf3"),
             "Street__FtLeaf4" => (17012, 8506, new[] { 268, 6242, 1454, 542 }, -16f, "FtLeaf4"),
+            "Street__FtShade" => (13891, 11654, new[] { 504, 336, 1680, 1512, 714, 6908 }, -16f, "FtShade"),
+            "Milk" => (15216, 29596, new[] { 14964, 14632 }, 1.25f, "Milk"),
+            "Brass" => (7082, 12300, new[] { 6780, 5520 }, 1.25f, "Brass"),
+            "Leaf" => (6291, 7456, new[] { 3968, 3488 }, 1.25f, "Leaf"),
+            "Backyard__YBrush" => (176996, 88498, new[] { 5228, 6698, 23168, 14932, 10876, 27596 }, 0f, "YBrush"),
+            "Backyard__YGreen" => (156662, 81238, new[] { 5330, 6366, 20772, 13212, 9980, 25578 }, 0f, "YGreen"),
+            "Backyard__YLime" => (123200, 61600, new[] { 3608, 4876, 15984, 10468, 7498, 19166 }, 0f, "YLime"),
+            "Backyard__YOlive" => (35957, 27308, new[] { 3272, 3680, 6590, 4092, 3080, 6594 }, 0f, "YOlive"),
             "LnPiping" => (30352, 35712, new[] { 12672, 23040 }, .07f, "LnPiping"),
             _ => throw new System.ArgumentException("Unknown audited street foliage batch", nameof(batch))
         };
@@ -111,9 +134,8 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             r.additionalVertexStreams || r.enlightenVertexStream || r.HasPropertyBlock() || r.lightProbeProxyVolumeOverride)
             return "renderer has additional behaviour, geometry, overrides or is already batched";
         var m = mf.sharedMesh;
-        // Both layouts are exact audited source revisions. The exterior pass
-        // removed only the two on-plot trees from this shared foliage packet;
-        // neighboring plants/cell boundaries and all previous safeguards stay.
+        // The exterior revision removed two on-plot trees, opening gaps
+        // between the remaining street and garden foliage.
         bool exteriorRevision=!seats && m && (batch switch
         {
             "Street__FtLeaf0" => m.vertexCount==37356,
@@ -133,7 +155,7 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         if (mats.Length != 1 || !mats[0] || AssetDatabase.GetAssetPath(mats[0]) != "Assets/Materials/" + audited.material + ".mat" ||
             mats[0].shader.name != "HDRP/Lit" || mats[0].renderQueue > 2500 ||
             mats[0].GetFloat("_SurfaceType") != 0 || mats[0].GetFloat("_DisplacementMode") != 0 ||
-            !ExpectedTextures(mats[0], batch == Seats))
+            !ExpectedTextures(mats[0], batch))
             return "non-opaque, displaced or different material";
 
         // Bounds-driven reflection/lightmap/occlusion selection is not equivalent after a split.
@@ -184,26 +206,33 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         return null;
     }
 
-    static bool ExpectedTextures(Material material, bool seats)
+    static bool ExpectedTextures(Material material, string batch)
     {
-        // Mip streaming can depend on renderer bounds. The shipped upholstery
-        // maps are non-streaming; do not partition a future streaming material.
+        // Mip streaming can depend on renderer bounds. Only allow the audited
+        // non-streaming maps, including the alpha-clipped canopy cards.
         Texture2D baseMap = null, normalMap = null;
-        if (seats)
+        if (batch == Seats || batch == "Backyard__YBrush")
         {
+            bool brush = batch == "Backyard__YBrush";
             baseMap = material.GetTexture("_BaseColorMap") as Texture2D;
             normalMap = material.GetTexture("_NormalMap") as Texture2D;
             if (!baseMap || !normalMap || baseMap.streamingMipmaps || normalMap.streamingMipmaps ||
-                AssetDatabase.GetAssetPath(baseMap) != "Assets/Art/LnChestnut.png" ||
-                AssetDatabase.GetAssetPath(normalMap) != "Assets/Art/LnChestnut_Normal.png" ||
+                AssetDatabase.GetAssetPath(baseMap) != (brush ? "Assets/Art/Carpet.jpg" : "Assets/Art/LnChestnut.png") ||
+                AssetDatabase.GetAssetPath(normalMap) != (brush ? "Assets/Art/Carpet_Normal.jpg" : "Assets/Art/LnChestnut_Normal.png") ||
                 !material.IsKeywordEnabled("_NORMALMAP") || material.GetFloat("_AlphaCutoffEnable") != 0)
                 return false;
+        }
+        else if (batch is "Backyard__YGreen" or "Backyard__YOlive" or "Street__FtShade")
+        {
+            baseMap = material.GetTexture("_BaseColorMap") as Texture2D;
+            if (!baseMap || baseMap.streamingMipmaps || AssetDatabase.GetAssetPath(baseMap) != "Assets/Art/Canopy.png" ||
+                material.GetFloat("_AlphaCutoffEnable") != 1) return false;
         }
         foreach (var name in material.GetTexturePropertyNames())
         {
             var tex = material.GetTexture(name);
             if (tex && AssetDatabase.GetAssetPath(tex).StartsWith("Assets/", StringComparison.Ordinal) &&
-                (!seats || (tex != baseMap && tex != normalMap))) return false;
+                tex != baseMap && tex != normalMap) return false;
         }
         return true;
     }
@@ -235,7 +264,43 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
                Float(VertexAttribute.Normal,3) && Float(VertexAttribute.Tangent,4) && Float(VertexAttribute.TexCoord0,2);
     }
 
-    static int Cell(float x, float firstCut) => x < firstCut ? 0 : x < 6.8f ? 1 : x < 20f ? 2 : 3;
+    static int StreetCell(Vector3 p, float firstCut, bool splitGarden)
+    {
+        if (p.x < firstCut) return 0;
+        if (p.x >= 6.8f) return p.x < 20f ? 2 : 3;
+        // The old middle bounds enclosed the dining lamp. Separate the back
+        // garden and entrance shrubs so all three bounds miss its shadow sphere.
+        if (!splitGarden) return 1;
+        if (p.z >= 0f) return 4;
+        return p.x < 0f ? 1 : 5;
+    }
+
+    static void BackyardCells(Vector3[] vertices, int[] indices, int[] cells)
+    {
+        // Two side beds and four runs along the rear fence. Individual leaf
+        // cards may straddle a boundary. Keep each connected piece in the
+        // lowest cell it touches, regardless of the importer's triangle order.
+        for (int i = 0; i < vertices.Length; ++i)
+        {
+            var p = vertices[i];
+            cells[i] = p.z < 17f ? (p.x < 7f ? 0 : 1)
+                : p.x < 2f ? 2 : p.x < 8f ? 3 : p.x < 12f ? 4 : 5;
+        }
+        // Largest connected piece in these four packets has 24 faces.
+        // Split rejects any mismatched corners before changing a renderer.
+        for (int pass = 0; pass < 24; ++pass)
+        {
+            bool changed = false;
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                int a = indices[i], b = indices[i+1], c = indices[i+2];
+                if (cells[a] == cells[b] && cells[b] == cells[c]) continue;
+                cells[a] = cells[b] = cells[c] = Math.Min(cells[a], Math.Min(cells[b], cells[c]));
+                changed = true;
+            }
+            if (!changed) break;
+        }
+    }
 
     static Mesh[] Split(Mesh src, bool seats, string batch,bool exteriorRevision)
     {
@@ -251,12 +316,17 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var counts = new int[expected.Length];
         var faces = new List<int>[expected.Length];
         for (int j = 0; j < expected.Length; ++j) faces[j] = new List<int>();
+        bool backyard = batch.StartsWith("Backyard__", StringComparison.Ordinal);
+        bool lounge = batch is "Milk" or "Brass" or "Leaf";
+        bool splitGarden = exteriorRevision || batch == "Street__FtShade";
+        if (backyard) BackyardCells(p, indices, cells);
         for (int i = 0; i < p.Length; ++i)
         {
             // The lounge upholstery consists of two disjoint pieces separated by 0.409 m.
-            int c = seats ? (p[i].x < .07f ? 0 : 1) : Cell(p[i].x, audited.firstCut);
-            cells[i] = c;
-            local[i] = counts[c]++;
+            if (seats) cells[i] = p[i].x < .07f ? 0 : 1;
+            else if (lounge) cells[i] = p[i].z < audited.firstCut ? 0 : 1;
+            else if (!backyard) cells[i] = StreetCell(p[i], audited.firstCut, splitGarden);
+            local[i] = counts[cells[i]]++;
         }
         for (int i = 0; i < indices.Length; i += 3)
         {

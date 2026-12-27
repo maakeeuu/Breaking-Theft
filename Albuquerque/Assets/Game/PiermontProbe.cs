@@ -26,6 +26,9 @@ namespace ABQ
             var samples=new double[3000];
             int n=0,total=0;
             double elapsed=0;
+            bool queued=Array.IndexOf(Environment.GetCommandLineArgs(),"-piermontQueue")>=0;
+            int done=0,errors=0;
+            void Complete(AsyncGPUReadbackRequest req){done++;if(req.hasError)errors++;}
             try
             {
                 if(!SystemInfo.supportsAsyncGPUReadback || !RenderPipeline.SupportsRenderRequest(camera,request))
@@ -33,14 +36,33 @@ namespace ABQ
                 while(n<samples.Length && (elapsed<8000 || n<12))
                 {
                     RenderPipeline.SubmitRenderRequest(camera,request);
-                    var pixel=AsyncGPUReadback.Request(rt,0,0,1,0,1,0,1);
-                    pixel.WaitForCompletion();
-                    if(pixel.hasError){Check(false,"readback failed "+name);yield break;}
+                    if(queued)
+                    {
+                        // Keep at most two frames in flight. Drain at warmup and
+                        // at the end so throughput includes the final GPU work.
+                        AsyncGPUReadback.Request(rt,0,0,1,0,1,0,1,Complete);
+                        if(total==23 || total+1-done>=3)AsyncGPUReadback.WaitAllRequests();
+                    }
+                    else
+                    {
+                        var pixel=AsyncGPUReadback.Request(rt,0,0,1,0,1,0,1);
+                        pixel.WaitForCompletion();
+                        if(pixel.hasError){Check(false,"readback failed "+name);yield break;}
+                    }
                     total++;
                     yield return null;
                     if(total<=24)continue;
                     double dt=Time.unscaledDeltaTime*1000;
                     samples[n++]=dt;elapsed+=dt;
+                }
+                if(queued)
+                {
+                    double start=Time.realtimeSinceStartupAsDouble;
+                    AsyncGPUReadback.WaitAllRequests();
+                    double drain=1000*(Time.realtimeSinceStartupAsDouble-start);
+                    elapsed+=drain;samples[n-1]+=drain;
+                    Check(done==total && errors==0,$"GPU frames {name} complete={done}/{total} errors={errors}");
+                    name+="-queued";
                 }
                 Array.Sort(samples,0,n);
                 int tail=Mathf.CeilToInt(n*.01f);
@@ -331,8 +353,26 @@ namespace ABQ
                         yield return Hold(Vector2.zero,2);
                         yield return View(sample.name,Site(-3,-25,1.65f),Site(-14,-7,2.1f),51);
                     }
+                    // Visit the actual block before photographing its close LOD.
+                    foreach(var sample in new[]{
+                        (x:-145f,z:91f,tx:-170f,tz:92f,name:"LaPlaya",clip:"14-UpperFloor"),
+                        (x:-148f,z:-2f,tx:-124f,tz:-8f,name:"LowWing",clip:(string)null),
+                        (x:-233f,z:-32f,tx:-212f,tz:-30f,name:"BayCourt",clip:(string)null),
+                        (x:66f,z:-25f,tx:71f,tz:-1f,name:"Veneer",clip:"15-Veneer"),
+                        (x:214f,z:-20f,tx:205f,tz:4f,name:"Brick",clip:(string)null),
+                        (x:93f,z:59f,tx:93f,tz:32f,name:"Siding",clip:(string)null)})
+                    {
+                        yield return Place(sample.x,sample.z,0,Site(sample.x,sample.z).y);
+                        yield return Hold(Vector2.zero,1.8f);
+                        yield return View(sample.name,Site(sample.x,sample.z,2f),Site(sample.tx,sample.tz,2.4f),
+                            48,sample.clip,sample.x<0?Vector3.back*9:Vector3.right*10);
+                        if(sample.name=="LaPlaya")
+                            yield return View("UpperWing",Site(-153,78,6),Site(-170,92,3.8f),49);
+                    }
+                    yield return View("Courtyards",Site(95,49,32),Site(75,14,1),57);
                     yield return Place(4,-16.3f,0,Site(4,-16.3f).y);
                     yield return Hold(Vector2.zero,2);
+                    yield return View("PatioRoof",Site(31,19,4.2f),Site(24.5f,11.3f,1.5f),58);
                     yield return View("SouthGable",Site(22,-23,1.8f),Site(31,-4,2.3f),55);
                     yield return View("OrlandoGate",Site(16,-34,1.72f),Site(4,-47,1.55f),64);
                     yield return View("Hedge",Site(8,-43,1.8f),Site(22,-49,1.7f),62);

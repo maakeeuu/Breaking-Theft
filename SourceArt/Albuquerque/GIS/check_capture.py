@@ -35,7 +35,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def unpack():
+def unpack(glass_counts=None):
     """Read the actual six gzip packets per cell, independently of bake.py."""
     data = PACKED.read_bytes()
     stream = io.BytesIO(data)
@@ -62,7 +62,7 @@ def unpack():
                 length = packet.read(1)[0]
                 if length >= 128:
                     raise ValueError("Unsupported long material key")
-                packet.read(length).decode()
+                material=packet.read(length).decode()
                 (size,) = struct.unpack("<i", packet.read(4))
                 v = np.frombuffer(packet.read(12 * size), "<f4").reshape(
                     size // 3, 3, 3
@@ -70,6 +70,8 @@ def unpack():
                 if not np.isfinite(v).all():
                     raise ValueError(f"Nonfinite {key} {band}")
                 total += len(v)
+                if glass_counts is not None and material=="glass":
+                    glass_counts[key,band]=len(v)
                 if band == "solid":
                     solids.append(v)
             if packet.read(1):
@@ -324,6 +326,15 @@ def timing(run):
 
 
 LABELS = {
+    "LaPlaya": "Улица La Playa · два этажа",
+    "UpperWing": "Скаты и низкое крыло",
+    "LowWing": "Гараж перед верхним этажом",
+    "BayCourt": "Bay Court · перепад высот",
+    "Veneer": "Частичная кирпичная облицовка",
+    "Brick": "Кирпичный фасад",
+    "Siding": "Деревянная обшивка",
+    "Courtyards": "Покрытия дворов между улицами",
+    "PatioRoof": "Терраса за южным домом",
     "Garage": "Дом Уайтов со стороны улицы",
     "PiermontEast": "Piermont по направлению +X",
     "PiermontWest": "Piermont по направлению −X",
@@ -372,6 +383,7 @@ def gallery(run, log, layer):
                 "Overview",
                 "Fronts",
                 "FrontsMid", "FrontsFar", "OrlandoGate", "Hedge", "SouthGable", "Restaurant",
+                "LaPlaya", "UpperWing", "LowWing", "BayCourt", "Veneer", "Brick", "Siding", "Courtyards", "PatioRoof",
                 "Orlando",
                 "Verge",
                 "Block",
@@ -459,6 +471,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ["run", "perf_log", "output"]:
         parser.add_argument(key, type=Path)
+    parser.add_argument("--repeat-under-load", action="store_true",
+                        help="Show the concurrent GPU workload separately from the baseline")
     args = parser.parse_args()
     run = args.run.resolve()
     output = args.output.resolve()
@@ -471,7 +485,8 @@ def main():
         district(n)
         for n in ("DistrictDefinition", "WorldCells", "BuildingRegistry", "Roads")
     ]
-    digest, cells, grade, mask, walls = unpack()
+    glass={}
+    digest, cells, grade, mask, walls = unpack(glass)
     audit_data = audit(cfg, world, buildings, roads, cells, grade, mask, walls)
     stats, chart = timing(run)
     overview, cards = gallery(
@@ -480,7 +495,24 @@ def main():
     lmap = plan(cfg, world, roads, buildings, cells, walls)
     cmap = plan(cfg, world, roads, buildings, cells, walls, True)
     warnings = list(log["errors"])
+    expected_windows={key:0 for key in cells}
+    for building in world["buildings"]:
+        if "windows" not in building:continue
+        count=building["windows"]
+        expected_windows[tuple(building["cell"])]+=sum(count)
+        if building["levels"]==2 and min(count)==0:
+            warnings.append("Пропущен ряд окон у "+building["id"])
+    if any(expected_windows.values()):
+        # A pane comprises a single quad at long range, a closed glass
+        # module at the two shorter distances. Verify the actual packet.
+        for key,count in expected_windows.items():
+            for band,faces in (("near",12),("mid",12),("far",2)):
+                if glass.get((key,band),0)!=faces*count:
+                    warnings.append(f"Проверить окна {key} {band}")
+        audit_data["windows"]=sum(expected_windows.values())
+        audit_data["upperWindows"]=sum(b.get("windows",[0,0])[1] for b in world["buildings"])
     rendered = []
+    loaded = []
     render_rows = []
     for filename in ["hdrp.log", "hdrp-repeat.log"]:
         if not (run.parent/filename).is_file():
@@ -489,9 +521,11 @@ def main():
         if measurement["guid"]!=log["guid"] or measurement["districtHash"]!=digest or measurement["complete"]!="True":
             warnings.append("Замер не подтверждён " + filename)
             continue
-        rendered.extend(measurement["render"])
+        extra=args.repeat_under_load and filename=="hdrp-repeat.log"
+        (loaded if extra else rendered).extend(measurement["render"])
+        label="С дополнительной нагрузкой" if extra else filename
         for r in measurement["render"]:
-            render_rows.append(f'<tr><td>{ESC(r["name"])}</td><td>{filename}</td><td>{r["fps"]:.2f}</td>'
+            render_rows.append(f'<tr><td>{ESC(r["name"])}</td><td>{label}</td><td>{r["fps"]:.2f}</td>'
                                f'<td>{r["low"]:.2f}</td><td>{r["p95"]:.2f}</td></tr>')
     speed = sum(r['frames'] for r in rendered)*1000/sum(r['elapsed'] for r in rendered) if rendered else 0
     heading = f'{speed:.2f} FPS' if rendered else 'Нет данных'
@@ -553,6 +587,7 @@ def main():
 <details><summary>Контрольные точки маршрута и фактические счётчики ячеек</summary>
 <pre>{ESC(chr(10).join(log["checkpoints"]))}</pre></details></section>
 <section id="perf"><small>03 &nbsp; / &nbsp; ПРОИЗВОДИТЕЛЬНОСТЬ</small><h2>Отрисовка HDRP · {heading}</h2>
+{'<p>Среднее в заголовке относится к первому прогону. Во время второго запуска видеокарту занимала другая игра. Результаты этого запуска приведены отдельно в таблице.</p>' if loaded else ''}
 <p>Среднее по суммарному времени всех точек. Синхронное чтение одного пикселя с GPU включает ожидание видеокарты.
 Вывод кадров на монитор не измерялся. Время p95 дано в миллисекундах.</p>
 <div class="scroll"><table><thead><tr><th>Точка</th><th>Прогон</th><th>FPS</th><th>1% low</th><th>p95</th></tr></thead>
@@ -586,6 +621,7 @@ box.querySelector('img').src=im.src;box.querySelector('p').textContent=im.alt;bo
         "baseline": base,
         "stats": stats,
         "render": rendered,
+        "underLoad": loaded,
         "sha256": digest,
         "audit": a,
         "warnings": warnings,

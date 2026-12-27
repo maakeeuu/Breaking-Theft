@@ -8,3 +8,9 @@
 | [Исторический указатель](HistoricalResearch.md) и [объекты](ReferenceDatabase.md) | Кадры и сведения 2008–2010 годов, более поздние описания для проверки изменений. | Силуэты, расположение и признаки уличной части домов. Состояние 2009 года за пределами наблюдаемой улицы не подтверждено. |
 
 В Google Street View был доступен участок у северного поворота Presley Pl, ноябрь 2018 года. Проверить через него нужный перекрёсток и все фасады не удалось. Текстуры, модели и пиксели панорам не извлекались. Источники других лет не объединялись в якобы единую съёмку 2009 года.
+
+## Отделка и дворы
+
+[Ортофото USDA NAIP 2011 года](https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/nm_m_3510652_se_13_1_20110522_20110823) использовано для классификации оттенков крыш и дворов. [Точки USDOT NAD](https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0) помогли сопоставить поздние описания стен с контурами. Включены собственные оценки и ссылки. Ортофото, адресная база, объявления и снимки недвижимости в архивы не вошли. См. [метод определения отделки](FinishEvidence.md) и [дворов](Yards.md).
+
+В комплекте шесть файлов из трёх наборов Poly Haven по [CC0](https://polyhaven.com/license). Для [Gravel Floor](https://polyhaven.com/a/gravel_floor), [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) и [Sparse Grass](https://polyhaven.com/a/sparse_grass) использованы пары 2K JPG с цветом и нормалями OpenGL.

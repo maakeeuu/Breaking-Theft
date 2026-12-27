@@ -102,7 +102,7 @@ namespace ABQ
         {
             Material Find(string key)=>GameObject.Find("Street__"+key).GetComponent<Renderer>().sharedMaterial;
             var plaster=Find("FtCement");
-            var rough=Find("FtRoof");
+            var finishes=Resources.Load<PiermontFinishes>("PiermontFinishes");
             var plain=Find("FtTrim");
             Material Pavement(string key,Material fallback)
             {
@@ -119,14 +119,34 @@ namespace ABQ
                 palette[name]=m;
             }
             Tint("tar",Pavement("Asphalt",Find("FtTar")),"4B5361",.13f);
-            Tint("gravel",Pavement("VergeGravel",Find("FtGravel")),"B49F88",.12f);
-            Tint("stucco",plaster,"DBBE9C");Tint("buff",plaster,"C89B72");
-            Tint("cream",plaster,"E7DCCA");Tint("sand",plaster,"D3B99A");
-            Tint("trim",plain,"DDD2BD");Tint("wood",rough,"604638");
-            Tint("clay",rough,"A28976");Tint("brown",rough,"785442");
-            Tint("cedar",rough,"97705B");Tint("shale",rough,"524F4C");
+            void Ground(string key,string hex,Texture2D albedo,Texture2D normal,float scale)
+            {
+                Tint(key,plaster,hex,.12f);
+                var m=palette[key];
+                m.SetTexture("_BaseColorMap",albedo);
+                m.SetTexture("_NormalMap",normal);
+                m.SetTextureScale("_BaseColorMap",Vector2.one*scale);
+                m.SetFloat("_NormalScale",.90f);
+            }
+            Ground("gravel","BCC7DB",finishes.gravel,finishes.gravelNormal,.29f);
+            Ground("yardLight","DBE5F6",finishes.gravel,finishes.gravelNormal,.27f);
+            Ground("yardRose","C7ABA2",finishes.gravel,finishes.gravelNormal,.31f);
+            Ground("yardOchre","DED1C2",finishes.sand,finishes.sandNormal,.32f);
+            Ground("yardEarth","BCB2AF",finishes.sand,finishes.sandNormal,.32f);
+            Ground("yardSage","D7FBBC",finishes.grass,finishes.grassNormal,.23f);
+            Tint("stucco",finishes.stucco,"D9B590");Tint("buff",finishes.stucco,"BB8D65");
+            Tint("cream",plaster,"E7DCCA");Tint("sand",finishes.stucco,"CCAE8E");
+            Tint("putty",finishes.plaster,"BBAF9E");Tint("adobe",finishes.stucco,"AB7657");
+            Tint("stone",finishes.plaster,"ACA79C");Tint("masonry",finishes.brick,"B77053");
+            Tint("siding",finishes.boards,"A47B56");
+            Tint("fieldstone",Find("FtRoof"),"977F6A");
+            Tint("trim",plain,"DDD2BD");Tint("wood",finishes.boards,"604638");
+            Tint("clay",finishes.tile,"A28976");Tint("brown",finishes.shingle,"8B6D58");
+            Tint("cedar",finishes.shingle,"AD8F71");Tint("shale",finishes.shingle,"595756");
+            Tint("membrane",plaster,"CCC9BD");Tint("ash",finishes.shingle,"827F7B");
+            Tint("pewter",finishes.shingle,"A6A39D");
             Tint("joint",plain,"968A7F");
-            Tint("russet",rough,"914C35");Tint("brick",rough,"8B5941");
+            Tint("russet",finishes.tile,"914C35");Tint("brick",finishes.brick,"8B5941");
             Tint("oxblood",plain,"8D3326");Tint("glass",plain,"33424A",.82f);
             Tint("metal",plain,"90918B",.53f);Tint("bronze",plain,"584638",.4f);
             Tint("shadow",plain,"29231F");
@@ -187,8 +207,9 @@ namespace ABQ
             public Vector2[] uv;
             public Vector3[] normals;
             public Vector4[] tangents;
+            public Packet strip;
 
-            public static Packet Read(byte[] bytes,int offset,int band)
+            public static Packet Read(byte[] bytes,int offset,int band,Vector3 centre)
             {
                 using var input=new MemoryStream(bytes,false){Position=offset};
                 using var zip=new GZipStream(input,CompressionMode.Decompress);
@@ -206,8 +227,101 @@ namespace ABQ
                 }
                 result.indices=new int[result.vertices.Count];
                 for(int i=0;i<result.indices.Length;i++)result.indices[i]=i;
-                if(count>0 && band!=1)result.Project();
+                if(count>0 && band!=1)
+                {
+                    result.Project();
+                    // The four L-shaped batches around the original lot used
+                    // to cover all three interior point lights with their AABBs.
+                    // Split after normal generation so leaf smoothing crosses
+                    // the partition. All vertices and all shadow passes remain.
+                    if(Math.Abs(centre.x)==30 && Math.Abs(centre.z)==30 && band!=0 && band!=Far)
+                        result.SplitLot(centre);
+                    result.IndexQuads();
+                }
                 return result;
+            }
+
+            void SplitLot(Vector3 centre)
+            {
+                bool InStrip(Vector3 p)=>centre.z<0?p.z>=-7.25f:p.z<=8.36f;
+                bool Move(int i)=>InStrip(vertices[i]) || InStrip(vertices[i+1]) || InStrip(vertices[i+2]);
+                int size=0;
+                for(int i=0;i<vertices.Count;i+=3)if(Move(i))size+=3;
+                if(size==0 || size==vertices.Count)return;
+                strip=new Packet{uv=new Vector2[size],normals=new Vector3[size],tangents=new Vector4[size],
+                    indices=new int[size]};
+                strip.vertices.Capacity=size;
+                var names=new List<string>();
+                var offsets=new List<int>{0};
+                int write=0;
+                for(int m=0;m<materials.Length;m++)
+                {
+                    int from=ends[m],to=ends[m+1];
+                    ends[m]=write;
+                    for(int i=from;i<to;i+=3)
+                    {
+                        if(Move(i))
+                        {
+                            int dst=strip.vertices.Count;
+                            for(int k=i;k<i+3;k++)strip.vertices.Add(vertices[k]);
+                            Array.Copy(uv,i,strip.uv,dst,3);
+                            Array.Copy(normals,i,strip.normals,dst,3);
+                            Array.Copy(tangents,i,strip.tangents,dst,3);
+                        }
+                        else
+                        {
+                            if(write!=i)
+                            {
+                                for(int k=0;k<3;k++)vertices[write+k]=vertices[i+k];
+                                Array.Copy(uv,i,uv,write,3);
+                                Array.Copy(normals,i,normals,write,3);
+                                Array.Copy(tangents,i,tangents,write,3);
+                            }
+                            write+=3;
+                        }
+                    }
+                    if(strip.vertices.Count==offsets[^1])continue;
+                    names.Add(materials[m]);offsets.Add(strip.vertices.Count);
+                }
+                ends[^1]=write;
+                vertices.RemoveRange(write,size);
+                strip.materials=names.ToArray();strip.ends=offsets.ToArray();
+                strip.IndexQuads();
+            }
+
+            // The baker emits the triangles of each quad consecutively. Reuse
+            // the two shared corners only when every projected attribute is
+            // identical, including the smoothed normals of plants. Linear,
+            // in place, no spatial hash and no change to the index ranges.
+            void IndexQuads()
+            {
+                bool Same(int a,int b)=>vertices[a].Equals(vertices[b]) &&
+                    normals[a].Equals(normals[b]) && uv[a].Equals(uv[b]) && tangents[a].Equals(tangents[b]);
+                int used=0;
+                for(int m=0;m<materials.Length;m++)
+                {
+                    for(int i=ends[m];i<ends[m+1];i+=3)
+                    {
+                        int skip=0;
+                        if(i>ends[m] && Same(i,indices[i-3]) && Same(i+1,indices[i-1]))
+                        {
+                            indices[i]=indices[i-3];
+                            indices[i+1]=indices[i-1];
+                            skip=2;
+                        }
+                        for(int j=i+skip;j<i+3;j++)
+                        {
+                            indices[j]=used;
+                            if(j!=used)
+                            {
+                                vertices[used]=vertices[j];uv[used]=uv[j];
+                                normals[used]=normals[j];tangents[used]=tangents[j];
+                            }
+                            used++;
+                        }
+                    }
+                }
+                vertices.RemoveRange(used,vertices.Count-used);
             }
 
             void Project()
@@ -265,7 +379,7 @@ namespace ABQ
 
         GameObject CreateMesh(Cell cell,int band,Packet packet=null)
         {
-            packet??=Packet.Read(source,cell.packet[band],band);
+            packet??=Packet.Read(source,cell.packet[band],band,cell.centre);
             int count=packet.materials.Length;
             if(count==0)return null;
             string label=cell.name+" / "+band;
@@ -280,9 +394,10 @@ namespace ABQ
             mesh.RecalculateBounds();
             if(band!=1)
             {
-                mesh.uv=packet.uv;
-                mesh.normals=packet.normals;
-                mesh.tangents=packet.tangents;
+                int used=packet.vertices.Count;
+                mesh.SetUVs(0,packet.uv,0,used);
+                mesh.SetNormals(packet.normals,0,used);
+                mesh.SetTangents(packet.tangents,0,used);
                 var mats=new Material[count];
                 for(int i=0;i<count;i++)mats[i]=palette[packet.materials[i]];
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -300,7 +415,26 @@ namespace ABQ
                 mc.excludeLayers=~0;mc.sharedMesh=mesh;
             }
             mesh.UploadMeshData(true);
+            if(packet.strip!=null)
+            {
+                var other=CreateMesh(cell,band,packet.strip);
+                other.name=label+" strip";
+                other.transform.SetParent(go.transform,false);
+                // Preserve the unsplit renderer centre for light probes.
+                var bounds=mesh.bounds;
+                bounds.Encapsulate(other.GetComponent<MeshFilter>().sharedMesh.bounds);
+                var anchor=new GameObject("Probe centre").transform;
+                anchor.SetParent(go.transform,false);anchor.localPosition=bounds.center;
+                go.GetComponent<MeshRenderer>().probeAnchor=anchor;
+                other.GetComponent<MeshRenderer>().probeAnchor=anchor;
+            }
             return go;
+        }
+
+        static void ReleaseDetail(GameObject go)
+        {
+            foreach(var filter in go.GetComponentsInChildren<MeshFilter>(true))Destroy(filter.sharedMesh);
+            Destroy(go);
         }
 
         Vector3 last;
@@ -345,8 +479,7 @@ namespace ABQ
                     if(previous)
                     {
                         previous.SetActive(false);
-                        Destroy(previous.GetComponent<MeshFilter>().sharedMesh);
-                        Destroy(previous);
+                        ReleaseDetail(previous);
                     }
                     if(cell.far)cell.far.SetActive(band==Far);
                     cell.band=band;
@@ -374,7 +507,8 @@ namespace ABQ
                 best.dispatched=desired;
                 int offset=best.packet[desired];
                 var bytes=source;
-                best.loading=Task.Run(()=>Packet.Read(bytes,offset,desired));
+                var centre=best.centre;
+                best.loading=Task.Run(()=>Packet.Read(bytes,offset,desired,centre));
                 loading++;
             }
         }
@@ -386,7 +520,7 @@ namespace ABQ
             foreach(var (hit,m) in queries)if(hit)hit.sharedMesh=m;
             foreach(var m in palette.Values)if(m && m.name.StartsWith("Piermont "))Destroy(m);
             foreach(var mesh in owned)if(mesh)Destroy(mesh);
-            foreach(var c in cells)if(c.detail)Destroy(c.detail.GetComponent<MeshFilter>().sharedMesh);
+            foreach(var c in cells)if(c.detail)ReleaseDetail(c.detail);
         }
     }
 

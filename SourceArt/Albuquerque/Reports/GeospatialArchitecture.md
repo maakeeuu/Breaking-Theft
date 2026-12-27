@@ -16,11 +16,14 @@ uv pip install --python $py -r "$gis/requirements.txt"
 & $py "$gis/piermont_lidar.py" ../geo-sources
 & $py "$gis/survey.py" ../geo-sources
 & $py "$gis/sites.py" ../geo-sources
+& $py "$gis/storeys.py" ../geo-sources
+& $py "$gis/patios.py" ../geo-sources
+& $py "$gis/yards.py" --lines ../geo-sources
 & $py "$gis/map_roads.py"
 & $py "$gis/bake.py"
 & $py "$gis/catalogue.py"
 ```
 
-Для повторной сборки из уже нормализованных JSON достаточно трёх последних команд. Ручные профили в [ManualOverrides.json](../GIS/ManualOverrides.json) применяются на этапе survey. Режим bake.py --benchmark предназначен для сравнения у дома, он перезапишет тот же пакет. Перед продуктовой сборкой запустить полный bake.py.
+Для обновления стен дворов требуются локальные points.npy и parcel-check.json. Обновление покрытий из ортофото выполняется отдельно, для этого нужны tifffile и [входные данные дворов](Yards.md). Тоны кровель и отделка фиксируются в [FinishEvidence.json](../GIS/FinishEvidence.json). Для повторной сборки из уже нормализованных JSON достаточно трёх последних команд. Ручные профили в [ManualOverrides.json](../GIS/ManualOverrides.json) применяются на этапе survey. Режим bake.py --benchmark предназначен для сравнения у дома, он перезапишет тот же пакет. Перед продуктовой сборкой запустить полный bake.py.
 
 В Unity открыть ABQ → Geography → District inspector. В Scene View доступны контуры, оси, перекрёстки, тротуары и ячейки. Инспектор сопоставляет ключи и позиции, читает заголовки пакетов. Слой участков доступен только при наличии внешнего parcel-check.json. Компиляция проверена при сборке, ручная работа в окне редактора отдельно не проверялась.

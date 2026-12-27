@@ -4,6 +4,8 @@
 
 ## Piermont Drive NE · локальная astra/dev · 27.12.2026
 
+Сборка с уточнёнными крышами, окнами и дворами имеет GUID `acc2946f643449d6afa9a3ea4901bfc7`. [Отчёт по Пирмонту](SourceArt/Albuquerque/Reports/FinalReport.ru.md) содержит данные контрольного запуска. Хранить ресурсы PiermontFinishes вместе с .meta и обновлять реестр после bake.py. Новые покрытия и расчётные границы не указывают на подтверждённый облик каждого двора 2009 года. В Windows разбиение растительности и кэш ламп применяются к копии сцены на этапе сборки.
+
 Окружение загружается в WhiteResidence через Street. Не дублировать дом Уайтов и его навес при повторном экспорте. Исходники и конфигурация в [SourceArt/Albuquerque](SourceArt/Albuquerque). Перед изменением исходных данных сверить [систему координат](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md), [профили](SourceArt/Albuquerque/Reports/BuildingRegistry.md), [условия передачи](SourceArt/Albuquerque/Reports/DataLicenses.md) и [границы проверки](SourceArt/Albuquerque/Reports/KnownLimitations.md). Инструмент редактора доступен через ABQ → Geography → District inspector. В игре управление и пять пунктов F6 сохранены.
 
 ## Cernado Mesa

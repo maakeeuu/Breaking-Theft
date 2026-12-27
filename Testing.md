@@ -312,3 +312,9 @@ python Tools/compare_probe.py --base main1.log main2.log main3.log --candidate a
 Обычная сборка Production.Build и запуск Windows/Breaking Theft.exe. Из корня репозитория проверить улицу у дома через F6 и пройти к Orlando. Автоматический маршрут запускается через -abqTest -abqPiermont -piermontVideo с отдельным новым каталогом -abqOutput. Отдельно проверять -abqPerfFixed -abqFrameMetrics и тот же режим с -piermontRender. У последнего принудительная отрисовка HDRP с синхронизацией GPU. Замер без неё в скрытом окне пропускает вывод. Вызов -abqMap отдельно проверяет карту, чёрные PNG нельзя считать успешным визуальным тестом.
 
 [Воспроизведение маршрута](SourceArt/Albuquerque/Reports/GameplayQAReport.md), [сопоставление камер](SourceArt/Albuquerque/Reports/PerformanceReport.md) и [материалы проверки](SourceArt/Albuquerque/Reports/CaptureGuide.md).
+
+## Повторная проверка фасадов и дворов · 27.12.2026
+
+В маршруте Piermont сравнить UpperWing, BayCourt, Brick, Siding, Veneer и три дистанции Fronts. Проверить верхние окна, пороги гаражей и отсутствие исчезающих проёмов. Проверить, что после выстрела и смены ячейки разбита только панель Breakfast_B. [Порядок получения отчёта](SourceArt/Albuquerque/Reports/CaptureGuide.md). Для измерения FPS использовать отдельный запуск с -abqTest -abqPerfFixed -abqFrameMetrics -piermontRender. Не смешивать результат с записью видео и замером с другой запущенной игрой.
+
+В текущем пакете 726 секций, 5 475 окон на каждом уровне детализации и 4 416 проб дорожных осей на асфальте. 79 проверок маршрута пройдены, все 12 переходов с опорой. 11 тестов из test_foliage_partition и test_upholstery_partition прошли при запуске через python -m unittest из Tools. [Показатели по каждой камере](SourceArt/Albuquerque/Reports/PerformanceReport.md).
