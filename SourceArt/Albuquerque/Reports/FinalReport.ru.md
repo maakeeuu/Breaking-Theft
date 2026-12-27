@@ -6,7 +6,7 @@
 
 ## Сборка и передача
 
-- Локальная ветка **astra/dev**. Версия билда определяется GUID и контрольными суммами файлов. База этого обновления `95abed615de79da0a46d987613c6a6b3ab2fb3f9`. Публикации и слияния не проводились.
+- Локальная ветка **astra/dev**. Код и данные билда `5d68a8a9bb1185ef306c5572dbf688f19951e425`. [Контрольные суммы файлов](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Verified/Review/Build.json>). База этого обновления `95abed615de79da0a46d987613c6a6b3ab2fb3f9`. Публикации и слияния не проводились.
 - Windows x64, версия 1.0, Unity 6000.7.1f1, HDRP 17.7.0. Production.Build завершена без ошибок, сборка проверена запуском. GUID `acc2946f643449d6afa9a3ea4901bfc7`. Сборка игровой логики обновлена 27.12.2026 в 22:16 по местному времени. Общая оболочка Unity EXE сохранила старую дату, обновлены данные и Assembly-CSharp.dll. Запускать с соседним каталогом данных.
 - Исполняемый файл — `C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/work/bt/Windows/Breaking Theft.exe`.
 - [Локальный журнал сборки](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Verified/district-build.log>). В переносимый архив включены выдержки из журналов без служебных идентификаторов.
