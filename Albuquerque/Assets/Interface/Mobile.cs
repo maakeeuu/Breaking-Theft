@@ -57,7 +57,7 @@ namespace ABQ
         DateTime scanned;
         double lineStart, noticeUntil;
         int owner, caller, noticePerson;
-        bool incoming;
+        bool incoming, awaitJesseCall;
         internal Mailbox Book => phones[owner];
         internal bool Star => owner==1;
         internal View Screen { get; private set; }
@@ -74,6 +74,18 @@ namespace ABQ
         internal string NoticeName => Book.People[noticePerson].Name;
         internal bool CanRead => Notice=="Новое SMS";
         internal bool Alert => State==Line.Ringing || Notice!=null;
+        internal bool JesseCall { get; private set; }
+        internal bool AwaitJesseCall
+        {
+            get => awaitJesseCall;
+            set
+            {
+                awaitJesseCall=value;
+                // Leaving the objective restores a normal call. Re-entering it
+                // must never turn a call already in progress into a cutscene.
+                if(!value && JesseCall) { JesseCall=false; Revision++; }
+            }
+        }
 
         internal Mobile(GameClock clock, PhoneAudio audio)
         {
@@ -128,6 +140,16 @@ namespace ABQ
             Revision++;
         }
 
+        internal void JesseMessage(string text)
+        {
+            // A scripted reply must not mark the player's old messages as read.
+            var sender=phones[1];
+            bool unread=sender.Unread[0];
+            sender.Add(0,text,clock.Now,true);
+            sender.Unread[0]=unread;
+            Receive(phones[0],0,text,clock.Now);
+        }
+
         void Send()
         {
             string body=Drafts[Index];
@@ -144,10 +166,18 @@ namespace ABQ
             Book.Unread[Person]=false;
         }
 
+        internal bool DialJesse()
+        {
+            if(!AwaitJesseCall || Star || State!=Line.Idle)return false;
+            BeginCall(0,false);
+            return true;
+        }
+
         void BeginCall(int id,bool inbound)
         {
             caller=id;
             incoming=inbound;
+            JesseCall=AwaitJesseCall && !Star && !incoming && caller==0;
             lineStart=clock.ActiveSeconds;
             State=incoming?Line.Ringing:Line.Dialing;
             Notice=null;
@@ -173,6 +203,7 @@ namespace ABQ
             if(caller==0 && State==Line.Talking)
                 phones[1-owner].Calls.Insert(0,(0,incoming?"Исходящий":"Входящий",clock.Now));
             State=Line.Idle;
+            JesseCall=false;
             if(missed)
             {
                 audio.Stop();
@@ -202,7 +233,8 @@ namespace ABQ
                 else if(m==17*60+14 || m==1*60+15)
                 {
                     int id=scanned.Hour==1?0:Star?3:1;
-                    if(!asleep && State==Line.Idle && clock.Now==scanned)BeginCall(id,true);
+                    if(!asleep && State==Line.Idle && clock.Now==scanned && !(AwaitJesseCall && !Star))
+                        BeginCall(id,true);
                     else
                     {
                         Book.Calls.Insert(0,(id,"Пропущен",scanned));
@@ -240,7 +272,7 @@ namespace ABQ
             Dispatch(false);
             if(State==Line.Ringing && Seconds>=16)HangUp(true);
             else if(State==Line.Dialing && Seconds>=2)Connect();
-            else if(State==Line.Talking && Seconds>=20)HangUp();
+            else if(State==Line.Talking && Seconds>=20 && !JesseCall)HangUp();
         }
 
         void Push(View screen,int id=0)
