@@ -94,7 +94,7 @@ Shader "Hidden/ABQ/SandiaSky"
             float altitude=saturate(_AbqSun.y);
             float lux=altitude*(255+1180*altitude/.866);
             float3 sand=float3(.205,.14,.083);
-            float3 light=lerp(float3(.9,1.3,1.8),float3(10,12,15),day);
+            float3 light=lerp(float3(1.05,1.6,2.4),float3(15,18,24),day);
             light+=lux*lerp(float3(1,.17,.028),float3(1,.86,.68),smoothstep(.0,.71,altitude))*.31831;
             return lerp(haze,sand*light,exp(-range/(5850-1400*dusk+1500*dark)))*_AbqIntensity;
         }
@@ -164,9 +164,9 @@ Shader "Hidden/ABQ/SandiaSky"
             float2 radial=normalize(v.xz);
             float2 horizontal=float2(-radial.y,radial.x)*slope.x-radial*inward;
             float key=saturate(dot(horizontal,_AbqSun.xz)+slope.y*_AbqSun.y);
-            float3 rock=lerp(float3(.025,.038,.068),float3(5.5,6.6,10),day);
+            float3 rock=lerp(float3(.105,.155,.245),float3(5.5,6.6,10),day);
             rock+=sunlight*key*_AbqSun.w*(17*day+5*dusk)*float3(1,.79,.69);
-            float3 dust=lerp(float3(.12,.16,.28),float3(34,39,49),day)+afterglow*dusk*.68;
+            float3 dust=lerp(float3(.19,.26,.39),float3(34,39,49),day)+afterglow*dusk*.68;
             float veil=saturate(.07+.51*data.b+.48*exp2(-height*34));
             sky=lerp(sky,lerp(rock,dust,veil),ridge.a*smoothstep(-.025,-.002,v.y));
         }

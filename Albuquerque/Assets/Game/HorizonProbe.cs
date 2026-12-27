@@ -42,6 +42,9 @@ namespace ABQ
             menu.SetPaused(false);
             yield return null;
             walker.enabled=false;
+            // Hide IMGUI on the actual swapchain. A second HDRP render request
+            // can reuse daytime ambient lighting after a clock jump.
+            CapturingHead=true;
             cam.cullingMask&=~(1<<8);
             var centre=CityBuildings.CarWashCentre;
             var shell=GameObject.Find("Horizon A1ACarWash").GetComponent<MeshRenderer>();
@@ -88,7 +91,7 @@ namespace ABQ
             {
                 PlaceEye(street,ahead,far);
                 yield return Sample();
-                if(far!=1500)yield return CaptureActualCamera("Road"+far);
+                if(far!=1500)yield return Snap("Road"+far);
             }
             int paint=0,active=0;
             foreach(var r in streets)if(r.name.StartsWith("Road markings")){paint++;if(r.enabled)active++;}
@@ -97,30 +100,30 @@ namespace ABQ
             Check(!shell.enabled,"outside minimum");
             PlaceEye(centre+new Vector3(-75,18,-540),centre,1500);
             Check(shell.enabled && filter.sharedMesh.name=="A1ACarWash","medium shell");
-            yield return CaptureActualCamera("Middle");
+            yield return Snap("Middle");
             PlaceEye(centre+Vector3.back*2600,centre,36000);
             Check(shell.enabled && filter.sharedMesh.name=="A1ACarWashSkyline","skyline");
             var front=centre+new Vector3(-31,5.5f,-42);
             PlaceEye(front,centre+Vector3.up*2,1500);
             Check(!shell.enabled,"restored close view");
             for(int i=0;i<24;i++)yield return null;
-            yield return CaptureActualCamera("Day");
+            yield return Snap("Day");
             PlaceEye(new Vector3(75,3,-23),new Vector3(111,4,0),36000,1290);
             // Let the asynchronous sky cubemap and ambient probe catch up after the clock jump.
             yield return new WaitForSecondsRealtime(.55f);
-            yield return CaptureActualCamera("Sunset");
+            yield return Snap("Sunset");
             PlaceEye(new Vector3(75,3,-23),new Vector3(111,4,0),36000,40);
             yield return new WaitForSecondsRealtime(2.2f);
-            yield return Snap("NightPlayer");
-            yield return CaptureActualCamera("Night");
+            yield return Snap("Night");
             PlaceEye(new Vector3(221,105,-58),new Vector3(50,0,9),36000,970);
             yield return new WaitForSecondsRealtime(.55f);
-            yield return CaptureActualCamera("Overlook");
+            yield return Snap("Overlook");
             foreach(int far in new[]{150,36000})
             {
                 PlaceEye(new Vector3(300,35,-1806),new Vector3(0,0,-1799),far);
-                yield return CaptureActualCamera("Menaul"+far);
+                yield return Snap("Menaul"+far);
             }
+            CapturingHead=false;
         }
     }
 }

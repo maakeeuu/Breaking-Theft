@@ -195,7 +195,7 @@ namespace ABQ
             indirect.indirectDiffuseLightingMultiplier.value=gain+nightFill*Mathf.Lerp(1.05f,.37f,yardWeight);
             indirect.reflectionLightingMultiplier.value=gain;
             float ev=Mathf.Lerp(indoorEV-.81f,indoorEV,blue+.35f*golden);
-            float yardEV=Mathf.Lerp(3.24f,indoorEV+1.56f,blue+.53f*golden)+.62f*dark;
+            float yardEV=Mathf.Lerp(3.24f,indoorEV+1.56f,blue+.53f*golden);
             exposure.fixedExposure.value=Mathf.Lerp(ev,yardEV,yardWeight)-
                 (yard?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,pos.y));
 
