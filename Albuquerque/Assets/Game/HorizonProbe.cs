@@ -13,8 +13,19 @@ namespace ABQ
             var menu=walker.menu;
             var cam=walker.view;
             var world=walker.MesaCar.World;
+            var road=GameObject.Find("Street__FtTar").GetComponent<Renderer>().sharedMaterial;
+            var streets=GameObject.Find("Open road network").GetComponentsInChildren<MeshRenderer>();
+            var pavement=Array.Find(streets,r=>r.name.StartsWith("Road asphalt"));
+            Check(Resources.Load<Texture2D>("NM/Sandia") && road.GetTexture("_BaseColorMap").name=="Blacktop" &&
+                road.GetTexture("_NormalMap").name=="Blacktop normal" && pavement && pavement.sharedMaterial==road,
+                "relief and shared asphalt");
             Check(Screen.width==1920 && Screen.height==1080,"1080p");
             Check(cam.farClipPlane==1500,"default 1.5 km");
+            var warm=Resources.Load<ShaderVariantCollection>("ABQ/StreetVariants");
+            var rubber=Resources.Load<Material>("ABQ/TireTracksShared");
+            Check(warm && warm.variantCount==3 && warm.isWarmedUp && rubber && rubber.GetFloat("_Life")==75 &&
+                Resources.Load<Material>("ABQ/ShotFxShared") && Resources.Load<Material>("ABQ/DesertDustShared"),
+                "street variants and shared materials");
             menu.SetPaused(true);
             menu.Page(1);
             Check(menu.ProbeNavigateTo("DrawDistance") && menu.ProbeSamplingLayout(),"distance row fits");
@@ -39,6 +50,8 @@ namespace ABQ
             Check(station && shell.sharedMaterial==station.GetComponent<Renderer>().sharedMaterial &&
                 shell.sharedMaterial.enableInstancing,"shared horizon material");
             Check(QualitySettings.streamingMipmapsActive && Texture.streamingTextureCount>0,"streaming maps "+Texture.streamingTextureCount);
+            Check(GraphicsSettings.useScriptableRenderPipelineBatching && RenderPipelineManager.currentPipeline!=null,
+                "HDRP renders to an active window with SRP batching");
             Debug.Log($"ABQ HORIZON SRP batching={GraphicsSettings.useScriptableRenderPipelineBatching}, active GPU={SystemInfo.graphicsDeviceName}");
             void PlaceEye(Vector3 eye,Vector3 aim,float far,double time=950)
             {
@@ -65,6 +78,7 @@ namespace ABQ
                     if(FrameTimingManager.GetLatestTimings(1,frames)>0 && frames[0].gpuFrameTime>0)
                     {gpu+=frames[0].gpuFrameTime;measured++;}
                 }
+                Check(measured>0 || !FrameMetrics,"frame timings available");
                 Array.Sort(values);
                 Debug.Log($"ABQ HORIZON SAMPLE {cam.farClipPlane} m, n=64 median={values[32]:F2}ms p95={values[60]:F2}ms GPU mean={(measured>0?gpu/measured:0):F2}ms samples={measured}");
             }
@@ -76,6 +90,9 @@ namespace ABQ
                 yield return Sample();
                 if(far!=1500)yield return CaptureActualCamera("Road"+far);
             }
+            int paint=0,active=0;
+            foreach(var r in streets)if(r.name.StartsWith("Road markings")){paint++;if(r.enabled)active++;}
+            Check(active>0 && active<paint,$"visible paint sectors {active}/{paint} at maximum distance");
             PlaceEye(centre+new Vector3(-75,18,-540),centre,150);
             Check(!shell.enabled,"outside minimum");
             PlaceEye(centre+new Vector3(-75,18,-540),centre,1500);
@@ -89,11 +106,21 @@ namespace ABQ
             for(int i=0;i<24;i++)yield return null;
             yield return CaptureActualCamera("Day");
             PlaceEye(new Vector3(75,3,-23),new Vector3(111,4,0),36000,1290);
+            // Let the asynchronous sky cubemap and ambient probe catch up after the clock jump.
+            yield return new WaitForSecondsRealtime(.55f);
             yield return CaptureActualCamera("Sunset");
             PlaceEye(new Vector3(75,3,-23),new Vector3(111,4,0),36000,40);
+            yield return new WaitForSecondsRealtime(2.2f);
+            yield return Snap("NightPlayer");
             yield return CaptureActualCamera("Night");
             PlaceEye(new Vector3(221,105,-58),new Vector3(50,0,9),36000,970);
+            yield return new WaitForSecondsRealtime(.55f);
             yield return CaptureActualCamera("Overlook");
+            foreach(int far in new[]{150,36000})
+            {
+                PlaceEye(new Vector3(300,35,-1806),new Vector3(0,0,-1799),far);
+                yield return CaptureActualCamera("Menaul"+far);
+            }
         }
     }
 }

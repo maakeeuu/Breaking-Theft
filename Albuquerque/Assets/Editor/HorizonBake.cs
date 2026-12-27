@@ -23,6 +23,7 @@ public static class HorizonBake
     {
         if(!AssetDatabase.IsValidFolder(Dir.TrimEnd('/')))
             AssetDatabase.CreateFolder("Assets/Resources","Horizon");
+        StreetPaving.Refresh();
         swatch.Clear();colours.Clear();
         foreach(string name in new[]{"SolMesa","JesseHouse","SaulOffice","A1ACarWash","WalterExterior"})
         {
@@ -69,7 +70,8 @@ public static class HorizonBake
             if(mat.HasProperty("_BaseColorMap") && mat.GetTexture("_BaseColorMap") is Texture2D map)
             {
                 string path=AssetDatabase.GetAssetPath(map);
-                if(path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)||path.EndsWith(".jpg",StringComparison.OrdinalIgnoreCase))
+                if(path.EndsWith(".abqroad",StringComparison.OrdinalIgnoreCase))col*=StreetPaving.Average(path);
+                else if(path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)||path.EndsWith(".jpg",StringComparison.OrdinalIgnoreCase))
                 {
                     var copy=new Texture2D(2,2,TextureFormat.RGBA32,true);
                     try

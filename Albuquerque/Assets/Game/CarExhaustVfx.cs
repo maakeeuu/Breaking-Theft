@@ -67,9 +67,7 @@ namespace ABQ
             // ShotFx is the project's existing HDRP transparent billboard shader.
             // Style 1 is the soft wisp branch; no texture or extra material asset
             // is required and the renderer never writes depth or casts shadows.
-            var shader = Resources.Load<Shader>("NM/ShotFx") ?? Shader.Find("Hidden/ABQ/ShotFx");
-            material = shader ? new Material(shader) : null;
-            if (material) material.name = vehicleLabel+" exhaust gas";
+            material = Resources.Load<Material>("ABQ/ShotFxShared");
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
@@ -226,7 +224,6 @@ namespace ABQ
         public void Dispose()
         {
             RenderPipelineManager.beginCameraRendering -= Prepare;
-            if (material) Object.Destroy(material);
             if (mesh) Object.Destroy(mesh);
             if (root) Object.Destroy(root);
         }

@@ -48,6 +48,7 @@ namespace ABQ
             noise.SetPixelData(pixels,0);
             noise.Apply(true,true);
             material.SetTexture("_AbqNoise",noise);
+            material.SetTexture("_AbqRelief",Resources.Load<Texture2D>("NM/Sandia"));
         }
 
         public override void Cleanup()

@@ -1,6 +1,10 @@
 Shader "Hidden/ABQ/SandiaSky"
 {
-    Properties { [NoScaleOffset] _AbqNoise("Cloud noise", 2D) = "gray" {} }
+    Properties
+    {
+        [NoScaleOffset] _AbqNoise("Cloud noise", 2D) = "gray" {}
+        [NoScaleOffset] _AbqRelief("Sandia slopes", 2D) = "black" {}
+    }
     HLSLINCLUDE
     #pragma target 4.5
     #pragma vertex Vert
@@ -10,6 +14,8 @@ Shader "Hidden/ABQ/SandiaSky"
 
     TEXTURE2D(_AbqNoise);
     SAMPLER(sampler_AbqNoise);
+    TEXTURE2D(_AbqRelief);
+    SAMPLER(sampler_AbqRelief);
     float4 _AbqSun, _AbqMoon, _AbqClimate, _AbqClouds;
     float _AbqIntensity;
 
@@ -79,6 +85,19 @@ Shader "Hidden/ABQ/SandiaSky"
     {
         float day=_AbqClimate.x, dusk=_AbqClimate.y, dark=_AbqClimate.z;
         float3 ground=lerp(float3(.06,.069,.095),float3(16,10.2,6.1),day);
+        // Fill only empty sky pixels below the horizon. At short draw ranges an
+        // elevated camera otherwise sees a purple void immediately beyond the road.
+        if(screen && v.y<0)
+        {
+            float range=max(_WorldSpaceCameraPos.y+.05,.05)/max(.00001,-v.y);
+            float3 haze=lerp(float3(.19,.26,.39),float3(33,36,43),day)+dusk*float3(6.6,3.8,3.2);
+            float altitude=saturate(_AbqSun.y);
+            float lux=altitude*(255+1180*altitude/.866);
+            float3 sand=float3(.205,.14,.083);
+            float3 light=lerp(float3(.9,1.3,1.8),float3(10,12,15),day);
+            light+=lux*lerp(float3(1,.17,.028),float3(1,.86,.68),smoothstep(.0,.71,altitude))*.31831;
+            return lerp(haze,sand*light,exp(-range/(5850-1400*dusk+1500*dark)))*_AbqIntensity;
+        }
         // Here the horizon blend is identically zero. Cubemap fragments use
         // no screen-space derivatives, so this early return is safe at the edge.
         if(!screen && v.y<=-.24) return ground*_AbqIntensity;
@@ -132,6 +151,24 @@ Shader "Hidden/ABQ/SandiaSky"
             float rim=1-smoothstep(.49,.74,cloud);
             shade+=sunlight*(_AbqSun.w*(10+facing*42)*rim);
             sky=lerp(sky,shade*(1.15-.37*cloud),alpha*.79);
+        }
+        // A single linear sample in a narrow elevation band. The horizon
+        // belongs to the sky so it never consumes scene depth or shadow tiles.
+        if(v.y>-.025 && v.y<.25)
+        {
+            float u=atan2(v.z,v.x)*.15915494+.5;
+            float4 ridge=SAMPLE_TEXTURE2D_LOD(_AbqRelief,sampler_AbqRelief,float2(u,height*4),0);
+            float3 data=ridge.rgb/max(ridge.a,.001);
+            float2 slope=float2(data.x*2-1,data.y);
+            float inward=sqrt(saturate(1-dot(slope,slope)));
+            float2 radial=normalize(v.xz);
+            float2 horizontal=float2(-radial.y,radial.x)*slope.x-radial*inward;
+            float key=saturate(dot(horizontal,_AbqSun.xz)+slope.y*_AbqSun.y);
+            float3 rock=lerp(float3(.025,.038,.068),float3(5.5,6.6,10),day);
+            rock+=sunlight*key*_AbqSun.w*(17*day+5*dusk)*float3(1,.79,.69);
+            float3 dust=lerp(float3(.12,.16,.28),float3(34,39,49),day)+afterglow*dusk*.68;
+            float veil=saturate(.07+.51*data.b+.48*exp2(-height*34));
+            sky=lerp(sky,lerp(rock,dust,veil),ridge.a*smoothstep(-.025,-.002,v.y));
         }
         return lerp(ground,sky,smoothstep(-.24,.006,v.y))*_AbqIntensity;
     }

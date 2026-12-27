@@ -52,10 +52,7 @@ namespace ABQ
             mesh.MarkDynamic();
             root.GetComponent<MeshFilter>().sharedMesh = mesh;
             renderer = root.GetComponent<MeshRenderer>();
-            var shader = Resources.Load<Shader>("ABQ/DesertDust");
-            if (!shader) shader = Resources.Load<Shader>("NM/ShotFx");
-            material = shader ? new Material(shader) : null;
-            if (material) material.name = "Desert dust runtime";
+            material = Resources.Load<Material>("ABQ/DesertDustShared");
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
@@ -264,7 +261,6 @@ namespace ABQ
 
         public void Dispose()
         {
-            if (material) Object.Destroy(material);
             if (mesh) Object.Destroy(mesh);
             if (root) Object.Destroy(root);
         }

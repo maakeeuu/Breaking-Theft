@@ -15,7 +15,6 @@ namespace ABQ
             {
                 string label=vehicleLabel+" hood steam";
                 root.name=label;mesh.name=label+" billboards";
-                if(material)material.name=label;
                 isHoodPool=true;
             }
             leakSide=side;leakTime=Mathf.Max(leakTime,Mathf.Lerp(15f,30f,strength));

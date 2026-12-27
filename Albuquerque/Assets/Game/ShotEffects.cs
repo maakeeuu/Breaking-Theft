@@ -59,7 +59,6 @@ namespace ABQ
         readonly GameObject root;
         readonly Transform view;
         readonly Light light;
-        readonly Material material;
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
         readonly Quad[] marks = new Quad[MarkLimit], particles = new Quad[PoolSize];
@@ -80,8 +79,7 @@ namespace ABQ
             mesh.MarkDynamic();
             root.GetComponent<MeshFilter>().sharedMesh = mesh;
             renderer = root.GetComponent<MeshRenderer>();
-            material = new Material(Resources.Load<Shader>("NM/ShotFx"));
-            renderer.sharedMaterial = material;
+            renderer.sharedMaterial = Resources.Load<Material>("ABQ/ShotFxShared");
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.rayTracingMode = UnityEngine.Experimental.Rendering.RayTracingMode.Off;
@@ -290,7 +288,6 @@ namespace ABQ
         {
             Object.Destroy(root);
             Object.Destroy(mesh);
-            Object.Destroy(material);
         }
     }
 }

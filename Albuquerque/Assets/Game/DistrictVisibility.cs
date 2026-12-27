@@ -199,7 +199,9 @@ namespace ABQ
                 Display(fittings,true,ref detailed);
                 Display(stock,true,ref stockVisible);
                 Display(interior,true,ref rooms);
-                if(horizon)Object.Destroy(horizon.gameObject);
+                if(!horizon)return;
+                if(Application.isPlaying)Object.Destroy(horizon.gameObject);
+                else Object.DestroyImmediate(horizon.gameObject);
             }
         }
     }

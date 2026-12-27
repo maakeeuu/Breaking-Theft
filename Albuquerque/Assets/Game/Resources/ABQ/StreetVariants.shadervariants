@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!200 &20000000
+ShaderVariantCollection:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: StreetVariants
+  m_Shaders:
+  - first: {fileID: 4800000, guid: e4ce227ef3d18ee43b6e540040862fdc, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: d95cb1f7b94746fa8fa2da414cc4ce30, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: ab7d18abd4a745889f81948207f3fa53, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13

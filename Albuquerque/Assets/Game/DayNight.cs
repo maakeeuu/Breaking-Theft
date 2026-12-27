@@ -43,17 +43,15 @@ namespace ABQ
             if(!profile.TryGet(out white))white=profile.Add<WhiteBalance>();
             if(!profile.TryGet(out tones))tones=profile.Add<ShadowsMidtonesHighlights>();
             if(!profile.TryGet(out haze))haze=profile.Add<Fog>();
-            // Analytic height fog uses the current sky cubemap. No froxel volume.
+            // Match the sky palette analytically. A cached daylight probe must
+            // never turn the night horizon white during a skip or camera cut.
             haze.enabled.Override(true);
             haze.enableVolumetricFog.Override(false);
-            haze.colorMode.Override(FogColorMode.SkyColor);
-            haze.mipFogNear.Override(300);
-            haze.mipFogFar.Override(7000);
-            haze.mipFogMaxMip.Override(.36f);
+            haze.colorMode.Override(FogColorMode.ConstantColor);
             haze.baseHeight.Override(5);
             haze.maximumHeight.Override(165);
-            haze.maxFogDistance.Override(40000);
-            haze.tint.Override(new Color(.89f,.88f,.86f));
+            // The custom sky already contains aerial perspective down to the valley floor.
+            haze.maxFogDistance.Override(1);
             profile.TryGet<VisualEnvironment>(out var env);
             if(!profile.TryGet(out sky))sky=profile.Add<SandiaSky>(true);
             env.skyType.Override(SandiaSky.Id);
@@ -181,12 +179,14 @@ namespace ABQ
             // Retain cool shadow detail against sunlit ochre and keep indoor whites neutral.
             float sunMix=yardWeight*(1-dark);
             float amber=sunMix*(.76f*blue+golden);
-            white.temperature.Override(1.2f+8.5f*amber-2.2f*dark*yardWeight);
+            white.temperature.Override(1.2f+6.6f*amber-2.2f*dark*yardWeight);
             white.tint.Override(.6f+1.6f*sunMix);
             grade.contrast.value=5+4*sunMix-2*dark;
             tones.shadows.Override(new Vector4(.973f-.025f*sunMix,1.003f,1.022f+.028f*sunMix,.002f));
             tones.midtones.Override(new Vector4(1.009f+.022f*amber,1,.997f-.019f*amber,0));
             tones.highlights.Override(new Vector4(1.018f+.029f*amber,1.002f,.987f-.035f*amber,0));
+            haze.color.Override(Color.Lerp(new Color(.19f,.26f,.39f),new Color(33,36,43),blue)
+                +new Color(6.6f,3.8f,3.2f,0)*golden);
             haze.meanFreePath.Override(5850f-1400f*golden+1500f*dark);
             float gain=Mathf.Lerp(.066f,1,yardWeight);
             // A small diffuse fill in shadow. As the original window bounce
@@ -195,7 +195,7 @@ namespace ABQ
             indirect.indirectDiffuseLightingMultiplier.value=gain+nightFill*Mathf.Lerp(1.05f,.37f,yardWeight);
             indirect.reflectionLightingMultiplier.value=gain;
             float ev=Mathf.Lerp(indoorEV-.81f,indoorEV,blue+.35f*golden);
-            float yardEV=Mathf.Lerp(3.24f,indoorEV+1.16f,blue+.53f*golden);
+            float yardEV=Mathf.Lerp(3.24f,indoorEV+1.56f,blue+.53f*golden)+.62f*dark;
             exposure.fixedExposure.value=Mathf.Lerp(ev,yardEV,yardWeight)-
                 (yard?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,pos.y));
 

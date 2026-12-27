@@ -133,6 +133,8 @@ namespace ABQ
             if (!TryGetComponent<Cast>(out actorCast)) actorCast=gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
             groundCast=GetComponent<Cast>();
+            var variants=Resources.Load<ShaderVariantCollection>("ABQ/StreetVariants");
+            if(variants && !variants.isWarmedUp)variants.WarmUp();
             Weapon = new Revolver(this,motion);
             Keys = new HouseKeys(this,motion);
             Cash = new CashCarry(this,motion,menu.Ledger);

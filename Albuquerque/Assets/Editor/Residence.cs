@@ -125,6 +125,7 @@ public static class Residence
                     m.SetFloat("_NormalScale",.54f);
                 }
             }
+            if(s.name=="FtTar")StreetPaving.Bind(m);
             HDMaterial.ValidateMaterial(m);
             if(s.name is "WindowFilm" or "Sheer" or "YWater")m.renderQueue=3000;
             if(create)AssetDatabase.CreateAsset(m,file);

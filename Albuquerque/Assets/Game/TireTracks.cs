@@ -75,10 +75,8 @@ namespace ABQ
         internal TireTracks(float halfWidth)
         {
             this.halfWidth=halfWidth;
-            var shader=Resources.Load<Shader>("ABQ/TireTracks");
-            if(!shader){Debug.LogError("Missing ABQ/TireTracks");return;}
-            rubber=new Material(shader){name="Rubber transfer"};
-            rubber.SetFloat("_Life",Lifetime);
+            rubber=Resources.Load<Material>("ABQ/TireTracksShared");
+            if(!rubber)Debug.LogError("Missing ABQ/TireTracksShared");
         }
 
         internal void Advance(Mesa car,float front,float rear,bool grounded,float speed,float dt)
@@ -219,7 +217,6 @@ namespace ABQ
                 if(page.renderer)Release(page.renderer.gameObject);
                 Release(page.mesh);
             }
-            Release(rubber);
         }
     }
 }

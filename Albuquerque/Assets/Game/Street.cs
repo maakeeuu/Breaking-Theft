@@ -304,7 +304,8 @@ namespace ABQ
             Sand(-Limit,-65,-80,-29.65f);Sand(65,Limit,-80,-29.65f);
             Sand(-Limit,West,-29.65f,27);Sand(East,Limit,-29.65f,27);
             Sand(LotW,LotE,LotN,27);Sand(-Limit,Limit,27,Limit);
-            var sand=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
+            var sand=Resources.Load<Material>("Horizon/Arroyo");
+            if(!sand)sand=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
             // Preserve the unsplit renderer's probe sampling origin at the centre
             // of the 25km surface rather than moving it to each new chunk's bounds.
             var anchor=new GameObject("Open desert probe anchor").transform;

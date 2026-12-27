@@ -24,6 +24,7 @@ namespace ABQ
             view.aspect=16f/9f;
             var root=new GameObject("Test landmarks").transform;
             var wash=Object.Instantiate(Resources.Load<GameObject>("Landmarks/A1ACarWash"),root,false);
+            wash.name="A1A Car Wash site";
             var centre=wash.transform.position=CityBuildings.CarWashCentre;
             var pane=wash.GetComponentInChildren<SaulOfficePane>();
             var lamp=Array.Find(wash.GetComponentsInChildren<Light>(),l=>l.enabled);
