@@ -111,6 +111,7 @@ namespace ABQ
                 ring.Add(centres[c]+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius);
             }
             var v=new List<Vector3>();
+            var uv=new List<Vector2>();
             var t=new List<int>();
             int n=ring.Count;
             float edge=Mathf.Min(.018f,Mathf.Min(size.x,size.y)*.18f);
@@ -120,7 +121,11 @@ namespace ABQ
             float[] z={-half,-half+edge,half-edge,half};
             float[] scale={inset,1,1,inset};
             for(int l=0;l<z.Length;l++)
-                for(int i=0;i<n;i++)v.Add(new Vector3(ring[i].x*scale[l],ring[i].y*scale[l],z[l]));
+                for(int i=0;i<n;i++)
+                {
+                    v.Add(new Vector3(ring[i].x*scale[l],ring[i].y*scale[l],z[l]));
+                    uv.Add(new Vector2(ring[i].x/Mathf.Max(.001f,size.x)+.5f,ring[i].y/Mathf.Max(.001f,size.y)+.5f));
+                }
             for(int l=0;l<z.Length-1;l++)
                 for(int i=0;i<n;i++)
                 {
@@ -129,6 +134,7 @@ namespace ABQ
                 }
             int cf=v.Count;v.Add(new Vector3(0,0,-half));
             int cb=v.Count;v.Add(new Vector3(0,0,half));
+            uv.Add(new Vector2(.5f,.5f));uv.Add(new Vector2(.5f,.5f));
             for(int i=0;i<n;i++)
             {
                 int j=(i+1)%n;
@@ -137,7 +143,7 @@ namespace ABQ
                 t.Add(cb);t.Add(a);t.Add(b);
             }
             var mesh=new Mesh{name="RV detail • "+name};
-            mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+            mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
             return mesh;
         }
 
