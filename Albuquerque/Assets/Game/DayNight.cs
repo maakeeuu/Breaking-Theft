@@ -68,6 +68,7 @@ namespace ABQ
                 glass.Add((surface,props,day,night));
             }
             // Existing porch lantern, patio sconce and four lights along the path.
+            Fixture("Piermont streetlight",new Vector3(14.095f,7.12f,-18.58f),230,15,true);
             Fixture("Porch lamp",new Vector3(3.43f,1.88f,-4.42f),19,3.8f);
             Fixture("Patio lamp",new Vector3(11.22f,2.01f,7.48f),24,4.2f);
             Fixture("Garage downlight",new Vector3(7.33f,2.45f,-8.04f),40,5.8f,true);

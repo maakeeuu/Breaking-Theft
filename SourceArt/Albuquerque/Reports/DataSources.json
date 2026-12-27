@@ -1,0 +1,61 @@
+[
+  {
+    "id": "OSM",
+    "name": "© OpenStreetMap contributors",
+    "accessed": "2026-12-26",
+    "vintage": "contemporary, edit dates in feature tables",
+    "urls": [
+      "https://api.openstreetmap.org/api/0.6/map.json?bbox=-106.541,35.122,-106.532,35.13",
+      "https://overpass-api.de/api/interpreter",
+      "https://www.openstreetmap.org/copyright"
+    ],
+    "resolution": "Vector, source accuracy varies. Incomplete paths and parcels.",
+    "licence": "ODbL-1.0",
+    "terms": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "use": "Street axes and footprints. Attribute and offer derivative database under ODbL when publicly used. Commercial use subject to licence.",
+    "distribution": "normalized derivatives, see District and GIS"
+  },
+  {
+    "id": "USGS2010",
+    "name": "USGS 3DEP, MRCOG, USACE",
+    "accessed": "2026-12-26",
+    "vintage": "spring 2010",
+    "urls": [
+      "https://registry.opendata.aws/usgs-lidar/",
+      "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/NM_Albuquerque_2010/ept.json",
+      "https://www.mrcog-nm.gov/201/LiDAR"
+    ],
+    "resolution": "Point cloud. Derived DTM spacing 2m. No guaranteed per-structure accuracy.",
+    "licence": "USGS public domain",
+    "use": "ground, estimates of roof profile and canopy. OSM-linked records included with derived ODbL data.",
+    "distribution": "derived data and attribution"
+  },
+  {
+    "id": "CABQ",
+    "name": "Bernalillo County Assessor via CABQ AGIS",
+    "accessed": "2026-12-26",
+    "vintage": "contemporary, not 2009",
+    "urls": [
+      "https://www.arcgis.com/home/item.html?id=faccc9a1fe1643399e9f5959869ed78a",
+      "https://www.cabq.gov/abq-data/abq-data-disclaimer-1"
+    ],
+    "resolution": "Vector, no verified accuracy guarantee",
+    "licence": "No blanket grant verified, check disclaimer obligations before any release",
+    "use": "local aggregate validation only",
+    "distribution": "no parcels or linkage table"
+  },
+  {
+    "id": "Visual",
+    "name": "Historic and modern visual sources",
+    "accessed": "2026-12-26",
+    "vintage": "2008–2010, later context only",
+    "urls": [
+      "HistoricalResearch.md",
+      "ReferenceDatabase.md"
+    ],
+    "resolution": "Individual observations, no photogrammetry",
+    "licence": "Separate rights per image, no assumption of commercial reuse",
+    "use": "reference only, no texture extraction",
+    "distribution": "links and original descriptions only"
+  }
+]

@@ -306,3 +306,9 @@ python Tools/compare_probe.py --base main1.log main2.log main3.log --candidate a
 ```
 
 Первый сценарий использует настоящую стену гаража: лёгкий удар, затем сильный, перенос конкретной геометрии заднего бампера в физический объект, отсутствие повторного отрыва. Второй проверяет телефон в припаркованной и движущейся машине, навигацию, соответствие правой кисти, завершение разговора/закрытие и выход. Подробности: [VehicleFeatureQA](Tools/VehicleFeatureQA.md). Повторить обычный маршрут и управление оружием. Не запускать одновременно с экземпляром владельца.
+
+## Piermont Drive NE · 27.12.2026
+
+Обычная сборка Production.Build и запуск Windows/Breaking Theft.exe. Из корня репозитория проверить улицу у дома через F6 и пройти к Orlando. Автоматический маршрут запускается через -abqTest -abqPiermont -piermontVideo с отдельным новым каталогом -abqOutput. Отдельно проверять -abqPerfFixed -abqFrameMetrics и тот же режим с -piermontRender. У последнего принудительная отрисовка HDRP с синхронизацией GPU. Замер без неё в скрытом окне пропускает вывод. Вызов -abqMap отдельно проверяет карту, чёрные PNG нельзя считать успешным визуальным тестом.
+
+[Воспроизведение маршрута](SourceArt/Albuquerque/Reports/GameplayQAReport.md), [сопоставление камер](SourceArt/Albuquerque/Reports/PerformanceReport.md) и [материалы проверки](SourceArt/Albuquerque/Reports/CaptureGuide.md).

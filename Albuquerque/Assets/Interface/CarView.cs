@@ -21,16 +21,28 @@ namespace ABQ
         int lastHudSpeed=-1, lastHudRpm=-1;
         string hudSpeedText, hudRpmText;
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
-        static bool BeyondNeighborhood(Vector3 p)=>p.x< -65 || p.x>66.2f || p.z< -80 || p.z>27;
+        static bool BeyondNeighborhood(Vector3 p)=>!PiermontBounds.Contains(new Vector2(p.x,p.z));
         static bool UsesStreetMap(Vector3 p,bool occupied)=>occupied || BeyondPlot(p) || p.y>-.5f && p.z< -7.5f;
         bool StreetMap=>UsesStreetMap(player.position,car!=null && car.Occupied);
 
         readonly struct MapRoad
         {
             internal readonly float coordinate,start,end,width;
-            internal readonly bool vertical,major,draw;
-            internal MapRoad(float coordinate,float start,float end,float width,bool vertical,bool major,bool draw=true)
-            {this.coordinate=coordinate;this.start=start;this.end=end;this.width=width;this.vertical=vertical;this.major=major;this.draw=draw;}
+            internal readonly bool vertical,major,surveyed;
+            internal readonly Vector2 a,b;
+            internal MapRoad(float coordinate,float start,float end,float width,bool vertical,bool major)
+            {
+                this.coordinate=coordinate;this.start=start;this.end=end;this.width=width;
+                this.vertical=vertical;this.major=major;surveyed=false;
+                a=vertical?new Vector2(coordinate,start):new Vector2(start,coordinate);
+                b=vertical?new Vector2(coordinate,end):new Vector2(end,coordinate);
+            }
+            internal MapRoad(Vector2 a,Vector2 b,float width)
+            {
+                this.a=a;this.b=b;this.width=width;surveyed=true;
+                vertical=Mathf.Abs(b.y-a.y)>Mathf.Abs(b.x-a.x);
+                major=false;coordinate=start=end=0;
+            }
         }
         // Read-only projection of RoadNetwork.BuildLines. The minimap consumes
         // the same surveyed routes; it never creates or changes world roads.
@@ -40,9 +52,8 @@ namespace ABQ
             var roads=new List<MapRoad>();
             foreach(var segment in RoadNetwork.Segments())
                 roads.Add(new MapRoad(segment.coordinate,segment.start,segment.end,segment.width,segment.vertical,segment.major));
-            // Old street keeps its existing dedicated curb/marking drawing,
-            // but participates in the same graph as the new roads.
-            roads.Add(new MapRoad(-22.7f,-55,60,10.08f,false,false,false));
+            AddPiermontRoads(roads);
+            roads.Add(new MapRoad(-34.506f,284f,300f,10.1f,false,false));
             return roads.ToArray();
         }
         readonly struct MapBuilding
@@ -71,7 +82,7 @@ namespace ABQ
             string building=MapBuildingAt(p);
             if(building!=null)return building;
             if(BeyondNeighborhood(p))return "Пустыня";
-            return p.z< -17.5f || BeyondPlot(p)?"Негра Арройо":HousePlan.Room(p);
+            return p.z< -17.5f || BeyondPlot(p)?"Лома-дель-Рей":HousePlan.Room(p);
         }
         static (string title,string subtitle) MapLocationSplash(Vector3 p,bool arrival)
         {
@@ -90,7 +101,15 @@ namespace ABQ
             foreach(var road in MapRoads)
             {
                 // Include actual visible shoulders and the narrow authored path.
-                float half=road.width*.5f+(road.draw?1.1f:0f);
+                float half=road.width*.5f+1.1f;
+                if(road.surveyed)
+                {
+                    minX=Mathf.Min(minX,Mathf.Min(road.a.x,road.b.x)-half);
+                    maxX=Mathf.Max(maxX,Mathf.Max(road.a.x,road.b.x)+half);
+                    minZ=Mathf.Min(minZ,Mathf.Min(road.a.y,road.b.y)-half);
+                    maxZ=Mathf.Max(maxZ,Mathf.Max(road.a.y,road.b.y)+half);
+                    continue;
+                }
                 minX=Mathf.Min(minX,road.vertical?road.coordinate-half:road.start);
                 maxX=Mathf.Max(maxX,road.vertical?road.coordinate+half:road.end);
                 minZ=Mathf.Min(minZ,road.vertical?road.start:road.coordinate-half);
@@ -178,9 +197,24 @@ namespace ABQ
             GUI.BeginGroup(Pixels(r));
             // Draw the same road skeleton and existing landmark footprints used
             // by the world systems. This is intentionally a 2D projection only.
+            bool districtVisible=false;
             foreach(var road in MapRoads)
             {
-                if(!road.draw)continue;
+                if(road.surveyed)
+                {
+                    var from=origin+new Vector2(road.a.x,-road.a.y)*size;
+                    var to=origin+new Vector2(road.b.x,-road.b.y)*size;
+                    float half=Mathf.Max(1f,road.width*size*.5f);
+                    if(Mathf.Min(from.x,to.x)>r.width+half || Mathf.Max(from.x,to.x)<-half ||
+                       Mathf.Min(from.y,to.y)>r.height+half || Mathf.Max(from.y,to.y)<-half)continue;
+                    districtVisible=true;
+                    var delta=to-from;
+                    var matrix=GUI.matrix;
+                    GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,from*scale);
+                    Box(from.x-half*.25f,from.y-half,delta.magnitude+half*.5f,half*2,new Color32(68,79,75,255));
+                    GUI.matrix=matrix;
+                    continue;
+                }
                 Vector2 a,b;
                 if(road.vertical)
                 {
@@ -241,16 +275,6 @@ namespace ABQ
                 GUI.color=large?Color.white:Opacity(Color.white,.89f);
                 HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
             }
-            float street=origin.y+17.5f*size;
-            var drivewayRect=new Rect(origin.x-55*size,street,115*size,10.5f*size);
-            if(viewport.Overlaps(drivewayRect))
-            {
-                Box(drivewayRect,new Color32(68,79,75,240));
-                Box(drivewayRect.x,street,drivewayRect.width,.19f*size,Muted);
-                Box(drivewayRect.x,drivewayRect.yMax-.19f*size,drivewayRect.width,.19f*size,Muted);
-                for(int i=-42;i<50;i+=6)
-                    Box(origin.x+i*size,street+5.12f*size,2.7f*size,.16f*size,Opacity(Ivory,.44f));
-            }
             float u=large?1.45f:1;
             for(int i=0;i<walker.Vehicles.Count;i++)
             {
@@ -268,6 +292,11 @@ namespace ABQ
                 GUI.matrix=saved;
             }
             if(large)DrawMapLocationLabels(viewport,origin,size);
+            if(large && districtVisible)
+            {
+                Box(6,r.height-29,478,23,Opacity(Ink,.92f));
+                Text(12,r.height-29,466,23,"© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright",13,Ivory);
+            }
             // Return the player's actual projected point. When the map is
             // panned this moves the green triangle with the world instead of
             // leaving it glued to the viewport centre.

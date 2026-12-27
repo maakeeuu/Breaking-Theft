@@ -96,6 +96,7 @@ namespace ABQ
             Object.Destroy(archive);
             course=parts["Course"];
             course.SetParent(null,false);
+            course.gameObject.SetActive(false); // The former test road crossed Orlando.
             door=parts["Door"];
             steering=parts["Steering"];
             steering.localPosition=new Vector3(-.39f,1.043f,.61f);

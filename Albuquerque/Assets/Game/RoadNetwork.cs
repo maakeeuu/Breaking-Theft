@@ -63,7 +63,7 @@ namespace ABQ
             if (!vertical)
             {
                 // Piermont / Comanche / Menaul style east-west collectors.
-                Add(-22.7f, 60f, 330f, 8f, false);       // connect the test street to Eubank
+                Add(-34.506f, 300f, 330f, 10.1f, false); // transition outside the surveyed core
                 Add(-1800f, -2500f, 330f, 14f, true);    // Menaul approach to A1A
                 Add(-3855f, -12200f, -2500f, 14f, true); // south valley approach
                 Add(-11150f, -12450f, -11900f, 8f, false); // Los Pollos frontage

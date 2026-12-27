@@ -405,3 +405,9 @@ Only local dot-dev-optimization-vex; baseline 0368f8549e3eecc287ce78980761794f2d
 
 R12 final functional QA: 539 PASS / 0 FAIL in 17 native routes; both actors, interactions, vehicle and F6 pass. Matched uncaptured p50/p95 4.52/7.61 ms and 4.42/7.82 ms; older C04 variation confounds attribution. All Player processes closed; archive of actual footage prepared offline.
 Final 35 films independently fully decoded (20,183 genuine frames; 651.62s); film 34 corrected actor label, two real Jesse runs only, historical raw markers retained. See IndependentQA.ru.md.
+
+## 27 декабря 2026 · Piermont · astra/dev
+
+В WhiteResidence подключены измеренный рельеф, жилые улицы, тротуары и новые оболочки окружающей застройки. Пакет GIS, исходники семи модулей Blender, индексы зданий и инфраструктуры, локальный инспектор и материалы проверки расположены в [SourceArt/Albuquerque](SourceArt/Albuquerque). В фоне распаковываются детали, коллизии земли и зданий сохраняются. Механики дома и транспорта используют прежние контроллеры.
+
+Windows x64, GUID e00c36dbfab54d61bb5eb070400a8b23. 70 проверок маршрута пройдены, в том числе проход через дверь, стекло, 12 перемещений, смена героя и поездка, 27 снимков. На RX 580 в 1080p два прогона HDRP в среднем 48,18 FPS. Визуальный тест карты в скрытом окне не прошёл. Из 253 новых оболочек четыре получили отдельные настройки по историческим планам. Остальные фасады, дворы и границы не прошли полную проверку. [Ограничения](SourceArt/Albuquerque/Reports/KnownLimitations.md). Ветка не опубликована.

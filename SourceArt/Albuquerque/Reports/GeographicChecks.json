@@ -1,0 +1,31 @@
+{
+  "cornerDistancesEllipsoidM": [
+    500.07923289682554,
+    500.0796642064968,
+    500.0792330155329,
+    500.07880119327695
+  ],
+  "maxProjectionScaleErrorPct": 0.015932841299348688,
+  "maxOsmVertexErrorM": 0.0006853448302842921,
+  "maxOsmJunctionErrorM": 0.0006071478960151622,
+  "maxOsmRoadHausdorffCoreM": 0.0006071478960151621,
+  "footprints": 255,
+  "overlapAreaM2": 0.0,
+  "roadWaysCore": 20,
+  "roadLengthCoreM": 3558.0855936116895,
+  "roadLengthBufferedM": 4363.723403605513,
+  "junctions": 18,
+  "lotsCore": 294,
+  "lotsWithBuffer": 313,
+  "lotsUsed": 231,
+  "fullyContained": 155,
+  "coverageUnder98Pct": 73,
+  "coverageUnder80Pct": 15,
+  "lowestCoverageOSMWay": "887956875",
+  "lowestCoverage": 0.3115530991804322,
+  "rawSnapshotSHA256": {
+    "osm.json": "5b6274a51cc2937a1335d5768816664ae754423e400d9e2a94545d60a3c2870c",
+    "osm2.json": "a027b517d8d739e2a03d9307544649c14890afc04f70ca295806392ad679ee91",
+    "source/ept.json": "803d972121957d9b021dfb95ba28c6a0958d123a4d3fc4dce99d766c9d4d314f"
+  }
+}

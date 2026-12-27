@@ -1,0 +1,93 @@
+﻿ID,Тип OSM,В игре,Планы,Ограничение,Уверенность реестра,X начала м,Z начала м,Длина линии м,Правка OSM,Источник
+w1176299844-0,crossing,только реестр,,,Unverified,-230.876,194.02,11.843,2023-05-26,https://www.openstreetmap.org/way/1176299844
+w1176344518-0,crossing,только реестр,,,Unverified,-58.4,-193.392,20.233,2023-05-26,https://www.openstreetmap.org/way/1176344518
+w1176379177-0,crossing,только реестр,,,Unverified,-40.658,-221.183,12.434,2023-05-26,https://www.openstreetmap.org/way/1176379177
+w1176379187-0,crossing,только реестр,,,Unverified,-98.945,-114.218,11.47,2023-05-26,https://www.openstreetmap.org/way/1176379187
+w1176379188-0,crossing,только реестр,,,Unverified,-157.846,-95.8,15.784,2023-05-26,https://www.openstreetmap.org/way/1176379188
+w1176379190-0,crossing,только реестр,,,Unverified,-60.594,157.462,18.167,2023-05-26,https://www.openstreetmap.org/way/1176379190
+w1176379192-0,crossing,только реестр,,,Unverified,171.756,136.645,21.703,2023-05-26,https://www.openstreetmap.org/way/1176379192
+w1176379193-0,crossing,только реестр,,,Unverified,-48.105,70.282,17.388,2023-05-26,https://www.openstreetmap.org/way/1176379193
+w1176379195-0,crossing,только реестр,,,Unverified,219.014,57.402,15.524,2023-05-26,https://www.openstreetmap.org/way/1176379195
+w1176379196-0,crossing,только реестр,,,Unverified,4.221,-28.441,17.238,2023-05-26,https://www.openstreetmap.org/way/1176379196
+w1176379198-0,crossing,только реестр,,,Unverified,5.442,-113.926,58.67,2023-05-26,https://www.openstreetmap.org/way/1176379198
+w1176379200-0,crossing,только реестр,,,Unverified,226.766,-12.481,13.032,2023-05-26,https://www.openstreetmap.org/way/1176379200
+w1176379203-0,crossing,только реестр,,,Unverified,212.943,111.209,18.088,2023-05-26,https://www.openstreetmap.org/way/1176379203
+w1176379208-0,crossing,только реестр,,,Unverified,237.482,209.752,17.237,2023-05-26,https://www.openstreetmap.org/way/1176379208
+w1176379212-0,crossing,только реестр,,,Unverified,109.731,212.258,85.063,2023-05-26,https://www.openstreetmap.org/way/1176379212
+w1176385013-0,crossing,только реестр,,,Unverified,196.713,-115.905,12.913,2023-05-26,https://www.openstreetmap.org/way/1176385013
+w1176385014-0,crossing,только реестр,,,Unverified,195.652,-191.759,14.503,2023-05-26,https://www.openstreetmap.org/way/1176385014
+w1546403970-0,crossing,только реестр,,,Unverified,13.919,-16.833,4.304,2026-07-31,https://www.openstreetmap.org/way/1546403970
+w1546403976-0,crossing,только реестр,,,Unverified,-6.409,-16.346,4.647,2026-07-31,https://www.openstreetmap.org/way/1546403976
+w1546403979-0,crossing,только реестр,,,Unverified,-28.366,-15.825,4.526,2026-07-31,https://www.openstreetmap.org/way/1546403979
+w1546403982-0,crossing,только реестр,,,Unverified,77.441,-18.333,4.647,2026-07-31,https://www.openstreetmap.org/way/1546403982
+w1546403984-0,crossing,только реестр,,,Unverified,11.705,-8.642,2.989,2026-07-31,https://www.openstreetmap.org/way/1546403984
+w1546403968-0,driveway,существующий въезд,A,Смещение гаража относительно OSM,Unverified,12.763,-22.703,15.237,2026-07-31,https://www.openstreetmap.org/way/1546403968
+w1546403974-0,driveway,только реестр,P Z,Расчётный въезд NorthPine севернее,Unverified,-9.216,-22.164,21.242,2026-07-31,https://www.openstreetmap.org/way/1546403974
+w1546403977-0,driveway,только реестр,,,Unverified,-30.83,-21.638,13.453,2026-07-31,https://www.openstreetmap.org/way/1546403977
+w1546403980-0,driveway,только реестр,,,Unverified,74.734,-24.125,12.998,2026-07-31,https://www.openstreetmap.org/way/1546403980
+w1166161462-0,fence,только реестр,A B,Поздняя фасадная ограда исключена,Unverified,13.592,-15.762,73.755,2026-07-31,https://www.openstreetmap.org/way/1166161462
+w1546403971-0,fence,только реестр,A B,Поздняя фасадная ограда исключена,Unverified,-2.868,6.759,35.773,2026-07-31,https://www.openstreetmap.org/way/1546403971
+w1546403985-0,fence,только реестр,,,Unverified,7.829,-7.452,1.941,2026-07-31,https://www.openstreetmap.org/way/1546403985
+w1546403983-0,footway,только реестр,,,Unverified,8.718,-8.76,8.576,2026-07-31,https://www.openstreetmap.org/way/1546403983
+w1546403972-0,gate,только реестр,A B,Поздняя фасадная ограда исключена,Unverified,10.198,-15.664,3.395,2026-07-31,https://www.openstreetmap.org/way/1546403972
+w1176299848-0,parking_aisle,только реестр,,,Unverified,52.931,255.0,74.282,2023-05-26,https://www.openstreetmap.org/way/1176299848
+w1176299851-0,parking_aisle,только реестр,,,Unverified,32.433,216.849,56.484,2023-05-26,https://www.openstreetmap.org/way/1176299851
+w1176299853-0,parking_aisle,только реестр,,,Unverified,-81.239,255.0,136.897,2023-05-26,https://www.openstreetmap.org/way/1176299853
+w435272459-0,parking_aisle,только реестр,,,Unverified,-104.229,255.0,200.203,2023-05-26,https://www.openstreetmap.org/way/435272459
+w435272461-0,parking_aisle,только реестр,,,Unverified,90.731,255.0,26.243,2016-08-02,https://www.openstreetmap.org/way/435272461
+w533484200-0,pool,только реестр,,,Unverified,94.895,95.447,24.6,2017-10-18,https://www.openstreetmap.org/way/533484200
+w533484201-0,pool,только реестр,,,Unverified,-104.755,88.683,24.862,2017-10-18,https://www.openstreetmap.org/way/533484201
+w533484202-0,pool,только реестр,,,Unverified,-183.024,134.596,24.49,2017-10-18,https://www.openstreetmap.org/way/533484202
+w533484203-0,pool,только реестр,,,Unverified,-181.675,114.888,29.087,2017-10-18,https://www.openstreetmap.org/way/533484203
+w533484205-0,pool,только реестр,,,Unverified,-89.268,20.378,23.145,2017-10-18,https://www.openstreetmap.org/way/533484205
+w533484206-0,pool,только реестр,,,Unverified,-104.964,-14.005,31.35,2017-10-18,https://www.openstreetmap.org/way/533484206
+w533484207-0,pool,существующий бассейн,,Положение контура не проверено,Unverified,14.392,13.802,23.48,2023-01-07,https://www.openstreetmap.org/way/533484207
+w533484208-0,pool,только реестр,,,Unverified,259.913,-146.933,0.672,2017-10-18,https://www.openstreetmap.org/way/533484208
+w533484208-1,pool,только реестр,,,Unverified,260.0,-150.02,24.801,2017-10-18,https://www.openstreetmap.org/way/533484208
+w533484209-0,pool,только реестр,,,Unverified,233.481,-148.074,24.804,2017-10-18,https://www.openstreetmap.org/way/533484209
+w533484210-0,pool,только реестр,,,Unverified,170.553,-156.891,23.23,2017-10-18,https://www.openstreetmap.org/way/533484210
+w533484211-0,pool,только реестр,,,Unverified,156.849,-144.21,32.18,2017-10-18,https://www.openstreetmap.org/way/533484211
+w533484212-0,pool,только реестр,,,Unverified,55.987,-118.817,28.612,2017-10-18,https://www.openstreetmap.org/way/533484212
+w533484213-0,pool,только реестр,,,Unverified,-232.786,-139.639,10.248,2017-10-18,https://www.openstreetmap.org/way/533484213
+w533484213-1,pool,только реестр,,,Unverified,-240.0,-139.534,7.215,2017-10-18,https://www.openstreetmap.org/way/533484213
+w533484215-0,pool,только реестр,,,Unverified,-224.899,-245.0,9.054,2017-10-18,https://www.openstreetmap.org/way/533484215
+w533484221-0,pool,только реестр,,,Unverified,175.157,-238.72,6.438,2017-10-18,https://www.openstreetmap.org/way/533484221
+w533484221-1,pool,только реестр,,,Unverified,171.535,-245.0,10.234,2017-10-18,https://www.openstreetmap.org/way/533484221
+w533484256-0,pool,только реестр,,,Unverified,-192.971,12.591,23.899,2017-10-18,https://www.openstreetmap.org/way/533484256
+w754748469-0,pool,только реестр,,,Unverified,-110.206,-80.531,30.878,2019-12-12,https://www.openstreetmap.org/way/754748469
+w770784768-0,pool,только реестр,,,Unverified,75.408,238.991,27.839,2020-02-08,https://www.openstreetmap.org/way/770784768
+w770784769-0,pool,только реестр,,,Unverified,64.523,234.529,26.452,2020-02-08,https://www.openstreetmap.org/way/770784769
+w1135631459-0,service,только реестр,,,Unverified,-202.216,255.0,94.024,2023-05-26,https://www.openstreetmap.org/way/1135631459
+w435272452-0,service,только реестр,,,Unverified,108.926,253.632,18.248,2023-05-26,https://www.openstreetmap.org/way/435272452
+w1176299843-0,sidewalk,тротуар по оси дороги,,,Unverified,-240.0,187.221,128.623,2023-05-26,https://www.openstreetmap.org/way/1176299843
+w1176299843-1,sidewalk,тротуар по оси дороги,,,Unverified,-240.0,25.595,175.335,2023-05-26,https://www.openstreetmap.org/way/1176299843
+w1176299845-0,sidewalk,тротуар по оси дороги,,,Unverified,-238.266,203.275,2.915,2023-05-26,https://www.openstreetmap.org/way/1176299845
+w1176299845-1,sidewalk,тротуар по оси дороги,,,Unverified,-20.22,255.0,60.884,2023-05-26,https://www.openstreetmap.org/way/1176299845
+w1176299845-2,sidewalk,тротуар по оси дороги,,,Unverified,103.352,255.0,704.476,2023-05-26,https://www.openstreetmap.org/way/1176299845
+w1176299845-3,sidewalk,тротуар по оси дороги,,,Unverified,-240.0,-60.817,111.937,2023-05-26,https://www.openstreetmap.org/way/1176299845
+w1176344513-0,sidewalk,тротуар по оси дороги,,,Unverified,-240.0,-112.039,384.231,2023-05-26,https://www.openstreetmap.org/way/1176344513
+w1176344515-0,sidewalk,тротуар по оси дороги,,,Unverified,-240.0,-190.574,246.236,2023-05-26,https://www.openstreetmap.org/way/1176344515
+w1176379178-0,sidewalk,тротуар по оси дороги,,,Unverified,-33.572,-231.4,18.149,2023-05-26,https://www.openstreetmap.org/way/1176379178
+w1176379178-1,sidewalk,тротуар по оси дороги,,,Unverified,-47.789,-245.0,20.682,2023-05-26,https://www.openstreetmap.org/way/1176379178
+w1176379185-0,sidewalk,тротуар по оси дороги,,,Unverified,105.662,-245.0,418.767,2023-05-26,https://www.openstreetmap.org/way/1176379185
+w1176379189-0,sidewalk,тротуар по оси дороги,,,Unverified,-142.065,-96.126,821.493,2023-05-26,https://www.openstreetmap.org/way/1176379189
+w1176379191-0,sidewalk,тротуар по оси дороги,,,Unverified,-42.753,154.034,782.141,2023-05-26,https://www.openstreetmap.org/way/1176379191
+w1176379194-0,sidewalk,тротуар по оси дороги,,,Unverified,150.829,50.789,289.632,2026-07-31,https://www.openstreetmap.org/way/1176379194
+w1176379197-0,sidewalk,тротуар по оси дороги,,,Unverified,21.455,-28.826,312.028,2023-05-26,https://www.openstreetmap.org/way/1176379197
+w1176379197-1,sidewalk,тротуар по оси дороги,,,Unverified,260.0,-30.741,240.096,2023-05-26,https://www.openstreetmap.org/way/1176379197
+w1176379199-0,sidewalk,тротуар по оси дороги,,,Unverified,19.317,-114.14,335.497,2023-05-26,https://www.openstreetmap.org/way/1176379199
+w1176379199-1,sidewalk,тротуар по оси дороги,,,Unverified,123.924,-245.0,174.258,2023-05-26,https://www.openstreetmap.org/way/1176379199
+w1176379201-0,sidewalk,тротуар по оси дороги,,,Unverified,239.765,-13.401,176.994,2023-05-26,https://www.openstreetmap.org/way/1176379201
+w1176379201-1,sidewalk,тротуар по оси дороги,,,Unverified,260.0,-18.862,21.038,2023-05-26,https://www.openstreetmap.org/way/1176379201
+w1176379204-0,sidewalk,тротуар по оси дороги,,,Unverified,202.016,125.623,58.026,2023-05-26,https://www.openstreetmap.org/way/1176379204
+w1176379204-1,sidewalk,тротуар по оси дороги,,,Unverified,260.0,193.749,207.539,2023-05-26,https://www.openstreetmap.org/way/1176379204
+w1176379207-0,sidewalk,тротуар по оси дороги,,,Unverified,237.251,255.0,68.526,2023-05-26,https://www.openstreetmap.org/way/1176379207
+w1176379209-0,sidewalk,тротуар по оси дороги,,,Unverified,222.951,242.278,171.875,2023-05-26,https://www.openstreetmap.org/way/1176379209
+w1176385012-0,sidewalk,тротуар по оси дороги,,,Unverified,260.0,-115.697,215.96,2023-05-26,https://www.openstreetmap.org/way/1176385012
+w1176385016-0,sidewalk,тротуар по оси дороги,,,Unverified,235.535,-245.0,147.654,2023-05-26,https://www.openstreetmap.org/way/1176385016
+w1546403969-0,sidewalk,тротуар по оси дороги,,,Unverified,-32.891,-15.719,283.031,2026-07-31,https://www.openstreetmap.org/way/1546403969
+w1546403975-0,sidewalk,тротуар по оси дороги,,,Unverified,9.616,-16.73,16.03,2026-07-31,https://www.openstreetmap.org/way/1546403975
+w1546403978-0,sidewalk,тротуар по оси дороги,,,Unverified,-11.055,-16.238,17.316,2026-07-31,https://www.openstreetmap.org/way/1546403978
+w1546403981-0,sidewalk,тротуар по оси дороги,,,Unverified,72.795,-18.225,58.892,2026-07-31,https://www.openstreetmap.org/way/1546403981
+n11332939069,stop,знак рядом,,Положение и поворот приблизительные,Unverified,228.663,206.889,,,https://www.openstreetmap.org/node/11332939069
+n14064947025,street_lamp,опора в точке OSM,A D2,Cross-Referenced для опоры. Размеры оценочные,Unverified,14.095,-16.18,,,https://www.openstreetmap.org/node/14064947025

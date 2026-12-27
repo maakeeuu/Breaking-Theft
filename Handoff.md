@@ -2,6 +2,10 @@
 
 **Рабочая ветка друга — [astra/dev](https://github.com/maakeeuu/Breaking-Theft/tree/astra/dev).** Ветка `main` принадлежит владельцу и его основной команде. Все изменения друга, включая изменения от Unity и агента, должны оставаться в отдельной ветке. Решение о слиянии принимает владелец.
 
+## Piermont Drive NE · локальная astra/dev · 27.12.2026
+
+Окружение загружается в WhiteResidence через Street. Не дублировать дом Уайтов и его навес при повторном экспорте. Исходники и конфигурация в [SourceArt/Albuquerque](SourceArt/Albuquerque). Перед изменением исходных данных сверить [систему координат](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md), [профили](SourceArt/Albuquerque/Reports/BuildingRegistry.md), [условия передачи](SourceArt/Albuquerque/Reports/DataLicenses.md) и [границы проверки](SourceArt/Albuquerque/Reports/KnownLimitations.md). Инструмент редактора доступен через ABQ → Geography → District inspector. В игре управление и пять пунктов F6 сохранены.
+
 ## Cernado Mesa
 
 У машины своя [сцена Blender](SourceArt/Mesa.blend). Для повторной генерации запустите из корня репозитория в PowerShell

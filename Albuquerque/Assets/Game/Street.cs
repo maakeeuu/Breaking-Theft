@@ -9,7 +9,7 @@ namespace ABQ
     internal sealed class Street : System.IDisposable
     {
         internal const float Limit=12500f;
-        const float Desert=-.05f,West=-55,East=60,Far=-28,Curb=-17.5f,WalkFront=-15.65f;
+        const float Desert=-.05f,WalkFront=-15.65f;
         const float LotW=-5.85f,LotE=21.4f,LotN=20.5f;
         const float TerrainTileSize=2500f;
         static readonly bool OriginalTerrainBatch=Probe.Active &&
@@ -22,7 +22,6 @@ namespace ABQ
         readonly List<Collider> disabled=new();
         readonly List<(BoxCollider box,Vector3 centre,Vector3 size)> floors=new();
         readonly List<Mesh> desertMeshes=new();
-        Mesh rampMesh;
         sealed class DesertChunk
         {
             internal readonly List<Vector3> verts=new();
@@ -90,22 +89,13 @@ namespace ABQ
         readonly CityBuildings buildings;
 
         static bool In(float value,float low,float high)=>value>=low && value<=high;
-        static bool Neighbor(Vector3 p,float x,float front)=>Mathf.Abs(p.x-x)<=7.2f && In(p.z,front,front+8);
-        static bool SideDrive(Vector3 p,float x,float z)=>In(p.x,x-6.64f,x-1.42f) && In(p.z,WalkFront,z);
+        readonly PiermontDistrict district;
 
         internal static float Height(Vector3 p)
         {
+            if(PiermontDistrict.Sample(p,out var land,out _))return land;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
-            if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
-            if(p.z<Far)return -.022f;                             // opposite sidewalk
-            if(p.z< -17.92f)return -.095f;                        // asphalt
-            if(p.z<Curb)return -.085f;                            // gutter
-            if(p.z< -17.28f && In(p.x,4.09f,10.57f))              // lowered garage apron
-                return Mathf.Lerp(-.08f,0,Mathf.InverseLerp(Curb,-17.28f,p.z));
-            if(p.z<=WalkFront)return 0;
-            if(In(p.x,LotW,LotE))return p.z<=LotN?0:Desert;
-            if(SideDrive(p,-15.27f,-5.83f)||SideDrive(p,30.58f,-5.17f))return 0;
-            return -.036f;                                        // existing gravel yards
+            return In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN)?0:Desert;
         }
 
         // Dry dust is reserved for the open desert and gravel shoulders. The
@@ -119,10 +109,8 @@ namespace ABQ
             if(CityBuildings.IsPavedLandmark(p))return false;
             if(includeShoulders?RoadNetwork.TryHeight(p,out _):RoadNetwork.IsPaved(p))return false;
             if(JesseHouseSite.AuthoredParcel(p))return false; // no desert dust on this real house, lawn and paving
-            if(In(p.x,West,East) && In(p.z,-29.65f,WalkFront))return false;
+            if(PiermontDistrict.Sample(p,out _,out bool paved))return !paved;
             if(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN))return false;
-            if(Neighbor(p,-15.27f,-5.83f) || Neighbor(p,30.58f,-5.17f) ||
-               SideDrive(p,-15.27f,-5.83f) || SideDrive(p,30.58f,-5.17f))return false;
             return true;
         }
 
@@ -132,8 +120,7 @@ namespace ABQ
             y=Height(p);
             return In(p.x,-Limit,Limit) && In(p.z,-Limit,Limit) &&
                 !JesseHouseSite.BelowGradeOpening(p) &&
-                !(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN)) &&
-                !Neighbor(p,-15.27f,-5.83f) && !Neighbor(p,30.58f,-5.17f);
+                !(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN));
         }
 
         internal Street(Transform vehicle)
@@ -159,6 +146,7 @@ namespace ABQ
 
             roads=new RoadNetwork();
             buildings=new CityBuildings();
+            district=PiermontDistrict.Create();
 
             var chunks=new Dictionary<(int x,int z),DesertChunk>();
             void Slab(float x0,float x1,float z0,float z1,float y)
@@ -197,7 +185,8 @@ namespace ABQ
             // Subtract only the two authored retaining/stair rectangles from
             // both the rendered sand and its physical boxes. Everything else
             // retains the original height, material and world-continuous UVs.
-            var south=new List<Rect>{Rect.MinMaxRect(-Limit,-Limit,Limit,-80f)};
+            const float edge=PiermontDistrict.Extent;
+            var south=new List<Rect>{Rect.MinMaxRect(-Limit,-Limit,Limit,-edge)};
             foreach(var cut in JesseHouseSite.Excavation)
             {
                 var next=new List<Rect>();
@@ -221,10 +210,9 @@ namespace ABQ
             }
             foreach(var r in south)Sand(r.xMin,r.xMax,r.yMin,r.yMax);
 
-            // Exact holes for existing geometry, especially the below-grade crawlspace and swimming pool.
-            Sand(-Limit,-65,-80,-29.65f);Sand(65,Limit,-80,-29.65f);
-            Sand(-Limit,West,-29.65f,27);Sand(East,Limit,-29.65f,27);
-            Sand(LotW,LotE,LotN,27);Sand(-Limit,Limit,27,Limit);
+            Sand(-Limit,-edge,-edge,edge);
+            Sand(edge,Limit,-edge,edge);
+            Sand(-Limit,Limit,edge,Limit);
             var sand=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
             // Preserve the unsplit renderer's probe sampling origin at the centre
             // of the 25km surface rather than moving it to each new chunk's bounds.
@@ -254,31 +242,10 @@ namespace ABQ
             if(fingerprint!=null)
                 Debug.Log($"ABQ TERRAIN FINGERPRINT faces={fingerprint.Faces} sum={fingerprint.Sum:x16} xor={fingerprint.Xor:x16}");
 
-            Slab(-65,65,-80,-29.65f,Desert);
-            Slab(West,East,-29.65f,Far,-.022f);Slab(West,East,Far,-17.92f,-.095f);
-            Slab(West,East,-17.92f,Curb,-.085f);
-            Slab(West,4.09f,Curb,-17.28f,0);Slab(10.57f,East,Curb,-17.28f,0);
-            rampMesh=new Mesh{name="Lowered driveway curb"};
-            rampMesh.vertices=new[]{new Vector3(4.09f,-.08f,Curb),new Vector3(4.09f,0,-17.28f),
-                new Vector3(10.57f,0,-17.28f),new Vector3(10.57f,-.08f,Curb)};
-            rampMesh.triangles=new[]{0,1,2,0,2,3};
-            ground.AddComponent<MeshCollider>().sharedMesh=rampMesh;
-            Slab(West,East,-17.28f,WalkFront,0);
-            Slab(West,LotW,WalkFront,27,-.036f);Slab(LotE,East,WalkFront,27,-.036f);
             void Solid(Vector3 centre,Vector3 size)
             {
                 var b=obstacles.AddComponent<BoxCollider>();b.center=centre;b.size=size;
             }
-            void NeighborLot(float x,float z)
-            {
-                // Already-rendered house facades in front.py were outside the old test wall.
-                Slab(x-6.64f,x-1.42f,WalkFront,z,0);
-                Solid(new Vector3(x,1.36f,z+4),new Vector3(14.4f,2.77f,8));
-            }
-            NeighborLot(-15.27f,-5.83f);NeighborLot(30.58f,-5.17f);
-            // Existing utility poles are solid too; no new visible scenery.
-            for(int x=-60;x<=66;x+=21)
-                Solid(new Vector3(x,3.645f,-30.83f),new Vector3(.25f,7.43f,.25f));
             // Outer limit only. Place its inner faces exactly at +/- 12500 m.
             Solid(new Vector3(-Limit-.5f,3,0),new Vector3(1,8,2*Limit+2));
             Solid(new Vector3( Limit+.5f,3,0),new Vector3(1,8,2*Limit+2));
@@ -333,14 +300,14 @@ namespace ABQ
             for(int i=0;i<count;i++)
             {
                 var other=list[i];
-                if(other.gameObject==ground)continue; // driving follows the authored grade
+                if(other.gameObject==ground || other.TryGetComponent<PiermontGround>(out _))continue; // driving follows the authored grade
                 other.transform.GetPositionAndRotation(out var pos,out var rot);
                 foreach(var hull in hulls)
                 {
                     if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
                     if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth)
                         && depth<=oldDepth)continue; // allow backing out of contact
-                    hitPoint=other.ClosestPoint(to+next*hull.center);
+                    hitPoint=other is MeshCollider {convex:false} ? to+next*hull.center-normal*halfWidth : other.ClosestPoint(to+next*hull.center);
                     hitNormal=normal;
                     return true;
                 }
@@ -372,13 +339,14 @@ namespace ABQ
 
         public void Dispose()
         {
+            if(district)Object.Destroy(district.gameObject);
             buildings?.Dispose();
             roads?.Dispose();
             foreach(var col in disabled)if(col)col.enabled=true;
             foreach(var f in floors)if(f.box){f.box.size=f.size;f.box.center=f.centre;}
             if(ground)Object.Destroy(ground);if(obstacles)Object.Destroy(obstacles);
             foreach(var mesh in desertMeshes)if(mesh)Object.Destroy(mesh);
-            desertMeshes.Clear();if(rampMesh)Object.Destroy(rampMesh);
+            desertMeshes.Clear();
         }
     }
 }

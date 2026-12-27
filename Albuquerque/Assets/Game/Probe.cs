@@ -229,6 +229,13 @@ namespace ABQ
                 TakeTiming(ft.gpuFrameTime,gpu,ref gn);
             }
             Array.Sort(ms,0,n);
+            if(FrameMetrics)
+            {
+                int tail=Mathf.CeilToInt(n*.01f);
+                float slow=0;
+                for(int i=n-tail;i<n;i++)slow+=ms[i];
+                Debug.Log(FormattableString.Invariant($"PIERMONT SAMPLE {name} p50={ms[n/2]:F3} p99={ms[Mathf.CeilToInt(.99f*n)-1]:F3} low1={1000*tail/slow:F2} worst={ms[n-1]:F3}"));
+            }
             Debug.Log(FormattableString.Invariant($"ABQ TEST frames {name} quality={walker.menu.GraphicsLevel} DXR={walker.menu.RayTracing} n={n} mean={sum/n:F2}ms p95={ms[Mathf.CeilToInt(.95f*n)-1]:F2}ms elapsed={sum:F0}ms"));
             if(FrameMetrics)
             {
@@ -285,7 +292,9 @@ namespace ABQ
                     yield return new WaitForSecondsRealtime(2.5f);
                     yield return CaptureActualCamera(station.name);
                     yield return new WaitForSecondsRealtime(1.5f);
-                    yield return SampleFrames(station.name,8000f,6000);
+                    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-piermontRender")>=0)
+                        yield return RenderStation(station.name);
+                    else yield return SampleFrames(station.name,8000f,6000);
                 }
             }
             finally
@@ -1002,6 +1011,7 @@ namespace ABQ
                 Check(seeded,"recovery marker seeded only in isolated QA profile");
                 Application.Quit(failed?1:0);yield break;
             }
+            if(Array.IndexOf(args,"-abqPiermont")>=0){yield return PiermontTour();yield break;}
             if(Array.IndexOf(args,"-abqPerfFixed")>=0)
             {
                 yield return FixedPerformance();

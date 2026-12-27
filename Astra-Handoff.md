@@ -6,6 +6,12 @@
 
 ## Текущая передача
 
+- База — `4f1ca2b`, локальная ветка `astra/dev`, контрольная точка `checkpoint/astra-geo-start`. Публикация не разрешена.
+- 27.12.2026 · интегрирован и запущен Windows x64 срез Piermont 500 × 500 м. 70 успешных проверок маршрута. Режим карты прошёл проверку логики, захват интерфейса не удался.
+- [Материалы района](SourceArt/Albuquerque/Reports/DistrictDefinition.md), [проверки](SourceArt/Albuquerque/Reports/GameplayQAReport.md) и [ограничения](SourceArt/Albuquerque/Reports/KnownLimitations.md). Приёмка района остаётся открытой.
+
+## Предыдущая передача
+
 - База — `930aeee`.
 - Ветка — `astra/dev`.
 - Состояние — загрязнение машин и мойка A1A в сборке Windows. [Маршрут Mesa](Testing.md#загрязнение-и-мойка-a1a) пройден на RX 580 с D3D11.
