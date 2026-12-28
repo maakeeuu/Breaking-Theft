@@ -13,6 +13,8 @@ namespace ABQ
         int registeredVertices;
         internal int AlteredParts { get; private set; }
         internal int ScratchTriangles { get { int total=0; foreach(var p in panels)total+=p.Scuffs?.TriangleCount??0; return total; } }
+        internal int RegisteredParts=>panels.Count;
+        internal int RegisteredVertices=>registeredVertices;
 
         sealed class Panel
         {
@@ -29,13 +31,13 @@ namespace ABQ
             if(section!="Body" && section!="Door")return;
             if(finish is not ("Pearl" or "Edge" or "Pale" or "Sill" or "Trim" or "Seal" or
                 "Black" or "Gap" or "Alloy" or "Chrome" or "Steel" or "Plate" or "Print" or
-                "Logo" or "Red" or "Stop" or "SignalL" or "SignalR" or "Reverse" or "Beam"))return;
+                "Logo" or "RoadPaint" or "Red" or "Stop" or "SignalL" or "SignalR" or "Reverse" or "Beam"))return;
             var filter=renderer.GetComponent<MeshFilter>();
             var mesh=filter.sharedMesh;
             if(!mesh || !mesh.isReadable || mesh.vertexCount>MaxPartVertices ||
                 panels.Count>=MaxParts || registeredVertices+mesh.vertexCount>MaxTotalVertices)return;
             registeredVertices+=mesh.vertexCount;
-            panels.Add(new Panel{Filter=filter,Original=mesh,Painted=finish is "Pearl" or "Edge" or "Sill" or "Trim" or "Pale" or "Steel" or "Chrome"});
+            panels.Add(new Panel{Filter=filter,Original=mesh,Painted=finish is "Pearl" or "Edge" or "RoadPaint" or "Red" or "Sill" or "Trim" or "Pale" or "Steel" or "Chrome"});
         }
 
         // A struck assembly may take faces out of an already dented panel. Keep one owner of
@@ -59,13 +61,16 @@ namespace ABQ
 
         internal void Stamp(Vector3 worldPoint,Vector3 worldInward,float strength,Vector3 slide,bool scuffOnly)
         {
-            float radius=(.43f+.59f*strength)*(1+.56f*slide.magnitude);
+            float radius=(.52f+.72f*strength)*(1+.56f*slide.magnitude);
             float r2=radius*radius;
             foreach(var p in panels)
             {
                 var t=p.Filter.transform;
                 var centre=t.InverseTransformPoint(worldPoint);
-                if(p.Original.bounds.SqrDistance(centre)>=r2)continue;
+                // Displace deliberately keeps a soft outer falloff up to 1.6*r.
+                // Use the same support radius here, otherwise a separate paint
+                // strip can be rejected before its vertices reach Displace.
+                if(p.Original.bounds.SqrDistance(centre)>=r2*2.56f)continue;
                 var inward=t.InverseTransformDirection(worldInward).normalized;
                 var tangent=t.InverseTransformDirection(slide);
                 if(!scuffOnly)p.Rest??=p.Original.vertices;

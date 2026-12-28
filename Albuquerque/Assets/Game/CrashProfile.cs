@@ -32,7 +32,7 @@ namespace ABQ
         internal static float Displace(Vector3 delta,Vector3 inward,float severity,Vector3 tangent,out Vector3 gradient)
         {
             gradient=Vector3.zero;
-            float radius=.43f+.59f*severity;
+            float radius=.52f+.72f*severity;
             if(delta.sqrMagnitude>radius*radius*2.56f)return 0;
             float slip=Mathf.Clamp01(tangent.magnitude);
             var along=slip>.001f?tangent.normalized:Vector3.Cross(inward,Vector3.up).normalized;

@@ -521,3 +521,7 @@ $id = '<новый_ID>'
 
 `CrashVisualFix-QA2` повторяет только части `contacts,camera,mesa,pickup,paint,glass,coach,save`. Дополнительно `MesaDents.ScratchTriangles` требует overlay-царапины на реальной модели автомобиля.
 
+### Панели кузова
+
+VehicleZone-QA повторяет только расчёт контакта, Mesa, El Camino, царапины, стекло, автодом и сохранения. Для Mesa проверяются все зарегистрированные внешние панели и общий радиус локальной вмятины.
+

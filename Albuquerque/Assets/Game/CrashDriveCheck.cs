@@ -124,15 +124,22 @@ namespace ABQ
                 dents.Stamp(front+Vector3.left*.08f,Vector3.back,.62f,Vector3.right*.75f,true);
                 Need(dents.ScratchTriangles>0,"actual paint scrape overlay");
                 float deepest=0;
+                int stripeParts=0,stripeChanged=0;
                 foreach(var entry in filters)
                 {
                     var live=entry.Key.sharedMesh;
+                    if(entry.Key.name.Contains("RoadPaint",StringComparison.Ordinal))
+                    {
+                        stripeParts++;
+                        if(live!=entry.Value)stripeChanged++;
+                    }
                     if(live==entry.Value)continue;
                     var orig=entry.Value.vertices;var pos=live.vertices;
                     for(int i=0;i<pos.Length;i++)deepest=Mathf.Max(deepest,(pos[i]-orig[i]).magnitude);
                 }
                 Need(dents.AlteredParts>0 && deepest>.02f && deepest<.3f,"contact on "+model);
-                Debug.Log($"ABQ CRASH {model} dentedGroups={dents.AlteredParts} depth={deepest:F3}m");
+                Need(stripeParts==0 || stripeChanged==stripeParts,"all RoadPaint panels deform on "+model);
+                Debug.Log($"ABQ CRASH {model} dentedGroups={dents.AlteredParts} depth={deepest:F3}m RoadPaint={stripeChanged}/{stripeParts} registered={dents.RegisteredParts}/{dents.RegisteredVertices}");
                 dents.Restore();
                 foreach(var entry in filters)Need(entry.Key.sharedMesh==entry.Value,"repair "+model);
             }
