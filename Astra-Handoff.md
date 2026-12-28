@@ -8,7 +8,7 @@
 
 ### Пирмонт · дворы и фасады · 28.12.2026, 20:39
 
-Локальная `astra/dev` от `68829352ac9b24de9da332122b6f8aeb9fc8a9c0`. Windows x64 1.0, GUID `8bfaec0be5b64bf5b0849bebde7f4b4e`, `Windows/Breaking Theft.exe`. Слияний и отправки на GitHub не было. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md), [проверки](Testing.md) и [материалы съёмки](SourceArt/Albuquerque/Reports/CaptureGuide.md). Основной каталог `outputs/Piermont/Gardens/Release`.
+Локальная `astra/dev` от `68829352ac9b24de9da332122b6f8aeb9fc8a9c0`. Код сборки `af3418d0a17cfcb179214bb71327e4cac89b050b`. Windows x64 1.0, GUID `8bfaec0be5b64bf5b0849bebde7f4b4e`, `Windows/Breaking Theft.exe`. Слияний и отправки на GitHub не было. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md), [проверки](Testing.md) и [материалы съёмки](SourceArt/Albuquerque/Reports/CaptureGuide.md). Основной каталог `outputs/Piermont/Gardens/Release`.
 
 На 229 дворах размещены 1 000 групп посадок, 619 бордюров и 87 дополнительных патио. 382 линии оград шести видов с боковыми стенками образуют 7,49 км. 121 калитка открыта и неподвижна. Фасады 253 оболочек используют шесть вариантов оформления окон, разные ворота, решётки и козырьки. В четырёх случаях сверены отдельные признаки по фотографиям. Оценочные участки не подтверждены на июнь 2009 года.
 
