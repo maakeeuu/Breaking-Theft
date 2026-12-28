@@ -16,7 +16,8 @@ EXPECTED = {
     'Body__Windshield': [(15, 16, 1), (192, 125, 0)],
     'Door__Windshield': [(15, 16, 0)],
     'Body__DarkGlass': [(12, 13, -1), (12, 13, 1)],
-    'Body__RearGlass': [(12, 13, -1), (12, 13, 1), (96, 75, 0), (144, 100, 0)],
+    'Body__RearGlass': [(12, 13, -1), (12, 13, 1)],
+    'Liftglass__RearGlass': [(96, 75, 0), (144, 100, 0)],
 }
 NOT_WINDOW = {'Body__Reflect', 'Door__Reflect', 'Cabin__CabGlass', 'Body__GlassRib'}
 

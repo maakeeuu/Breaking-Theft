@@ -6,7 +6,7 @@ namespace ABQ
 {
     // In-hand money is still part of the holder's cash. Only release into
     // the world debits it. A pickup credits the hero who actually reaches it.
-    internal sealed class CashCarry : System.IDisposable
+    internal sealed partial class CashCarry : System.IDisposable
     {
         sealed class Bundle
         {

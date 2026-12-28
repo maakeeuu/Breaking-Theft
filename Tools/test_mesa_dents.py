@@ -29,10 +29,11 @@ def read_shells():
             n, m = read_int(), read_int()
             coords = stream.read(n * 32)
             stream.read(4 * m)
-            if section not in {"Body", "Door"} or finish not in finishes:
+            if section not in {"Body", "Door", "Liftglass", "Tailgate"} or finish not in finishes:
                 continue
-            # The aztek importer stores the driver door relative to its hinge.
-            offset = (-.865, 0, .926) if section == "Door" else (0, 0, 0)
+            # Each moving panel in the archive uses its own hinge frame.
+            offset = {"Door":(-.865,0,.926), "Liftglass":(0,1.583,-1.32),
+                      "Tailgate":(0,.638,-2.148)}.get(section,(0,0,0))
             shells[name] = [tuple(x + offset[i] for i, x in enumerate(v[:3]))
                             for v in struct.iter_unpack("<8f", coords)]
     return code, shells
@@ -48,6 +49,9 @@ class DentAssets(unittest.TestCase):
             return int(re.search(key + r"=(\d+)", self.code).group(1))
         self.assertIn("Body__Pearl", self.shells)
         self.assertIn("Door__Pearl", self.shells)
+        self.assertIn("Tailgate__Pearl", self.shells)
+        self.assertIn("Liftglass__Pearl", self.shells)
+        self.assertNotIn("Liftglass__RearGlass", self.shells)
         self.assertNotIn("Body__Windshield", self.shells)
         self.assertNotIn("Door__Windshield", self.shells)
         self.assertLessEqual(len(self.shells), limit("MaxParts"))

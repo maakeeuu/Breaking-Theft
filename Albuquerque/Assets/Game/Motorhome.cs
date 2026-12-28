@@ -4,7 +4,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace ABQ
 {
     // Rev2 metre coordinates. The coach, doorway, workbench and cockpit all travel together.
-    internal sealed class Motorhome : System.IDisposable
+    internal sealed partial class Motorhome : System.IDisposable
     {
         enum State { Outside, Boarding, Aisle, Driver, Leaving }
         readonly Walk walk;

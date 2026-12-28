@@ -243,8 +243,14 @@ namespace ABQ
             }
             if(edges && Down(KeyCode.U))
             {
+                if(!TrunkClosed){Tell("Сначала закройте багажник");return false;}
                 if(keys)Lock(!locked);
                 Tell(!keys?"Нужна связка ключей":locked?"Машина заперта":"Машина открыта");
+            }
+            if(byDoor && !TrunkClosed)
+            {
+                walk.menu.MovementHint=IsJesse?"Сначала поднимите борт":"Сначала закройте багажник";
+                return false;
             }
             if(notice>0)walk.menu.MovementHint=message;
             else if(byDoor)walk.menu.MovementHint=!canBoard?"Нужны ключи со столика":
@@ -541,6 +547,7 @@ namespace ABQ
         internal void WorldFeedback(float dt)
         {
             if(dt<=0)return;
+            TickTrunk(dt);
             pairCooldown=Mathf.Max(0,pairCooldown-dt);
             if(!Occupied && !unattended && Rpm>0)
                 Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);

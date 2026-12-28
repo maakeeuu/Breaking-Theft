@@ -995,6 +995,15 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(args,"-abqTitle")>=0 || Array.IndexOf(args,"-abqState")>=0 || Array.IndexOf(args,"-abqCargo")>=0)
+            {
+                if(Array.IndexOf(args,"-abqTitle")>=0)yield return TitleOnly();
+                else if(Array.IndexOf(args,"-abqState")>=0)TestStateRoundTrip();
+                else yield return CargoOnly();
+                Debug.Log($"ABQ FRONTEND complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
             if(Array.IndexOf(args,"-abqRock")>=0)
             {
                 RockOnly();
@@ -1243,7 +1252,7 @@ namespace ABQ
             yield return Snap("Controls");
             menu.Page(3);
             yield return Snap("Game");
-            menu.Navigate(0,1);
+            menu.Navigate(0,-1);
             menu.Submit();
             yield return Snap("Confirm");
             Check(menu.ConfirmingExit,"exit prompt");

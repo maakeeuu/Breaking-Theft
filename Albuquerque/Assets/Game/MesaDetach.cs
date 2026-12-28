@@ -9,7 +9,7 @@ namespace ABQ
 {
     // Arcade collision debris: no changes to the archive, vehicle hulls, door pivot, lamps or glass.
     // Bind only exact, complete geometry islands audited against the authored Mesa model.
-    internal sealed class MesaDetach : MonoBehaviour, IDisposable
+    internal sealed partial class MesaDetach : MonoBehaviour, IDisposable
     {
         static readonly string[] Names={"FrontBumper","RearBumper","LeftMirror","RightMirror"};
         const float Lifetime=18f;

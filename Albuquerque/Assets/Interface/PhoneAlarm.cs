@@ -3,7 +3,7 @@ using System;
 namespace ABQ
 {
     // One-shot alarm. An unfinished edit never changes the scheduled wake-up.
-    internal sealed class PhoneAlarm
+    internal sealed partial class PhoneAlarm
     {
         internal DateTime? Due { get; private set; }
         internal bool Editing { get; private set; }

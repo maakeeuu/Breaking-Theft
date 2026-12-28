@@ -44,6 +44,26 @@ namespace ABQ
                 if(consumed)storyActionFrame=Time.frameCount;
                 return consumed;
             }
+            IEnumerator Gate(Car vehicle,bool open)
+            {
+                string label=vehicle.DisplayName+(open?" open":" closed");
+                Require(vehicle.AtTrunk && vehicle.ToggleTrunk(),"toggle "+label);
+                if(failed)yield break;
+                Require(!vehicle.TrunkOpen && !vehicle.TrunkClosed,"gate moves before "+label);
+                yield return Until(()=>open?vehicle.TrunkOpen:vehicle.TrunkClosed,3,label);
+                yield return null;
+            }
+            void ReloadStory(Job expected)
+            {
+                var data=JsonUtility.FromJson<StoryState>(JsonUtility.ToJson(CaptureStory()));
+                Require(data.Valid() && data.phase==expected,"valid story save "+expected);
+                if(failed)return;
+                props.HideBox();
+                film.HidePartner();
+                job=Job.Bill;
+                RestoreStory(data);
+                Require(job==expected,"restore "+expected);
+            }
             IEnumerator Cut(Shot expected)
             {
                 yield return Until(()=>scene==expected,3,"entered "+expected);
@@ -93,8 +113,13 @@ namespace ABQ
             yield return Approach(JesseAtLot+Vector3.back*2.95f,Shot.Meet);
             if(failed)yield break;
             yield return At(Tailgate);
+            Require(!PressF() && job==Job.Inspect,"closed tailgate blocks inspection");
+            yield return Gate(Camino,true);
+            if(failed)yield break;
             Require(PressF(),"F inspects container");
             yield return Cut(Shot.Inspect);
+            Require(job==Job.CloseTruck,"inspection waits for the tailgate");
+            yield return Gate(Camino,false);
             Require(job==Job.Trailer && navigationHasTarget && navigationRawTarget==jobRoute,"GPS to RV");
             if(failed)yield break;
 
@@ -225,13 +250,33 @@ namespace ABQ
             yield return Use();
             Require(!Rv.Inside && HasCase && Near(Rv.Entrance,1.3f),"E exits with case at new RV position");
             if(failed)yield break;
-            yield return At(Trunk+Vector3.back*.6f);
-            Require(PressF() && job==Job.Deliver,"F loads Mesa");
+            yield return At(Trunk);
+            Require(!PressF() && HasCase,"closed hatch blocks loading");
+            yield return Gate(Mesa,true);
+            if(failed)yield break;
+            Require(PressF() && job==Job.Secure && !HasCase,"F loads Mesa");
+            ReloadStory(Job.Secure);
+            Require((props.Box-Mesa.CaseAnchor.position).sqrMagnitude<.0001f,"one restored case at cargo anchor");
+            if(failed)yield break;
+            yield return save("07_Mesa_Loaded");
+            Require(PressF() && HasCase,"take case back before departure");
+            Require(PressF() && job==Job.Secure,"repack case before departure");
+            yield return Gate(Mesa,false);
+            Require(job==Job.Deliver,"close hatch to start delivery");
+            ReloadStory(Job.Deliver);
             Require(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to handoff");
             MoveCar(DeliverySpace);
-            yield return At(Trunk+Vector3.back*.48f);
+            yield return At(Trunk);
+            Require(!PressF() && !HasCase,"closed hatch blocks collection");
+            yield return Gate(Mesa,true);
+            if(failed)yield break;
             Require(PressF() && job==Job.Carry,"F unloads Mesa");
+            ReloadStory(Job.Carry);
+            Require(HasCase && (props.Box-player.position).sqrMagnitude<2,"case restored in hands");
+            yield return Gate(Mesa,false);
+            if(failed)yield break;
             yield return Approach(JesseAtDrop+Vector3.back*2.30f,Shot.Deal);
+            ReloadStory(Job.Home);
             Require(job==Job.Home && Ledger.For(false).Cash==balance+600,"one cash payment");
             if(failed)yield break;
             SuspendStory(null);
@@ -241,6 +286,7 @@ namespace ABQ
             yield return null;
             Require(PressF(),"F puts down money");
             yield return Cut(Shot.Home);
+            ReloadStory(Job.Done);
             Require(navigationRawTarget==previous,"waypoint restored after final scene");
             Require(job==Job.Done && !OnJob && !PressF() && Ledger.For(false).Cash==balance+600 &&
                 !parkedTruck && !HasCase && !Phone.AwaitJesseCall,"free roam, no duplicate reward");

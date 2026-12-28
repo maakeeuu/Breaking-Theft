@@ -155,6 +155,8 @@ namespace ABQ
                     Grime.Register(r,Body);
                     dents.Register(r,"Body","Pearl");
                 }
+            // Register the tailgate's paint and damage before moving it out of the prefab hierarchy.
+            BindPickupBed(Require("SM_EC_Tailgate"));
             Tires=new MesaTires(Root,wheels,.335f,authoredWheelbase,true,authoredHalfTrack);
             Windows=new MesaWindows(Root,true);
             detach=MesaDetach.Bind(Root,dents,Windows,true);

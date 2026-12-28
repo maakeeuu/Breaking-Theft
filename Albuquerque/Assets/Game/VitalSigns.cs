@@ -3,7 +3,7 @@ using UnityEngine.Rendering.HighDefinition;
 
 namespace ABQ
 {
-    internal sealed class VitalSigns : System.IDisposable
+    internal sealed partial class VitalSigns : System.IDisposable
     {
         sealed class Condition
         {

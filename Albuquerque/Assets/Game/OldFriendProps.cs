@@ -14,6 +14,7 @@ namespace ABQ
         internal Vector3 Bill => mail.position;
         internal Vector3 BillStand => new(8.738f, .13f, 3.93f);
         internal Vector3 Box => crate.position;
+        internal bool CashVisible => cash.gameObject.activeSelf;
 
         internal OldFriendProps(Walk walk)
         {
@@ -65,13 +66,7 @@ namespace ABQ
             crate.gameObject.SetActive(true);
         }
 
-        // Both models have a moving suspension frame. The El Camino deck ribs
-        // reach .674 m; the case should pitch and roll with the deck, not the tires.
-        internal void OnTruck(Car elCamino) => Attach(elCamino.Root.Find("Suspension"),
-            new Vector3(-.23f, .814f, -2.208f), Quaternion.Euler(0, 5, 0));
-
-        internal void OnMesa(Car mesa) => Attach(mesa.Root.Find("Suspension"),
-            new Vector3(0, .86f, -1.73f), Quaternion.identity);
+        internal void InCargo(Car vehicle) => Attach(vehicle.CaseAnchor,Vector3.zero,Quaternion.identity);
 
         internal void OnBench(Transform coach) => Attach(coach,
             new Vector3(-.824f, 2.058f, -.552f), Quaternion.Euler(0, -90, 0));

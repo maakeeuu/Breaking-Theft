@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 namespace ABQ
 {
     // Rev2 origin is the centre of its bumpers, not the midpoint of the wheelbase.
-    internal sealed class RvDrive : System.IDisposable
+    internal sealed partial class RvDrive : System.IDisposable
     {
         internal const float MaximumSpeed=132f/3.6f;
         const float Front=3.390f, Rear=-1.131f, Track=1f, Radius=.475f;
@@ -91,7 +91,7 @@ namespace ABQ
             return tank.Purchase(ledger,jesse,tank.Quote(ledger.For(jesse),false));
         }
 
-        internal void Begin()
+        internal void Begin(bool startEngine=true)
         {
             if(occupied)return;
             occupied=true;
@@ -103,7 +103,7 @@ namespace ABQ
             orbit=look=lookDelay=drop=0;
             reach=11;
             HDCamera.GetOrCreate(cam).Reset();
-            ToggleEngine();
+            if(startEngine)ToggleEngine();
         }
 
         internal void ToggleEngine()

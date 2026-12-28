@@ -5,7 +5,7 @@ namespace ABQ
 {
     // The four road wheels share imported meshes but not pressure. Only the
     // rubber and tread of the *winning visible triangle* can open a leak.
-    internal sealed class MesaTires
+    internal sealed partial class MesaTires
     {
         internal const float EmptySeconds=3.2f, RadiusLoss=.072f;
         readonly Transform root;

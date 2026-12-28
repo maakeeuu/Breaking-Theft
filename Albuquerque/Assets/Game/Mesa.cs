@@ -39,17 +39,19 @@ namespace ABQ
         internal int DentedParts=>dents.AlteredParts;
         internal void Dent(Vector3 point,Vector3 inward,float severity)
         {
+            RememberDent(point,inward,severity);
             dents.Stamp(point,inward,severity);
             Windows.GeometryChanged();
         }
         internal void RestoreCosmeticDamage()
         {
+            marks.Clear();
             detach.Restore();
             dents.Restore();
             Tires.Restore();
             Windows.Restore();
         }
-        internal void RestoreBodyDamage(){detach.Restore();dents.Restore();}
+        internal void RestoreBodyDamage(){marks.Clear();detach.Restore();dents.Restore();}
         internal void RestoreTires(){Tires.Restore();}
         internal void RestoreGlass(){Windows.Restore();}
         int lampState=-1;
@@ -96,14 +98,18 @@ namespace ABQ
                 {
                     parts.Add(id[0],part=Part(id[0],id[0] is "Wheel" or "Spare"?Root:Body));
                     if(id[0]=="Door")part.localPosition=new Vector3(-.865f,0,.926f);
+                    if(id[0]=="Liftglass")part.localPosition=new Vector3(0,1.583f,-1.32f);
+                    if(id[0]=="Tailgate")part.localPosition=new Vector3(0,.638f,-2.148f);
                 }
                 renderer.transform.SetParent(part,false);
                 renderer.sharedMaterial=paint[id[1]];
-                if(id[0] is "Body" or "Door")Grime.Register(renderer,Body);
-                dents.Register(renderer,id[0],id[1]);
+                bool rear=id[0] is "Liftglass" or "Tailgate";
+                if(rear || id[0] is "Body" or "Door")Grime.Register(renderer,Body);
+                dents.Register(renderer,rear?"Door":id[0],id[1]);
                 if(id[1] is "Windshield" or "DarkGlass" or "RoadPaint")renderer.shadowCastingMode=ShadowCastingMode.Off;
             }
             Object.Destroy(archive);
+            BindCargo(parts);
             course=parts["Course"];
             course.SetParent(null,false);
             door=parts["Door"];

@@ -5,7 +5,7 @@ namespace ABQ
 {
     public sealed partial class PauseMenu
     {
-        enum Job { Bill, Dial, Parking, Inspect, Trailer, Load, Deliver, Carry, Home, Done }
+        internal enum Job { Bill, Dial, Parking, Inspect, Trailer, Load, Deliver, Carry, Home, Done, CloseTruck, Secure }
         const string JobTitle = "Старый знакомый";
         static readonly Vector3 Stall = CityBuildings.CarWashCentre + new Vector3(-2.04f,0,-10.65f);
         static readonly Vector3 Pallet = CityBuildings.SaulOfficeCentre + new Vector3(11.25f,.08f,-7.15f);
@@ -29,7 +29,7 @@ namespace ABQ
         Vector2? priorRoute, jobRoute;
         bool manualRoute;
         internal static readonly bool StoryTest = Probe.Active &&
-            System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-abqOldFriend")>=0;
+            System.Array.Exists(System.Environment.GetCommandLineArgs(), a=>a is "-abqOldFriend" or "-abqState" or "-abqCargo" or "-abqTitle");
         bool OnJob => (job!=Job.Bill && job!=Job.Done) || scene.HasValue;
         internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue;
@@ -43,8 +43,11 @@ namespace ABQ
             (Phone.Comms.State==Mobile.Line.Idle || HasCase && Phone.Comms.State==Mobile.Line.Ringing);
         Car Mesa => walker.MesaCar;
         Car Camino => walker.JesseCar;
-        Vector3 Trunk => Mesa.Root.TransformPoint(new Vector3(0,0,-2.84f));
-        Vector3 Tailgate => Camino.Root.TransformPoint(new Vector3(-.23f,0,-3.14f));
+        Vector3 Trunk => Mesa.TrunkStand;
+        Vector3 Tailgate => Camino.TrunkStand;
+        internal bool StoryTrunkAccess(Car target) =>
+            target==Camino && job is Job.Inspect or Job.CloseTruck ||
+            target==Mesa && job is Job.Load or Job.Secure or Job.Deliver or Job.Carry;
         Vector3 Greeting => Camino.Root.TransformPoint(new Vector3(-1.35f,0,-2.9f));
         Vector3 JesseAtLot => Camino.Root.TransformPoint(new Vector3(1.38f,0,-2.28f));
         Vector3 JesseAtDrop => Pallet+new Vector3(1.04f,0,-.45f);
@@ -89,8 +92,6 @@ namespace ABQ
             Vector3 p=Stall;
             p.y=Street.Height(p);
             Camino.Root.SetPositionAndRotation(p,Quaternion.identity);
-            props.OnTruck(Camino);
-            film.ShowPartner(JesseAtLot,Greeting);
         }
 
         void ReturnCamino()
@@ -118,6 +119,42 @@ namespace ABQ
             if(!jobRoute.HasValue)priorRoute=null;
         }
 
+        // Loading a save must rebuild the physical scene without paying Walter,
+        // parking Jesse's vehicle again or sending a second message.
+        void PlaceStoryObjects()
+        {
+            if(job is Job.Parking or Job.Inspect or Job.CloseTruck)
+            {
+                props.InCargo(Camino);
+                film.ShowPartner(JesseAtLot,Greeting);
+            }
+            else if(job is Job.Trailer or Job.Load or Job.Secure or Job.Deliver)
+            {
+                film.RideAlong();
+                if(job is Job.Secure or Job.Deliver)props.InCargo(Mesa);
+                else if(sealedOrder)
+                {
+                    props.OnBench(Rv.Coach);
+                    caseSlot=Rv.Root.InverseTransformPoint(props.Box);
+                    if(job==Job.Load)props.Carry(player);
+                }
+                else props.HideBox();
+            }
+            else if(job==Job.Carry)
+            {
+                props.Carry(player);
+                film.ShowPartner(JesseAtDrop,Delivery);
+            }
+            else
+            {
+                film.HidePartner();
+                if(suspended && checkpoint==Job.Deliver)props.InCargo(Mesa);
+                else props.HideBox();
+            }
+            if(job is Job.Deliver or Job.Carry or Job.Home)props.ShowDrop(Pallet);
+            else props.HideDrop();
+        }
+
         void SetJob(Job next)
         {
             job=next;
@@ -130,37 +167,22 @@ namespace ABQ
                     RouteTo(ParkingSpace);
                     break;
                 case Job.Trailer:
-                    if(sealedOrder)StowCase();
-                    else props.HideBox();
-                    film.RideAlong();
                     RouteTo(Rv.OutsideParking);
-                    break;
-                case Job.Load:
-                    props.Carry(player);
                     break;
                 case Job.Deliver:
                     ReturnCamino();
-                    props.OnMesa(Mesa);
-                    props.ShowDrop(Pallet);
-                    film.RideAlong();
                     RouteTo(DeliverySpace);
                     break;
-                case Job.Carry:
-                    props.Carry(player);
-                    film.ShowPartner(JesseAtDrop,Delivery);
-                    break;
                 case Job.Home:
-                    props.HideBox();
-                    film.HidePartner();
                     RouteTo(OutsideHome);
                     break;
                 case Job.Done:
-                    props.HideDrop();
                     RouteTo(null);
                     bannerTime=6.2f;
                     Phone.JesseMessage("Есть ещё один заказ. Намного больше.");
                     break;
             }
+            PlaceStoryObjects();
         }
 
         void FreeHands()
@@ -202,7 +224,7 @@ namespace ABQ
                     SetJob(Job.Parking);
                     break;
                 case Shot.Meet: SetJob(Job.Inspect); break;
-                case Shot.Inspect: SetJob(Job.Trailer); break;
+                case Shot.Inspect: SetJob(Job.CloseTruck); break;
                 case Shot.Deal:
                     if(!rewardPaid)rewardPaid=Ledger.AddCash(false,600,JobTitle);
                     if(rewardPaid)SetJob(Job.Home);
@@ -214,6 +236,7 @@ namespace ABQ
                     break;
                 case Shot.Home: SetJob(Job.Done); break;
             }
+            if(job is Job.Parking or Job.Home or Job.Done)RequestAutosave();
         }
 
         bool AdvanceScene(float dt,bool skip)
@@ -260,19 +283,23 @@ namespace ABQ
 
         void SuspendStory(string reason)
         {
-            checkpoint=job switch { Job.Inspect=>Job.Parking, Job.Load=>Job.Trailer, Job.Carry=>Job.Deliver, _=>job };
+            checkpoint=job switch
+            {
+                Job.Inspect or Job.CloseTruck=>Job.Parking,
+                Job.Load=>Job.Trailer,
+                Job.Secure or Job.Carry=>Job.Deliver,
+                _=>job
+            };
             interruption=reason;
             suspended=true;
             Phone.EndJesseCall();
             if(reason!=null)Phone.JesseMessage("Сегодня сорвалось. Наберите, когда будете готовы.");
             film.End();
             scene=null;
-            film.HidePartner();
-            props.HideBox();
-            props.HideDrop();
             ReturnCamino();
             RouteTo(null);
             job=Job.Bill;
+            PlaceStoryObjects();
             bannerTime=4.5f;
             leaveTime=awayTime=0;
         }
@@ -285,22 +312,18 @@ namespace ABQ
             SetJob(checkpoint);
         }
 
-        void StowCase()
-        {
-            // Keep the pickup point on the moving coach, even while the case is in Walter's hands.
-            props.OnBench(Rv.Coach);
-            caseSlot=Rv.Root.InverseTransformPoint(props.Box);
-            job=Job.Trailer;
-            leaveTime=awayTime=0;
-        }
-
         bool StoryAction()
         {
             if(!Ready)return false;
             if(CabinActive)
             {
-                if(job==Job.Load && ByCaseSlot)StowCase();
-                else if(job==Job.Trailer && ByCaseSlot)SetJob(Job.Load);
+                if(job==Job.Load && ByCaseSlot)
+                {
+                    job=Job.Trailer;
+                    leaveTime=awayTime=0;
+                    PlaceStoryObjects();
+                }
+                else if(job==Job.Trailer && ByCaseSlot){FreeHands();SetJob(Job.Load);}
                 else if(CanStartBatch)
                 {
                     FreeHands();
@@ -324,13 +347,20 @@ namespace ABQ
                     if(suspended)ResumeStory();
                     else BeginScene(Shot.Bill,props.Bill,props.BillStand);
                     break;
-                case Job.Inspect when Near(Tailgate,1.55f):
+                case Job.Inspect when Camino.AtTrunk && Camino.TrunkOpen:
                     BeginScene(Shot.Inspect,props.Box,Tailgate,29);
                     break;
-                case Job.Load when Near(Trunk,1.85f):
+                case Job.Load when Mesa.AtTrunk && Mesa.TrunkOpen:
+                    SetJob(Job.Secure);
+                    break;
+                case Job.Secure when Mesa.AtTrunk && Mesa.TrunkOpen:
+                    FreeHands();
+                    SetJob(Job.Load);
+                    break;
+                case Job.Carry when Mesa.AtTrunk && Mesa.TrunkOpen:
                     SetJob(Job.Deliver);
                     break;
-                case Job.Deliver when Parked(DeliverySpace) && Near(Trunk,1.85f):
+                case Job.Deliver when Parked(DeliverySpace) && Mesa.AtTrunk && Mesa.TrunkOpen:
                     FreeHands();
                     SetJob(Job.Carry);
                     break;
@@ -345,8 +375,9 @@ namespace ABQ
 
         void FinishStoryTable()
         {
-            if(storyTable && sealedOrder && job==Job.Trailer)StowCase();
+            bool finished=storyTable && sealedOrder && job==Job.Trailer;
             storyTable=false;
+            if(finished){PlaceStoryObjects();RequestAutosave();}
         }
 
         // Dialogue is triggered by walking up to the other person. Do not start it
@@ -361,7 +392,7 @@ namespace ABQ
                 BeginScene(Shot.Meet,props.Box,Greeting,77);
                 return true;
             }
-            if(job==Job.Carry && (Near(JesseAtDrop,1.7f) || Near(Delivery,1.7f)))
+            if(job==Job.Carry && Mesa.TrunkClosed && (Near(JesseAtDrop,1.7f) || Near(Delivery,1.7f)))
             {
                 props.PutDown(Pallet+Vector3.up*.78f,Quaternion.identity);
                 BeginScene(Shot.Deal,props.Box,Delivery,86);
@@ -413,20 +444,31 @@ namespace ABQ
                     SuspendStory(null);
                     return true;
                 }
-                if(job is Job.Parking or Job.Inspect && (!Within(Camino.Position,Stall,5) || Camino.OnSide || Camino.Condition<=0))
+                if(job is Job.Parking or Job.Inspect or Job.CloseTruck && (!Within(Camino.Position,Stall,5) || Camino.OnSide || Camino.Condition<=0))
                 {
                     SuspendStory("El Camino недоступна");
                     return true;
                 }
-                if(job==Job.Deliver && Mesa.Condition<=0)
+                if(job is Job.Secure or Job.Deliver && Mesa.Condition<=0)
                 {
                     SuspendStory("Груз повреждён. Почините Mesa в мастерской");
                     return true;
                 }
+                if(job==Job.CloseTruck && Camino.TrunkClosed)
+                {
+                    SetJob(Job.Trailer);
+                    RequestAutosave();
+                }
+                if(job==Job.Secure && Mesa.TrunkClosed)
+                {
+                    SetJob(Job.Deliver);
+                    RequestAutosave();
+                }
                 // No clock deadline. Only walking away from an active encounter counts.
                 bool away=job switch
                 {
-                    Job.Inspect=>!Near(Stall,80),
+                    Job.Inspect or Job.CloseTruck=>!Near(Stall,80),
+                    Job.Secure=>!Near(Trunk,60),
                     Job.Load=>!CabinActive && !Near(Trunk,60) && !Near(Rv.Entrance,60),
                     Job.Carry=>!Near(Delivery,60),
                     _=>false

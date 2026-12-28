@@ -18,10 +18,15 @@ def dot(a,b): return sum(u*v for u,v in zip(a,b))
 def cross(a,b): return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
 def unit(a): return mul(a,1/math.sqrt(dot(a,a)))
 
-def pose(p,part,angle):
+def pose(p,part,angle,opened=False):
     if part=='Door':
         co,si=math.cos(angle),math.sin(angle)
         return (-.865+p[0]*co+p[2]*si,p[1],.926-p[0]*si+p[2]*co)
+    if part in ('Liftglass','Tailgate'):
+        pivot,turn=((0,1.583,-1.32),71) if part=='Liftglass' else ((0,.638,-2.148),-89)
+        tilt=math.radians(turn) if opened else 0
+        co,si=math.cos(tilt),math.sin(tilt)
+        return add(pivot,(p[0],p[1]*co-p[2]*si,p[1]*si+p[2]*co))
     if part=='Wheel': return add((-.794,.355,1.375),p)
     if part=='Spare': return add((-.794,.355,-1.375),p)
     if part=='Steering': return add((-.39,1.043,.61),p)
@@ -29,7 +34,7 @@ def pose(p,part,angle):
     if part=='TachNeedle': return add((-.505,1.089,.78),p)
     return p
 
-def read(angle=0):
+def read(angle=0,opened=False):
     chunks=[]; centers={}
     with gzip.open(ARCHIVE,'rb') as f:
         u32=lambda:struct.unpack('<I',f.read(4))[0]
@@ -37,9 +42,9 @@ def read(angle=0):
             n=f.read(u32()).decode(); nv,ni=u32(),u32()
             raw=f.read(nv*32); rawind=f.read(ni*4);part,finish=n.split('__')
             if part=='Course': continue
-            v=[pose(p[:3],part,angle) for p in struct.iter_unpack('<8f',raw)]
+            v=[pose(p[:3],part,angle,opened) for p in struct.iter_unpack('<8f',raw)]
             tr=list(struct.iter_unpack('<3I',rawind)); target=[n]*len(tr)
-            if n in ('Body__Windshield','Body__DarkGlass','Door__Windshield','Body__RearGlass'):
+            if n in ('Body__Windshield','Body__DarkGlass','Door__Windshield','Body__RearGlass','Liftglass__RearGlass'):
                 parent=list(range(nv))
                 def root(i):
                     while parent[i]!=i: parent[i]=parent[parent[i]];i=parent[i]
@@ -110,6 +115,28 @@ class CarGlassQueries(unittest.TestCase):
         outward=(-math.cos(angle),0,math.sin(angle))
         self.assertGreater(math.dist(p,self.centers['FrontDriver']),.45)
         self.assertEqual(nearest(meshes,add(p,mul(outward,1)),mul(outward,-1))[0],'FrontDriver')
+    def test_hinges_clear_the_case_and_both_item_slots(self):
+        centers,opened=read(opened=True)
+        for pane in ('RearHatchUpper','RearHatchLower'):
+            self.assertGreater(centers[pane][1]-self.centers[pane][1],.3)
+        # Use the actual baked transit case to check the closed load floor and tailgate.
+        with gzip.open(ARCHIVE.parents[3]/'Game/Resources/Rv/TransitCase.bytes','rb') as f:
+            self.assertEqual(struct.unpack('<2I',f.read(8)),(0x32305652,1))
+            count=struct.unpack('<ii3f3i',f.read(32))[5]
+            case=list(struct.iter_unpack('<8f',f.read(32*count)))
+        anchor=(0,.769+.14,-1.776)
+        _,floor=nearest(self.chunks,anchor,(0,-1,0))
+        _,gate=nearest(self.chunks,anchor,(0,0,-1))
+        self.assertAlmostEqual(floor,-min(p[1] for p in case),delta=.002)
+        self.assertGreater(gate+min(p[2] for p in case),.03)
+        for x in (-.396,0,.383):
+            origin=(x,.907,-3.3)
+            self.assertTrue(nearest(self.chunks,origin,(0,0,1),limit=1.53)[0].startswith('Tailgate__'))
+            self.assertIsNone(nearest(opened,origin,(0,0,1),limit=1.53)[0])
+            name,d=nearest(opened,(x,.90,-1.776),(0,-1,0),limit=.15)
+            self.assertTrue(name.startswith('Cabin__'))
+            self.assertAlmostEqual(.9-d,.769,delta=.006)
+
     def test_nearest_ray_to_each_authored_family(self):
         directions=[(0,.35,1),(1,0,0),(-1,0,0),(-1,0,0),(1,0,0),(-1,0,0),(1,0,0),(0,.2,-1),(0,0,-1)]
         for name,out in zip(NAMES,directions):

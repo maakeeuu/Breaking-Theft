@@ -297,12 +297,12 @@ namespace ABQ
             var size=chartHi-chartLo;var actual=hi-lo;
             return Mathf.Min(actual.x/Mathf.Max(.001f,size.x),actual.y/Mathf.Max(.001f,size.y));
         }
-        internal void Puncture(Vector3 localImpact)
+        internal void Puncture(Vector3 localImpact,int savedSeed=0)
         {
             if(Impacts!=0)return;
             Impacts=1;ImpactPoint=localImpact;
             var center=Chart(localImpact);
-            int seed=entropy.Next(1,int.MaxValue);
+            int seed=savedSeed>0?savedSeed:entropy.Next(1,int.MaxValue);
             var random=new System.Random(seed);
             var w=new Wound{Center=center,Seed=seed};
             float spin=Range(random,0,2*Mathf.PI);

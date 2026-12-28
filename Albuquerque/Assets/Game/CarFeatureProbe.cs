@@ -189,7 +189,7 @@ namespace ABQ
                 for(int i=0;i<filters.Length;i++)
                 {
                     var f=filters[i];int delta=prior[i]-Faces(f);
-                    if(f && f.name=="Body__Plate")plate=prior[i]>0 && delta==0;
+                    if(f && f.name=="Tailgate__Plate")plate=prior[i]>0 && delta==0;
                     if(delta==0)continue;
                     missing+=delta;
                     string id=f?f.name:"";

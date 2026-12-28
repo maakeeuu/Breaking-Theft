@@ -31,7 +31,7 @@ def mesh(name,verts,faces,smooth=False):
         b.append(tuple(j+i for i in reversed(f)))
         c.append(smooth)
 
-def box(name,centre,size,radius=0,rot=(0,0,0)):
+def box(name,centre,size,radius=0,rot=(0,0,0),segments=3):
     x,y,z=[s*.5 for s in size]
     v=[(a*x,b*y,c*z) for c in (-1,1) for b in (-1,1) for a in (-1,1)]
     f=[(0,2,3,1),(4,5,7,6),(0,1,5,4),(2,6,7,3),(0,4,6,2),(1,3,7,5)]
@@ -40,7 +40,7 @@ def box(name,centre,size,radius=0,rot=(0,0,0)):
         t=[bm.verts.new(p) for p in v]
         for face in f:bm.faces.new([t[i] for i in face])
         bm.normal_update()
-        bmesh.ops.bevel(bm,geom=list(bm.edges)+list(bm.verts),offset=min(radius,.94*min(x,y,z)),segments=3,profile=.5,affect='EDGES')
+        bmesh.ops.bevel(bm,geom=list(bm.edges)+list(bm.verts),offset=min(radius,.94*min(x,y,z)),segments=segments,profile=.5,affect='EDGES')
         bm.verts.index_update()
         v=[p.co.copy() for p in bm.verts]
         f=[tuple(i.index for i in face.verts) for face in bm.faces]
@@ -235,20 +235,39 @@ for s in (-1,1):
     for z,y,w in roof[1:-1:2]:box('Black',(s*.59,y+.008,z),(.071,.061,.118),.019)
     grid('Pearl',[[(s*w,y-.055,z), (s*flank(y-.069,z),y-.07,z)] for z,y,w in roof],(s,1,0))
 # Top hatch glass slopes down into a full width blade spoiler.
+group('Liftglass')
 grid('RearGlass',[cross(-1.321,1.602,.695,.058),cross(-1.58,1.525,.735,.056),cross(-1.88,1.407,.783,.047),cross(-2.056,1.344,.785,.04)],(0,1,-1))
+for z,y,w,d in [(-1.321,1.602,.695,.058),(-2.056,1.344,.785,.04)]:
+    tube('Seal',cross(z,y,w,d),.019,8)
 for s in (-1,1):
+    group('Liftglass')
     tube('Pearl',[(s*.701,1.563,-1.288),(s*.746,1.486,-1.576),(s*.794,1.363,-1.904),(s*.781,1.325,-2.085)],.035,10)
+    tube('Seal',[(s*.66,1.54,-1.321),(s*.697,1.454,-1.576),(s*.754,1.355,-1.904),(s*.756,1.306,-2.06)],.019,8)
+    tube('Seal',[(s*.654,1.311,-2.09),(s*.66,1.186,-2.132),(s*.648,1.007,-2.192)],.021,8)
+    box('Black',(s*.448,1.57,-1.351),(.108,.038,.12),.012,(-.23,0,0))
+    rod('Black',(s*.396,1.577,-1.32),(s*.495,1.577,-1.32),.026,10)
+    group('Body')
     grid('Pearl',[[(s*.852,1.132,-1.735),(s*.816,1.347,-1.842)],[(s*.824,1.12,-2.178),(s*.766,1.31,-2.094)]],(s,0,0))
+group('Liftglass')
 box('Pearl',(0,1.33,-2.065),(1.593,.051,.172),.02,(.104,0,0))
 box('Stop',(0,1.315,-2.154),(.534,.019,.014),.006)
 grid('RearGlass',[cross(-2.084,1.313,.654,.008,-.029),cross(-2.132,1.189,.678,.004,-.034),cross(-2.19,1.003,.665,.006,-.03)],(0,0,-1))
 box('Seal',(0,1.009,-2.219),(1.385,.033,.031),.012)
 rod('Black',(-.243,1.055,-2.221),(.275,1.055,-2.221),.013)
 box('Black',(0,1.039,-2.231),(.165,.033,.021),.009)
-box('Pearl',(0,.762,-2.097),(1.612,.482,.207),.043)
+group('Tailgate')
+box('Pearl',(0,.762,-2.11),(1.321,.482,.181),.033)
+box('Seal',(0,.797,-2.017),(1.268,.372,.03),.014)
+for i in range(-9,10):
+    box('Black',(i*.061,.807,-1.999),(.026,.27,.012),.005,segments=1)
+for s in (-1,1):
+    box('Steel',(s*.517,.654,-2.012),(.087,.095,.03),.014,segments=1)
+    rod('Steel',(s*.472,.647,-2.00),(s*.561,.647,-2.00),.019,12)
+    box('Black',(s*.648,.91,-2.10),(.036,.054,.072),.01,segments=1)
 box('Edge',(0,.703,-2.206),(.541,.201,.029),.014)
 box('Seal',(0,.799,-2.216),(.353,.028,.019),.008)
 rod('Black',(0,.908,-2.193),(0,.908,-2.21),.014)
+group('Body')
 box('Sill',(0,.363,-2.139),(1.782,.295,.347),.074)
 box('Gap',(0,.506,-2.214),(1.303,.086,.084),.024)
 box('Trim',(0,.561,-2.203),(1.489,.117,.086),.023)
@@ -313,6 +332,7 @@ for s in (-1,1):
 badge=front_panel('Logo',[(-.045,.817),(.045,.817),(0,.726)],.036,.05)
 tube('Chrome',badge,.006,8,True)
 tube('Alloy',[nose(-.018,.794,.044),nose(0,.771,.044),nose(.018,.794,.044)],.004)
+group('Tailgate')
 box('Black',(0,.687,-2.235),(.329,.18,.028),.009)
 box('Plate',(0,.687,-2.252),(.305,.152,.009),.004)
 font={'7':['111','001','001','010','010'],'3':['111','001','111','001','111'],'N':['101','111','111','111','101'],'K':['101','110','100','110','101'],'9':['111','101','111','001','111'],'6':['111','100','111','101','111'],'-':['000','000','111','000','000']}
@@ -359,6 +379,34 @@ wheel(False)
 wheel(True)
 exec(compile((here/'aztek_cabin.py').read_text(encoding='utf-8-sig'),'aztek_cabin.py','exec'))
 
+# Moulded cargo tray, scuff strips, tie-down loops and the rear jambs.
+group('Cabin')
+box('CabBolster',(0,.732,-1.578),(1.284,.049,.854),.021)
+box('CabBlack',(0,.759,-1.58),(1.221,.009,.796),.004)
+for i in range(-13,14):
+    box('CabVinyl',(i*.044,.765,-1.59),(.025,.008,.712))
+box('CabGraphite',(0,.744,-1.984),(1.233,.057,.063),.013)
+for i in range(-17,18):
+    box('CabBlack',(i*.034,.773,-1.984),(.021,.004,.046))
+for s in (-1,1):
+    x=s*.581
+    for z in (-1.285,-1.914):
+        rod('CabGraphite',(x,.762,z),(x,.774,z),.027,12)
+        tube('CabSteel',[(x-.016,.775,z),(x-.016,.79,z),(x+.016,.79,z),(x+.016,.775,z)],.0035,6)
+    box('CabVinyl',(s*.709,.967,-1.652),(.116,.378,.829),.052)
+    for j in range(6):
+        box('CabBlack',(s*.646,.886+.029*j,-1.611),(.012,.011,.198))
+    tube('CabBlack',[(s*.632,.731,-2.009),(s*.643,.824,-2.02),(s*.643,1.02,-2.042),
+        (s*.654,1.231,-2.012),(s*.674,1.296,-1.913),(s*.691,1.419,-1.60),(s*.655,1.52,-1.327)],.032,8)
+    box('CabGraphite',(s*.689,1.185,-1.876),(.089,.188,.31),.028,(.22,0,0))
+    box('CabSteel',(s*.649,1.177,-1.83),(.012,.049,.107),.005,segments=1)
+    box('CabIvory',(s*.641,1.177,-1.83),(.008,.037,.087),.003,segments=1)
+group('LiftSupport')
+rod('Black',(0,0,0),(0,0,.255),.013,10)
+rod('Steel',(0,0,.24),(0,0,.264),.016,10)
+group('LiftRod')
+rod('Alloy',(0,0,0),(0,0,.27),.007,8)
+
 # Permanent road markings, poles and wires remain separate from the moving car.
 group('Course')
 mat('Post','674835',.16)
@@ -394,7 +442,8 @@ for tag,m in palette.items():
         material.diffuse_color=rgb+(.36,)
     materials[tag]=material
 
-pivots={'Door':(-.865,0,.926),'Steering':(-.39,1.043,.61),'TachNeedle':(-.505,1.089,.78),'SpeedNeedle':(-.39,1.089,.78)}
+pivots={'Door':(-.865,0,.926),'Steering':(-.39,1.043,.61),'TachNeedle':(-.505,1.089,.78),'SpeedNeedle':(-.39,1.089,.78),
+        'Liftglass':(0,1.583,-1.32),'Tailgate':(0,.638,-2.148)}
 empties={}
 def pivot(tag,pos):
     ob=bpy.data.objects.new(tag,None)
@@ -426,6 +475,19 @@ for (tag,surface),(vs,fs,smooth) in sorted(parts.items()):
     verts,ind=np.unique(np.asarray(data,dtype='<f4').round(6),axis=0,return_inverse=True)
     chunks.append((key.encode(),verts,ind.astype('<i4')))
     tris+=ind.size//3
+for tag in ('LiftSupport','LiftRod'):
+    for s in (-1,1):
+        joint=empties[tag]
+        if s>0:
+            joint=pivot('Right '+tag,(0,0,0))
+            for ob in empties[tag].children:
+                dup=ob.copy();sc.collection.objects.link(dup);dup.parent=joint
+        a=V((s*.649,-1.908,1.15))
+        b=V((s*.684,-1.76,1.416))
+        if tag=='LiftRod':a,b=b,a
+        joint.location=a
+        joint.rotation_euler=(b-a).to_track_quat('Y','Z').to_euler()
+        if tag=='LiftRod':joint.scale.y=((b-a).length-.24)/.27
 for tag,z in [('Wheel',1.375),('Spare',-1.375)]:
     empties[tag].location=(-.794,z,.355)
     parent=pivot('Right '+tag,(.794,.355,z))

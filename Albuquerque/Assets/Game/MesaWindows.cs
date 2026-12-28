@@ -44,7 +44,7 @@ namespace ABQ
 
     // Only the nine independently audited glass sections are breakable. Other rendered
     // triangles still occlude them, including the seats, posts, closed body and moving door.
-    internal sealed class MesaWindows : System.IDisposable
+    internal sealed partial class MesaWindows : System.IDisposable
     {
         static readonly string[] Names = { "MesaGlass/FrontWindshield","MesaGlass/FrontPassenger",
             "MesaGlass/FrontDriver","MesaGlass/RearSideLeft","MesaGlass/RearSideRight",
@@ -213,7 +213,8 @@ namespace ABQ
             if(!(key=="Body__Windshield" && faces==207 && vertices==141
               || key=="Door__Windshield" && faces==15 && vertices==16
               || key=="Body__DarkGlass" && faces==24 && vertices==26
-              || key=="Body__RearGlass" && faces==264 && vertices==201))return false;
+              || key=="Body__RearGlass" && faces==24 && vertices==26
+              || key=="Liftglass__RearGlass" && faces==240 && vertices==175))return false;
             var parent=new int[vertices];for(int i=0;i<vertices;i++)parent[i]=i;
             int RootOf(int a) {while(parent[a]!=a){parent[a]=parent[parent[a]];a=parent[a];}return a;}
             for(int i=0;i<data.Index.Length;i+=3)
@@ -232,12 +233,13 @@ namespace ABQ
                 if(key=="Body__Windshield")id=f==192 && v==125?0:f==15 && v==16 && x>.6f?1:-1;
                 if(key=="Door__Windshield" && f==15 && v==16)id=2;
                 if(key=="Body__DarkGlass" && f==12 && v==13 && Mathf.Abs(x)>.6f)id=x<0?3:4;
-                if(key=="Body__RearGlass")
+                if(key is "Body__RearGlass" or "Liftglass__RearGlass")
                     id=f==144 && v==100?7:f==96 && v==75?8:f==12 && v==13 && Mathf.Abs(x)>.6f?(x<0?5:6):-1;
                 if(id<0 || (mask&(1<<id))!=0)return false;
                 mask|=1<<id;idOf[j]=id;
             }
-            int expected = key=="Body__Windshield"?3:key=="Door__Windshield"?4:key=="Body__DarkGlass"?24:480;
+            int expected = key=="Body__Windshield"?3:key=="Door__Windshield"?4:key=="Body__DarkGlass"?24:
+                key=="Body__RearGlass"?96:384;
             if(mask!=expected)return false;
             faceIds=new int[faces];
             for(int i=0;i<faces;i++)faceIds[i]=idOf[RootOf(data.Index[i*3])];

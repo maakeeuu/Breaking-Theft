@@ -158,6 +158,11 @@ namespace ABQ
 
             bool cabin=Rv?.Inside==true;
             bool house=!cabin && !car.Occupied && walker.Interior.At(player.position)==InteriorKind.Walter;
+            if(job==Job.Deliver && !car.Occupied && !Mesa.TrunkClosed && !Parked(DeliverySpace))
+            {
+                CargoHint(Mesa,true);
+                return;
+            }
             if(job is Job.Parking or Job.Deliver && !car.Occupied && !Parked(job==Job.Parking?ParkingSpace:DeliverySpace))
             {
                 if(NeedKeys)
@@ -187,8 +192,10 @@ namespace ABQ
                     else Objective("Подойдите к Джесси у El Camino.","Джесси",Sage);
                     break;
                 case Job.Inspect:
-                    Objective("Осмотрите кейс в кузове.","кейс");
-                    if(Ready && Near(Tailgate,1.55f))FieldHint("Чтобы осмотреть кейс,","F");
+                    CargoHint(Camino,false,"Чтобы осмотреть кейс,");
+                    break;
+                case Job.CloseTruck:
+                    CargoHint(Camino,true);
                     break;
                 case Job.Trailer:
                     if(Rv==null)break;
@@ -214,22 +221,18 @@ namespace ABQ
                     break;
                 case Job.Load:
                     if(cabin)Objective("Вынесите кейс через боковую дверь.","боковую дверь");
-                    else
-                    {
-                        Objective("Положите кейс в багажник Mesa.","багажник Mesa");
-                        if(Ready && Near(Trunk,1.85f))FieldHint("Чтобы погрузить кейс,","F");
-                    }
+                    else CargoHint(Mesa,false,"Чтобы положить кейс в багажник,");
+                    break;
+                case Job.Secure:
+                    CargoHint(Mesa,true);
                     break;
                 case Job.Deliver:
                     if(car.Occupied)DrivePrompt("Доставьте заказ к торговому ряду.","торговому ряду",DeliverySpace);
-                    else
-                    {
-                        Objective("Заберите кейс из багажника.","кейс");
-                        if(Ready && Near(Trunk,1.85f))FieldHint("Чтобы забрать кейс,","F");
-                    }
+                    else CargoHint(Mesa,false,"Чтобы забрать кейс,");
                     break;
                 case Job.Carry:
-                    Objective("Отнесите заказ Джесси.","Джесси",Sage);
+                    if(!Mesa.TrunkClosed)CargoHint(Mesa,true);
+                    else Objective("Отнесите заказ Джесси.","Джесси",Sage);
                     break;
                 case Job.Home:
                     if(!house)Objective("Вернитесь домой.","домой");
@@ -241,6 +244,26 @@ namespace ABQ
                     }
                     break;
             }
+        }
+
+        void CargoHint(Car vehicle,bool close,string action=null)
+        {
+            bool truck=vehicle==Camino;
+            if(vehicle.OnSide)
+            {
+                Objective("Поставьте машину на колёса через F1.","F1");
+                return;
+            }
+            if(!vehicle.AtTrunk || !Ready)
+            {
+                if(truck)Objective("Подойдите к заднему борту El Camino.","El Camino");
+                else Objective("Подойдите к багажнику Mesa.","Mesa");
+                return;
+            }
+            if(!vehicle.TrunkClosed && !vehicle.TrunkOpen)return;
+            if(close)FieldHint(truck?"Чтобы поднять задний борт,":"Чтобы закрыть багажник,","E");
+            else if(vehicle.TrunkClosed)FieldHint(truck?"Чтобы откинуть задний борт,":"Чтобы открыть багажник,","E");
+            else FieldHint(action,"F");
         }
 
         void DrivePrompt(string text,string highlight,Vector3 point)
