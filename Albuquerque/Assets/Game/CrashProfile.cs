@@ -42,7 +42,7 @@ namespace ABQ
             float x=Vector3.Dot(delta,along)/a,y=Vector3.Dot(delta,across)/b,z=Vector3.Dot(delta,inward)/c;
             float w=1-x*x-y*y-z*z;
             if(w<=0)return 0;
-            float peak=(.042f+.239f*severity)*(1-.23f*slip);
+            float peak=(.050f+.260f*severity)*(1-.23f*slip);
             // A rounded, slightly skewed crease rather than a spherical crater.
             float line=13*y+3*x+1.6f*x*x;
             float ridge=1/(1+line*line);
@@ -60,3 +60,4 @@ namespace ABQ
         }
     }
 }
+

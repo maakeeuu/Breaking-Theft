@@ -123,7 +123,7 @@ namespace ABQ
             }
 
             if(Seated)driveCamera.Hit(axis,hit.Dose,hit.Scrape);
-            if(hit.Primary && (hit.Scrape>4 || hit.Dose>6))
+            if(hit.Primary && (hit.Scrape>2 || hit.Dose>5))
                 (crashDebris??=new CrashDebris(walk.view.transform)).Emit(hit.Point,-hit.Inward,carry,hit.Dose,hit.Scrape);
             if(!stamp)return;
 
@@ -427,6 +427,7 @@ namespace ABQ
         }
     }
 }
+
 
 
 

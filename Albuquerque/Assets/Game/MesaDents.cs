@@ -12,6 +12,7 @@ namespace ABQ
         readonly List<Panel> panels=new();
         int registeredVertices;
         internal int AlteredParts { get; private set; }
+        internal int ScratchTriangles { get { int total=0; foreach(var p in panels)total+=p.Scuffs?.TriangleCount??0; return total; } }
 
         sealed class Panel
         {

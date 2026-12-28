@@ -52,7 +52,7 @@ namespace ABQ
             float peak=CrashProfile.Displace(Vector3.zero,n,1,default,out _);
             float Depth(Vector3 p)=>CrashProfile.Displace(p,n,.78f,Vector3.right*.75f,out _);
             CrashProfile.Displace(delta,n,.78f,Vector3.right*.75f,out var gradient);
-            Need(peak>.25f && peak<.3f && Depth(Vector3.one*2)==0,"local deformation");
+            Need(peak>.25f && peak<.36f && Depth(Vector3.one*2)==0,"local deformation");
             for(int i=0;i<3;i++)
             {
                 var d=Vector3.zero;d[i]=.001f;
@@ -121,6 +121,8 @@ namespace ABQ
                 }
                 var front=new Vector3(.34f,.54f,pickup?2.475f:2.26f);
                 dents.Stamp(front,Vector3.back,.94f,Vector3.right*.42f,false);
+                dents.Stamp(front+Vector3.left*.08f,Vector3.back,.62f,Vector3.right*.75f,true);
+                Need(dents.ScratchTriangles>0,"actual paint scrape overlay");
                 float deepest=0;
                 foreach(var entry in filters)
                 {
@@ -264,3 +266,4 @@ namespace ABQ
     }
 }
 #endif
+

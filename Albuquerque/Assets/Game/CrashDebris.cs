@@ -48,8 +48,8 @@ namespace ABQ
         // normal closing speed controls how many solid fragments break loose.
         internal static Vector2 Strength(float closing,float scrape)
         {
-            float spark=Mathf.SmoothStep(0,1,Mathf.InverseLerp(4,24,scrape));
-            float chip=Mathf.SmoothStep(0,1,Mathf.InverseLerp(6,21,closing));
+            float spark=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2,18,scrape));
+            float chip=Mathf.SmoothStep(0,1,Mathf.InverseLerp(5,18,closing));
             return new Vector2(spark,chip);
         }
 
@@ -163,3 +163,4 @@ namespace ABQ
         }
     }
 }
+

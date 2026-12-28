@@ -17,10 +17,10 @@ namespace ABQ
         internal readonly Vector3 Point,Inward,Relative;
         internal readonly float Closing,Scrape,Dose;
         internal readonly bool Primary,Pair;
-        internal bool Rub=>Closing<=2.4f || Dose<=2.4f;
-        internal bool Visible=>Closing>=-.05f && (!Rub || Scrape>4);
+        internal bool Rub=>Closing<2.1f && Dose<2.1f;
+        internal bool Visible=>Closing>=-.05f && (!Rub || Scrape>1.5f);
         internal float Strength=>Rub?Mathf.Lerp(.14f,.8f,Mathf.InverseLerp(4,24,Scrape)):
-            Mathf.InverseLerp(2.4f,17,Dose);
+            Mathf.InverseLerp(1.8f,14,Dose);
 
         internal CrashContact(Vector3 point,Vector3 inward,Vector3 relative,float kg,float otherKg=0,bool primary=true)
         {
@@ -87,3 +87,4 @@ namespace ABQ
         }
     }
 }
+

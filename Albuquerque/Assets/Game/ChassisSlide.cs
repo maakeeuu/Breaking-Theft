@@ -65,7 +65,7 @@ namespace ABQ
             if(tangent.sqrMagnitude<=1f)return;
             // Small separating velocity keeps tyre recovery from immediately
             // wedging the same corner back into the wall.
-            float separation=Mathf.Min(.12f*into,.45f);
+            float separation=Mathf.Min(.025f*into,.08f);
             float lever=Vector3.Cross(arm,n).y;
             float rotation=lever*mass.Kg*into/(mass.YawMoment+mass.Kg*lever*lever);
             Start(tangent+n*separation,yaw+Mathf.Clamp(rotation,-.85f,.85f),null);
@@ -207,3 +207,4 @@ namespace ABQ
         }
     }
 }
+
