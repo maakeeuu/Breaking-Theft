@@ -8,6 +8,7 @@ namespace ABQ
     internal sealed class PhysicalSwingDoor
     {
         readonly Transform leaf;
+        readonly BoxCollider preciseSlab;
         readonly Quaternion closed;
         readonly Vector3 along;
         readonly float width,halfThickness,negativeLimit,positiveLimit;
@@ -20,8 +21,9 @@ namespace ABQ
         internal Transform Leaf=>leaf;
 
         internal PhysicalSwingDoor(Transform leaf,Vector3 along,float width,float halfThickness,
-            float negativeLimit,float positiveLimit)
+            float negativeLimit,float positiveLimit,BoxCollider preciseSlab=null)
         {
+            this.preciseSlab=preciseSlab;
             this.leaf=leaf;closed=leaf.localRotation;this.along=along.normalized;
             this.width=width;this.halfThickness=Mathf.Clamp(halfThickness,.012f,.16f);
             this.negativeLimit=negativeLimit;this.positiveLimit=positiveLimit;
@@ -42,7 +44,8 @@ namespace ABQ
         float Distance(Vector3 p,float angle)
         {
             Vector3 axis=Axis(angle);
-            return (p-axis*Mathf.Clamp(Vector3.Dot(p,axis),0,width)).magnitude;
+            if(preciseSlab)p-=Quaternion.AngleAxis(angle,up)*Vector3.right*preciseSlab.center.x;
+            return (p-axis*Mathf.Clamp(Vector3.Dot(p,axis),preciseSlab?preciseSlab.center.z-preciseSlab.size.z*.5f:0,width)).magnitude;
         }
         // Opening is a continuous impulse along the actual moving surface.
         // Neither the closed-plane nor a proximity trigger can prescribe an open pose.
@@ -50,6 +53,7 @@ namespace ABQ
         {
             rate=strength=0;
             Vector3 axis=Axis(Angle),normal=Vector3.Cross(up,axis);
+            if(preciseSlab)p-=Quaternion.AngleAxis(Angle,up)*Vector3.right*preciseSlab.center.x;
             float lane=Vector3.Dot(p,axis),futureLane=Vector3.Dot(p+v*dt,axis);
             if(Mathf.Max(lane,futureLane)<radius*.18f || Mathf.Min(lane,futureLane)>width+radius*.42f)return false;
             float distance=Vector3.Dot(p,normal),normalSpeed=Vector3.Dot(v,normal);
@@ -78,7 +82,15 @@ namespace ABQ
             float half=(width-inset-tip)*.5f;
             if(half<.04f)return false;
             Vector3 center=leaf.position+axis*(inset+half)+Vector3.up*midY;
-            int n=Physics.OverlapBoxNonAlloc(center,new Vector3(halfThickness*.83f,height,half),
+            Vector3 extents=new(halfThickness*.83f,height,half);
+            if(preciseSlab){
+                // School art has its physical panel offset from the authored hinge pin.
+                // Sweep the actual slab, including its offset, clear only the edge seals.
+                orientation=rotation*Quaternion.AngleAxis(angle,up);
+                center=leaf.position+orientation*preciseSlab.center;
+                extents=preciseSlab.size*.5f-new Vector3(.003f,.035f,.022f);
+            }
+            int n=Physics.OverlapBoxNonAlloc(center,extents,
                 obstacles,orientation,1,QueryTriggerInteraction.Ignore);
             if(n>=obstacles.Length)return true;
             for(int i=0;i<n;i++)
@@ -136,3 +148,5 @@ namespace ABQ
         }
     }
 }
+
+

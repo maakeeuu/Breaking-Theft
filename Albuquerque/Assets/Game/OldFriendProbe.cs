@@ -70,7 +70,24 @@ namespace ABQ
                 if(scene!=expected)yield break;
                 yield return Until(()=>filmTime>.45f,3,"skip available in "+expected);
                 if(expected==Shot.Inspect)yield return save("00_Case_Inspect");
-                if(scene.HasValue)AdvanceScene(.01f,true);
+                if (expected==Shot.Bill && scene.HasValue)
+                {
+                    float held=filmTime;
+                    TestPhoneKey=KeyCode.JoystickButton7;
+                    yield return null;
+                    Require(Paused && Time.timeScale==0 && filmTime==held && scene==expected,
+                        "Start pauses the actual chapter without advancing a line");
+                    if(failed)yield break;
+                    yield return null;
+                    TestPhoneKey=KeyCode.JoystickButton7;
+                    yield return null;
+                    Require(!Paused && Time.timeScale>0 && scene==expected,"Start resumes the same chapter shot");
+                    if(failed)yield break;
+                    TestPhoneKey=KeyCode.JoystickButton0;
+                    yield return null;
+                    Require(sceneOut>0 && scene==expected,"controller select starts the skip fade");
+                }
+                else if(scene.HasValue)AdvanceScene(.01f,true);
                 yield return Until(()=>!scene.HasValue,4,"exited "+expected);
                 yield return null;
             }

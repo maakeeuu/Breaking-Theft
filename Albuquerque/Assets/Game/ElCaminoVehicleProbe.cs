@@ -509,10 +509,11 @@ namespace ABQ
                 {InputVector=Vector2.up;yield return null;}
                 InputVector=Vector2.zero;
                 float mesaAfter=mesa.Condition,jesseAfter=car.Condition;
-                Check(mesaAfter<mesaBefore && jesseAfter<jesseBefore && mesa.Speed==0 && car.Speed==0 &&
+                Check(mesaAfter<mesaBefore && jesseAfter<jesseBefore && mesa.Slide.Active && car.Slide.Active &&
                     Vector3.Distance(mesa.Position,car.Position)>3.8f,
-                    "actual vehicle-to-vehicle hull collision damages both independent cars and stops them");
-                yield return Hold(Vector2.zero,.25f);
+                    "actual vehicle-to-vehicle hull collision damages both independent cars and transfers momentum");
+                yield return Hold(Vector2.zero,3f);
+                Check(!mesa.Slide.Active && !car.Slide.Active,"tyre friction settles both cars");
                 Check(mesa.Condition==mesaAfter && car.Condition==jesseAfter,"single pair contact does not double-apply damage");
                 yield return Park(car);
                 if(failed){Finish();yield break;}

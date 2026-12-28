@@ -68,6 +68,7 @@ namespace ABQ
         sealed class Site
         {
             readonly Bounds area;
+            readonly bool school;
             readonly List<Renderer> building=new(), fittings=new(), stock=new(), interior=new();
             readonly Vector3 origin;
             readonly List<Light> lights=new();
@@ -85,7 +86,7 @@ namespace ABQ
                 this.requests=requests;
                 origin=address.position;
                 area=new Bounds(origin,Vector3.zero);
-                bool station=key=="SolMesa";
+                bool station=key=="SolMesa";school=key=="WalterSchool";
                 var seen=new HashSet<Material>();
                 foreach(var surface in address.GetComponentsInChildren<Renderer>(true))
                 {
@@ -123,7 +124,7 @@ namespace ABQ
                     }
                 }
                 // FuelStations owns the switches and day/night dimming of its fixtures.
-                if(station)return;
+                if(station || school)return; // SchoolPracticalLights exclusively owns its bounded fixture set.
                 foreach(var lamp in address.GetComponentsInChildren<Light>())
                 {
                     if(!lamp.enabled || lamp.type==LightType.Directional)continue;
@@ -166,13 +167,17 @@ namespace ABQ
                 // Pre-fetch using the vehicle/hero as well as the actual lens during a switch.
                 RequestMaps(Mathf.Min(distance,area.SqrDistance(feet))<Square(prefetch?175:125));
                 bool within=distance<=Square(reach+(visible?40:0));
-                bool show=within && (!horizon || distance<Square((visible?480:425)*scale));
+                // Full campus is much wider than a house; retain its native detail
+                // longer on both ordinary drive-by and the overhead character switch.
+                float near=school?(visible?940:820):(visible?480:425);
+                bool show=within && (!horizon || distance<Square(near*scale));
                 if(horizon)
                 {
                     bool far=within && !show;
                     if(far)
                     {
-                        var mesh=distance>Square((shell.sharedMesh==middle?1640:1460)*scale)?skyline:middle;
+                        float farEdge=school?(shell.sharedMesh==middle?2600:2250):(shell.sharedMesh==middle?1640:1460);
+                        var mesh=distance>Square(farEdge*scale)?skyline:middle;
                         if(shell.sharedMesh!=mesh)shell.sharedMesh=mesh;
                     }
                     if(horizon.enabled!=far)horizon.enabled=far;

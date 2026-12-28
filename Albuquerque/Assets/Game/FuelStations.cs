@@ -13,6 +13,10 @@ namespace ABQ
             new(-1410, -.039f, -1775f),      // Menaul, west of A1A
             new(-12118, -.039f, -11128f)     // East of Los Pollos
         };
+        // Map and actual station footprint use the same immutable points and dimensions.
+        internal const float LotHalfWidth=21f,LotHalfDepth=17f;
+        internal static int SiteCount=>sites.Length;
+        internal static Vector3 CentreAt(int i)=>sites[i];
         readonly Market[] shops=new Market[sites.Length];
 
         internal FuelStations(Transform parent)
@@ -31,7 +35,7 @@ namespace ABQ
         internal static bool OnLot(Vector3 p)
         {
             foreach(var centre in sites)
-                if(Mathf.Abs(p.x-centre.x)<=21 && Mathf.Abs(p.z-centre.z)<=17)return true;
+                if(Mathf.Abs(p.x-centre.x)<=LotHalfWidth && Mathf.Abs(p.z-centre.z)<=LotHalfDepth)return true;
             return false;
         }
 

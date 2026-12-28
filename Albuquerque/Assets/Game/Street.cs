@@ -220,7 +220,7 @@ namespace ABQ
         static float RoadHeight(Vector3 p)
         {
             if(FuelStations.OnLot(p))return -.039f;
-            if(CityBuildings.SchoolLot(p))return -.039f;
+            if(SchoolGround.TryGrade(p,out var schoolGrade))return schoolGrade;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
             if(p.z<Far)return -.022f;                             // opposite sidewalk
@@ -309,19 +309,22 @@ namespace ABQ
                     for(float z=z0;z<z1;z+=Cell)
                     {
                         float nz=Mathf.Min(z+Cell,z1);
-                        var key=TerrainTile((x+nx)*.5f,(z+nz)*.5f);
-                        if(!chunks.TryGetValue(key,out var chunk))
-                        { chunk=new DesertChunk(); chunks.Add(key,chunk); }
-                        int i=chunk.verts.Count;
-                        void Vertex(Vector3 v)
-                        { chunk.verts.Add(v);chunk.uv.Add(new Vector2(v.x,v.z)*.53f); }
-                        Vertex(new Vector3(x,Desert,z));Vertex(new Vector3(x,Desert,nz));
-                        Vertex(new Vector3(nx,Desert,nz));Vertex(new Vector3(nx,Desert,z));
-                        chunk.indices.Add(i);chunk.indices.Add(i+1);chunk.indices.Add(i+2);
-                        chunk.indices.Add(i);chunk.indices.Add(i+2);chunk.indices.Add(i+3);
+                        SchoolGround.Carve(x,nx,z,nz,VisualCell);
                     }
                 }
-                Slab(x0,x1,z0,z1,Desert);
+                SchoolGround.Carve(x0,x1,z0,z1,(a,b,c,d)=>Slab(a,b,c,d,Desert));
+            }
+            void VisualCell(float x,float nx,float z,float nz)
+            {
+                var key=TerrainTile((x+nx)*.5f,(z+nz)*.5f);
+                if(!chunks.TryGetValue(key,out var chunk))
+                {chunk=new DesertChunk();chunks.Add(key,chunk);}
+                int i=chunk.verts.Count;
+                void Vertex(Vector3 v){chunk.verts.Add(v);chunk.uv.Add(new Vector2(v.x,v.z)*.53f);}
+                Vertex(new Vector3(x,Desert,z));Vertex(new Vector3(x,Desert,nz));
+                Vertex(new Vector3(nx,Desert,nz));Vertex(new Vector3(nx,Desert,z));
+                chunk.indices.Add(i);chunk.indices.Add(i+1);chunk.indices.Add(i+2);
+                chunk.indices.Add(i);chunk.indices.Add(i+2);chunk.indices.Add(i+3);
             }
             // The southern sand slab used to run through Jesse's future basement.
             // Subtract only the two authored retaining/stair rectangles from
@@ -432,11 +435,30 @@ namespace ABQ
             return !Physics.CheckCapsule(p+Vector3.up*.39f,p+Vector3.up*1.52f,.275f,1|(1<<9),QueryTriggerInteraction.Ignore);
         }
 
+        internal static bool PoolSupports(float wheelbase,float halfTrack,Vector3 to,Quaternion next,float axleMidpoint)
+        {
+            float reach=halfTrack+wheelbase*.5f+Mathf.Abs(axleMidpoint);
+            if(In(to.x,-reach,18+reach) && In(to.z,4-reach,22+reach))
+            {
+                // The pool is an actual hole in the deck, never an invisible drivable plane.
+                Vector3 axle=next*Vector3.forward*(wheelbase*.5f),track=next*Vector3.right*halfTrack;
+                for(int i=0;i<4;i++)
+                {
+                    var wheel=to+next*Vector3.forward*axleMidpoint+(i%2==0?track:-track)+(i<2?axle:-axle);
+                    if(!In(wheel.x,0,18) || !In(wheel.z,4,22))continue;
+                    wheel.y=RoadHeight(wheel);
+                    if(!Physics.Raycast(wheel+Vector3.up*.35f,Vector3.down,out var support,.85f,1,QueryTriggerInteraction.Ignore) ||
+                        support.collider.name=="Detail Pool rim")return false;
+                }
+            }
+            return true;
+        }
+
         // Candidate pose each short vehicle substep. Keep both real chassis hulls (wheel clearance
         // and orientation), ignore the vehicle/player's own layers, and report a real obstacle contact.
         // No nonzero contact normal is invented for the world perimeter or unsupported water.
         internal bool BlocksCar(BoxCollider[] hulls,float wheelbase,float halfTrack,Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
-                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle)
+                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle,float axleMidpoint=0)
         {
             hitPoint=to;hitNormal=Vector3.zero;hitVehicle=null;
             float halfWidth=.94f,halfLength=2.30f,top=1.75f;
@@ -452,18 +474,7 @@ namespace ABQ
             var centre=to+roof;
             if(Mathf.Abs(centre.x)+Mathf.Abs(roof.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
                Mathf.Abs(centre.z)+Mathf.Abs(roof.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
-            if(In(to.x,0,18) && In(to.z,4,22))
-            {
-                // The pool is an actual hole in the deck, never an invisible drivable plane.
-                Vector3 axle=next*Vector3.forward*(wheelbase*.5f),track=next*Vector3.right*halfTrack;
-                for(int i=0;i<4;i++)
-                {
-                    var wheel=to+(i%2==0?track:-track)+(i<2?axle:-axle);
-                    wheel.y=RoadHeight(wheel);
-                    if(!Physics.Raycast(wheel+Vector3.up*.35f,Vector3.down,out var support,.85f,1,QueryTriggerInteraction.Ignore) ||
-                        support.collider.name=="Detail Pool rim")return true;
-                }
-            }
+            if(!PoolSupports(wheelbase,halfTrack,to,next,axleMidpoint))return true;
             // The broad phase rotates with the chassis. An upright query above
             // the pivot would miss walls beside a rolling or inverted roof.
             var extent=new Vector3(halfWidth,top*.5f,halfLength)+Vector3.one*.015f;

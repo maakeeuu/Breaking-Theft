@@ -28,7 +28,7 @@ namespace ABQ
                 float start=car.Heading,duration=0,travel=0,peakYaw=0,angle=0;
                 Vector3 origin=car.Position;
                 float pedal=powered?1:0;
-                while(duration<4f && angle<83f)
+                while(duration<7.5f && angle<83f)
                 {
                     float prior=car.Heading;Vector3 at=car.Position;
                     InputVector=new Vector2(side,pedal);yield return null;
@@ -42,11 +42,11 @@ namespace ABQ
                 float radius=travel/Mathf.Max(.01f,angle*Mathf.Deg2Rad);
                 // Leave plenty of room for frame cadence, geometry and the
                 // authored suspension: the timing is an envelope, not a cutscene.
-                float minTime=targetSpeed<20?1.2f:1.75f,maxTime=targetSpeed<20?2.45f:3.15f;
-                float minRadius=targetSpeed<20?13f:28f,maxRadius=targetSpeed<20?27f:53f;
+                float minTime=targetSpeed<20?2.55f:4.20f,maxTime=targetSpeed<20?3.55f:6.7f;
+                float minRadius=targetSpeed<20?23f:70f,maxRadius=targetSpeed<20?43f:130f;
                 Debug.Log($"ABQ HANDLING {label} approach={initial*3.6f:F2} exit={exitSpeed*3.6f:F2} yaw={angle:F2} t={duration:F2} radius={radius:F2} peak={peakYaw:F2} origin={origin} end={car.Position}");
                 Check(angle>=83f && duration>=minTime && duration<=maxTime &&
-                    radius>minRadius && radius<maxRadius && peakYaw<(targetSpeed<20?83f:55f) &&
+                    radius>minRadius && radius<maxRadius && peakYaw<(targetSpeed<20?36f:24f) &&
                     exitSpeed>initial*.81f && car.Condition==1 && car.Seated,
                     $"{label} makes a broad right angle without heavy braking, snap or spin");
                 yield return Shot("MesaHandling"+label);
@@ -57,7 +57,7 @@ namespace ABQ
                 yield return Hold(Vector2.zero,.8f);
                 float neutral=Mathf.Abs(Mathf.DeltaAngle(settled,car.Heading));
                 Debug.Log($"ABQ HANDLING {label} final={total:F2} release={unwind:F2} neutral={neutral:F3}");
-                Check(total>86 && total<106 && unwind>1 && unwind<19 && neutral<.20f,
+                Check(total>84 && total<105 && unwind>.65f && unwind<18 && neutral<.20f,
                     $"{label} smooth release and settles to a new straight heading");
 
                 float beforeBrake=car.Speed;

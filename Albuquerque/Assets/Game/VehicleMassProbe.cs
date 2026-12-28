@@ -1,0 +1,170 @@
+using System.Collections;
+using UnityEngine;
+
+namespace ABQ
+{
+    // Only dispatched by the existing isolated -abqTest player harness.
+    internal struct MassRun
+    {
+        internal float thirty,sixty,stop,stopSeconds,coast,turn,yawEarly,lean;
+        internal string Summary=>$"0-30={thirty:F2}s 0-60={sixty:F2}s 60-0={stop:F2}m/{stopSeconds:F2}s coast5s={coast:F1}km/h turn2s={turn:F2}deg yaw250ms={yawEarly:F2}deg peakRoll={lean:F2}deg";
+        internal static MassRun Measure(System.Action<float> reset,System.Action<Vector2,float> advance,
+            System.Func<float> speed,System.Func<Vector3> pos,System.Func<float> yaw,System.Func<float> roll)
+        {
+            const float dt=1f/60,initial=60f/3.6f;
+            MassRun m=default;
+            reset(0);
+            for(int i=1;i<=3600;i++)
+            {
+                advance(Vector2.up,dt);
+                if(m.thirty==0 && speed()>=30/3.6f)m.thirty=i*dt;
+                if(speed()>=initial){m.sixty=i*dt;break;}
+            }
+            reset(initial);
+            for(int i=1;i<=600;i++){
+                var from=pos();advance(Vector2.down,dt);
+                m.stop+=Vector3.Distance(from,pos());
+                if(speed()<=.001f){m.stopSeconds=i*dt;break;}
+            }
+            reset(initial);
+            for(int i=0;i<300;i++)advance(Vector2.zero,dt);
+            m.coast=speed()*3.6f;
+            reset(initial);
+            float heading=yaw();
+            for(int i=1;i<=120;i++){
+                advance(Vector2.right,dt);
+                if(i==15)m.yawEarly=Mathf.DeltaAngle(heading,yaw());
+                m.lean=Mathf.Max(m.lean,Mathf.Abs(roll()));
+            }
+            m.turn=Mathf.DeltaAngle(heading,yaw());
+            return m;
+        }
+    }
+
+    internal sealed partial class Car
+    {
+        internal void ImpactFixture(Vector3 position,float v)
+        {
+            if(!Probe.Active)return;
+            state=State.Parked;Running=Airborne=rolledOver=freeBody=false;
+            contactTime=impactCooldown=pairCooldown=0;Slide=default;
+            ProbeApproach(position,v);
+            unattended=v!=0;
+        }
+        internal MassRun MassRoadTest()
+        {
+            if(!Probe.Active)return default;
+            Vector3 start=new(-4200,0,-4100);
+            void Reset(float v)
+            {
+                Slide=default;
+                ProbeApproach(start,v);
+                unattended=Airborne=rolledOver=freeBody=false;
+                state=State.Driving;Running=true;direction=gear=1;
+                gas=brake=shiftWait=directionWait=contactTime=impactCooldown=0;
+                tilt=lean=bounce=tiltRate=leanRate=bounceRate=0;
+            }
+            return MassRun.Measure(Reset,(u,dt)=>Dynamics(u,false,dt),()=>Speed,()=>Position,()=>Heading,()=>lean);
+        }
+    }
+    internal sealed partial class RvDrive
+    {
+        internal void ImpactFixture(Vector3 position,float v)
+        {
+            if(!Probe.Active)return;
+            position.y=Street.Height(position);
+            root.SetPositionAndRotation(position,Quaternion.Euler(0,90,0));
+            Running=Airborne=false;Speed=v;gear=1;gas=brake=change=reverseDelay=contact=0;
+            pitch=roll=bounce=pitchRate=rollRate=bounceRate=0;
+            Slide=default;tyres=default;tyres.TouchDown(Vector3.forward*v);
+            Physics.SyncTransforms();
+        }
+        internal void CoastFixture(float dt){if(Probe.Active)Step(Vector2.zero,false,dt);}
+        internal MassRun MassRoadTest()
+        {
+            if(!Probe.Active)return default;
+            Vector3 start=new(-4200,0,-4100);
+            void Reset(float v)
+            {
+                Slide=default;
+                start.y=Street.Height(start);
+                root.SetPositionAndRotation(start,Quaternion.Euler(0,90,0));
+                Running=true;Airborne=false;Speed=v;gear=1;gas=brake=change=reverseDelay=contact=0;
+                tyres=default;tyres.TouchDown(Vector3.forward*v);
+                pitch=roll=bounce=pitchRate=rollRate=bounceRate=0;
+                Physics.SyncTransforms();
+            }
+            return MassRun.Measure(Reset,(u,dt)=>{Step(u,false,dt*.5f);Step(u,false,dt*.5f);},
+                ()=>Speed,()=>root.position,()=>root.eulerAngles.y,()=>roll);
+        }
+    }
+    public sealed partial class Probe
+    {
+        IEnumerator VehicleMassOnly()
+        {
+            walker.enabled=false;
+            var cars=walker.Vehicles;
+            // Keep the other real chassis off the measurement route.
+            var a=cars[0].MassRoadTest();
+            cars[0].Root.position=new Vector3(-3600,0,-4200);
+            yield return null;
+            var b=cars[1].MassRoadTest();
+            cars[1].Root.position=new Vector3(-3650,0,-4200);
+            yield return null;
+            var c=walker.Rv.Drive.MassRoadTest();
+            Debug.Log("ABQ MASS Mesa "+a.Summary);
+            Debug.Log("ABQ MASS ElCamino "+b.Summary);
+            Debug.Log("ABQ MASS RV "+c.Summary);
+            foreach(var m in new[]{a,b,c})
+                Check(m.sixty>m.thirty && m.thirty>0 && m.stop>13 && m.stop<45 && m.stopSeconds>1.3f &&
+                    m.coast>35 && m.coast<60 && m.turn>15 && m.turn<90 && m.yawEarly<4 && m.lean>.5f,
+                    "60 km/h launch/coast/service brake/corner measured on real chassis: "+m.Summary);
+            Check(c.sixty>a.sixty*1.6f && a.sixty>b.sixty*1.06f,"stock drive mass and engine separate all three launches");
+            Check(c.stop>a.stop*1.19f && c.stop>b.stop*1.19f,"coach braking distance differs from passenger cars");
+            Check(c.turn<a.turn*.83f && c.turn<b.turn*.83f,"long coach cannot out-turn either car");
+            const float dt=1f/120;
+            var car=cars[0];var coach=walker.Rv.Drive;var otherCar=cars[1];
+            otherCar.ImpactFixture(new Vector3(-3550,0,-4100),0);
+            float carPushed=0,rvPushed=0;
+            foreach(bool parkedCoach in new[]{true,false})
+            {
+                var target=new Vector3(-1500,0,-1600);var start=target-Vector3.right*9.5f;
+                car.ImpactFixture(parkedCoach?start:target,parkedCoach?8:0);
+                coach.ImpactFixture(parkedCoach?target:start,parkedCoach?0:8);
+                float before=0;
+                for(int i=0;i<240 && !car.Slide.Active;i++)
+                {
+                    before=parkedCoach?car.Speed:coach.Speed;
+                    if(parkedCoach)car.Coast(dt);else coach.CoastFixture(dt);
+                }
+                float cv=car.Slide.V.x,rv=coach.Slide.V.x;
+                if(parkedCoach)rvPushed=rv;else carPushed=cv;
+                float input=(parkedCoach?car.RoadMass.Kg:VehicleMass.Coach.Kg)*before;
+                float output=car.RoadMass.Kg*cv+VehicleMass.Coach.Kg*rv;
+                var troot=parkedCoach?walker.Rv.Root:car.Root;var at=troot.position;
+                for(int i=0;i<420;i++){car.AdvanceSlide(dt);coach.AdvanceSlide(dt);}
+                float moved=troot.position.x-at.x;
+                Debug.Log($"ABQ MASS COLLISION parkedCoach={parkedCoach} approach={before:F2} carAfter={cv:F2} coachAfter={rv:F2} targetSlide={moved:F3}m impulseMomentumError={Mathf.Abs(input-output):F1}kgm/s");
+                Check(before>6.5f && cv>1 && rv>1 && Mathf.Abs(input-output)<input*.03f &&
+                    moved>.07f && !car.Slide.Active && !coach.Slide.Active,
+                    "actual hull contact transfers momentum and both road vehicles settle");
+            }
+            Check(carPushed>rvPushed*2.7f,"same-speed coach impact moves a parked car faster than a car moves a parked coach");
+            // Compare symmetric and real asymmetric support against actual pool colliders.
+            // Find a witness, not a hardcoded trigger that could pass in an empty scene.
+            bool witness=false;
+            for(float x=3;x<=16 && !witness;x+=.25f)
+                for(float z=6;z<20 && !witness;z+=.1f){
+                    var pivot=new Vector3(x,0,z);
+                    bool old=Street.PoolSupports(4.521f,1,pivot,Quaternion.identity,0);
+                    bool real=Street.PoolSupports(4.521f,1,pivot,Quaternion.identity,1.1295f);
+                    if(old && !real){
+                        witness=true;
+                        Debug.Log($"ABQ MASS POOL formerly supported phantom axle at x={x:F2} z={z:F2}; real axle unsupported");
+                    }
+                }
+            Check(witness,"real pool edge distinguishes coach's offset axle from symmetric sedan sampling");
+
+        }
+    }
+}

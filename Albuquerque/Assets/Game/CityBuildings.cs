@@ -19,9 +19,9 @@ namespace ABQ
         internal static readonly Vector3 SaulOfficeCentre = new(420f, 0, 344f);
         // School frontage sits beside the verified east/west road slice at Z=320.
         // The imported school prefab keeps its authored interior and entrance anchors.
-        internal static readonly Vector3 SchoolCentre = new(240f, 0, 290f);
-        const float SchoolLotWidth = 86f;
-        const float SchoolLotDepth = 102f;
+        // Imported front asphalt Y=-.695; its local +35 m end butts the existing road shoulder at Z=314.9.
+        internal static readonly Vector3 SchoolCentre = new(240f, .652f, 279.9f);
+        Mesh schoolVerge;
         // North of Z=-11150, facade facing south across the parking lot.
         // 34 m lot: its near edge meets the road's 5.1 m asphalt shoulder.
         internal static readonly Vector3 LosPollosCentre = new(-12260f, 0, -11127.9f);
@@ -39,8 +39,7 @@ namespace ABQ
             Within(point, CarWashCentre, -38f, 38f, -19f, 19f);
 
         internal static bool SchoolLot(Vector3 point) =>
-            Within(point, SchoolCentre, -SchoolLotWidth * .5f, SchoolLotWidth * .5f,
-                -SchoolLotDepth * .5f, SchoolLotDepth * .5f);
+            SchoolGround.OnLot(point);
 
         // These are the existing landmark pavement bounds, not building
         // trigger volumes. Shared with the surface/dust classification.
@@ -151,12 +150,8 @@ namespace ABQ
             var site = Object.Instantiate(asset, root.transform, false);
             site.name = "Walter White school site";
             site.transform.localPosition = centre;
-            // A shallow authored apron keeps the walkable frontage level with the road.
-            var parking = new GameObject("COL_School_Parking");
-            parking.transform.SetParent(site.transform, false);
-            parking.transform.localPosition = new Vector3(2.4f, ParkingTop - ParkingThickness * .5f, -15.5f);
-            var box = parking.AddComponent<BoxCollider>();
-            box.size = new Vector3(SchoolLotWidth - 8f, ParkingThickness, 30f);
+            SchoolGround.Register(site.transform);
+            schoolVerge=SchoolGround.AddVerge(site.transform,Resources.Load<Material>("Horizon/Arroyo"));
         }
 
         void LosPollos(Vector3 centre)
@@ -208,6 +203,8 @@ namespace ABQ
 
         public void Dispose()
         {
+            SchoolGround.Clear();
+            if (schoolVerge) Object.Destroy(schoolVerge);
             if (root) Object.Destroy(root);
             foreach (var obj in generated) if (obj) Object.Destroy(obj);
             foreach (var material in materials) if (material) Object.Destroy(material);

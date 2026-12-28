@@ -29,7 +29,7 @@ namespace ABQ
         Vector2? priorRoute, jobRoute;
         bool manualRoute;
         internal static readonly bool StoryTest = Probe.Active &&
-            System.Array.Exists(System.Environment.GetCommandLineArgs(), a=>a is "-abqOldFriend" or "-abqState" or "-abqCargo" or "-abqTitle");
+            System.Array.Exists(System.Environment.GetCommandLineArgs(), a=>a is "-abqOldFriend" or "-abqState" or "-abqCargo" or "-abqTitle" or "-abqSchoolRepair");
         bool OnJob => (job!=Job.Bill && job!=Job.Done) || scene.HasValue;
         internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue;
@@ -242,10 +242,10 @@ namespace ABQ
             if(job is Job.Parking or Job.Home or Job.Done)RequestAutosave();
         }
 
-        bool AdvanceScene(float dt,bool skip)
+        bool AdvanceScene(float dt,bool skip,bool pause=false)
         {
             if(!scene.HasValue)return false;
-            if(!Probe.Active && Hit(KeyCode.Escape)){SetPaused(true);return true;}
+            if(pause){SetPaused(true);return true;}
             Clock.Advance(dt);
             if(scene==Shot.Call)Phone.Advance(dt);
             filmTime+=dt;

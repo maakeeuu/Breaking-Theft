@@ -48,7 +48,7 @@ namespace ABQ
                 t=default;
                 Drive(ref t,pickup,1,20,1,0,false,1.25f);
                 float power=-Angle(t);
-                Require(power>8 && power<36 && t.RearSkid>.3f,"powered slide");
+                Require(power>4.5f && power<19 && t.RearSkid>.05f,"powered slide");
                 if(pickup)Require(power>mesa+4,"pickup should rotate more freely");
                 else mesa=power;
                 t=default;

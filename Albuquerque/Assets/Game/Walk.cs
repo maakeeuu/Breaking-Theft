@@ -163,7 +163,7 @@ namespace ABQ
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
-            if(!Probe.Active || PauseMenu.StoryTest)Rv=new Motorhome(this);
+            if(!Probe.Active || PauseMenu.StoryTest || Probe.MeasureVehicles)Rv=new Motorhome(this);
             ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
@@ -452,6 +452,8 @@ namespace ABQ
                 ambienceActive=true;
                 MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
+                foreach(var vehicle in vehicles)vehicle.AdvanceSlide(elapsed);
+                Rv?.Drive.AdvanceSlide(elapsed);
                 Cash.AdvanceWorld(elapsed);
                 Keys.AdvanceWorld(elapsed);
             }

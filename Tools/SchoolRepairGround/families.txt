@@ -1,0 +1,838 @@
+YARD.Classroom shade | individually folded leaf blades
+YARD.Classroom shade | scaffold bark & surface roots
+YARD.Classroom shade | terminal branches & petioles
+YARD.Desert garden crafts | *.*
+YARD.Far meadow cottonwood | individually folded leaf blades
+YARD.Far meadow cottonwood | scaffold bark & surface roots
+YARD.Far meadow cottonwood | terminal branches & petioles
+YARD.Fieldhouse north shade | individually folded leaf blades
+YARD.Fieldhouse north shade | scaffold bark & surface roots
+YARD.Fieldhouse north shade | terminal branches & petioles
+YARD.Science forecourt shade | individually folded leaf blades
+YARD.Science forecourt shade | scaffold bark & surface roots
+YARD.Science forecourt shade | terminal branches & petioles
+YARD.Science garden tall canopy | individually folded leaf blades
+YARD.Science garden tall canopy | scaffold bark & surface roots
+YARD.Science garden tall canopy | terminal branches & petioles
+YARD.Upper motor court shade | individually folded leaf blades
+YARD.Upper motor court shade | scaffold bark & surface roots
+YARD.Upper motor court shade | terminal branches & petioles
+LAB.Contour_shell_plum.seat_*
+LAB.Drafting_stool_steel_maple.*
+LAB.Partner_lab_table.*
+LAB.Soft_student_pack_spruce.*
+LAB.Soft_student_pack_umber.*
+LAB.Analog_overhead_projector.*
+LAB.Analog_school_clock.*
+LAB.AV_trolley_three_tier.*
+LAB.Chart_roller_brackets.*
+LAB.Classroom_media_steel_shelf.*
+LAB.Closed_course_reader_01.*
+LAB.Closed_course_reader_02.*
+LAB.Closed_course_reader_03.*
+LAB.Closed_course_reader_04.*
+LAB.Closed_course_reader_05.*
+LAB.Closed_course_reader_06.*
+LAB.Crystal_lattice_teaching_model.*
+LAB.Curved_4x3_classroom_CRT.*
+LAB.Four_ring_binders.*
+LAB.Front_chalkboard_extruded_frame.*
+LAB.Ivory_classroom_microscope_film_prop.*
+LAB.Layered_felt_board_eraser.*
+LAB.Leather_teachers_briefcase.*
+LAB.Maple_swing_period_swivel_chair.*
+LAB.Open_course_reader_03.*
+LAB.Open_course_reader_05.*
+LAB.Period_table_pull_down_canvas.*
+LAB.Period_VCR_teaching_player.*
+LAB.Sealed_craft_chalk_jar.*
+LAB.Sealed_craft_pastel_jar.*
+LAB.Sealed_scarlet_tempera_pot.*
+LAB.Stick_chalk_corn.*
+LAB.Stick_chalk_ivory.*
+LAB.Stick_chalk_salmon.*
+LAB.Teacher_side_grading_table.*
+LAB.Teaching_demonstration_desk.*
+LAB.VHS_teaching_tape.*
+LAB.Almond_double_base_cabinet.*
+LAB.Apron_canvas_sketch_kit.*
+LAB.Prep_island_reading_bench.*
+LAB.Specimen_index_drawer_four_tier.*
+LAB.Under_shelf_rail.*
+LAB.Utility_bin_open_lined.*
+LAB.Wall_bookcase_open_shelves.*
+LAB.Wall_casework_pair_flush.*
+LAB.Ceramic_mug_celadon.*
+LAB.Globe_tilted_teaching_model.*
+LAB.Hex_pencil_ochre.*
+LAB.Hex_pencil_oxblood.*
+LAB.Open_course_reader_01.*
+LAB.Open_course_reader_02.*
+LAB.Open_course_reader_04.*
+LAB.Pencil_cup_flat_tin.*
+LAB.School_worksheet_02.*
+LAB.School_worksheet_05.*
+LAB.School_worksheet_06.*
+LAB.School_worksheet_flat_04.*
+LAB.School_worksheet_flat_06.*
+LAB.Science_kit_tray_four_hand_specimens.*
+LAB.Spiral_field_sketchbook.*
+LAB.Student_pocket_folder_02.*
+LAB.Student_pocket_folder_03.*
+LAB.Student_tempera_triptych_00.*
+LAB.Student_tempera_triptych_01.*
+LAB.Student_tempera_triptych_02.*
+LAB.Teaching_print_1.*
+LAB.Teaching_print_2.*
+LAB.Trifold_student_exhibit_01.*
+LAB.Trifold_student_exhibit_02.*
+LAB.Trifold_student_exhibit_03.*
+LAB.Trifold_student_exhibit_04.*
+LAB.Trifold_student_exhibit_05.*
+LAB.Trifold_student_exhibit_06.*
+LAB.Four_way_ceiling_diffuser.*
+LAB.Hero_finish_blue.*
+LAB.HVAC_grille_midbay_mount.*
+LAB.Part_lifted_venetian_01.*
+LAB.Part_lifted_venetian_02.*
+LAB.Part_lifted_venetian_03.*
+LAB.Rubber_cove_east.*
+LAB.Rubber_cove_long.*
+LAB.Rubber_cove_west_front.*
+LAB.Rubber_cove_west_rear.*
+LAB.School_vertical_blinds_rear.*
+LAB.Suspended_ceiling_T_grid.*
+LAB.Teaching_wall_sage_finish.*
+LAB.Troffer_flush_prismatic.*
+ATH.Acoustics | hardware and reveals
+ATH.Acoustics | individually upholstered pads
+ATH.Acoustics | shadowed frame extrusions
+ATH.Ceiling | roll-formed acoustic deck ribs
+ART.Glaze / study *
+ART.Glaze archive / original teaching heading
+ART.Glaze archive | maple display panel
+ART.Glaze archive | six slipcast studies
+ART.Glaze archive | stamped notation
+ART.Press / original canyon reduction proof
+ART.Press / original second color pull
+ART.Press | inlaid marks and bindings
+ART.Press | layered print proofs
+ART.Press | steel and roller assembly
+ART.Press | tabletop and tool trays
+EXT.East.* structural wall
+EXT.East.* cast facade panels
+EXT.East.* water table
+EXT.Front.* structural wall
+EXT.Front.* cast facade panels
+EXT.Front.* water table
+EXT.Garden.* structural wall
+EXT.Garden.* cast facade panels
+EXT.Garden.* water table
+EXT.Rose · breezeway.* structural wall
+EXT.Rose · breezeway.* cast facade panels
+EXT.Rose · breezeway.* water table
+EXT.Rose · court.* structural wall
+EXT.Rose · court.* cast facade panels
+EXT.Rose · court.* water table
+EXT.Rose · east return.* structural wall
+EXT.Rose · east return.* cast facade panels
+EXT.Rose · east return.* water table
+EXT.Rose · rear.* structural wall
+EXT.Rose · rear.* cast facade panels
+EXT.Rose · rear.* water table
+EXT.West.* structural wall
+EXT.West.* cast facade panels
+EXT.West.* water table
+EXT.East / cast sills
+EXT.East / window fittings
+EXT.East.lower / frames
+EXT.East.lower / glass
+EXT.East.lower / seals
+EXT.East.upper / frames
+EXT.East.upper / glass
+EXT.East.upper / seals
+EXT.Front / cast sills
+EXT.Front / peripheral venetians
+EXT.Front / window fittings
+EXT.Front.lower / frames
+EXT.Front.lower / glass
+EXT.Front.lower / seals
+EXT.Front.upper / frames
+EXT.Front.upper / glass
+EXT.Front.upper / seals
+EXT.Garden / cast sills
+EXT.Garden / peripheral venetians
+EXT.Garden / window fittings
+EXT.Garden.lower / frames
+EXT.Garden.lower / glass
+EXT.Garden.lower / seals
+EXT.Garden.upper / frames
+EXT.Garden.upper / glass
+EXT.Garden.upper / seals
+EXT.Rose · breezeway / cast sills
+EXT.Rose · breezeway / window fittings
+EXT.Rose · breezeway.lower / frames
+EXT.Rose · breezeway.lower / glass
+EXT.Rose · breezeway.lower / seals
+EXT.Rose · breezeway.upper / frames
+EXT.Rose · breezeway.upper / glass
+EXT.Rose · breezeway.upper / seals
+EXT.Rose · court / cast sills
+EXT.Rose · court / window fittings
+EXT.Rose · court.lower / frames
+EXT.Rose · court.lower / glass
+EXT.Rose · court.lower / seals
+EXT.Rose · court.upper / frames
+EXT.Rose · court.upper / glass
+EXT.Rose · court.upper / seals
+EXT.Rose · east return / cast sills
+EXT.Rose · east return / peripheral venetians
+EXT.Rose · east return / window fittings
+EXT.Rose · east return.lower / frames
+EXT.Rose · east return.lower / glass
+EXT.Rose · east return.lower / seals
+EXT.Rose · east return.upper / frames
+EXT.Rose · east return.upper / glass
+EXT.Rose · east return.upper / seals
+EXT.Rose · rear / cast sills
+EXT.Rose · rear / peripheral venetians
+EXT.Rose · rear / window fittings
+EXT.Rose · rear.lower / frames
+EXT.Rose · rear.lower / glass
+EXT.Rose · rear.lower / seals
+EXT.Rose · rear.upper / frames
+EXT.Rose · rear.upper / glass
+EXT.Rose · rear.upper / seals
+EXT.West / cast sills
+EXT.West / peripheral venetians
+EXT.West / window fittings
+EXT.West.lower / frames
+EXT.West.lower / glass
+EXT.West.lower / seals
+EXT.West.upper / frames
+EXT.West.upper / glass
+EXT.West.upper / seals
+EXT.Entry · anodized frame
+EXT.Entry · gaskets and brass strike
+EXT.Entry · high transom glazing
+EXT.Entry · spun plaque rivets
+EXT.Entry.Door.L · extrusions
+EXT.Entry.Door.L · glazing
+EXT.Entry.Door.L · hardware
+EXT.Entry.Door.R · extrusions
+EXT.Entry.Door.R · glazing
+EXT.Entry.Door.R · hardware
+EXT.Sign / academic
+EXT.Sign / line
+EXT.Sign / office
+EXT.Sign / welcome
+EXT.Canopy / cast letter *
+EXT.Canopy · cast anchor hardware
+EXT.Canopy · cast edge and soffit
+EXT.Canopy · column bases
+EXT.Canopy · column steel
+EXT.Canopy · inner reveal
+EXT.Canopy · lower reveal
+EXT.Canopy · rafter cover plates
+EXT.Canopy · rolled edging
+EXT.Canopy · top membrane
+EXT.Roof | membrane lap strips
+EXT.Roof · coping splices
+EXT.Roof · folded coping
+EXT.Roof · grille and fan 3_*
+EXT.Roof · grille and fan 10_*
+EXT.Roof · grille and fan -7_*
+EXT.Roof · main deck
+EXT.Roof · mechanical fixings
+EXT.Roof · packaged plant 3_*
+EXT.Roof · packaged plant 10_*
+EXT.Roof · packaged plant -7_*
+EXT.Roof · weatherheads
+EXT.Breezeway · bubbler and valves
+EXT.Breezeway · glazed fountains
+EXT.Gallery / leaf extrusions
+EXT.Gallery / leaf window
+EXT.Gallery / operable pull
+EXT.Gallery · accessible threshold
+EXT.Gallery · east awning
+EXT.Gallery · finishes
+EXT.Gallery · framing and trims
+EXT.Gallery · gallery envelope
+EXT.Gallery · metalwork
+EXT.Gallery · portrait frame
+EXT.Gallery · storefront details
+EXT.Gallery · transom clear
+EXT.Gallery / identity
+EXT.Gallery / illustrated print *
+EXT.Gallery · notice ledge
+EXT.Notice / Desert print exhibition
+EXT.Notice / Field Notes
+EXT.Notice / Light and Matter club
+EXT.Notice / science fieldworks
+EXT.Notice cases · extruded frame
+EXT.Notice cases · hardware and pins
+EXT.Notice cases · protective glazing
+EXT.Patina * / sill_fan
+EXT.Patina * / rain_sweep_sheer
+EXT.Patina * / lime_ghost
+EXT.Patina * / panel_runoff_slate
+EXT.Patina * / water_tide
+EXT.Patina * / lime_streak
+EXT.Patina * / base_splash
+EXT.Terrace door · clerestory glass
+EXT.Terrace door · leaf
+EXT.Terrace door · lever and pivots
+EXT.Terrace · architectural edges
+EXT.Terrace · balustrade
+EXT.Terrace · deck and canopy fascia
+EXT.Terrace · door jamb
+EXT.Terrace · exposed hardware
+ATH.Athletics east · insulated wall
+ATH.Athletics east · lowest coping and skirting
+ATH.Athletics east · masonry and cast fields
+ATH.Athletics forecourt · insulated wall
+ATH.Athletics forecourt · lowest coping and skirting
+ATH.Athletics forecourt · masonry and cast fields
+ATH.Athletics north · insulated wall
+ATH.Athletics north · lowest coping and skirting
+ATH.Athletics north · masonry and cast fields
+ATH.Athletics west · insulated wall
+ATH.Athletics west · lowest coping and skirting
+ATH.Athletics west · masonry and cast fields
+ATH.Auditorium front / hardware *
+ATH.Auditorium front / leaf * frame
+ATH.Auditorium front / leaf * light
+ATH.Auditorium front · fixed fittings
+ATH.Auditorium front · lintel jamb and threshold
+ATH.Auditorium front · stationary transom glass
+ATH.Court · concrete concourse
+ATH.Endwall · standing seam ribs
+ATH.Gable ends · metal skins
+ATH.Ground · foundation
+EXT.Athletics forecourt · glazing
+EXT.Athletics forecourt · weep and trim
+EXT.Athletics forecourt · window assembly
+EXT.Athletics north · glazing
+EXT.Athletics north · weep and trim
+EXT.Athletics north · window assembly
+ATH.Roof · double-pitch deck
+ATH.Roof · open-web steel joists
+ATH.Roof · plates and bolted nodes
+ATH.Roof · transverse bridging
+ATH.Frontispiece · deliberate shadow joints
+ATH.Frontispiece · folded gable skin
+ATH.Frontispiece · standing seams
+ATH.Identity / badge
+ATH.Identity / fieldhouse discipline
+ATH.Identity / name
+ATH.Identity | enamel inlays and badge mounts
+ATH.Identity | turned keyline
+ATH.Identity · enamel sign panels
+ATH.Identity · relief art
+ATH.Practicals · fluorescent chassis
+ATH.Practicals · twin diffusers
+EXT.Science east · glazing
+EXT.Science east · weep and trim
+EXT.Science east · window assembly
+EXT.Science northern front · glazing
+EXT.Science northern front · weep and trim
+EXT.Science northern front · window assembly
+EXT.Science rear · glazing
+EXT.Science rear · weep and trim
+EXT.Science rear · window assembly
+EXT.Science west · glazing
+EXT.Science west · weep and trim
+EXT.Science west · window assembly
+SCI.Apron | warm recessed control joints
+SCI.Apron | weathered cast flags
+SCI.Breezeway · glass
+SCI.Breezeway · glazed passage
+SCI.Breezeway · micro fittings
+SCI.Canopy / raised identification
+SCI.Canopy | rolled flashing
+SCI.Canopy | terracotta bullnose
+SCI.Canopy | warm white soffit
+SCI.Classroom link / hardware *
+SCI.Classroom link / leaf * frame
+SCI.Classroom link / leaf * light
+SCI.Classroom link · fixed fittings
+SCI.Classroom link · lintel jamb and threshold
+SCI.Front vestibule / hardware *
+SCI.Front vestibule / leaf * frame
+SCI.Front vestibule / leaf * light
+SCI.Front vestibule · fixed fittings
+SCI.Front vestibule · lintel jamb and threshold
+SCI.Front vestibule · stationary transom glass
+SCI.Porch / gallery plaque
+SCI.Porch / small door plaque
+SCI.Science east · insulated wall
+SCI.Science east · limestone and cladding
+SCI.Science east · sheet folds
+SCI.Science northern front · insulated wall
+SCI.Science northern front · limestone and cladding
+SCI.Science northern front · sheet folds
+SCI.Science rear · insulated wall
+SCI.Science rear · limestone and cladding
+SCI.Science rear · sheet folds
+SCI.Science west · insulated wall
+SCI.Science west · limestone and cladding
+SCI.Science west · sheet folds
+SCI.Gallery · structural lining
+SCI.Study arch / hardware *
+SCI.Study arch / leaf * frame
+SCI.Study arch / leaf * light
+SCI.Study arch · fixed fittings
+SCI.Study arch · lintel jamb and threshold
+SCI.Exhibit / specimen legend *
+SCI.Exhibits · glass canopy
+SCI.Exhibits · museum casework
+SCI.Exhibits · original objects
+SCI.Learning wall / plate *
+ART.Stair · grip and nosing
+ART.Stair · sawtooth side plates
+ART.Stair · treads and risers
+ART.Stair · turned steel rails
+ART.Stair · welded saddles
+YARD.Class court · gravel mulch
+YARD.Class court · perennial blades
+YARD.Class court · seat joinery
+YARD.Class court · steel details
+YARD.Class court · tapered planter curbs
+YARD.Concrete · pavement and rolled curbs
+YARD.Gardens · cut-stone band
+YARD.Linework · traffic paint
+YARD.Science court · surface
+YARD.Stops · wheel blocks
+YARD.Terrain · graded high-desert earth
+ART.Roof · drip edges and straps
+ART.Roof · hung scuppers and upstands
+ART.Roof · metalwork silhouettes
+ART.Studio / individual print study *
+ART.Studio · ash worktables
+ART.Studio · carry frames
+ART.Studio · ceramic surfaces
+ART.Studio · mounted studies
+ART.Studio · small tools
+BRG.Array · structural channels
+BRG.Hardware · weld plates
+BRG.Mullions · powdercoat
+BRG.Walkway · capped finish
+BRG.Windlights · slim glazing
+INT.Structure | Ground bearing slab
+INT.Structure | Mezzanine with stair void
+INT.Archive | flooring
+INT.Arts studio | flooring
+INT.Entry hall | speckled flooring
+INT.Humanities | flooring
+INT.Library reading room | flooring
+INT.Media studies | flooring
+INT.Principal office | flooring
+INT.Staff workroom | flooring
+INT.Upper gallery | speckled flooring
+INT.Works on paper | flooring
+INT.Laboratory south wall | walls and base
+INT.Laboratory west wall | glazed timber leaf
+INT.Laboratory west wall | pressed steel jamb
+INT.Laboratory west wall | walls and base
+INT.Library east | walls and base
+INT.Library facade | glazed timber leaf
+INT.Library facade | pressed steel jamb
+INT.Library facade | walls and base
+INT.Office archive | glazed timber leaf
+INT.Office archive | pressed steel jamb
+INT.Office archive | walls and base
+INT.Principal | fictional door placard
+INT.Principal office | glazed timber leaf
+INT.Principal office | pressed steel jamb
+INT.Principal office | walls and base
+INT.Room sign | Laboratory west wall
+INT.Room sign | Library facade
+INT.Room sign | Office archive
+INT.Room sign | Staff washroom
+INT.Room sign | Staff workroom front
+INT.Staff washroom | glazed timber leaf
+INT.Staff washroom | pressed steel jamb
+INT.Staff washroom | walls and base
+INT.Staff workroom front | glazed timber leaf
+INT.Staff workroom front | pressed steel jamb
+INT.Staff workroom front | walls and base
+INT.Staff workroom return | walls and base
+INT.Art studio south | glazed timber leaf
+INT.Art studio south | pressed steel jamb
+INT.Art studio south | walls and base
+INT.Art studio west | walls and base
+INT.Media classroom east | walls and base
+INT.Media classroom south | glazed timber leaf
+INT.Media classroom south | pressed steel jamb
+INT.Media classroom south | walls and base
+INT.Print workshop north | glazed timber leaf
+INT.Print workshop north | pressed steel jamb
+INT.Print workshop north | walls and base
+INT.Print workshop west | walls and base
+INT.Room sign | Art studio south
+INT.Room sign | Media classroom south
+INT.Room sign | Print workshop north
+INT.Room sign | Seminar north
+INT.Seminar east | walls and base
+INT.Seminar north | glazed timber leaf
+INT.Seminar north | pressed steel jamb
+INT.Seminar north | walls and base
+INT.Stair | Desert Register commissioned print
+INT.Switchback | flights landings and anti-slip nosings
+INT.Switchback | handrails balusters and flanges
+INT.F1 recessed light *.*
+INT.F1 return *.*
+INT.F1 | exposed ceiling tee substrate
+INT.F1 | fixture suspension and retaining clips
+INT.F1 | individual acoustic lay-in panels
+INT.F2 recessed light *.*
+INT.F2 return *.*
+INT.F2 | exposed ceiling tee substrate
+INT.F2 | fixture suspension and retaining clips
+INT.F2 | individual acoustic lay-in panels
+INT.Corridor | wall fountain *
+INT.Gallery | hand-finished collection label
+INT.Ground | pressed-steel locker bank
+INT.Lobby | entrance mat, gallery seating, plants and faceplates
+INT.Mezzanine | works in progress board
+INT.Upper gallery | locker bank A
+INT.Upper gallery | locker bank B
+INT.Upper gallery | student ceramics showcase
+INT.Upper hall | framed botanical cyanotype *
+INT.Upper hall | north impact rail with recessed joins
+INT.Upper hall | south impact rail with recessed joins
+INT.Administrative desk chair
+INT.Administrative desk chair.*
+INT.Entry | cast terrazzo study medallion
+INT.Keyboard
+INT.Keyboard.*
+INT.LCD
+INT.LCD.*
+INT.Mail and records credenza
+INT.Office desk | earth science print
+INT.Periodical | campus editions
+INT.Periodical | campus editions.*
+INT.Reception | accessible stepped counter
+INT.Reception | archive binders
+INT.Reception | campus-print programs in wood tray
+INT.Reception | community board
+INT.Reception | faculty binders
+INT.Reception | folded stand with student print-exchange card
+INT.Reception | notepad and stamp
+INT.Reception | paper printer, feeder, cable and output tray
+INT.Reception | service day sheet
+INT.Reception | through-desk cable sleeves and harnesses
+INT.Telephone
+INT.Waiting | low periodical table
+INT.Waiting | upholstered beam seating
+INT.Waiting | upholstered beam seating.*
+INT.Principal | archive binders
+INT.Principal | archive binders.*
+INT.Principal | certificates, paper ephemera, lilies and desk receiver
+INT.Principal | coffee table journal
+INT.Principal | executive swivel chair
+INT.Principal | hutch, lampside blinds and office fittings
+INT.Principal | indigo visitor chair
+INT.Principal | indigo visitor chair.*
+INT.Principal | low coffee table
+INT.Principal | low-profile desk cables and seated brush inserts
+INT.Principal | narrow console
+INT.Principal | outer window blind and seated fixtures
+INT.Principal | period desktop computer tower
+INT.Principal | reading lamp and potted plant
+INT.Principal | stapler and note tabs
+INT.Principal | turned lamp end table
+INT.Principal | walnut writing desk
+INT.Records | bound archive
+INT.Records | enamel storage cabinets
+INT.Telephone.*
+INT.Window | three-seat upholstered sofa
+INT.Card catalogue | twenty-five indexed drawers
+INT.Catalogue | ledgers
+INT.Catalogue | return slips
+INT.Library | original open illustrated readers
+INT.Library | returned bound volumes on inclined trolley shelves
+INT.Library | two-tier enamel returns trolley with swivel casters
+INT.Reading lamp | patinated brass and enamel
+INT.Reading lamp | patinated brass and enamel.*
+INT.Reading room | Library Editions *
+INT.Reading | laminated birch chair
+INT.Reading | laminated birch chair.*
+INT.Reading | open reference paper
+INT.Reading | open reference paper.*
+INT.Reading | opening selections
+INT.Reading | pencil
+INT.Reading | pencil.*
+INT.South wall | archive *
+INT.Stacks * | bay *
+INT.Study table *
+INT.Cupboard | spare mugs
+INT.Cupboard | spare mugs.*
+INT.Cupboard | stoneware
+INT.Cupboard | stoneware.*
+INT.Faculty meeting table
+INT.Faculty | campus edition on printmaking
+INT.Faculty | chemistry desk copy
+INT.Faculty | coffee mug
+INT.Faculty | earth science reader
+INT.Faculty | field journal
+INT.Faculty | mounted cupboard pulls and appliance leads
+INT.Faculty | portfolio review
+INT.Faculty | spare chair with satchel
+INT.Faculty | stapler and notepad
+INT.Faculty | tea mug
+INT.Faculty | teachers closed leather briefcase
+INT.Faculty | tile splashback, rail stackers and draining dishes
+INT.Faculty | weekly desk copy
+INT.Faculty | woven conference chair
+INT.Faculty | woven conference chair.*
+INT.Staff facilities | kitchenette and mail pigeonholes
+INT.Ceramic wainscot, border and non-slip mosaic
+INT.Mirror, dispensers, grab rails and privacy blind
+INT.Porcelain chair and flush valve
+INT.Wall-hung lavatory
+INT.Upper closed print studio | desk chair
+INT.Upper closed print studio | desk chair.*
+INT.Upper closed print studio | framed teaching board
+INT.Upper closed print studio | seminar desk
+INT.Upper closed print studio | seminar desk.*
+INT.Upper humanities | desk chair
+INT.Upper humanities | desk chair.*
+INT.Upper humanities | framed teaching board
+INT.Upper humanities | seminar desk
+INT.Upper humanities | seminar desk.*
+INT.Upper media studies | desk chair
+INT.Upper media studies | desk chair.*
+INT.Upper media studies | framed teaching board
+INT.Upper media studies | seminar desk
+INT.Upper media studies | seminar desk.*
+INT.Atelier | ceramics shelf
+INT.Atelier | drafting stool
+INT.Atelier | drafting stool.*
+INT.Atelier | illustrated workshop sheet
+INT.Atelier | illustrated workshop sheet.*
+INT.Atelier | observational drawing
+INT.Atelier | observational drawing.*
+INT.Atelier | original canvas *
+INT.Atelier | original clipped charcoal studies
+INT.Atelier | pencil
+INT.Atelier | pencil.*
+INT.Atelier | print drying rack, brushes and ceramics
+INT.Atelier | work island
+INT.Atelier | work island.*
+INT.Portfolio drawer | proof on top
+INT.Portfolio drawer | proof on top.*
+INT.Studio | drawing workshop plaque
+INT.Studio | glazed pitcher, graphite forms and striped linen
+INT.Court side | folded tube staff chair
+INT.Court side | folded tube staff chair.*
+INT.East basket | articulated ceiling carrier
+INT.East basket | diamond net
+INT.East basket | glass with painted target
+INT.East basket | sprung hoop and hinge
+INT.Equipment | pebbled orange basketball
+INT.Equipment | pebbled orange basketball.*
+INT.Fieldhouse | enamel court striping and original wing monogram
+INT.Fieldhouse | original sewn athletics banners and wall coving
+INT.Fieldhouse | padded end walls, enamel stripes and physical scoreboard
+INT.Fieldhouse | scorer table with control unit and rolling ball cart
+INT.Fieldhouse | sprung maple floor and slab
+INT.Fieldhouse | stepped aisles with amber nosings and returning handrails
+INT.Lower bank * | finished guards
+INT.Lower bank * | telescoping benches and maple risers
+INT.Upper bank * | finished guards
+INT.Upper bank * | telescoping benches and maple risers
+INT.West basket | articulated ceiling carrier
+INT.West basket | diamond net
+INT.West basket | glass with painted target
+INT.West basket | sprung hoop and hinge
+PLZ | Arrival promenade | field of expansion-cut slabs | concealed expansion backing
+PLZ | Arts porch | jointed exterior landing | concealed expansion backing
+PLZ | Arts porch | widened landing bearing
+PLZ | Bedrock cast plot
+PLZ | Building support datum behind terrace
+PLZ | East garden sand bed
+PLZ | East terrace wing apron | concealed expansion backing
+PLZ | Lower courtyard slab bedding
+PLZ | North courtyard infill | east and west of new passage | concealed expansion backing
+PLZ | North terrace border | concealed expansion backing
+PLZ | Raised forecourt | threshold field | concealed expansion backing
+PLZ | South circulation lane asphalt
+PLZ | South court paving bedding
+PLZ | South-west turn asphalt
+PLZ | Upper terrace concrete bearing
+PLZ | West circulation lane asphalt
+PLZ | West curb walk | cast slabs | concealed expansion backing
+PLZ | West natural verge
+PLZ | West promenade bedding | dropped kerb return
+PLZ | West promenade bedding | north
+PLZ | West promenade bedding | south
+PLZ | West terrace wing apron | concealed expansion backing
+PLZ | Arrival promenade | field of expansion-cut slabs
+PLZ | Arrival promenade | field of expansion-cut slabs | small edge infill
+PLZ | Arts porch | jointed exterior landing
+PLZ | Arts porch | jointed retaining wall and round-nose band
+PLZ | East terrace wing apron
+PLZ | Gravel garden | sawn edging
+PLZ | North courtyard infill | east and west of new passage
+PLZ | North terrace border
+PLZ | Raised forecourt | threshold field
+PLZ | Raised forecourt | threshold field | small edge infill
+PLZ | Retaining cheek * | jointed edge, drip caps
+PLZ | South asphalt edge | rounded concrete curbs
+PLZ | West asphalt edge | north curb
+PLZ | West asphalt edge | south curb
+PLZ | West curb walk | cast slabs
+PLZ | West return | lowered curb
+PLZ | West terrace wing apron
+PLZ | Arts porch | feathered * mm threshold approach
+PLZ | Grand stair | cast bay *
+PLZ | Grand stair | non-slip cast grooves *
+PLZ | Sloped gallery | continuous joint backing
+PLZ | Sloped gallery | curb east
+PLZ | Sloped gallery | curb west
+PLZ | Sloped gallery | floating expansion cuts
+PLZ | Arts porch | eastern guard return
+PLZ | Arts porch | southern mesh guard
+PLZ | Arts porch | west guard return
+PLZ | Grand stair | centre continuous mint handrail
+PLZ | Grand stair | east continuous mint handrail
+PLZ | Grand stair | west continuous mint handrail
+PLZ | Sloped gallery | inner guard
+PLZ | Sloped gallery | outer guard
+PLZ | Upper terrace | eastern mesh parapet
+PLZ | Upper terrace | gate-free short return
+PLZ | Upper terrace | western mesh parapet
+PLZ | Arts courtyard shade | jointed planter surround
+PLZ | Arts courtyard shade | low irrigation cap
+PLZ | Arts courtyard shade | mulch pebble scatter
+PLZ | Arts courtyard shade | soil field
+PLZ | Cottonwood south | fallen seasonal leaf blades
+PLZ | Cottonwood south | jointed planter surround
+PLZ | Cottonwood south | low irrigation cap
+PLZ | Cottonwood south | mulch pebble scatter
+PLZ | Cottonwood south | soil field
+PLZ | Court | low east mineral planting accent | bunchgrass *
+PLZ | Court | low east mineral planting accent | cast split-faced low curb
+PLZ | Court | low east mineral planting accent | desert rosette *
+PLZ | Court | low east mineral planting accent | eased stone coping
+PLZ | Court | low east mineral planting accent | recessed soil
+PLZ | Court | low east mineral planting accent | silvery saltbush *
+PLZ | Court | low west mineral planting accent | bunchgrass *
+PLZ | Court | low west mineral planting accent | cast split-faced low curb
+PLZ | Court | low west mineral planting accent | desert rosette *
+PLZ | Court | low west mineral planting accent | eased stone coping
+PLZ | Court | low west mineral planting accent | recessed soil
+PLZ | Court | low west mineral planting accent | silvery saltbush *
+PLZ | Desert willow | jointed planter surround
+PLZ | Desert willow | low irrigation cap
+PLZ | Desert willow | mulch pebble scatter
+PLZ | Desert willow | soil field
+PLZ | Dry border * | sandstone and creek gravel
+PLZ | Lawn pocket * | curved precast edgings
+PLZ | Lawn pocket * | sparse edge blades
+PLZ | Lawn pocket * | subtly undulating turf field
+PLZ | South-eastern ornamental pear | fallen seasonal leaf blades
+PLZ | South-eastern ornamental pear | jointed planter surround
+PLZ | South-eastern ornamental pear | low irrigation cap
+PLZ | South-eastern ornamental pear | mulch pebble scatter
+PLZ | South-eastern ornamental pear | soil field
+PLZ | Tree island * specimen * | silvery saltbush
+PLZ | Tree island * specimen *
+PLZ | Tree island * specimen * | bunchgrass
+PLZ | Tree island * specimen * | desert rosette
+PLZ | Western ornamental pear | fallen seasonal leaf blades
+PLZ | Western ornamental pear | jointed planter surround
+PLZ | Western ornamental pear | low irrigation cap
+PLZ | Western ornamental pear | mulch pebble scatter
+PLZ | Western ornamental pear | soil field
+PLZ | Western terrace shade | jointed planter surround
+PLZ | Western terrace shade | low irrigation cap
+PLZ | Western terrace shade | mulch pebble scatter
+PLZ | Western terrace shade | soil field
+PLZ | Xeric drift * / stem *
+PLZ | Arts courtyard shade | individually folded leaf blades
+PLZ | Arts courtyard shade | scaffold bark & surface roots
+PLZ | Arts courtyard shade | terminal branches & petioles
+PLZ | Cottonwood south | individually folded leaf blades
+PLZ | Cottonwood south | scaffold bark & surface roots
+PLZ | Cottonwood south | terminal branches & petioles
+PLZ | Desert willow | individually folded leaf blades
+PLZ | Desert willow | scaffold bark & surface roots
+PLZ | Desert willow | terminal branches & petioles
+PLZ | South-eastern ornamental pear | individually folded leaf blades
+PLZ | South-eastern ornamental pear | scaffold bark & surface roots
+PLZ | South-eastern ornamental pear | terminal branches & petioles
+PLZ | Western ornamental pear | individually folded leaf blades
+PLZ | Western ornamental pear | scaffold bark & surface roots
+PLZ | Western ornamental pear | terminal branches & petioles
+PLZ | Western terrace shade | individually folded leaf blades
+PLZ | Western terrace shade | scaffold bark & surface roots
+PLZ | Western terrace shade | terminal branches & petioles
+PLZ | Art wing waiting bench | individually relieved timber slats
+PLZ | Art wing waiting bench | powder-coated cast frames
+PLZ | Forecourt waiting bench | individually relieved timber slats
+PLZ | Forecourt waiting bench | powder-coated cast frames
+PLZ | South garden bench | individually relieved timber slats
+PLZ | South garden bench | powder-coated cast frames
+PLZ | South-east reading bench | individually relieved timber slats
+PLZ | South-east reading bench | powder-coated cast frames
+PLZ | Western reading bench | individually relieved timber slats
+PLZ | Western reading bench | powder-coated cast frames
+PLZ | Willow reading bench | individually relieved timber slats
+PLZ | Willow reading bench | powder-coated cast frames
+PLZ | Reserved parking * | enamel graphic, brackets and post
+PLZ | South apron | painted bay bands
+PLZ | West apron | faded markings and accessibility symbols
+PLZ | West apron | lowered kerb inclines and flares
+PLZ | West apron | tactile panels and raised domes
+PLZ | Wheel stop * | chamfered precast block
+PLZ | Wheel stop *
+PLZ | Parking standard * | twin heads
+PLZ | Plaza standard * | prismatic shoebox luminaire
+PLZ | Plaza standard * | single
+PLZ | Plaza standard * | centre V bracket and prismatic crown
+PLZ | Plaza standard * | centre V bracket
+PLZ | Bicycle stand * | radiused galvanised loop
+PLZ | Bicycle stand *
+PLZ | Perforate waste basket * | hood, liner & individual ribs
+PLZ | Perforate waste basket *
+PLZ | Asphalt courtyard apron | sealed seasonal fissures
+PLZ | Slot drain * | discrete removable iron grates
+PLZ | Reading gallery | built-in timber seats
+PLZ | Reading gallery | cast niche *
+PLZ | Reading gallery | cast seat pedestals and hardware
+PLZ | Reading gallery | clerestory sash *
+PLZ | Reading gallery | enamel linear fixture housings and clips
+PLZ | Reading gallery | enamel posts with joint shoes
+PLZ | Reading gallery | field study panel slim brushed frame and standoffs
+PLZ | Reading gallery | folded drip coping
+PLZ | Reading gallery | luminaire * concealed crossbar A
+PLZ | Reading gallery | luminaire * concealed crossbar B
+PLZ | Reading gallery | prismatic unlit lens surface
+PLZ | Reading gallery | rain leader and splash stone
+PLZ | Reading gallery | rain leader saddle anchor *
+PLZ | Reading gallery | ribbed steel soffit, six sections
+PLZ | Reading gallery | specimen field studies printed steel
+PLZ | Reading gallery | warm architectural fascia and sloping membrane
+PLZ | Reading terrace deck | east wrought mesh
+PLZ | Reading terrace deck | side wrought mesh
+PLZ | Reading terrace deck | west wrought mesh
+PLZ | Reading terrace stair | centre barrier
+PLZ | Reading terrace stair | east barrier
+PLZ | Reading terrace stair | west barrier
+PLZ | Reading terrace | grade handrail *
+PLZ | Reading terrace | graded promenade with mid-landing
+PLZ | Reading terrace | jointed raised deck slabs
+PLZ | Reading terrace | pressed nosing lines bay *
+PLZ | Reading terrace | split-faced podia
+PLZ | Reading terrace | ten risers bay *
+PLZ | Entrance cottonwood | clustered mineral mulch
+PLZ | Entrance cottonwood | individually folded leaf blades
+PLZ | Entrance cottonwood | scaffold bark & surface roots
+PLZ | Entrance cottonwood | sculpted mineral soil
+PLZ | Entrance cottonwood | softly rounded cast curb and drip lip
+PLZ | Entrance cottonwood | terminal branches & petioles
+PLZ | Entrance garden | agave *
+PLZ | Entrance garden | bunchgrass *
+PLZ | Entrance garden | silvery atriplex *

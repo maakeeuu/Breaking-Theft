@@ -1,0 +1,7 @@
+{
+  "samples": 148576,
+  "matched": 148576,
+  "max_first_intersection_delta_m": 0.005870826542377472,
+  "flagged_families": [],
+  "note": "A nearer face on the same detailed assembly can occlude the sampled source triangle; first-hit shift is not necessarily a change. Follow up against linked source triangles."
+}

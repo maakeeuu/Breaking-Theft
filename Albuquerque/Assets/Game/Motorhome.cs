@@ -267,7 +267,7 @@ namespace ABQ
             TestUse=false;
             if(state==State.Outside)
             {
-                if(!use || !ByDoor || !allowBoard)return false;
+                if(!use || Drive.Slide.Active || !ByDoor || !allowBoard)return false;
                 if(walk.menu.HasCase){Warn("Положите кейс в багажник Mesa");return false;}
                 OpenDoor(true);
             }

@@ -4,6 +4,8 @@ using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
+// Art is Z-up beneath a unit Y-up site. Mission anchors, support and opening
+// leaves all work in site metres, not in the mesh export basis.
 public static class SchoolBake
 {
     const string Source = "Assets/Art/School/Walter_White_School.fbx";
@@ -12,66 +14,50 @@ public static class SchoolBake
     [MenuItem("ABQ/Landmarks/Bake Walter White school")]
     public static void Bake()
     {
-        var source = AssetDatabase.LoadAssetAtPath<GameObject>(Source);
-        if (!source) throw new InvalidOperationException("Missing " + Source);
-        EnsureFolder("Assets/Resources");
-        EnsureFolder("Assets/Resources/Landmarks");
-        var school = (GameObject)PrefabUtility.InstantiatePrefab(source);
-        school.name = "Walter White school";
-        school.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        PrefabUtility.UnpackPrefabInstance(school, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-        foreach (var t in school.GetComponentsInChildren<Transform>(true))
+        SchoolMaterialRepair.Prepare();
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>(Source);
+        if (!src) throw new InvalidOperationException("Missing " + Source);
+        var school = (GameObject)PrefabUtility.InstantiatePrefab(src);
+        try
         {
-            t.gameObject.layer = 0;
-            t.gameObject.isStatic = true;
+            PrefabUtility.UnpackPrefabInstance(school, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            school.name = "WalterSchool";
+            school.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            school.transform.localScale = Vector3.one;
+            var authorRoot = school.transform.Cast<Transform>().Single(t => t.name.StartsWith("SCHOOL", StringComparison.OrdinalIgnoreCase) && t.name.Contains("origin", StringComparison.OrdinalIgnoreCase));
+            authorRoot.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            foreach (Transform t in school.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.layer = 0;
+                t.gameObject.isStatic = true;
+            }
+            ValidateArt(school);
+            SchoolMaterialRepair.Bind(school);
+            SchoolCollisionBake.Install(school);
+            ABQ.SchoolMissionAnchors.Install(school);
+            SchoolDoorBake.Install(school);
+            ValidateArt(school);
+            var result = PrefabUtility.SaveAsPrefabAsset(school, Prefab, out bool ok);
+            if (!ok || !result) throw new InvalidOperationException("Could not save " + Prefab);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            SchoolAssetCheck.Check();
+            SchoolMaterialRepair.Check();
+            Debug.Log("ABQ SCHOOL INTEGRATION PREFAB PASS");
         }
-        int colliders = 0;
-        foreach (var filter in school.GetComponentsInChildren<MeshFilter>(true))
-        {
-            var renderer = filter.GetComponent<MeshRenderer>();
-            if (!filter.sharedMesh || !renderer || !Structural(filter.name)) continue;
-            if (!filter.TryGetComponent<MeshCollider>(out var collider))
-                collider = filter.gameObject.AddComponent<MeshCollider>();
-            collider.sharedMesh = filter.sharedMesh;
-            collider.cookingOptions = MeshColliderCookingOptions.CookForFasterSimulation |
-                MeshColliderCookingOptions.EnableMeshCleaning |
-                MeshColliderCookingOptions.WeldColocatedVertices;
-            colliders++;
-        }
-        Anchor(school.transform, "SchoolExterior", new Vector3(2.4f, 0f, -0.05f));
-        Anchor(school.transform, "SchoolEntrance", new Vector3(2.4f, 0f, -0.05f));
-        Anchor(school.transform, "ChemistryClassroom", new Vector3(-11.5f, 0f, -10.0f));
-        Anchor(school.transform, "TeacherDesk", new Vector3(-11.33f, 0.24f, -7.97f));
-        Anchor(school.transform, "DeskPortfolio", new Vector3(-9.21f, 1.02f, -7.90f));
-        Anchor(school.transform, "DeskJournal", new Vector3(11.80f, 1.05f, -8.49f));
-        var result = PrefabUtility.SaveAsPrefabAsset(school, Prefab, out bool ok);
-        Object.DestroyImmediate(school);
-        if (!ok || !result) throw new InvalidOperationException("Could not save " + Prefab);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-        Debug.Log($"ABQ SCHOOL baked {Prefab} structural colliders={colliders}");
+        finally { Object.DestroyImmediate(school); }
     }
 
-    static bool Structural(string name)
+    static void ValidateArt(GameObject school)
     {
-        string n = name.ToLowerInvariant();
-        return n.Contains("wall") || n.Contains("partition") || n.Contains("structure") ||
-            n.Contains("floor") || n.Contains("slab") || n.Contains("roof") ||
-            n.Contains("parapet") || n.Contains("door") || n.Contains("portal") ||
-            n.Contains("steps") || n.Contains("paving") || n.Contains("path") ||
-            n.Contains("terrace") || n.Contains("ceiling") || n.Contains("entry hall");
-    }
-
-    static void Anchor(Transform root, string name, Vector3 local)
-    {
-        var go = new GameObject(name);
-        go.transform.SetParent(root, false);
-        go.transform.localPosition = local;
-    }
-
-    static void EnsureFolder(string path)
-    {
-        if (!AssetDatabase.IsValidFolder(path))
-            AssetDatabase.CreateFolder(path[..path.LastIndexOf('/')], path[(path.LastIndexOf('/') + 1)..]);
+        var filters = school.GetComponentsInChildren<MeshFilter>(true);
+        var surfaces = filters.Where(t => t.sharedMesh).Select(m=>m.GetComponent<MeshRenderer>()).Where(r=>r).ToArray();
+        if (surfaces.Length < 1374) throw new InvalidOperationException($"Dropped original school surfaces: {surfaces.Length}/1374");
+        var bounds = surfaces[0].bounds;
+        foreach (var r in surfaces.Skip(1)) bounds.Encapsulate(r.bounds);
+        var size = bounds.size;
+        if(size.y < 4 || size.y > 32 || size.x < 60 || size.z < 45 || size.y > .45f*Mathf.Min(size.x,size.z))
+            throw new InvalidOperationException($"Invalid school up/scale: {bounds}");
+        Debug.Log($"ABQ SCHOOL geometry surfaces={surfaces.Length} bounds={bounds.center:F3} extent={size:F3}");
     }
 }

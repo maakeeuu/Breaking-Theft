@@ -53,16 +53,29 @@ namespace ABQ
             {centre=new Vector2(x,z);size=new Vector2(w,h);this.label=label;}
             internal bool Contains(Vector3 p)=>Mathf.Abs(p.x-centre.x)<=size.x*.5f && Mathf.Abs(p.z-centre.y)<=size.y*.5f;
         }
+        const string SchoolMapLabel="Школа Уолтера";
         // Existing CityBuildings sites, used only as map footprints.
-        static readonly MapBuilding[] MapBuildings=
+        static readonly MapBuilding[] MapBuildings=BuildMapBuildings();
+        static MapBuilding[] BuildMapBuildings()
         {
+            var sites=new List<MapBuilding>{
             new(CityBuildings.CarWashCentre.x,CityBuildings.CarWashCentre.z,74,46,"A1A Car Wash"),
+            // One icon for the main building; the outdoor campus location uses the real lot below.
+            new(CityBuildings.SchoolCentre.x,CityBuildings.SchoolCentre.z-9f,35.4f,17.4f,SchoolMapLabel),
             new(CityBuildings.SaulOfficeCentre.x,CityBuildings.SaulOfficeCentre.z,52,40,"Офис Сола"),
             new(JesseHouseSite.Centre.x,JesseHouseSite.Centre.z,38,30,"Дом Джесси"),
             new(CityBuildings.LosPollosCentre.x,CityBuildings.LosPollosCentre.z,46,34,"Los Pollos Hermanos")
-        };
+            };
+            for(int i=0;i<FuelStations.SiteCount;i++)
+            {
+                var centre=FuelStations.CentreAt(i);
+                sites.Add(new MapBuilding(centre.x,centre.z,FuelStations.LotHalfWidth*2f,FuelStations.LotHalfDepth*2f,"Sol Mesa"));
+            }
+            return sites.ToArray();
+        }
         static string MapBuildingAt(Vector3 p)
         {
+            if(SchoolGround.OnLot(p))return SchoolMapLabel;
             foreach(var building in MapBuildings)if(building.Contains(p))return building.label;
             return null;
         }

@@ -42,7 +42,7 @@ namespace ABQ
         internal double FuelLitres=>tank.Litres;
         internal float Steering=>tyres.Steer;
         internal float Rpm { get; private set; }
-        internal bool CanExit=>!Airborne && Mathf.Abs(Speed)<.15f;
+        internal bool CanExit=>!Slide.Active && !Airborne && Mathf.Abs(Speed)<.15f;
         internal string Gear=>Running?Gears[gear]:CanExit?"P":"N";
         bool Lights=>Running && (manualLight??(walk.Sky.Sun.y<.13f));
 
@@ -215,6 +215,7 @@ namespace ABQ
 
         void Step(Vector2 input,bool hand,float h)
         {
+            if(Slide.Active)return;
             contact=Mathf.Max(0,contact-h);
             root.GetPositionAndRotation(out var from,out var rotation);
             var yaw=Quaternion.Euler(0,rotation.eulerAngles.y,0);
@@ -229,18 +230,16 @@ namespace ABQ
                 bool ramp=Street.RampSurface(from,out float deck,out var grade);
                 float slope=Vector3.Dot(yaw*Vector3.forward,grade);
                 float cosine=1/Mathf.Sqrt(1+slope*slope);
-                float drag=.30f+.013f*v+.00045f*v*v+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
-                float drive=gear==0?-2.45f:Mathf.Min(3.55f,76/(v+9));
+                var mass=VehicleMass.Coach;
+                float drag=mass.Drag(v)+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
+                float drive=gear==0?-mass.WheelForce*.59f/mass.Kg:mass.Push(v);
                 if(!hand && Running && contact<=0 && brake<.1f)
                     Speed+=drive*gas*h*(change>0?.48f:1);
                 if(ramp && Speed!=0)Speed-=Gravity*slope*cosine*h;
-                Speed=Mathf.Clamp(Mathf.MoveTowards(Speed,0,h*(drag+8.8f*brake+(hand?6.6f:0))),-6,MaximumSpeed);
+                Speed=Mathf.Clamp(Mathf.MoveTowards(Speed,0,h*(drag+mass.ServiceBrake*Mathf.Max(brake,hand?.70f:0))),-6,MaximumSpeed);
 
-                // Compensate for the longer wheelbase at the road wheels. A
-                // full steering command asks for 6% more curvature than Mesa.
-                float range=34*Mathf.Deg2Rad/(1+.0056f*v*v);
-                float travel=Mathf.Atan(Mathf.Tan(range)*1.06f*Base/2.75f)/range;
-                tyres.Step(input.x,Speed,gas,brake,hand,false,false,Base,travel,0,0,h);
+                // Do not cancel the longer wheelbase with artificial steering lock.
+                tyres.Step(input.x,Speed,gas,brake,hand,false,false,Base,1.08f,0,0,h,true);
                 if(Speed!=0)
                 {
                     next=yaw*Quaternion.AngleAxis(tyres.Yaw*h*Mathf.Rad2Deg,Vector3.up);
@@ -268,9 +267,11 @@ namespace ABQ
                 else next=rotation;
             }
 
-            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out _,out _,out _))
+            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out var point,out var normal,out var vehicle,Middle))
             {
                 if(contact<=0 && Mathf.Abs(before)>1.2f)audio.Impact(Mathf.Abs(before));
+                if(!Airborne && !walk.RoadImpact(root,vehicle,point,normal,(to-from)/h) && !vehicle)
+                    Slide.Scrape((to-from)/h,normal);
                 contact=.19f;
                 launch=Vector3.zero;
                 airYaw=Speed=gas=0;
@@ -281,16 +282,11 @@ namespace ABQ
             if(to!=from || Airborne)root.SetPositionAndRotation(to,next);
             spin=Mathf.Repeat(spin+Speed/Radius*Mathf.Rad2Deg*h,360);
             float accel=Mathf.Clamp((Speed-before)/h,-10,8);
-            float lean=Airborne?0:Mathf.Clamp(-tyres.LateralLoad*.19f,-2.35f,2.35f);
-            Spring(ref pitch,ref pitchRate,-accel*.135f,115,15,h);
-            Spring(ref roll,ref rollRate,lean,91,13,h);
-            Spring(ref bounce,ref bounceRate,0,126,17,h);
-        }
-
-        static void Spring(ref float value,ref float rate,float target,float stiffness,float damping,float h)
-        {
-            rate+=((target-value)*stiffness-rate*damping)*h;
-            value+=rate*h;
+            var body=VehicleMass.Coach;
+            float lean=Airborne?0:Mathf.Clamp(tyres.LateralLoad*body.RollPerG/Gravity,-5.7f,5.7f);
+            body.Spring(ref pitch,ref pitchRate,-accel*body.PitchPerG/Gravity,1,h);
+            body.Spring(ref roll,ref rollRate,lean,.85f,h);
+            body.Spring(ref bounce,ref bounceRate,0,1.24f,h);
         }
 
         static Quaternion SurfaceRotation(Quaternion yaw,Vector3 slope)

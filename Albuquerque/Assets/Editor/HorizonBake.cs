@@ -17,6 +17,8 @@ public static class HorizonBake
 
     static readonly Dictionary<Material,int> swatch=new();
     static readonly List<Color32> colours=new();
+    // School uses the shipped city material; only its own meshes are written.
+    static Color32[] fixedAtlas;
 
     [MenuItem("ABQ/Landmarks/Bake city horizon")]
     public static void Bake()
@@ -47,6 +49,35 @@ public static class HorizonBake
         Save(mat,"Horizon.mat");
         AssetDatabase.SaveAssets();
         Debug.Log("ABQ HORIZON BAKE OK colours="+colours.Count);
+        BakeSchool();
+    }
+
+    [MenuItem("ABQ/School/Bake distant exterior only")]
+    public static void BakeSchool()
+    {
+        var school=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Landmarks/WalterSchool.prefab");
+        var atlas=AssetDatabase.LoadAssetAtPath<Texture2D>(Dir+"Palette.asset");
+        if(!school || !atlas || atlas.width!=32 || atlas.height!=32)throw new InvalidOperationException("Missing school or city palette");
+        swatch.Clear();fixedAtlas=atlas.GetPixels32();
+        try
+        {
+            Cluster("WalterSchool",school.transform,.42f,"WalterSchool");
+            Cluster("WalterSchool",school.transform,1.08f,"WalterSchoolSkyline");
+            AssetDatabase.SaveAssets();
+        }
+        finally {fixedAtlas=null;swatch.Clear();}
+    }
+
+    static int NearestAtlas(Color32 c)
+    {
+        int best=-1;float score=float.PositiveInfinity;
+        for(int i=0;i<fixedAtlas.Length;i++)
+        {
+            var p=fixedAtlas[i];if(p.a!=255)continue; // only authored swatches are opaque
+            int r=p.r-c.r,g=p.g-c.g,b=p.b-c.b;float d=2*r*r+4*g*g+b*b;
+            if(d<score){score=d;best=i;}
+        }
+        return best<0?throw new InvalidOperationException("City atlas has no authored swatches"):best;
     }
 
     static T Save<T>(T value,string file) where T:Object
@@ -65,7 +96,7 @@ public static class HorizonBake
         if(!swatch.TryGetValue(mat,out var i))
         {
             i=colours.Count;
-            swatch.Add(mat,i);
+
             var col=mat.HasProperty("_BaseColor")?mat.GetColor("_BaseColor"):Color.gray;
             if(mat.HasProperty("_BaseColorMap") && mat.GetTexture("_BaseColorMap") is Texture2D map)
             {
@@ -84,7 +115,9 @@ public static class HorizonBake
             }
             if(mat.renderQueue>=3000)col=new Color(.21f,.31f,.35f);
             col.a=1;
-            colours.Add(col);
+            if(fixedAtlas!=null)i=NearestAtlas(col);
+            else colours.Add(col);
+            swatch.Add(mat,i);
         }
         return new Vector2((i%32+.5f)/32,(i/32+.5f)/32);
     }
@@ -96,8 +129,17 @@ public static class HorizonBake
             n.StartsWith("Backyard__") || n.StartsWith("Shell__") || n.StartsWith("Garage__");
         if(site=="SolMesa")return !n.StartsWith("SM_Mercado_") && !n.StartsWith("SM_Loop") &&
             !n.StartsWith("SM_Grip") && !n.StartsWith("SM_Fan");
+        if(site=="WalterSchool")return SchoolExterior(n);
         return true;
     }
+
+    // Only the partner artwork's existing exterior: no classroom furniture, lamps,
+    // loose player objects or collision geometry is baked into the distant silhouette.
+    internal static bool SchoolExterior(string n)=>n.StartsWith("EXT.",StringComparison.Ordinal) ||
+        n.StartsWith("PLZ",StringComparison.Ordinal) || n.StartsWith("YARD.",StringComparison.Ordinal) ||
+        n.StartsWith("BRG.",StringComparison.Ordinal) || n.StartsWith("SCI.",StringComparison.Ordinal) ||
+        n.StartsWith("ATH.Athletics",StringComparison.Ordinal) || n.StartsWith("ATH.Endwall",StringComparison.Ordinal) ||
+        n.StartsWith("ATH.Roof",StringComparison.Ordinal) || n.StartsWith("ART.Roof",StringComparison.Ordinal);
 
     static void Build(string name,Transform root)
     {

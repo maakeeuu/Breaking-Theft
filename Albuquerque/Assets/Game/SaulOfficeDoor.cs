@@ -13,6 +13,7 @@ namespace ABQ
         [SerializeField] float width, thickness, openAngle;
         Quaternion closed;
         PhysicalSwingDoor swing;
+        SchoolDoorHinge authored;
         public string DoorId => doorId;
         public float Angle => swing!=null?swing.Angle:0;
         public float OpenAngle => openAngle;
@@ -28,7 +29,10 @@ namespace ABQ
         {
             closed=transform.localRotation;
             float limit=Mathf.Clamp(Mathf.Abs(openAngle)+8f,75f,110f);
-            swing=new PhysicalSwingDoor(transform,alongClosed,width,thickness,limit,limit);
+            authored=GetComponent<SchoolDoorHinge>();
+            swing=authored ? new PhysicalSwingDoor(transform,alongClosed,width,thickness,
+                limit,limit,GetComponent<BoxCollider>())
+                : new PhysicalSwingDoor(transform,alongClosed,width,thickness,limit,limit);
         }
         void OnEnable(){if(!active.Contains(this))active.Add(this);}
         void OnDisable(){active.Remove(this);}
@@ -62,3 +66,5 @@ namespace ABQ
 
     }
 }
+
+

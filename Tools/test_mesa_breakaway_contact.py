@@ -9,7 +9,7 @@ import unittest
 
 GAME = Path(__file__).resolve().parents[1] / "Albuquerque/Assets/Game"
 SOURCE = (GAME / "CarDynamics.cs").read_text(encoding="utf-8-sig")
-IMPACT = SOURCE.split("void Impact(", 1)[1].split("void ReceiveVehicleContact(", 1)[0]
+IMPACT = SOURCE.split("Vector3 Impact(", 1)[1].split("void ReceiveVehicleContact(", 1)[0]
 LIMIT = float(re.search(r"BreakawayClosing=([.\d]+)f", SOURCE)[1])
 
 
@@ -27,11 +27,11 @@ class BreakawayContact(unittest.TestCase):
     def test_only_real_hull_contacts_reach_one_shot_hook(self):
         clean = re.sub(r"//[^\n]*|\s+", "", SOURCE)
         self.assertIn("street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,outvarhitPoint,outvarhitNormal,outvarhitVehicle))"
-                      "{varother=OtherVehicle(hitVehicle);Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);", clean)
+                      "{varother=OtherVehicle(hitVehicle);varcontact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);", clean)
         self.assertEqual(IMPACT.count("model.TryDetachPart("), 1)
         self.assertIn("other.ReceiveVehicleContact",IMPACT)
         self.assertIn("impactCooldown>0 || normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0", IMPACT)
-        self.assertIn("if(closing<=2.4f)return;", IMPACT)
+        self.assertIn("if(closing<=2.4f)return Vector3.zero;", IMPACT)
         self.assertIn("impactCooldown=.42f;", IMPACT)
         self.assertIn("Condition=Mathf.Max(0,Condition-.32f*strength);", IMPACT)
         self.assertLess(IMPACT.index("model.Dent("), IMPACT.index("model.TryDetachPart("))

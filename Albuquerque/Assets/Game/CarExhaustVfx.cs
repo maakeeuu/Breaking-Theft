@@ -39,6 +39,7 @@ namespace ABQ
         readonly List<Vector4> uv = new(Capacity * 4);
         readonly System.Random random = new();
         int count;
+        internal int ActivePuffs=>count;
 
         struct Puff
         {

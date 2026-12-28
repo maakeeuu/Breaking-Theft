@@ -190,7 +190,7 @@ namespace ABQ
         // priority wins over another car merely within remote-lock distance.
         internal float ApproachPriority(Vector3 actorPos)
         {
-            if(Occupied || unattended)return float.PositiveInfinity;
+            if(Occupied || unattended || Slide.Active)return float.PositiveInfinity;
             var local=model.Root.InverseTransformPoint(actorPos);
             float sq=local.sqrMagnitude;
             return sq>100?float.PositiveInfinity:AtDriverDoor(local)?sq:100+sq;
@@ -225,7 +225,7 @@ namespace ABQ
 
         internal bool Approach(bool available,float dt,bool edges=true)
         {
-            if(!available || unattended)return false;
+            if(!available || unattended || Slide.Active)return false;
             Vector3 local=model.Root.InverseTransformPoint(walk.transform.position);
             if(local.sqrMagnitude>100)return false;
             if(OnSide)
@@ -407,7 +407,7 @@ namespace ABQ
                 model.Door(Ease(0,1,releasedDoor));
                 if(releasedDoor==0)audio.Door(false);
             }
-            if(!unattended)return;
+            if(!unattended || Slide.Active)return;
             Dynamics(Vector2.zero,false,dt);
             if(!Airborne && Mathf.Abs(speed)<.03f){speed=0;unattended=false;Power(false);}
         }
@@ -474,7 +474,7 @@ namespace ABQ
             walk.menu.MovementHint=null;
             // P/Escape and the navigation keys belong to the handset. Keep the driver in
             // the seat until the handset is fully stowed, even on a simultaneous E press.
-            if(Seated && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
+            if(Seated && !Slide.Active && Use && !walk.menu.Phone.Open && !walk.menu.Phone.Visible)Leave();
             bool changeKey=Seated && Down(KeyCode.F) && !walk.menu.Phone.Open && !walk.menu.Phone.Visible;
             if(!Occupied)return; // A moving exit detached the driver this frame.
             if(ExitingAtSpeed)MovingExit(dt);
@@ -491,7 +491,7 @@ namespace ABQ
                 FuelService(elapsed,OnSide || changeKey || input!=Vector2.zero);
                 if(changeKey && !OnSide)
                 {
-                    if(Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");
+                    if(Slide.Active || Mathf.Abs(speed)>.08f)Tell("Сначала остановитесь");
                     else if(HasIgnitionKey && !Running && !Cranking && !OutOfFuel)Power(true);
                     else if(RemoveIgnition())
                     {

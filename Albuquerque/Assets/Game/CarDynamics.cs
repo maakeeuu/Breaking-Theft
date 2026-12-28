@@ -60,7 +60,8 @@ namespace ABQ
 
         internal Vector3 Position=>model.Root.position;
         internal float Heading=>Mathf.Atan2(model.Root.forward.x,model.Root.forward.z)*Mathf.Rad2Deg;
-        internal float Speed=>speed;
+        internal VehicleMass RoadMass=>VehicleMass.ForCar(IsJesse);
+        internal float Speed=>Slide.Active?Vector3.Dot(Slide.V,Root.forward):speed;
         internal float PedalForProbe=>gas-brake;
         internal bool Running {get; private set;}
         internal bool Cranking=>spinUp>0;
@@ -146,7 +147,7 @@ namespace ABQ
         // The contacted car receives the same accepted closing-speed dose on
         // its own actual surface, not a second fake collision and not shared
         // damage state. No new ejection of a parked or unattended actor.
-        void ReceiveVehicleContact(Vector3 point,Vector3 inward,Vector3 relativeVelocity,float closing)
+        internal void ReceiveVehicleContact(Vector3 point,Vector3 inward,Vector3 relativeVelocity,float closing)
         {
             float strength=Mathf.InverseLerp(2.4f,17f,closing);
             Condition=Mathf.Max(0,Condition-.32f*strength);
@@ -168,7 +169,7 @@ namespace ABQ
             if(closing>=BreakawayClosing)model.TryDetachPart(point,inward,relativeVelocity);
         }
 
-        void StopAfterVehicleContact()
+        internal void StopAfterVehicleContact()
         {
             if(Mathf.Abs(speed)>.001f)tiltRate+=Mathf.Clamp(speed*3,-36,36);
             contactTime=.18f;speed=gas=0;tyres.ClearMotion();
@@ -201,6 +202,7 @@ namespace ABQ
         void Dynamics(Vector2 input,bool hand,float dt)
         {
             LandingSpeed=0;
+            if(Slide.Active)return;
             var startPosition=Position;
             Handbrake=hand;
             int steps=Mathf.CeilToInt(dt*120);
@@ -217,7 +219,7 @@ namespace ABQ
                     // An ejection transfers the driver to the physics rig at the
                     // first qualifying contact. A long render frame must not let
                     // the stopped car accelerate again before that transfer.
-                    if(crashClosing>0)break;
+                    if(crashClosing>0 || Slide.Active)break;
                 }
             }
             model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt,Handbrake && !Airborne);
@@ -292,7 +294,7 @@ namespace ABQ
             }
             // Limit the integrated speed, not the pre-drag speed; the latter
             // made a full-throttle limiter read differently at different tick rates.
-            speed=Mathf.Min(MaximumSpeed,Mathf.MoveTowards(speed,0,h*(resist+8.45f*BrakePower*brake+(Handbrake?6.6f*BrakePower:0))));
+            speed=Mathf.Min(MaximumSpeed,Mathf.MoveTowards(speed,0,h*(resist+RoadMass.ServiceBrake*BrakePower*Mathf.Max(brake,Handbrake?.70f:0))));
             if(!Running && !unattended && !OutOfFuel)speed=0;
 
             tyres.Step(input.x,speed,gas,brake,Handbrake,unattended,IsJesse,model.Wheelbase,
@@ -307,8 +309,13 @@ namespace ABQ
             {
                 var other=OtherVehicle(hitVehicle);
                 var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);
-                if(other!=null)other.StopAfterVehicleContact();
-                if(Trip(Position,rotation,travel/h,hitNormal,contact))return;
+                if(Trip(Position,rotation,travel/h,hitNormal,contact))
+                {other?.StopAfterVehicleContact();return;}
+                if(!walk.RoadImpact(Root,hitVehicle,hitPoint,hitNormal,travel/h))
+                {
+                    other?.StopAfterVehicleContact();
+                    if(!hitVehicle)Slide.Scrape(travel/h,hitNormal);
+                }
                 contactTime=.18f;
                 speed=gas=0;
                 tyres.ClearMotion();
@@ -441,12 +448,14 @@ namespace ABQ
                 // Let the unsprung mass climb first; the chassis then follows.
                 bounce+=Position.y-centre.y;
             }
-            pitch-=acceleration*(IsJesse?.175f:.235f);
-            roll+=Mathf.Clamp(side*(IsJesse?.28f:.35f),-5.8f,5.8f);
+            // Positive lateral acceleration loads the outside (left in a right turn).
+            var mass=RoadMass;
+            pitch-=acceleration*mass.PitchPerG/Gravity;
+            roll+=Mathf.Clamp(side*mass.RollPerG/Gravity,-6,6);
             float stiffness=SuspensionStiffness;
-            Spring(ref tilt,ref tiltRate,pitch,(IsJesse?119:98)*stiffness,14*(1f+.10f*SuspensionLevel),h);
-            Spring(ref lean,ref leanRate,roll,(IsJesse?108:85)*stiffness,12*(1f+.10f*SuspensionLevel),h);
-            Spring(ref bounce,ref bounceRate,0,(IsJesse?172:138)*stiffness,14*(1f+.10f*SuspensionLevel),h);
+            mass.Spring(ref tilt,ref tiltRate,pitch,stiffness,h);
+            mass.Spring(ref lean,ref leanRate,roll,stiffness*.88f,h);
+            mass.Spring(ref bounce,ref bounceRate,0,stiffness*1.22f,h);
             if(bounce<-.095f){bounce=-.095f;bounceRate=Mathf.Max(0,bounceRate);}
             if(bounce>.11f){bounce=.11f;bounceRate=Mathf.Min(0,bounceRate);}
             model.Root.SetPositionAndRotation(centre,rot);

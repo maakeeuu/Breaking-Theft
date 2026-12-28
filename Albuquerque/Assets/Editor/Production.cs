@@ -63,6 +63,17 @@ public static class Production
         else Run(MainScene,"../Windows/Breaking Theft.exe");
     }
 
+    // New release target, never mutate an accepted player. Keep normal product
+    // identity to preserve the user's saves without opening them in this task.
+    public static void BuildFullAudit()
+    {
+        if(PlayerSettings.companyName!="ABQ" || PlayerSettings.productName!="Breaking Theft")
+            throw new System.InvalidOperationException("QA identity cannot be used for production");
+        string folder=Path.GetFullPath("../Windows-FullAudit-20261228");
+        if(Directory.Exists(folder))throw new IOException("Full audit release target already exists: "+folder);
+        EnsureSkyDefault();
+        Run(MainScene,Path.Combine(folder,"Breaking Theft.exe"));
+    }
     // Separate QA identity and output directory, so even Unity's own Windows
     // resolution/PlayerPrefs writes cannot target the user's actual game.
     public static void BuildQA()

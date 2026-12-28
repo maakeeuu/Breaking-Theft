@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market }
+    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market, School }
 
     // Classification of the player's position, not whole landmark parcels.
     // Derive the horizontal footprint from the existing static floor colliders.
@@ -15,16 +15,52 @@ namespace ABQ
     {
         readonly List<(InteriorKind kind,Bounds bounds)> regions=new();
 
+        Collider gymRoof;
+        Bounds gymAir;
+
         internal WorldInterior()
         {
             // The landmark sites are positioned in Street's constructor, before
             // the first physics tick. Bounds must reflect those world transforms
             // even when Physics.autoSyncTransforms is disabled.
             Physics.SyncTransforms();
+            AddSchool();
             Add("Jesse Pinkman house site",InteriorKind.Jesse,JesseHeight);
             Add("Saul Goodman office site",InteriorKind.Saul,name=>name=="COL_Floor" ? 4.31f : 0f);
             Add("A1A Car Wash site",InteriorKind.CarWash,name=>name=="COL_LobbySlab" ? 3.41f :
                 name=="COL_TunnelSlab" ? 4.89f : 0f);
+        }
+
+        // Shelter uses the three physical buildings and their raised glazed connector,
+        // not an oversized landmark AABB. The approach, outdoor steps and the space
+        // under the walkway must remain open air. All bounds below are in world metres.
+        void AddSchool()
+        {
+            var site=GameObject.Find("Walter White school site");
+            if(!site)return;
+            Collider main=null,roof=null,gallery=null,gym=null,deck=null,frame=null;
+            foreach(var c in site.GetComponentsInChildren<Collider>())
+            {
+                if(!c.enabled || c.isTrigger || c.gameObject.layer!=0)continue;
+                string n=c.name;
+                if(n=="COL_SG_Fixed INT.Structure | Ground bearing slab")main=c;
+                else if(n=="COL_SG_Fixed INT.Fieldhouse | sprung maple floor and slab")gym=c;
+                else if(n.StartsWith("COL_SG_Fixed EXT.Roof",StringComparison.Ordinal) && n.EndsWith("main deck",StringComparison.Ordinal))roof=c;
+                else if(n.StartsWith("COL_SG_Fixed ATH.Roof",StringComparison.Ordinal) && n.EndsWith("double-pitch deck",StringComparison.Ordinal))gymRoof=c;
+                else if(n.StartsWith("COL_SG_Fixed EXT.Gallery",StringComparison.Ordinal) && n.EndsWith("gallery envelope",StringComparison.Ordinal))gallery=c;
+                else if(n.StartsWith("COL_SG_Fixed BRG.Walkway",StringComparison.Ordinal) && n.EndsWith("capped finish",StringComparison.Ordinal))deck=c;
+                else if(n.StartsWith("COL_SG_Fixed BRG.Array",StringComparison.Ordinal) && n.EndsWith("structural channels",StringComparison.Ordinal))frame=c;
+            }
+            static Bounds Room(Bounds footprint,float floor,float ceiling)
+            {
+                var lo=footprint.min;var hi=footprint.max;lo.y=floor-.065f;hi.y=ceiling-.015f;
+                footprint.SetMinMax(lo,hi);return footprint;
+            }
+            if(main && roof)regions.Add((InteriorKind.School,Room(main.bounds,main.bounds.max.y,roof.bounds.min.y)));
+            if(gallery)regions.Add((InteriorKind.School,Room(gallery.bounds,gallery.bounds.min.y,gallery.bounds.max.y)));
+            if(deck && frame)regions.Add((InteriorKind.School,Room(deck.bounds,deck.bounds.min.y,frame.bounds.max.y)));
+            if(gym && gymRoof)gymAir=Room(gym.bounds,gym.bounds.max.y,gymRoof.bounds.max.y);
+            else gymRoof=null;
         }
 
         static float JesseHeight(string name)
@@ -67,6 +103,16 @@ namespace ABQ
             if(FuelStations.InShop(position))return InteriorKind.Market;
             foreach(var (kind,bounds) in regions)
                 if(bounds.Contains(position))return kind;
+            if(gymRoof && gymAir.Contains(position))
+            {
+                var top=gymRoof.bounds;
+                if(position.y<top.min.y-.015f)return InteriorKind.School;
+                // Above the eaves only: an AABB would mark the open air over the
+                // pitched sides as indoor. Use the actual roof, ignoring all props.
+                var origin=position;origin.y=top.max.y+.24f;
+                if(gymRoof.Raycast(new Ray(origin,Vector3.down),out var hit,origin.y-top.min.y+.05f) && position.y<hit.point.y-.015f)
+                    return InteriorKind.School;
+            }
             return InteriorKind.Outside;
         }
     }

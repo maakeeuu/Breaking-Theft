@@ -12,7 +12,7 @@ namespace ABQ
         internal float FuelProgress {get; private set;}
         int lastOfferFrame=-1;
 
-        internal bool PumpReady=>!Occupied && OwnsActor && !unattended && !Airborne && !OnSide && !Cranking &&
+        internal bool PumpReady=>!Occupied && OwnsActor && !unattended && !Slide.Active && !Airborne && !OnSide && !Cranking &&
             !Running && Mathf.Abs(speed)<.08f && FuelStations.NearPump(Position);
         internal Vector3 FuelPort=>model.Body.TransformPoint(IsJesse?
             new Vector3(-.924f,.79f,-2.03f):new Vector3(-.919f,.89f,-1.85f));

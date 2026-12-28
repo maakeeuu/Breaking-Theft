@@ -511,7 +511,10 @@ namespace ABQ
                 AdvanceSleep(Time.unscaledDeltaTime);
                 return;
             }
-            if(!Paused && AdvanceScene(Time.deltaTime,!Probe.Active && Hit(KeyCode.Space)))return;
+            bool FrameKey(KeyCode key)=>Probe.Active ? probeKey==key : Hit(key);
+            if(!Paused && FilmPlaying && AdvanceScene(Time.deltaTime,
+                FrameKey(KeyCode.Space)||FrameKey(KeyCode.JoystickButton0),
+                FrameKey(KeyCode.Escape)||FrameKey(KeyCode.JoystickButton7)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -523,8 +526,12 @@ namespace ABQ
                 int owner=cast.IsJesse?1:0;
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
-                bool useSchool=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.E));
-                if(AdvanceSchool(Time.deltaTime,useSchool))return;
+                bool useSchool=Probe.Active ? probeKey==KeyCode.F : Hit(KeyCode.F);
+                if(AdvanceSchool(Time.deltaTime,useSchool))
+                {
+                    storyActionFrame=Time.frameCount;
+                    return;
+                }
                 bool useStory=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.K) && CanStartBatch);
                 if(AdvanceStory(Time.deltaTime,useStory,!Probe.Active && Input.GetKey(KeyCode.Backspace)))
                 {
@@ -546,8 +553,7 @@ namespace ABQ
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
-            if (probe ? probeKey==KeyCode.Escape :
-                Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
+            if (FrameKey(KeyCode.Escape) || FrameKey(KeyCode.JoystickButton7) || Paused && FrameKey(KeyCode.JoystickButton1))
             {
                 Back();
                 return;

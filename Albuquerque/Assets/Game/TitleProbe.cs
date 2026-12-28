@@ -108,8 +108,9 @@ namespace ABQ
             Texture2D a=new(2,2),b=new(2,2);
             try
             {
-                bool loaded=a.LoadImage(File.ReadAllBytes(Path.Combine(folder,"Title.png"))) &&
-                    b.LoadImage(File.ReadAllBytes(Path.Combine(folder,"TitleMotion.png")));
+                string ext=AuditLogicOnly && !File.Exists(Path.Combine(folder,"Title.png"))?".title-backdrop.png":".png";
+                bool loaded=a.LoadImage(File.ReadAllBytes(Path.Combine(folder,"Title"+ext))) &&
+                    b.LoadImage(File.ReadAllBytes(Path.Combine(folder,"TitleMotion"+ext)));
                 int changed=0;
                 if(loaded && a.width==b.width && a.height==b.height)
                     for(int y=1;y<54;y++)
@@ -127,6 +128,28 @@ namespace ABQ
 
     public sealed partial class PauseMenu
     {
+        internal RenderTexture AuditTitleBackdrop
+        {
+            get
+            {
+                if(!Probe.AuditLogicOnly || front==Front.Hidden || front==Front.Loading)return null;
+                PrepareTitle();
+                if(!smoke)return null;
+                if(!backdrop || backdrop.width!=Screen.width || backdrop.height!=Screen.height)
+                {
+                    DropBackdrop();
+                    backdrop=new RenderTexture(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32)
+                    {name="Title smoke",wrapMode=TextureWrapMode.Clamp};
+                }
+                // Same live time, drift, noise and shader as DrawFilm; this is
+                // deliberately labelled backdrop-only (no menu or logo).
+                smoke.SetVector("_Flow",new Vector4(drift.x,drift.y,smokeTime,sw/sh));
+                var last=RenderTexture.active;
+                Graphics.Blit(noiseField,backdrop,smoke);
+                RenderTexture.active=last;
+                return backdrop;
+            }
+        }
         internal SaveBook TitleTestBook=>book;
         internal bool TitleOnMain=>Paused && front==Front.Main;
         internal bool TitleSettings=>Paused && front==Front.Settings;

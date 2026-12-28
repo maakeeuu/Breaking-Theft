@@ -21,30 +21,24 @@ namespace ABQ
         internal static void MotorForces(bool pickup,float v,int direction,int level,float health,
             out float drive,out float resistance)
         {
-            float city=Mathf.Min(v,UrbanRange);
-            float drag=pickup?ElCaminoDrag:HighwayDrag;
-            float rolling=.34f+.043f*city+.00143f*city*city;
-            resistance=rolling+drag*(v-city)*(v+city);
+            var chassis=VehicleMass.ForCar(pickup);
+            resistance=chassis.Drag(v);
             float condition=Mathf.Lerp(.48f,1f,health);
-            if(direction<0){drive=2.88f*condition;return;}
-
+            if(direction<0){drive=chassis.WheelForce*.62f/chassis.Kg*condition;return;}
             float stock=pickup?ElCaminoLimit:ForwardLimit;
             float sample=Mathf.Min(v,stock);
-            float highway=sample-city;
-            drive=pickup?Mathf.Min(ElCaminoDrive,ElCaminoForce/(city+6+ElCaminoTaper*highway)):
-                Mathf.Min(4.32f,64/(city+6+HighGearTaper*highway));
+            drive=chassis.Push(sample);
             if(level>0)
             {
-                // In the extended top gear keep a positive, tapering reserve of torque.
-                // Simply raising the limiter would leave the Mesa drag-limited below it.
-                float reserve=drive-(rolling+drag*highway*(sample+city));
+                // Workshop promises +8/16/25% net pull and retains its extended top gear.
+                float reserve=drive-chassis.Drag(sample);
                 float taper=1f-.4f*Mathf.Clamp01((v-sample)/(.25f*stock));
                 drive=resistance+reserve*TuneFactor(level)*taper;
             }
             drive*=condition;
         }
 
-        internal bool CanService => !Airborne && Mathf.Abs(speed) <= .08f &&
+        internal bool CanService => !Slide.Active && !Airborne && Mathf.Abs(speed) <= .08f &&
             (Seated || (!Occupied && (!unattended || OnSide)));
 
         internal float GlassHealth => model.Windows.Health;

@@ -135,7 +135,7 @@ namespace ABQ
         {
             get
             {
-                if(Occupied || unattended || Airborne || OnSide || Mathf.Abs(speed)>.08f)return false;
+                if(Occupied || unattended || Slide.Active || Airborne || OnSide || Mathf.Abs(speed)>.08f)return false;
                 var local=Root.InverseTransformPoint(walk.transform.position);
                 return Mathf.Abs(local.x)<1.17f && Mathf.Abs(local.y)<.8f &&
                     local.z< -HalfLength+.09f && local.z> -HalfLength-1.6f;
