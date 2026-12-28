@@ -18,7 +18,12 @@ namespace ABQ
         static PiermontDistrict current;
         readonly List<Cell> cells=new();
         readonly List<Mesh> owned=new();
+        int sourceSections,renderSections,triangleCorners,uploadedVertices;
         readonly Dictionary<string,Material> palette=new();
+        Texture2D paintColors,paintFinish;
+        // Only opaque FtTrim variants with constant color/smoothness and no maps.
+        // Keep this table on the CPU so the worker can project UVs without Unity objects.
+        static readonly string[] PaintSlots={"trim","joint","slateTrim","oxblood","shadow","glass","metal","bronze"};
         readonly List<(MeshFilter filter,Mesh original)> legacy=new();
         readonly List<(MeshCollider hit,Mesh original)> queries=new();
         byte[] source, surfaces;
@@ -95,6 +100,7 @@ namespace ABQ
             }
             focus=FindAnyObjectByType<Walk>()?.transform;
             Stream(focus?focus.position:Vector3.zero,true);
+            if(Probe.Active)Debug.Log($"PIERMONT GEOMETRY startup sections={sourceSections} grouped={renderSections} corners={triangleCorners} vertices={uploadedVertices}");
             Debug.Log($"Piermont {count} cells, {ActiveCells} detailed, {legacy.Count} trimmed street batches");
         }
 
@@ -134,6 +140,9 @@ namespace ABQ
             Ground("yardOchre","DED1C2",finishes.sand,finishes.sandNormal,.32f);
             Ground("yardEarth","BCB2AF",finishes.sand,finishes.sandNormal,.32f);
             Ground("yardSage","D7FBBC",finishes.grass,finishes.grassNormal,.23f);
+            Ground("mulch","926F58",finishes.sand,finishes.sandNormal,.46f);
+            Tint("saltillo",finishes.brick,"C48867");
+            Tint("limebrick",finishes.brick,"E3D9C6");Tint("slateTrim",plain,"4A5D69");
             Tint("stucco",finishes.stucco,"D9B590");Tint("buff",finishes.stucco,"BB8D65");
             Tint("cream",plaster,"E7DCCA");Tint("sand",finishes.stucco,"CCAE8E");
             Tint("putty",finishes.plaster,"BBAF9E");Tint("adobe",finishes.stucco,"AB7657");
@@ -151,9 +160,36 @@ namespace ABQ
             Tint("metal",plain,"90918B",.53f);Tint("bronze",plain,"584638",.4f);
             Tint("shadow",plain,"29231F");
             var foliage=Find("FtShade");
+            Tint("yucca",foliage,"7B9985");
+            // These are individual solid blades. Only leafy branches need holes.
+            palette["yucca"].SetTexture("_BaseColorMap",Texture2D.whiteTexture);
+            Tint("rush",palette["yucca"],"A89F5F");
+            Tint("sprig",finishes.branch,"D3D7AD");
+            Tint("sprigSun",finishes.branch,"F9E995");
             Tint("copper",foliage,"924637");
             Tint("leaf",foliage,"5E7744");Tint("sage",foliage,"94A15C");Tint("pine",foliage,"384D30");
             Tint("twig",Find("FtBark"),"614D3E");Tint("olive",foliage,"778B43");Tint("needles",foliage,"4D6238");
+
+            // One HDRP Lit pass per group of solid finishes. No mip mixing at
+            // oblique angles: all three corners sample the exact same texel.
+            int width=PaintSlots.Length;
+            paintColors=new Texture2D(width,1,TextureFormat.RGBA32,false,false)
+                {name="Piermont colors",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            paintFinish=new Texture2D(width,1,TextureFormat.RGBAFloat,false,true)
+                {name="Piermont finishes",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            for(int i=0;i<width;i++)
+            {
+                var src=palette[PaintSlots[i]];
+                paintColors.SetPixel(i,0,src.GetColor("_BaseColor"));
+                paintFinish.SetPixel(i,0,new Color(0,1,1,src.GetFloat("_Smoothness")));
+            }
+            paintColors.Apply(false,true);paintFinish.Apply(false,true);
+            var paint=new Material(plain){name="Piermont paint"};
+            paint.SetColor("_BaseColor",Color.white);
+            paint.SetTexture("_BaseColorMap",paintColors);
+            paint.SetTexture("_MaskMap",paintFinish);
+            paint.EnableKeyword("_MASKMAP");
+            palette["paint"]=paint;
         }
 
         // Preserve the actual front yard and the existing house, pool and crawlspace.
@@ -202,6 +238,7 @@ namespace ABQ
         // tangent frames off the render thread while travelling between streets.
         sealed class Packet
         {
+            public int originalSections;
             public string[] materials;
             public int[] ends,indices;
             public readonly List<Vector3> vertices=new();
@@ -241,15 +278,41 @@ namespace ABQ
                 if(count>0 && band!=1)
                 {
                     result.Project();
+                    result.GroupPaint();
                     // The four L-shaped batches around the original lot used
                     // to cover all three interior point lights with their AABBs.
                     // Split after normal generation so leaf smoothing crosses
                     // the partition. All vertices and all shadow passes remain.
                     if(Math.Abs(centre.x)==30 && Math.Abs(centre.z)==30 && band!=0 && band!=Far)
                         result.SplitLot(centre);
-                    result.IndexQuads();
+                    result.IndexCorners();
                 }
                 return result;
+            }
+
+            void GroupPaint()
+            {
+                originalSections=materials.Length;
+                int groups=0;
+                for(int i=0;i<materials.Length;i++)
+                {
+                    var name=materials[i];
+                    int slot=Array.IndexOf(PaintSlots,name);
+                    if(slot>=0)
+                    {
+                        Array.Fill(uv,new Vector2((slot+.5f)/PaintSlots.Length,.5f),ends[i],ends[i+1]-ends[i]);
+                        name="paint";
+                        if(groups>0 && materials[groups-1]==name)continue;
+                    }
+                    materials[groups]=name;
+                    ends[groups++]=ends[i];
+                }
+                ends[groups]=vertices.Count;
+                if(groups!=materials.Length)
+                {
+                    Array.Resize(ref materials,groups);
+                    Array.Resize(ref ends,groups+1);
+                }
             }
 
             void SplitLot(Vector3 centre)
@@ -297,42 +360,64 @@ namespace ABQ
                 ends[^1]=write;
                 vertices.RemoveRange(write,size);
                 strip.materials=names.ToArray();strip.ends=offsets.ToArray();
-                strip.IndexQuads();
+                strip.IndexCorners();
             }
 
-            // The baker emits the triangles of each quad consecutively. Reuse
-            // the two shared corners only when every projected attribute is
-            // identical, including the smoothed normals of plants. Linear,
-            // in place, no spatial hash and no change to the index ranges.
-            void IndexQuads()
+            // A small fixed cache also catches shared edges between neighbouring
+            // quads, roof cuts and tree fans. A hash collision can only forfeit
+            // reuse, never merge vertices with different surface attributes.
+            void IndexCorners()
             {
                 bool Same(int a,int b)=>vertices[a].Equals(vertices[b]) &&
                     normals[a].Equals(normals[b]) && uv[a].Equals(uv[b]) && tangents[a].Equals(tangents[b]);
+                Span<int> cache=stackalloc int[512];
+                cache.Clear();
                 int used=0;
                 for(int m=0;m<materials.Length;m++)
                 {
-                    for(int i=ends[m];i<ends[m+1];i+=3)
+                    int start=used;
+                    for(int i=ends[m];i<ends[m+1];i++)
                     {
-                        int skip=0;
-                        if(i>ends[m] && Same(i,indices[i-3]) && Same(i+1,indices[i-1]))
+                        uint h=unchecked((uint)vertices[i].GetHashCode()*2654435761u);
+                        int slot=(int)(h>>23);
+                        int previous=cache[slot]-1;
+                        if(previous>=start && Same(i,previous))
                         {
-                            indices[i]=indices[i-3];
-                            indices[i+1]=indices[i-1];
-                            skip=2;
+                            indices[i]=previous;
+                            continue;
                         }
-                        for(int j=i+skip;j<i+3;j++)
+                        indices[i]=used;
+                        if(i!=used)
                         {
-                            indices[j]=used;
-                            if(j!=used)
-                            {
-                                vertices[used]=vertices[j];uv[used]=uv[j];
-                                normals[used]=normals[j];tangents[used]=tangents[j];
-                            }
-                            used++;
+                            vertices[used]=vertices[i];uv[used]=uv[i];
+                            normals[used]=normals[i];tangents[used]=tangents[i];
                         }
+                        cache[slot]=++used;
                     }
                 }
                 vertices.RemoveRange(used,vertices.Count-used);
+            }
+
+            // JHS_LeafAtlas has four independent branches. The pair of
+            // triangles is emitted in a,b,c / a,c,d order. Using world-space
+            // UVs here would slice leaves off at the crown silhouette.
+            void ProjectSprigs(int start,int end)
+            {
+                if((end-start)%6!=0)throw new InvalidDataException("Incomplete Piermont leaf card");
+                for(int i=start;i<end;i+=6)
+                {
+                    var root=vertices[i];
+                    var u=(vertices[i+1]-root).normalized;
+                    var n=Vector3.Cross(u,vertices[i+5]-root).normalized;
+                    var t=new Vector4(u.x,u.y,u.z,1);
+                    for(int j=i;j<i+6;j++){normals[j]=n;tangents[j]=t;}
+                    int slot=(i-start)/6%4;
+                    float x=.5f*(slot&1)+.075f,y=.5f*(slot>>1)+.004f;
+                    uv[i]=uv[i+3]=new Vector2(x,y);
+                    uv[i+1]=new Vector2(x+.35f,y);
+                    uv[i+2]=uv[i+4]=new Vector2(x+.35f,y+.492f);
+                    uv[i+5]=new Vector2(x,y+.492f);
+                }
             }
 
             void Project()
@@ -344,7 +429,12 @@ namespace ABQ
                 for(int m=0;m<materials.Length;m++)
                 {
                     string key=materials[m];
-                    bool leaves=key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles" || key=="copper";
+                    if(key=="sprig" || key=="sprigSun")
+                    {
+                        ProjectSprigs(ends[m],ends[m+1]);
+                        continue;
+                    }
+                    bool leaves=key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles" || key=="copper" || key=="yucca";
                     if(leaves)
                     {
                         sums??=new Dictionary<Vector3,Vector3>();
@@ -406,6 +496,13 @@ namespace ABQ
             if(band!=1)
             {
                 int used=packet.vertices.Count;
+                if(Probe.Active)
+                {
+                    sourceSections+=packet.originalSections;
+                    renderSections+=count;
+                    triangleCorners+=ends[^1];
+                    uploadedVertices+=used;
+                }
                 mesh.SetUVs(0,packet.uv,0,used);
                 mesh.SetNormals(packet.normals,0,used);
                 mesh.SetTangents(packet.tangents,0,used);
@@ -530,6 +627,8 @@ namespace ABQ
             foreach(var (f,m) in legacy)if(f)f.sharedMesh=m;
             foreach(var (hit,m) in queries)if(hit)hit.sharedMesh=m;
             foreach(var m in palette.Values)if(m && m.name.StartsWith("Piermont "))Destroy(m);
+            if(paintColors)Destroy(paintColors);
+            if(paintFinish)Destroy(paintFinish);
             foreach(var mesh in owned)if(mesh)Destroy(mesh);
             foreach(var c in cells)if(c.detail)ReleaseDetail(c.detail);
         }

@@ -334,7 +334,18 @@ LABELS = {
     "Veneer": "Частичная кирпичная облицовка",
     "CrossGables": "Поперечные коньки на La Playa",
     "Recess": "Откосы и рамы вблизи",
-    "PiermontBays": "Гаражные выступы на Piermont",
+    "PiermontBays": "Гаражные выступы и пустой гравийный участок слева на Piermont",
+    "PiermontFront": "Светлая кладка и сине-серые рамы на Piermont",
+    "GravelBed": "Гравий и посадки. На дальних кронах заметны грани",
+    "Espejo": "Красный кирпич и светлые фронтоны на Espejo",
+    "EspejoPath": "Тропинка и почтовый ящик",
+    "GardenWalls": "Длинные стены, решётка и резкий стык газона с гравием",
+    "DryCreek": "Сухое русло с камнями",
+    "PaleGable": "Двойной фронтон. Сравните расположение окон и ворот с Espejo",
+    "Timber": "Тёмные стойки и переплёты на Piermont",
+    "Ironwork": "Пролёты с металлической решёткой",
+    "BoardFence": "Деревянная ограда и поперечины",
+    "OpenGate": "Боковой проход с открытой калиткой",
     "BlockWall": "Ограждение между дворами",
     "Brick": "Кирпичный фасад",
     "Siding": "Деревянная обшивка",
@@ -389,6 +400,9 @@ def gallery(run, log, layer):
                 "Fronts",
                 "FrontsMid", "FrontsFar", "OrlandoGate", "Hedge", "SouthGable", "Restaurant",
                 "LaPlaya", "UpperWing", "LowWing", "BayCourt", "Veneer", "Brick", "Siding", "Courtyards", "PatioRoof",
+                "CrossGables", "Recess", "PiermontBays", "BlockWall", "PiermontFront", "GravelBed",
+                "Espejo", "EspejoPath", "GardenWalls", "DryCreek", "PaleGable", "Timber",
+                "Ironwork", "BoardFence", "OpenGate",
                 "Orlando",
                 "Verge",
                 "Block",
@@ -490,6 +504,46 @@ dialog img{max-height:80vh;object-fit:contain;cursor:zoom-out}
 """
 
 
+def moving_camera(run, log, warnings):
+    """Keep film encoding and static poses out of the walking/driving measurements."""
+    path = run.parent / "travel" / "Travel.csv"
+    if not path.is_file():
+        return {}, ""
+    other = parse_log(run.parent / "travel.log")
+    if (other["errors"] or other["complete"] != "True" or other["metrics"].get("exit") != 0
+            or any(other[k] != log[k] for k in ("guid", "districtHash", "quality", "gpu"))):
+        warnings.append("Замер в движении не подтверждён.")
+        return {}, ""
+    with path.open(encoding="utf-8-sig") as src:
+        rows = list(csv.DictReader(src))
+    result, table = {}, []
+    for key, title in [("02-FrontDoor","Вход и выход"), ("03-Walk","Пешком по району"),
+                       ("15-Jesse","Пробежка"), ("07-Driving","Езда и торможение")]:
+        series = [r for r in rows if r["leg"] == key]
+        ms = np.array([float(r["ms"]) for r in series])
+        frames = [int(r["frame"]) for r in series]
+        if (len(ms) < 12 or not np.isfinite(ms).all() or min(ms) <= 0
+                or any(b != a+1 for a,b in zip(frames, frames[1:]))):
+            warnings.append("Неполный замер в движении " + key)
+            continue
+        ordered = np.sort(ms)
+        p95 = ordered[math.ceil(.95*len(ms))-1]
+        low = 1000 / ordered[-math.ceil(.01*len(ms)):].mean()
+        speed = 1000 / ms.mean()
+        result[key] = dict(frames=len(ms), elapsed=ms.sum(), fps=speed, p95=p95,
+                           low=low, worst=ordered[-1], aboveBudget=int((ms>1000/60).sum()))
+        table.append(f"<tr><td>{title}</td><td>{len(ms)}</td><td>{speed:.2f}</td>"
+                     f"<td>{p95:.2f}</td><td>{low:.2f}</td><td>{ordered[-1]:.2f}</td></tr>")
+    return result, (
+        "<h3>Движение с отрисовкой HDRP</h3>"
+        "<p>Камера игрока в отдельном прохождении. Измерены интервалы между завершёнными "
+        "кадрами с ожиданием GPU без кодирования видео и без вывода на монитор.</p>"
+        '<div class="scroll"><table><thead><tr><th>Отрезок</th><th>Кадры</th><th>FPS</th>'
+        "<th>p95, мс</th><th>1% low</th><th>Макс., мс</th></tr></thead><tbody>"
+        + "".join(table) + "</tbody></table></div>"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ["run", "perf_log", "output"]:
@@ -588,6 +642,7 @@ def main():
         value = log["metrics"].get(key, 0)
         return f"{value / 1048576:.0f} МиБ" if value > 0 else "нет данных"
 
+    travel, travel_table = moving_camera(run, log, warnings)
     status = " ".join(warnings) if warnings else "Маршрут завершён по журналу игрока."
     a = audit_data
     body = f"""<!doctype html><html lang="ru"><meta charset="utf-8">
@@ -632,6 +687,7 @@ def main():
 Вывод кадров на монитор не измерялся. Время p95 дано в миллисекундах.</p>
 <div class="scroll"><table><thead><tr><th>Точка</th><th>Прогон</th><th>FPS</th><th>1% low</th><th>p95</th></tr></thead>
 <tbody>{''.join(render_rows)}</tbody></table></div>
+{travel_table}
 <h3>Отдельная проверка игрового цикла</h3>
 <p>Скрытое окно, частота обновления игрового цикла. Вывод на экран может пропускаться.
 Отдельные замеры отрисовки HDRP приведены в PerformanceReport.md.
@@ -661,6 +717,7 @@ box.querySelector('img').src=im.src;box.querySelector('p').textContent=im.alt;bo
         "baseline": base,
         "stats": stats,
         "render": rendered,
+        "travel": travel,
         "underLoad": loaded,
         "sha256": digest,
         "audit": a,

@@ -330,3 +330,23 @@ $py = '../district-venv/Scripts/python.exe'
 ```
 
 16 и 2 успешных теста. Проверка внешнего песка сверена с фактическим журналом Player, 100 групп и 31 638 треугольников. [Маршрут и замеры](SourceArt/Albuquerque/Reports/GameplayQAReport.md) для a5b8daa6. Для нового запуска задайте отдельный выходной каталог параметром `-abqOutput` и соседний лог `-logFile`. Используйте `-force-d3d11 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -abqTest`, добавьте `-abqPiermont -piermontVideo` для маршрута или `-abqPerfFixed -abqFrameMetrics -piermontRender` для замеров. [Галерея и видео](SourceArt/Albuquerque/Reports/CaptureGuide.md). Интервалы записи не использовать для расчёта игрового FPS.
+
+## Заборы, посадки и фасады · 28.12.2026 · 8bfaec0b
+
+Из корня проекта с установленными [зависимостями](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md) запустить без изменения файлов района.
+
+```powershell
+$py = '../district-venv/Scripts/python.exe'
+& $py -B -m unittest discover -s SourceArt/Albuquerque/GIS -p 'test_*.py'
+& $py -B -m unittest discover -s Tools -p 'test_*_partition.py'
+```
+
+Выполнены 11 и 16 тестов. Для повторного прогона Windows используйте новый каталог и отдельные журналы для каждого запуска. К параметрам `-force-d3d11 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -abqTest -abqOutput "<каталог>/<имя>" -logFile "<каталог>/<имя>.log"` добавьте один набор. Запускайте по очереди из полной папки Windows.
+
+| Имя | Параметры | Что проверить |
+|---|---|---|
+| district | `-abqPiermont -piermontVideo` | 51 снимок без HUD, 21 эпизод, `Passed = True`. Проверить Espejo, DryCreek, GardenWalls, BoardFence и OpenGate. |
+| travel | `-abqPiermont -piermontTravel` | `Travel.csv`, синхронный рендер движения по четырём участкам без записи видео. |
+| Paired/hdrp | `-abqPerfFixed -abqFrameMetrics -piermontRender` | Шесть камер. Для базы отдельный запуск предыдущей сборки в Paired/previous с теми же параметрами. |
+
+[Галерея и обработка](SourceArt/Albuquerque/Reports/CaptureGuide.md). У контрольной версии 94 успешные проверки с записью, 5 265 замеренных кадров без записи. Число кадров зависит от нагрузки. Убедиться в совпадении идентификатора сборки и хеша района между запусками новой версии. Порог 60 FPS остаётся открытым.

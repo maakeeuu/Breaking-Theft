@@ -155,6 +155,22 @@ def survey_yards(path):
     save(out / "YardSurvey.json", dict(source=TILE, surfaces=shapes))
 
 
+def gardens(ctx):
+    """Reserve new paving before the mesh and the wheel lookup are computed."""
+    from gardens import plan
+
+    ctx["_gardens"] = plan(ctx)
+
+
+def split_paving(ctx, paved, parts):
+    """Use one surface per patio. The paved mask still includes the whole slab."""
+    for name, pieces in ctx["_gardens"].paving.items():
+        extra = sh.union_all(pieces)
+        parts.append((name, extra, 0.))
+        paved = paved.difference(extra)
+    return paved
+
+
 def partition(ctx, soil):
     """Cut the original surface into disjoint regions before triangulation."""
     if ctx["cfg"]["id"] != "Piermont":
@@ -179,6 +195,8 @@ def partition(ctx, soil):
     remainder = soil.difference(sh.union_all(patches))
     parts = [("gravel", remainder, -0.028)]
     parts.extend((name, soil.intersection(area), -0.028) for name, area in zip(TONES, patches))
+    if "_gardens" in ctx:
+        parts = ctx["_gardens"].cut(parts, soil)
     ctx["_yard_surfaces"] = {name: area for name, area, _ in parts}
     return parts
 
@@ -312,104 +330,14 @@ def _fit_lines(hits, y, signal, near):
     return walls
 
 
-def _runs(ctx):
-    """Reserve pedestrian clearance on both sides and around the authored lots."""
-    protected = sh.union_all(
-        [
-            ctx["home"].buffer(3.2),
-            ctx["walk"].buffer(3.0),
-            sh.union_all(ctx["drives"]).buffer(1.7),
-            ctx["footprints"].buffer(1.25),
-            sh.box(1, -60, 24, -40),  # existing block wall and hedge
-            sh.union_all([sh.Point(*tree["at"]).buffer(max(0.55, 0.33 + 0.012 * tree["h"])) for tree in ctx["canopy"]]),
-        ]
-    )
-    sh.prepare(protected)
-    for x, z, u, v, height, hits, signal in ctx["read"](ctx["out"] / "YardLines.json"):
-        line = sh.LineString([(x, z), (u, v)])
-        # A tree or a drive at the end of one section need not erase the whole
-        # line. Never extend the measured ends, bridge gaps or snap to a parcel.
-        clear = line.difference(protected) if protected.intersects(line) else line
-        for run in sh.get_parts(clear):
-            if run.length < max(3.0, line.length * (0.8 if hits < 5 else 0.3)):
-                continue
-            yield run, height, signal
-
-
-def wall_clearance(ctx):
-    """Reserve the coping and piers before interpreting low hits as shrubs."""
-    runs = list(_runs(ctx))
-    ctx["_yard_runs"] = runs
-    obstacles = [line.buffer(.18, cap_style="square") for line, _, _ in runs]
-    obstacles.extend((ctx["home"], ctx["footprints"],
-                      sh.box(4.19,-57,4.51,-43)))
-    return sh.STRtree(obstacles)
-
-
-def _walls(ctx):
-    count = 0
-    length = 0.0
-    runs = ctx.pop("_yard_runs", None)
-    for line, height, signal in runs if runs is not None else _runs(ctx):
-        (x, z), (u, v) = line.coords[0], line.coords[-1]
-        ctx["key"] = ctx["cell"]((x + u) / 2, (z + v) / 2)
-        lo, hi = ctx["height"](x, z), ctx["height"](u, v)
-
-        # Relative brightness indicates a palette class only. The block piers
-        # and projecting caps are architectural inferences from Orlando.
-        finish, cap = ("sand", "cream") if signal >= 115 else ("stone", "putty") if signal < 50 else ("buff", "sand")
-
-        def grade(a, b):
-            return lo + (hi - lo) * ((a - x) * (u - x) + (b - z) * (v - z)) / line.length**2
-
-        # Bury the base even on the curved shoulder of a levelled building pad.
-        samples = sh.line_interpolate_point(line, np.arange(0, line.length, 0.5))
-        depth = max(grade(p.x, p.y) - ctx["height"](p.x, p.y) for p in samples) + 0.32
-        ctx["shell"](
-            line.buffer(0.093, cap_style="flat"),
-            lambda a, b: grade(a, b) - depth,
-            lambda a, b: grade(a, b) + height - 0.044,
-            finish,
-            "base",
-            True,
-        )
-        ctx["shell"](
-            line.buffer(0.122, cap_style="square"),
-            lambda a, b: grade(a, b) + height - 0.066,
-            lambda a, b: grade(a, b) + height,
-            cap,
-            "base",
-            True,
-        )
-        if line.length >= 5.8:
-            for d in np.linspace(0.18, line.length - 0.18, math.ceil(line.length / 3.2) + 1):
-                p = line.interpolate(d)
-                short = sh.LineString([line.interpolate(d - 0.14), line.interpolate(d + 0.14)])
-                lid = sh.LineString([line.interpolate(d - 0.164), line.interpolate(d + 0.164)])
-                ctx["shell"](
-                    short.buffer(0.146, cap_style="flat"),
-                    lambda *_: ctx["height"](p.x, p.y) - 0.275,
-                    lambda a, b: grade(a, b) + height - 0.014,
-                    finish, "base", True,
-                )
-                ctx["shell"](
-                    lid.buffer(0.172, cap_style="flat"),
-                    lambda a, b: grade(a, b) + height - 0.022,
-                    lambda a, b: grade(a, b) + height + 0.055,
-                    cap, "base", True,
-                )
-        count += 1
-        length += line.length
-    print("Yard walls", count, "length", round(length, 1))
-
-
 def build(ctx):
     surfaces = ctx.pop("_yard_surfaces", None)
     if not surfaces:
         return
     _drive_joints(ctx)
-    _walls(ctx)
     shrubs = ctx["read"](ctx["out"] / "Shrubs.json")
+    if "_gardens" in ctx:
+        ctx["_gardens"].build(ctx, shrubs)
     dry = sh.union_all([surfaces[name] for name in ("yardLight", "yardRose", "yardOchre")])
     dry = dry.difference(ctx["footprints"])
     sh.prepare(dry)

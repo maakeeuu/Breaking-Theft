@@ -122,12 +122,15 @@ def unit_mesh(part):
 units=[{k:[unit_mesh(m) for m in sections] for k,sections in data.items()} for data in modules]
 
 def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
+    from facade_details import Joinery, bay_sizes
+    from reveals import SIZES
     # Derive orientation and usable spans from each edge, treating recesses independently.
     edges=[]
     edge_ids={}
+    niche={'589146196':2, '785699939':4}.get(rec['id']) if not upper else None
     for i,(a,b) in enumerate(zip(poly.exterior.coords,list(poly.exterior.coords)[1:])):
         size=math.dist(a,b)
-        if size<1.38:continue
+        if size<(1.29 if i==niche else 1.38):continue
         side=(np.array(b)-a)/size
         normal=np.array([side[1],-side[0]])
         c=(np.array(a)+b)*.5
@@ -138,7 +141,7 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
     if not edges:return
     facing=[e for e in edges if e[0]>.64]
     if not facing:facing=[max(edges,key=lambda v:v[0])]
-    def draw(e,k,shift,sill,width=1.,scale=1.):
+    def draw(e,k,shift,sill,width=1.,scale=1.,style=None):
         _,c,size,side,normal=e
         pos=c+side*shift
         depth=0.
@@ -146,6 +149,30 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
             colour='glass' if k.startswith('window') else 'wood' if k=='entry' else result['doorColour']
             depth=elevation.insert(edge_ids[id(e)],k,pos,side,normal,width,base+sill,scale,colour)
         for level,data in enumerate(units):
+            if style:
+                # The replacement units share the same reveals and backing
+                # plane as their Blender counterparts at all three distances.
+                band='mid' if level else 'near'
+                if k.startswith('window'):
+                    half,lo,hi,_=SIZES[k]
+                    unit=Joinery(quad,pos,side,normal,base+sill+lo*scale,band)
+                    unit.window(style,result['casing'],2*half*width,(hi-lo)*scale,
+                                apron=style=='posts' and not upper)
+                    continue
+                unit=Joinery(quad,pos,side,normal,base+sill,band)
+                if k.startswith('garage'):
+                    unit.garage(result['doorColour'],result['casing'])
+                    continue
+                if k=='entry':
+                    # Check clearance at both jambs before projecting a hood
+                    # over the landing. The recess gets no outside fittings.
+                    clear=size*.5-abs(shift)
+                    lamp=0 if clear<.805 or niche is not None else (1 if shift>0 else -1)
+                    hood=(lamp and style in ('paired','picture','vertical')
+                          and min(top(*(pos+sign*side*.78)) for sign in (-1,1))>base+2.49
+                          and not footprints.intersects(sh.LineString([pos+normal*.39-side*.77,
+                                                                       pos+normal*.39+side*.77]).buffer(.36)))
+                    unit.entry(style,result['casing'],lamp,hood)
             for mat,v,faces in data[k]:
                 xz=pos+v[:,0,None]*side*width-(v[:,1,None]+depth)*normal
                 xyz=np.column_stack((xz[:,0],v[:,2]*scale+base+sill,xz[:,1]))
@@ -184,16 +211,20 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
         side=1
     other=[e for e in facing if e is not garage and e[2]>1.65]
     door=None if upper else max(other,key=lambda e:e[2]) if other else garage
+    if niche is not None:
+        door=next((e for e in facing if edge_ids[id(e)]==niche),door)
     if door is garage and garage is not None and garage[2]<7.22:
         # Keep access on a usable return even for a short projecting garage.
         door=max((e for e in edges if e is not garage and e[2]>1.88),
                  key=lambda e:(e[0],e[2]),default=None)
     for e in edges:
         _,c,length,right,normal=e
+        front_bay=e[0]>.64 and rec['area']<560 and rec['use']!='business'
         low=.26;high=length-.26
         if e is garage:
             offset=(length/2-2.85)*side
-            pos=draw(e,'garage' if rec['roof'].get('kind')!='flat' else 'garageRibbed',offset,.01)
+            leaf=result['garageLeaf']
+            pos=draw(e,'garage' if leaf=='flush' else leaf,offset,.01,style='flush' if leaf=='flush' else None)
             road=np.array(nearest_points(sh.Point(pos),network)[1].coords[0])
             if (road-pos)@normal<2 or math.dist(pos,road)>28:
                 continue
@@ -210,23 +241,27 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
                       'concrete','base')
             if side==1:high=length-5.62
             else:low=5.62
-        if e is door and high-low>=1.30:
-            shift=low+.64 if side==-1 else high-.64
-            pos=draw(e,'entry',shift-length/2,.035)
+        inset=edge_ids[id(e)]==niche
+        if e is door and (inset or high-low>=1.30):
+            shift=length*.5 if inset else low+.64 if side==-1 else high-.64
+            pos=draw(e,'entry',shift-length/2,.035,style=result['streetLight'] if front_bay else None)
             result['entry']=pos.round(3).tolist()
-            if side==-1:low+=1.46
+            if inset:low=high
+            elif side==-1:low+=1.46
             else:high-=1.46
             # Small landing at the door, then route to the walk or a driveway.
             pos=pos+normal*.01
-            shell(sh.Polygon([pos-right*.78,pos+right*.78,pos+normal*1.03+right*.78,pos+normal*1.03-right*.78]),lambda *_:base-.16,lambda *_:base+.065,'pave','base',True)
-            path=sh.LineString([pos,pos+normal*1.35])
+            pad=right*min(.78,shift-.045,length-shift-.045)
+            shell(sh.Polygon([pos-pad,pos+pad,pos+normal*1.03+pad,pos+normal*1.03-pad]),lambda *_:base-.16,lambda *_:base+.065,'pave','base',True)
+            step=pos+normal*(5.32 if inset else 1.35)
+            path=sh.LineString([pos,step])
             if garage is not None:
                 # The garage edge need not be visited before the entry edge.
                 _,gc,gl,gr,gn=garage
                 bay=gc+gr*(gl/2-2.85)*side
                 road=np.array(nearest_points(sh.Point(bay),network)[1].coords[0])
-                near=nearest_points(sh.Point(pos+normal*1.35),sh.LineString([bay,road]))[1]
-                link=sh.LineString([pos,pos+normal*1.35,near])
+                near=nearest_points(sh.Point(step),sh.LineString([bay,road]))[1]
+                link=sh.LineString([pos,step,near])
                 if link.intersection(footprints).length<.02 and link.length<17:path=link
             elif rec['area']>=60:
                 near=nearest_points(sh.Point(pos+normal*1.35),walk)[1]
@@ -235,13 +270,9 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
             drives.append(path.buffer(.55,cap_style='flat').difference(poly))
         # Window bays fit remaining spans, with narrower lights on short returns.
         span=high-low
-        count=int((span+.8)/(3.04 if upper else 2.67))
-        if span<1.60 or rec['area']<45:count=0
-        for j in range(count):
-            offset=low+span*(j+.5)/count-length*.5
-            pitch=span/count
-            tall=pitch<2.6 and not upper
-            width=min(1.16,(pitch-.52)/(1.22 if tall else 1.7),pitch/2.95 if upper else 1.16)
+        if span<1.60 or rec['area']<45:continue
+        for centre,style,tall,width,sill,scale in bay_sizes(span,result,front_bay,upper,wall):
+            offset=low+centre-length*.5
             half=width*(.61 if tall else .85)
             ends=[c+right*(offset+s*half) for s in (-1,1)]
             # Do not place a light in a party wall, including the stepped row
@@ -249,10 +280,9 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
             if any(sh.contains_xy(upper_footprints if upper else footprints,*(p+normal*.065))
                    for p in (c+right*offset,*ends)):continue
             margin=min(top(*p)-base for p in ends)-.24
-            sill=(max(.36,min(.86,wall-1.52)) if upper else .68 if tall else .91)
-            scale=min(1.,(margin-sill)/(1.6 if tall else 1.22))
+            scale=min(scale,(margin-sill)/(1.6 if tall else 1.22))
             if scale<.60:continue
-            draw(e,'windowTall' if tall else 'window',offset,sill,width,scale)
+            draw(e,'windowTall' if tall else 'window',offset,sill,width,scale,style)
             result['windows'][int(upper)]+=1
     if garage is not None:
         result['garage']='inferred on projecting street elevation'
@@ -282,6 +312,7 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
             draw((1,centre,length,right,normal),'vent',0,v+.25)
 
 def facade_palette(rec,shape,reflect):
+    from facade_details import schedule
     # 2008-09 street observations take precedence over later aerial colour.
     # An unobserved wall gets a contextual finish, never a sampled roof colour
     # presented as a measured wall colour. See FinishEvidence and the CSV.
@@ -318,8 +349,10 @@ def facade_palette(rec,shape,reflect):
                   wallEvidence=wall or ('historical profile' if 'material' in rec else 'Inferred'),
                   roofEvidence='historical profile' if 'shingle' in rec else tone or 'Inferred',
                   roofReturn=reflect.get('median'),bay=shape+'-'+finish+'-'+cover)
+    schedule(rec,result,shape)
 
 def building(rec):
+    from facade_details import wing_planes
     global key,result
     poly=orient(sh.Polygon(rec['outline']),1)
     x,z=rec['at'];key=cell(x,z)
@@ -412,6 +445,11 @@ def building(rec):
         if peak>min(np.dot(np.r_[apex,1.],p) for p in planes)+.10:
             caps.append(wing)
     if len(caps)>2:result['crossGables']=len(caps)-2
+    if not u and 'streetPhoto' in result:
+        wings=list(wing_planes(rec,coords,planes,base))
+        if wings:
+            result['photoGables']=len(wings)
+            caps.extend(wings)
     def top(xx,zz):
         return max(min(p[0]*xx+p[1]*zz+p[2] for p in cap) for cap in caps)
     # Cut the full outline and walls on the ridge, preserving all returns.
@@ -449,7 +487,12 @@ def building(rec):
         facing=np.dot([b[1]-a[1],a[0]-b[0]],front)>.55*math.dist(a,b)
         for seg in cut(sh.LineString([a,b])):
             p,q=seg.coords[0],seg.coords[-1]
-            if result['accent'] and facing and upper is None:
+            if facing and result.get('streetPhoto') in ('589146196','785699937','683022168'):
+                # The street elevation has full-height veneer up to the
+                # eaves. Horizontal separation keeps the gable infill clear.
+                infill='trim' if rec['id']=='785699937' else finish
+                elevation.wall(i,p,q,floor,top,infill,result['accent'],base+2.46)
+            elif result['accent'] and facing and upper is None:
                 # Break the surface at the material transition, with no overlays.
                 veneer=result['accent'] in ('masonry','fieldstone')
                 joint=level if u else base+(.81 if veneer else 2.25)
@@ -466,7 +509,7 @@ def building(rec):
     edge=orient(roof,1).exterior
     for a,b in zip(edge.coords,list(edge.coords)[1:]):
         for s in cut(sh.LineString([a,b])):
-            panel('base',result['trim'],s.coords[0],s.coords[-1],top,lambda *v:top(*v)+.15)
+            panel('base',result['band'],s.coords[0],s.coords[-1],top,lambda *v:top(*v)+.15)
     # High-confidence isolated elevated returns on the roof. Equipment type remains inferred.
     for cx,cz,w,d,h in reflect.get('fixtures',[]):
         if rec['profile']!='Ranch' or not poly.contains(sh.Point(cx,cz)):continue
@@ -536,6 +579,8 @@ def terrain():
     sidewalk=sidewalk.difference(skirt)
     lip=lip.difference(skirt)
     paved=paved.difference(apron)
+    if config.production:
+        paved=yards.split_paving(globals(),paved,yard_parts)
     curb=tar.boundary.difference(apron.buffer(.001))
     def ramp(x,z):
         point=sh.Point(x,z)
@@ -697,10 +742,15 @@ def lowcover(clearance=None):
     print('Low vegetation sites',len(shrubs))
     print('Shrub clearance',clipped,'trimmed',excluded,'ambiguous centres removed')
 
+# Adjacent untextured FtTrim sections share one HDRP material in the player.
+# Keep their labels in ABQ1 for independent window and geometry checks.
+PAINT = frozenset(('trim','joint','slateTrim','oxblood','shadow','glass','metal','bronze'))
+
 def packbuf(mesh):
     buf=io.BytesIO()
     chunks=[]
-    for name,vertices in sorted(mesh.items()):
+    for name in sorted(mesh,key=lambda k:(k in PAINT,k)):
+        vertices=mesh[name]
         ar=np.array(vertices,dtype='<f4').reshape(-1,3,3)
         normal=np.cross(ar[:,1]-ar[:,0],ar[:,2]-ar[:,0])
         ok=(np.sum(normal**2,axis=1)>1e-13)
@@ -748,15 +798,17 @@ def bake():
     print('Surveyed driveways',sum('apronEvidence' in r for r in index),
           'cross gables',sum(r.get('crossGables',0) for r in index),flush=True)
     if config.production:
-        import yards
+        import enclosures, yards
         yards.pads(globals())
+        clearance=enclosures.wall_clearance(globals())
+        yards.gardens(globals())
     mask,y=terrain()
     if cfg.get('reference')=='Piermont':street_furniture()
     trees=vegetation()
-    lowcover(yards.wall_clearance(globals()) if config.production else None)
+    lowcover(clearance if config.production else None)
     if config.production:
-        import yards
         yards.build(globals())
+        enclosures.build(globals())
     print('Placed canopy estimates',len(trees),flush=True)
     cellindex=[]
     # Independent compressed packets. Only the active detail band is expanded by Unity.

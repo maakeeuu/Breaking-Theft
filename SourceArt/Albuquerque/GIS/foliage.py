@@ -38,11 +38,14 @@ def spray(c, width, vertical, phase, shade, group, steps, leaves):
         quad(group,shade,lo[j-1],hi[j-1],hi[j],lo[j])
         tri(group,shade,top,hi[j],hi[j-1])
 
-    # Outward-facing leaf pairs follow a spiral on the core. Wind the diamonds
-    # towards the viewer on that side of the crown, without doubled back faces.
-    for j in range(leaves):
+    # Each broadleaf twig carries a full cluster from the project's branch
+    # atlas. Keep the opaque mass inside, break up the outline with overlapping
+    # sprays on different planes. Narrow evergreens keep their tapered needles.
+    broad = shade not in ('pine','needles','copper') and group != 'far'
+    count = leaves + leaves//4 if broad else leaves
+    for j in range(count):
         a = phase+GOLDEN*j
-        u = 2*(j+.5)/leaves-1
+        u = 2*(j+.5)/count-1
         v = sqrt(1-u*u)
         sa,ca = sin(a),cos(a)
         def local(depth, side, up):
@@ -50,6 +53,17 @@ def spray(c, width, vertical, phase, shade, group, steps, leaves):
             return (x+width*(ca*radial-sa*side),
                     y+vertical*(u*depth+v*up),
                     z+width*(sa*radial+ca*side))
+        if broad:
+            roll = .93*sin(phase+j*1.72)
+            half = .265+.045*cos(phase+2*j)
+            s,t = half*cos(roll),half*sin(roll)
+            tip = 1.01+.095*cos(phase+4*j)
+            rise = .13+.14*sin(phase+3*j)
+            side = .105*cos(phase+5*j)
+            pigment = 'sprigSun' if u>.08 and (shade=='olive' or j%3==0) else 'sprig'
+            quad(group,pigment,local(.41,-s,-t),local(.41,s,t),
+                 local(tip,side+s,rise+t),local(tip,side-s,rise-t))
+            continue
         # The bases disappear into the inner volume. Lighter tips catch sky.
         length = .45+.09*cos(j*2.7+phase)
         root = local(.49,0,-.16)
@@ -83,14 +97,21 @@ def crown(c,r,h,m,group,detail):
 
 
 def trunk(base,h,w,phase):
-    # The trunk footprint and its solid use the same height and taper.
+    # A shallow flared root collar flows into the upright section. Its
+    # narrowest dimension at walking height matches the solid trunk.
     end=offset(base,phase,0,h*.66)
-    cylinder(base,end,w,w*.36,'twig','base',9)
+    shoulder = offset(base,phase,0,.24+1.35*w)
+    radius = w*(1-.64*(shoulder[1]-base[1])/(h*.66))
+    cylinder(shoulder,end,radius,w*.36,'twig','base',9)
     cylinder(base,end,w,w*.36,'solid','solid',9)
-    for j in range(5):
-        a=phase+tau*j/5
-        root=offset(base,a,w*1.95,.067)
-        cylinder(offset(base,a,w*.44,.2+w),root,.69*w,.13*w,'twig','near',4)
+    def flare(j):
+        a=tau*(j%9)/9
+        return (offset(base,-a,w*(1.56+.39*sin(phase+4*a)),0),
+                offset(shoulder,-a,radius,0))
+    for j in range(9):
+        a,b = flare(j)
+        c,d = flare(j+1)
+        quad('base','twig',a,c,d,b)
 
 
 def tree(t, shape):

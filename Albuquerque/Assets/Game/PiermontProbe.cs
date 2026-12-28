@@ -76,6 +76,52 @@ namespace ABQ
             }
         }
 
+        // A separate run from the film. Sample complete HDRP frames while
+        // the normal character/vehicle controllers advance across the district.
+        IEnumerator TravelFrames()
+        {
+            var camera=walker.view;
+            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var request=new RenderPipeline.StandardRequest{destination=rt};
+            var eof=new WaitForEndOfFrame();
+            string leg=null;
+            double previous=0;
+            int n=0,errors=0;
+            var rows=new (string leg,int frame,double ms,Vector3 at,int cells)[32000];
+            try
+            {
+                if(!SystemInfo.supportsAsyncGPUReadback || !RenderPipeline.SupportsRenderRequest(camera,request))
+                {Check(false,"Piermont moving HDRP measurement unsupported");yield break;}
+                while(true)
+                {
+                    yield return eof;
+                    if(piermontClip is not ("03-Walk" or "07-Driving" or "15-Jesse" or "02-FrontDoor"))
+                    {leg=null;continue;}
+                    RenderPipeline.SubmitRenderRequest(camera,request);
+                    var pixel=AsyncGPUReadback.Request(rt,0,0,1,0,1,0,1);
+                    pixel.WaitForCompletion();
+                    double now=Time.realtimeSinceStartupAsDouble;
+                    if(pixel.hasError)errors++;
+                    if(leg==piermontClip && n<rows.Length)
+                        rows[n++]=(leg,Time.frameCount,1000*(now-previous),camera.transform.position,PiermontDistrict.ActiveCells);
+                    leg=piermontClip;
+                    previous=now;
+                }
+            }
+            finally
+            {
+                RenderTexture.ReleaseTemporary(rt);
+                using var log=new StreamWriter(Path.Combine(folder,"Travel.csv"));
+                log.WriteLine("leg,frame,ms,x,y,z,cells");
+                for(int i=0;i<n;i++)
+                {
+                    var r=rows[i];
+                    log.WriteLine(FormattableString.Invariant($"{r.leg},{r.frame},{r.ms:F5},{r.at.x:F3},{r.at.y:F3},{r.at.z:F3},{r.cells}"));
+                }
+                Check(n>0 && n<rows.Length && errors==0,$"Piermont moving HDRP frames {n} errors={errors}");
+            }
+        }
+
         IEnumerator PiermontFrames()
         {
             string path=Path.Combine(folder,"FilmFrames");
@@ -334,8 +380,9 @@ namespace ABQ
                 if(broken!=null)GlassState("after F6 return");
             }
 
-            IEnumerator film=video?PiermontFrames():null;
-            if(video)StartCoroutine(film);
+            bool travel=!quick && !video && Array.IndexOf(args,"-piermontTravel")>=0;
+            IEnumerator film=video?PiermontFrames():travel?TravelFrames():null;
+            if(film!=null)StartCoroutine(film);
             try
             {
                 yield return View("Garage",Site(5,-23,1.68f),Site(5,-4,1.82f),60,"11a-Day",Vector3.left*5);
@@ -375,6 +422,17 @@ namespace ABQ
                         {
                             yield return View("Recess",Site(72,-15.5f,1.66f),Site(75,-9.6f,1.56f),55);
                             yield return View("PiermontBays",Site(38,-22,3.6f),Site(48,-6,2.32f),53,"16-Bays",Vector3.right*8);
+                            yield return View("PiermontFront",Site(71,-24,1.85f),Site(71,-7,1.74f),50);
+                            yield return View("GravelBed",Site(61,-19,2.15f),Site(73.5f,-12,1.3f),55,
+                                "17-Garden",Vector3.right*7);
+                        }
+                        if(sample.name=="Siding")
+                        {
+                            yield return View("Espejo",Site(72,58,1.9f),Site(72,43,1.65f),57);
+                            yield return View("EspejoPath",Site(67,57,2),Site(73.5f,47,1.1f),54);
+                            yield return View("GardenWalls",Site(81,78,10),Site(72,99,.9f),54,
+                                "18-Parcels",Vector3.right*14);
+                            yield return View("Ironwork",Site(72,139,1.9f),Site(83,131,1.4f),55);
                         }
                     }
                     yield return View("Courtyards",Site(95,49,32),Site(75,14,1),57);
@@ -382,6 +440,11 @@ namespace ABQ
                     yield return Place(4,-16.3f,0,Site(4,-16.3f).y);
                     yield return Hold(Vector2.zero,2);
                     yield return View("PatioRoof",Site(24.1f,18.3f,2),Site(24.5f,11.3f,1.5f),60);
+                    yield return View("DryCreek",Site(24.5f,-25.5f,2.25f),Site(31,-34,1),60);
+                    yield return View("OpenGate",Site(40.65f,-10.65f,1.65f),Site(38.85f,-5.7f,1.32f),61);
+                    yield return View("BoardFence",Site(44,12.4f,1.68f),Site(51,18.2f,1.4f),60);
+                    yield return View("PaleGable",Site(33,-22,1.75f),Site(33,-38,1.85f),55);
+                    yield return View("Timber",Site(-8,-23,1.75f),Site(-8,-39,1.7f),56);
                     yield return View("SouthGable",Site(22,-23,1.8f),Site(31,-4,2.3f),55);
                     yield return View("OrlandoGate",Site(16,-34,1.72f),Site(4,-47,1.55f),64);
                     yield return View("Hedge",Site(8,-43,1.8f),Site(22,-49,1.7f),62);
@@ -508,7 +571,7 @@ namespace ABQ
             finally
             {
                 piermontClip=null;
-                if(video){StopCoroutine(film);(film as IDisposable)?.Dispose();}
+                if(film!=null){StopCoroutine(film);(film as IDisposable)?.Dispose();}
                 InputVector=Vector2.zero;
                 TakeKeys=UseHatch=car.TestBrake=false;
                 car.TestKey=KeyCode.None;
