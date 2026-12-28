@@ -7,15 +7,52 @@ namespace ABQ
     internal struct ChassisSlide
     {
         internal Vector3 V;
-        float omega;
+        float omega, age;
+        internal float Yaw=>omega;
         Transform partner;
         internal bool Active=>V.sqrMagnitude>.0009f || Mathf.Abs(omega)>.003f;
         internal void Start(Vector3 velocity,float yawRate,Transform other)
         {
             V=Vector3.ProjectOnPlane(velocity,Vector3.up);
-            omega=yawRate;partner=other;
+            omega=yawRate;partner=other;age=0;
         }
-        internal void Scrape(Vector3 incoming,Vector3 normal)
+        // A tail can swing into a wall while the centre is moving away.
+        // Keep the intended yaw and find the smallest outward motion that
+        // covers the sweep of every box corner about the axle midpoint.
+        internal static bool GuideAlongWall(Street street,BoxCollider[] hulls,float wheelbase,float track,
+            float middle,Vector3 from,Quaternion rotation,ref Vector3 to,Quaternion next,Vector3 normal,
+            float speed,float h,ref CarTraction tyres,out float result)
+        {
+            result=0;
+            if(normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.2f || Mathf.Abs(speed)<1)return false;
+            var n=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
+            var v=Vector3.ProjectOnPlane(rotation*tyres.Velocity,Vector3.up);
+            float into=-Vector3.Dot(v,n);
+            if(into>1.3f)return false; // Fresh impacts go through the impulse solver.
+            var tangent=v+into*n;
+            if(tangent.sqrMagnitude<.64f*v.sqrMagnitude)return false;
+            var delta=Quaternion.Inverse(rotation)*n-Quaternion.Inverse(next)*n;
+            var extent=new Vector3(Mathf.Abs(delta.x),Mathf.Abs(delta.y),Mathf.Abs(delta.z));
+            float sweep=0;
+            foreach(var box in hulls)
+            {
+                float corner=Vector3.Dot(delta,box.center-Vector3.forward*middle)+.5f*Vector3.Dot(extent,box.size);
+                sweep=Mathf.Max(sweep,corner);
+            }
+            float outward=Mathf.Max(-into,(sweep+.0015f)/h);
+            float remaining=Mathf.Abs(speed)-.24f*Mathf.Max(0,into);
+            if(outward>=remaining)return false;
+            var velocity=tangent.normalized*Mathf.Sqrt(remaining*remaining-outward*outward)+n*outward;
+            var candidate=from+velocity*h+(rotation*Vector3.forward-next*Vector3.forward)*middle;
+            candidate.y=to.y;
+            if(street.BlocksCar(hulls,wheelbase,track,from,rotation,candidate,next,out _,out _,out _,middle))return false;
+            to=candidate;
+            tyres.TouchDown(Quaternion.Inverse(next)*velocity);
+            result=Mathf.Sign(speed)*remaining;
+            return true;
+        }
+
+        internal void Scrape(Vector3 incoming,Vector3 normal,float yaw,Vector3 arm,VehicleMass mass)
         {
             // A glancing scrape carries its tangent rather than stopping the car
             // dead; true head-on strikes still stop, and have no artificial rebound.
@@ -25,9 +62,31 @@ namespace ABQ
             float into=-Vector3.Dot(v,n);
             if(into<=0)return;
             var tangent=Vector3.MoveTowards(v+n*into,Vector3.zero,.36f*into);
-            if(tangent.sqrMagnitude>4f)Start(tangent,0,null);
+            if(tangent.sqrMagnitude<=1f)return;
+            // Small separating velocity keeps tyre recovery from immediately
+            // wedging the same corner back into the wall.
+            float separation=Mathf.Min(.12f*into,.45f);
+            float lever=Vector3.Cross(arm,n).y;
+            float rotation=lever*mass.Kg*into/(mass.YawMoment+mass.Kg*lever*lever);
+            Start(tangent+n*separation,yaw+Mathf.Clamp(rotation,-.85f,.85f),null);
         }
-        internal void Advance(Transform root,Street street,BoxCollider[] hulls,float wheelbase,float track,float middle,float dt)
+        // Return a rolling car to tyre control as soon as its wheels can follow
+        // the skid. Transfer both components, including sideways velocity.
+        internal bool Resume(Transform root,int direction,ref CarTraction tyres,out float speed)
+        {
+            speed=0;
+            if(age<.045f || Mathf.Abs(omega)>1.5f)return false;
+            var local=Quaternion.Inverse(Quaternion.Euler(0,root.eulerAngles.y,0))*V;
+            if(local.z*direction<=0 || Mathf.Abs(local.x)>.58f*Mathf.Abs(local.z))return false;
+            speed=direction*V.magnitude;
+            tyres.TouchDown(local);
+            tyres.Yaw=omega;
+            this=default;
+            return true;
+        }
+
+        internal void Advance(Transform root,Street street,BoxCollider[] hulls,float wheelbase,float track,
+            float middle,VehicleMass mass,int driveDirection,float dt)
         {
             if(!Active || dt<=0)return;
             int n=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(120,V.magnitude/.20f)));float h=dt/n;
@@ -39,13 +98,28 @@ namespace ABQ
                 // Rotate around the axle midpoint (not the coach bumper midpoint).
                 to+=(rotation*Vector3.forward-next*Vector3.forward)*middle;
                 to.y+=Street.Height(to)-Street.Height(from);
-                bool hit=street.BlocksCar(hulls,wheelbase,track,from,rotation,to,next,out _,out _,out var blocked,middle);
+                bool hit=street.BlocksCar(hulls,wheelbase,track,from,rotation,to,next,out _,out var normal,out var blocked,middle);
                 if(!hit)root.SetPositionAndRotation(to,next);
+                else if(!blocked && normal.sqrMagnitude>.25f && Mathf.Abs(normal.y)<.68f)
+                {
+                    var nWall=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
+                    V-=nWall*Mathf.Min(0,Vector3.Dot(V,nWall));
+                    omega=0;
+                }
                 else if(!blocked || blocked!=partner){this=default;return;}
-                // Locked/braked tyres shed the impact momentum. The partner may
-                // advance later in this game tick; never pass through its hull.
-                V=Vector3.MoveTowards(V,Vector3.zero,6.1f*h);
-                omega=Mathf.MoveTowards(omega,0,2.4f*h);
+
+                // Tyres across the slide scrub harder than wheels rolling in
+                // gear. A parked vehicle resists the push on its parking brake.
+                var f=Vector3.ProjectOnPlane(root.forward,Vector3.up).normalized;
+                float longitudinal=Vector3.Dot(V,f);
+                var sideways=V-longitudinal*f;
+                float cross=Mathf.Min(sideways.magnitude/h,mass.Grip*.88f);
+                float brake=driveDirection*longitudinal>0?.11f:.68f;
+                float along=mass.Drag(V.magnitude)+mass.ServiceBrake*brake*
+                    Mathf.Sqrt(Mathf.Max(0,1-cross*cross/(mass.Grip*mass.Grip)));
+                V=f*Mathf.MoveTowards(longitudinal,0,along*h)+Vector3.MoveTowards(sideways,Vector3.zero,cross*h);
+                omega=Mathf.MoveTowards(omega,0,mass.MaxYawAcceleration*.71f*h);
+                age+=h;
             }
             if(!Active)this=default;
         }
@@ -55,11 +129,19 @@ namespace ABQ
     {
         internal ChassisSlide Slide;
         internal Vector3 RoadVelocity=>Slide.Active?Slide.V:Root.rotation*tyres.Velocity;
+        internal float RoadYaw=>Slide.Active?Slide.Yaw:tyres.Yaw;
         internal void AdvanceSlide(float dt)
         {
             if(!Slide.Active)return;
-            Slide.Advance(Root,street,model.Hulls,model.Wheelbase,model.HalfTrack,0,dt);
-            if(!Occupied && !Airborne)Suspend(Position,Root.rotation,0,0,Mathf.Min(.0167f,dt),true);
+            int drive=Seated && Running?direction:0;
+            if(drive!=0 && Slide.Resume(Root,drive,ref tyres,out float recovered))
+            {
+                speed=recovered;
+                return;
+            }
+            Slide.Advance(Root,street,model.Hulls,model.Wheelbase,model.HalfTrack,0,RoadMass,drive,dt);
+            Suspend(Position,Root.rotation,0,0,Mathf.Min(.0167f,dt),true);
+            model.Axles(steer,wheelAngle,Speed,RoadYaw,Rpm,dt,Handbrake);
         }
     }
 
@@ -67,7 +149,22 @@ namespace ABQ
     {
         internal ChassisSlide Slide;
         internal Vector3 RoadVelocity=>Slide.Active?Slide.V:root.rotation*tyres.Velocity;
-        internal void AdvanceSlide(float dt)=>Slide.Advance(root,street,hulls,Base,Track,Middle,dt);
+        internal float RoadYaw=>Slide.Active?Slide.Yaw:tyres.Yaw;
+        internal Vector3 AxleCentre=>root.position+root.forward*Middle;
+        internal void AdvanceSlide(float dt)
+        {
+            if(!Slide.Active)return;
+            int drive=occupied && Running?(gear==0?-1:1):0;
+            if(drive!=0 && Slide.Resume(root,drive,ref tyres,out float recovered))
+            {
+                Speed=recovered;
+                return;
+            }
+            Slide.Advance(root,street,hulls,Base,Track,Middle,VehicleMass.Coach,drive,dt);
+            float rolling=Vector3.Dot(Slide.V,root.forward);
+            spin=Mathf.Repeat(spin+rolling/Radius*Mathf.Rad2Deg*dt,360);
+            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg);
+        }
     }
 
     public sealed partial class Walk
@@ -87,21 +184,22 @@ namespace ABQ
             Vector3 n=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
             var va=Vector3.ProjectOnPlane(incoming,Vector3.up);
             var vb=Vector3.ProjectOnPlane(existing,Vector3.up);
-            float closing=-Vector3.Dot(va-vb,n);
-            if(closing<=.8f)return false;
             // Impulse effective mass includes the lever arm: offset contacts
             // turn the body rather than giving two vehicles identical damage motion.
-            var ac=mover.position+(ar?mover.forward*1.1295f:Vector3.zero);
-            var bc=target.position+(br?target.forward*1.1295f:Vector3.zero);
+            var ac=ar?Rv.Drive.AxleCentre:mover.position;
+            var bc=br?Rv.Drive.AxleCentre:target.position;
+            float wa=ar?Rv.Drive.RoadYaw:ca.RoadYaw,wb=br?Rv.Drive.RoadYaw:cb.RoadYaw;
             float armA=Vector3.Cross(point-ac,n).y,armB=Vector3.Cross(point-bc,n).y;
+            float closing=-Vector3.Dot(va-vb,n)-wa*armA+wb*armB;
+            if(closing<=.8f)return false;
             float j=VehicleMass.ContactImpulse(a,b,armA,armB,closing);
             var afterA=va+n*(j/a.Kg);var afterB=vb-n*(j/b.Kg);
             if(ar && cb!=null && closing>2.4f)
                 cb.ReceiveVehicleContact(point,-n,vb-va,closing);
-            if(ar)Rv.Drive.Slide.Start(afterA,j*armA/a.YawMoment,target);
-            else ca.Slide.Start(afterA,j*armA/a.YawMoment,target);
-            if(br)Rv.Drive.Slide.Start(afterB,-j*armB/b.YawMoment,mover);
-            else {cb.StopAfterVehicleContact();cb.Slide.Start(afterB,-j*armB/b.YawMoment,mover);}
+            if(ar)Rv.Drive.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
+            else ca.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
+            if(br)Rv.Drive.Slide.Start(afterB,wb-j*armB/b.YawMoment,mover);
+            else {cb.StopAfterVehicleContact();cb.Slide.Start(afterB,wb-j*armB/b.YawMoment,mover);}
             return true;
         }
     }

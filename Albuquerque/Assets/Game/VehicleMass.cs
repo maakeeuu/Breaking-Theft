@@ -7,16 +7,17 @@ namespace ABQ
     internal readonly struct VehicleMass
     {
         internal readonly float Kg, WheelForce, WheelWatts, BrakeForce, AirArea, Rolling, Grip,
-            YawMoment, TurnTorque, RollPerG, PitchPerG, RideHz, Damping;
+            YawMoment, TurnTorque, RollPerG, PitchPerG, RideHz, Damping, CentreHeight;
         VehicleMass(float kg,float force,float watts,float brakes,float air,float rolling,float grip,
-            float yawRadius,float turnTorque,float roll,float pitch,float hz,float damping)
+            float yawRadius,float turnTorque,float roll,float pitch,float hz,float damping,float centreHeight)
         {
             Kg=kg;WheelForce=force;WheelWatts=watts;BrakeForce=brakes;AirArea=air;Rolling=rolling;Grip=grip;
             YawMoment=kg*yawRadius*yawRadius;TurnTorque=turnTorque;RollPerG=roll;PitchPerG=pitch;RideHz=hz;Damping=damping;
+            CentreHeight=centreHeight;
         }
-        internal static readonly VehicleMass Mesa=new(1775,7100,116000,14600,.94f,.017f,8.35f,1.37f,12000,4.8f,3.2f,1.40f,.69f);
-        internal static readonly VehicleMass Camino=new(1640,8200,238000,13100,.76f,.018f,8.65f,1.48f,12800,3.8f,2.8f,1.52f,.70f);
-        internal static readonly VehicleMass Coach=new(6100,14100,150000,35000,3.4f,.019f,5.50f,2.65f,43000,7.3f,4.3f,1.05f,.75f);
+        internal static readonly VehicleMass Mesa=new(1775,7100,116000,14600,.94f,.017f,8.35f,1.37f,12000,4.8f,3.2f,1.40f,.69f,.64f);
+        internal static readonly VehicleMass Camino=new(1640,8200,238000,13100,.76f,.018f,8.65f,1.48f,12800,3.8f,2.8f,1.52f,.70f,.55f);
+        internal static readonly VehicleMass Coach=new(6100,14100,150000,35000,3.4f,.019f,5.50f,2.65f,43000,7.3f,4.3f,1.05f,.75f,1.12f);
         internal static VehicleMass ForCar(bool pickup)=>pickup?Camino:Mesa;
         internal float Push(float v)=>Mathf.Min(WheelForce,WheelWatts/Mathf.Max(1,v))/Kg;
         internal float Drag(float v)=>9.81f*Rolling+.5f*1.225f*AirArea*v*v/Kg;

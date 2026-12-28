@@ -532,8 +532,8 @@ namespace ABQ
                 }
                 audio.Horn(Probe.Active?TestHorn:Input.GetKey(KeyCode.B));
                 walk.transform.SetPositionAndRotation(model.Body.position,model.Body.rotation);
-                float longitudinal=Mathf.Clamp((speed-previousDriverSpeed)/Mathf.Max(.008f,dt),-9f,8f);
-                previousDriverSpeed=speed;
+                float longitudinal=Mathf.Clamp((Speed-previousDriverSpeed)/Mathf.Max(.008f,dt),-9f,8f);
+                previousDriverSpeed=Speed;
                 var load=Airborne?Vector2.zero:new Vector2(Mathf.Clamp(tyres.LateralLoad/9f,-1,1),longitudinal/9f);
                 pose.DriverLoad=Vector2.Lerp(pose.DriverLoad,load,1-Mathf.Exp(-dt*9.5f));
                 pose.Motorist(1,steer,gas-brake,dt,model.SeatRig);
@@ -567,7 +567,7 @@ namespace ABQ
             }
             model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running,
                 hazards || signal<0,hazards || signal>0);
-            audio.Drive(Rpm,gas,Mathf.Abs(speed),skid,Running,Inside,dt,direction*gear,
+            audio.Drive(Rpm,gas,Mathf.Abs(Speed),skid,Running,Inside,dt,direction*gear,
                 Airborne,!Airborne && speed!=0 && Street.IsDustSurface(Position));
             model.Grime.Apply(model.Wheelbase);
             if(Seated && model.Grime.Washing)dust.Rinse(dt);

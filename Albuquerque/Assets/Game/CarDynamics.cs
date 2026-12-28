@@ -6,9 +6,7 @@ namespace ABQ
     {
         internal const float ForwardLimit=50f; // m/s; the HUD converts to km/h.
         internal const float ElCaminoLimit=250f/3.6f;
-        const float UrbanRange=12f, HighwayDrag=.00023f, HighGearTaper=.35f, UnattendedRollingDrag=.42f, UnattendedAeroDrag=.0015f;
-        // The pickup has more torque, a longer wheelbase and a firmer chassis.
-        const float ElCaminoDrag=.00017f, ElCaminoTaper=.24f, ElCaminoDrive=6.1f, ElCaminoForce=108f;
+        const float UnattendedRollingDrag=.42f, UnattendedAeroDrag=.0015f;
         internal float MaximumSpeed=>SpeedLimit(IsJesse,EngineLevel);
         // Normal contact speed, not road speed. Hard reverse impacts can qualify too.
         internal const float BreakawayClosing=6.5f;
@@ -69,8 +67,8 @@ namespace ABQ
         internal bool Handbrake {get; private set;}
         internal string Gear=>!Running?(Mathf.Abs(speed)>.08f?"N":"P"):direction<0?"R":DriveLabels[gear];
 
-        Vector3 VelocityAt(Vector3 point)=>model.Root.rotation*LocalVelocity+
-            Vector3.Cross(Vector3.up*turnRate,point-Position);
+        Vector3 VelocityAt(Vector3 point)=>(Airborne?airVelocity:RoadVelocity)+
+            Vector3.Cross(Vector3.up*RoadYaw,point-Position);
 
         Car OtherVehicle(Transform root)
         {
@@ -285,16 +283,14 @@ namespace ABQ
                 if(uphill*speed>0)speed=Mathf.MoveTowards(speed,0,h*Mathf.Abs(uphill));
                 else speed-=uphill*h;
             }
-            if(shiftWait>0)drive*=.43f;
-            if(!reversing && !Handbrake && contactTime<=0)
-            {
-                // A backwards landing can exceed reverse gear's powered speed.
-                float thrust=gas*drive*h;
-                speed+=direction>0?thrust:-Mathf.Min(thrust,Mathf.Max(0,speed+7.8f));
-            }
-            // Limit the integrated speed, not the pre-drag speed; the latter
-            // made a full-throttle limiter read differently at different tick rates.
-            speed=Mathf.Min(MaximumSpeed,Mathf.MoveTowards(speed,0,h*(resist+RoadMass.ServiceBrake*BrakePower*Mathf.Max(brake,Handbrake?.70f:0))));
+            float clutch=1-.57f*Mathf.Sin(Mathf.PI*shiftWait/.24f);
+            float thrust=Running && !reversing && !Handbrake && contactTime<=0?gas*drive*clutch:0;
+            if(direction<0)thrust=-Mathf.Min(thrust,Mathf.Max(0,speed+7.8f)/h);
+            if(Running && !unattended && !Handbrake)
+                resist+=(1-gas)*(1-brake)*clutch*Mathf.InverseLerp(2,15,v)*(.10f+.13f*Ratios[gear]);
+            speed=tyres.ApplyForces(RoadMass,speed,thrust,Mathf.Max(brake,Handbrake?.70f:0),
+                BrakePower,resist,model.Wheelbase,model.Tires.Total,h);
+            speed=Mathf.Min(MaximumSpeed,speed);
             if(!Running && !unattended && !OutOfFuel)speed=0;
 
             tyres.Step(input.x,speed,gas,brake,Handbrake,unattended,IsJesse,model.Wheelbase,
@@ -311,19 +307,30 @@ namespace ABQ
                 var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);
                 if(Trip(Position,rotation,travel/h,hitNormal,contact))
                 {other?.StopAfterVehicleContact();return;}
-                if(!walk.RoadImpact(Root,hitVehicle,hitPoint,hitNormal,travel/h))
+                if(!hitVehicle && !onRamp && ChassisSlide.GuideAlongWall(street,model.Hulls,model.Wheelbase,
+                    model.HalfTrack,0,Position,rotation,ref point,next,hitNormal,speed,h,ref tyres,out var guided))
                 {
-                    other?.StopAfterVehicleContact();
-                    if(!hitVehicle)Slide.Scrape(travel/h,hitNormal);
+                    speed=guided;
+                    travel=point-Position;
                 }
-                contactTime=.18f;
-                speed=gas=0;
-                tyres.ClearMotion();
-                tiltRate+=Mathf.Clamp(before*3,-36,36);
-                point=Position;
-                next=rotation;
+                else
+                {
+                    if(!walk.RoadImpact(Root,hitVehicle,hitPoint,hitNormal,travel/h))
+                    {
+                        other?.StopAfterVehicleContact();
+                        if(!hitVehicle)Slide.Scrape(travel/h,hitNormal,turnRate,hitPoint-Position,RoadMass);
+                    }
+                    contactTime=.18f;
+                    speed=gas=0;
+                    tyres.ClearMotion();
+                    float lost=before-Vector3.Dot(Slide.V,rotation*Vector3.forward);
+                    tiltRate+=Mathf.Clamp(lost*3,-36,36);
+                    leanRate+=Mathf.Clamp(Vector3.Dot(Slide.V-travel/h,rotation*Vector3.right)*3,-32,32);
+                    point=Position;
+                    next=rotation;
+                }
             }
-            float accel=Mathf.Clamp((speed-before)/h,-10,10);
+            float accel=Mathf.Clamp((Speed-before)/h,-10,10);
             // Follow the deck tangent past the lip. Sampling the unsupported
             // front wheels against the road here would pitch the car straight down.
             if(onRamp && !Street.IsRamp(point) && point.y>Street.Height(point)+.20f)
@@ -354,12 +361,6 @@ namespace ABQ
             }
             float idle=spinUp>0?1200:760+gas*840;
             Rpm=Mathf.Lerp(Rpm,Running?Mathf.Clamp(rpm,idle,5800):0,rpmBlend);
-        }
-
-        static void Spring(ref float x,ref float velocity,float target,float stiffness,float damping,float h)
-        {
-            velocity+=((target-x)*stiffness-velocity*damping)*h;
-            x+=velocity*h;
         }
 
         // The airborne car carries its launch velocity, including any drift.
@@ -450,9 +451,9 @@ namespace ABQ
             }
             // Positive lateral acceleration loads the outside (left in a right turn).
             var mass=RoadMass;
-            pitch-=acceleration*mass.PitchPerG/Gravity;
-            roll+=Mathf.Clamp(side*mass.RollPerG/Gravity,-6,6);
             float stiffness=SuspensionStiffness;
+            pitch-=acceleration*mass.PitchPerG/(Gravity*stiffness);
+            roll+=Mathf.Clamp(side*mass.RollPerG/(Gravity*stiffness),-6,6);
             mass.Spring(ref tilt,ref tiltRate,pitch,stiffness,h);
             mass.Spring(ref lean,ref leanRate,roll,stiffness*.88f,h);
             mass.Spring(ref bounce,ref bounceRate,0,stiffness*1.22f,h);

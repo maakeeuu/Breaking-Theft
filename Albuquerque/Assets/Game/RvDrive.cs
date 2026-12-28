@@ -35,7 +35,12 @@ namespace ABQ
         float follow,orbit,look,lookDelay,reach,drop,savedFov,savedNear;
         int savedMask;
 
-        internal float Speed { get; private set; }
+        float roadSpeed;
+        internal float Speed
+        {
+            get=>Slide.Active?Vector3.Dot(Slide.V,root.forward):roadSpeed;
+            private set=>roadSpeed=value;
+        }
         internal bool Running { get; private set; }
         internal bool Airborne { get; private set; }
         internal bool Cranking=>start>0;
@@ -233,10 +238,13 @@ namespace ABQ
                 var mass=VehicleMass.Coach;
                 float drag=mass.Drag(v)+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
                 float drive=gear==0?-mass.WheelForce*.59f/mass.Kg:mass.Push(v);
-                if(!hand && Running && contact<=0 && brake<.1f)
-                    Speed+=drive*gas*h*(change>0?.48f:1);
+                float clutch=1-.52f*Mathf.Sin(Mathf.PI*change/.28f);
+                float thrust=!hand && Running && contact<=0 && brake<.1f?drive*gas*clutch:0;
+                if(Running && !hand)
+                    drag+=(1-gas)*(1-brake)*clutch*Mathf.InverseLerp(2,15,v)*.21f;
                 if(ramp && Speed!=0)Speed-=Gravity*slope*cosine*h;
-                Speed=Mathf.Clamp(Mathf.MoveTowards(Speed,0,h*(drag+mass.ServiceBrake*Mathf.Max(brake,hand?.70f:0))),-6,MaximumSpeed);
+                Speed=tyres.ApplyForces(mass,Speed,thrust,Mathf.Max(brake,hand?.70f:0),1,drag,Base,0,h);
+                Speed=Mathf.Clamp(Speed,-6,MaximumSpeed);
 
                 // Do not cancel the longer wheelbase with artificial steering lock.
                 tyres.Step(input.x,Speed,gas,brake,hand,false,false,Base,1.08f,0,0,h,true);
@@ -269,15 +277,23 @@ namespace ABQ
 
             if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out var point,out var normal,out var vehicle,Middle))
             {
-                if(contact<=0 && Mathf.Abs(before)>1.2f)audio.Impact(Mathf.Abs(before));
-                if(!Airborne && !walk.RoadImpact(root,vehicle,point,normal,(to-from)/h) && !vehicle)
-                    Slide.Scrape((to-from)/h,normal);
-                contact=.19f;
-                launch=Vector3.zero;
-                airYaw=Speed=gas=0;
-                tyres.ClearMotion();
-                to=from;
-                next=rotation;
+                if(!vehicle && !Airborne && !Street.IsRamp(from) &&
+                    ChassisSlide.GuideAlongWall(street,hulls,Base,Track,Middle,from,rotation,ref to,next,
+                        normal,Speed,h,ref tyres,out var guided))
+                    Speed=guided;
+                else
+                {
+                    if(contact<=0 && Mathf.Abs(before)>1.2f)audio.Impact(Mathf.Abs(before));
+                    var axleVelocity=(to-from+(next*Vector3.forward-rotation*Vector3.forward)*Middle)/h;
+                    if(!Airborne && !walk.RoadImpact(root,vehicle,point,normal,axleVelocity) && !vehicle)
+                        Slide.Scrape(axleVelocity,normal,tyres.Yaw,point-AxleCentre,VehicleMass.Coach);
+                    contact=.19f;
+                    launch=Vector3.zero;
+                    airYaw=Speed=gas=0;
+                    tyres.ClearMotion();
+                    to=from;
+                    next=rotation;
+                }
             }
             if(to!=from || Airborne)root.SetPositionAndRotation(to,next);
             spin=Mathf.Repeat(spin+Speed/Radius*Mathf.Rad2Deg*h,360);

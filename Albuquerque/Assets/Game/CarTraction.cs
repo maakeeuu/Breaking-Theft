@@ -8,7 +8,29 @@ namespace ABQ
         internal float Steer, WheelAngle, Yaw, Slip;
         internal float FrontSkid, RearSkid, LateralLoad;
         internal Vector3 Velocity;
-        float breakaway, angle;
+        float breakaway, angle, frontTransfer, longitudinalUse;
+
+        // Positive drive points towards the nose. Brakes always oppose travel.
+        // Leave the steering axle some capacity under braking into a bend.
+        internal float ApplyForces(VehicleMass mass,float speed,float drive,float brakeDemand,
+            float brakePower,float drag,float wheelbase,float flat,float h)
+        {
+            float footprint=1-.045f*flat;
+            float peak=Mathf.Max(mass.Grip,mass.ServiceBrake*brakePower)*footprint;
+            float turn=Mathf.Clamp01(speed*speed*Mathf.Abs(Mathf.Tan(WheelAngle))/(mass.Grip*wheelbase));
+            float reserve=.54f*turn;
+            float available=peak*Mathf.Sqrt(1-reserve*reserve);
+            float braking=Mathf.Min(available,mass.ServiceBrake*brakePower*brakeDemand);
+            float driven=speed+Mathf.Clamp(drive,-available,available)*h;
+            float v=Mathf.MoveTowards(driven,0,braking*h);
+            float applied=(v-speed)/h;
+            longitudinalUse=Mathf.Clamp01(Mathf.Abs(applied)/peak);
+
+            // Fraction of total normal load transferred to the front axle.
+            float transfer=-applied*mass.CentreHeight/(9.81f*wheelbase);
+            frontTransfer+=(transfer-frontTransfer)*(1-Mathf.Exp(-mass.RideHz*7*h));
+            return Mathf.MoveTowards(v,0,drag*h);
+        }
         internal float ChaseOffset=>Mathf.Clamp(angle*Mathf.Rad2Deg*.40f,-14,14);
 
         internal void Step(float input, float speed, float gas, float brake, bool hand,
@@ -33,10 +55,12 @@ namespace ABQ
             // only follow a fraction of that demand under combined load.
             float demand=speed*Mathf.Tan(WheelAngle)/wheelbase;
             float grip=mass.Grip;
-            float limit=pickup?Car.ElCaminoLimit:Car.ForwardLimit;
+            float limit=coach?132f/3.6f:pickup?Car.ElCaminoLimit:Car.ForwardLimit;
             grip*=1-.20f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(28,limit,v));
-            grip*=(1-.18f*brake*road)*(1-.045f*flat);
-            float yawLimit=grip/Mathf.Max(1,v);
+            grip*=1-.045f*flat;
+            float freeYaw=grip/Mathf.Max(1,v);
+            grip*=Mathf.Sqrt(Mathf.Max(0,1-longitudinalUse*longitudinalUse));
+            float yawLimit=Mathf.Max(.0001f,grip/Mathf.Max(1,v));
             float corner=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,1.08f,Mathf.Abs(demand)/yawLimit));
 
             // Load the outside tyres progressively. A brief handbrake tap
@@ -53,10 +77,12 @@ namespace ABQ
             float kick=hand ? rolling : breakaway*brake;
             // Locked rear wheels let the shell rotate relative to the momentum vector.
             // Only body yaw gets this freedom; lateral tyre acceleration stays capped below.
-            float bodyYawLimit=yawLimit*(hand && !coach?1+.97f*rolling:1);
+            float bodyYawLimit=hand && !coach?freeYaw*(1+.97f*rolling):yawLimit;
             float yaw=Mathf.Clamp(demand*(1+.58f*kick),-bodyYawLimit,bodyYawLimit)*(1+.39f*kick);
             float response=(correcting?14:Mathf.Lerp(8.7f,5.8f,breakaway))*(coach?.62f:1);
-            float change=mass.MaxYawAcceleration*(correcting?1.65f:1);
+            // Rearward load under power softens turn-in. Braking loads the steering axle.
+            response*=1+frontTransfer*.78f;
+            float change=mass.MaxYawAcceleration*(1+frontTransfer)*(correcting?1.65f:1);
             Yaw+=Mathf.Clamp((yaw-Yaw)*(1-Mathf.Exp(-response*h)),-h*change,h*change);
 
             // The body rotates under a momentum vector. Lateral traction
@@ -66,13 +92,19 @@ namespace ABQ
             float baseTime=Mathf.Lerp(.023f,pickup?.074f:.061f,road);
             float recovery=baseTime+(pickup?.89f:.78f)*breakaway*breakaway;
             float previous=angle;
+            float maxAngle=Mathf.Lerp(.13f,pickup?.78f:.70f,rolling);
+            // Bleed off extra rotation before the rear reaches full lock.
+            // Clamping the velocity angle here would pivot the momentum for free.
+            if(angle*Yaw<0)
+            {
+                float edge=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.80f*maxAngle,maxAngle,Mathf.Abs(angle)));
+                Yaw=Mathf.MoveTowards(Yaw,0,edge*change*h*2);
+            }
             angle-=Yaw*h;
             // Do not snap the velocity onto the new heading when the rear
             // hooks up. A recovering tyre still has a finite lateral force.
-            float catchRate=Mathf.Min(Mathf.Abs(angle)/(recovery+h),yawLimit*(correcting?1.27f:1.10f));
+            float catchRate=Mathf.Min(Mathf.Abs(angle)/(recovery+h),yawLimit);
             angle=Mathf.MoveTowards(angle,0,catchRate*h);
-            float maxAngle=Mathf.Lerp(.13f,pickup?.78f:.70f,rolling);
-            angle=Mathf.Clamp(angle,-maxAngle,maxAngle);
             Slip=Mathf.Sin(angle)*speed;
             LateralLoad=Mathf.Clamp((Yaw+(angle-previous)/h)*speed,-grip,grip);
 
@@ -80,7 +112,7 @@ namespace ABQ
             // speed use the centre of mass. Resolve signed road speed into
             // components instead of adding extra speed sideways in a drift.
             float side=Slip+Yaw*(wheelbase*.5f)*(1-rolling);
-            side=Mathf.Clamp(side,-.8f*v,.8f*v);
+            side=Mathf.Clamp(side,-v,v);
             Velocity=new Vector3(side,0,Mathf.Sign(speed)*Mathf.Sqrt(Mathf.Max(0,speed*speed-side*side)));
 
             // Black rubber and tyre scrub share the actual rear slip and
@@ -95,14 +127,14 @@ namespace ABQ
 
         internal void ClearMotion()
         {
-            Yaw=Slip=FrontSkid=RearSkid=LateralLoad=angle=breakaway=0;
+            Yaw=Slip=FrontSkid=RearSkid=LateralLoad=angle=breakaway=frontTransfer=longitudinalUse=0;
             Velocity=Vector3.zero;
         }
 
         internal void Lift()
         {
             FrontSkid=RearSkid=0;
-            breakaway=0;
+            breakaway=frontTransfer=longitudinalUse=0;
         }
 
         internal void TouchDown(Vector3 velocity)

@@ -66,6 +66,43 @@ namespace ABQ
             }
             return MassRun.Measure(Reset,(u,dt)=>Dynamics(u,false,dt),()=>Speed,()=>Position,()=>Heading,()=>lean);
         }
+
+        internal bool ScrapeRecoveryTest()
+        {
+            if(!Probe.Active)return false;
+            const float h=1f/120;
+            var start=new Vector3(-4100,0,-4100);
+            ImpactFixture(start,18);
+            unattended=false;
+            state=State.Driving;Running=true;direction=1;
+            Root.rotation=Quaternion.Euler(0,96,0);
+            var barrier=new GameObject("QA glancing contact").AddComponent<BoxCollider>();
+            barrier.size=new Vector3(80,3,.4f);
+            barrier.transform.position=Position+new Vector3(15,1,-2.5f);
+            Physics.SyncTransforms();
+            try
+            {
+                for(int i=0;i<180 && !Slide.Active;i++)Dynamics(Vector2.zero,false,h);
+                if(!Slide.Active)return false;
+                float initial=Speed, heading=Heading, recovered=0;
+                var point=Position;
+                for(int i=1;i<=120;i++)
+                {
+                    AdvanceSlide(h);
+                    Dynamics(Vector2.left,false,h);
+                    if(!Slide.Active && recovered==0)recovered=i*h;
+                }
+                float turn=Mathf.DeltaAngle(Heading,heading);
+                Debug.Log($"ABQ MASS SCRAPE {Root.name} control={recovered:F3}s speed={initial:F2}->{Speed:F2}m/s steerAway={turn:F2}deg distance={Vector3.Distance(point,Position):F2}m");
+                return recovered>0 && recovered<.25f && !Slide.Active && !Airborne && !OnSide &&
+                    initial>14 && Speed>initial*.70f && Speed<=initial && turn>8 && Position.x>point.x+10;
+            }
+            finally
+            {
+                barrier.enabled=false;
+                Object.Destroy(barrier.gameObject);
+            }
+        }
     }
     internal sealed partial class RvDrive
     {
@@ -74,9 +111,10 @@ namespace ABQ
             if(!Probe.Active)return;
             position.y=Street.Height(position);
             root.SetPositionAndRotation(position,Quaternion.Euler(0,90,0));
+            Slide=default;
             Running=Airborne=false;Speed=v;gear=1;gas=brake=change=reverseDelay=contact=0;
             pitch=roll=bounce=pitchRate=rollRate=bounceRate=0;
-            Slide=default;tyres=default;tyres.TouchDown(Vector3.forward*v);
+            tyres=default;tyres.TouchDown(Vector3.forward*v);
             Physics.SyncTransforms();
         }
         internal void CoastFixture(float dt){if(Probe.Active)Step(Vector2.zero,false,dt);}
@@ -100,10 +138,53 @@ namespace ABQ
     }
     public sealed partial class Probe
     {
+        static bool CombinedBraking(int index)
+        {
+            const float h=1f/120;
+            bool pickup=index==1,coach=index==2;
+            var mass=coach?VehicleMass.Coach:VehicleMass.ForCar(pickup);
+            float wheelbase=coach?4.521f:pickup?2.974f:2.75f;
+            float v=20,maxUse=0,lateral=0;
+            CarTraction t=default;
+            for(int i=0;i<120;i++)
+            {
+                float brake=i>=60?1:0;
+                float before=v;
+                v=t.ApplyForces(mass,v,0,brake,1,0,wheelbase,0,h);
+                t.Step(1,v,0,brake,false,false,pickup,wheelbase,1,0,0,h,coach);
+                if(brake==0)continue;
+                float x=(before-v)/(h*Mathf.Max(mass.ServiceBrake,mass.Grip));
+                float y=t.LateralLoad/mass.Grip;
+                maxUse=Mathf.Max(maxUse,x*x+y*y);
+                lateral=Mathf.Max(lateral,Mathf.Abs(y));
+            }
+            Debug.Log($"ABQ MASS BRAKE TURN kg={mass.Kg} peakSquaredUse={maxUse:F4} lateral={lateral:F3} finalSpeed={v:F2}m/s");
+            return maxUse<=1.002f && v<18.2f && lateral>.15f;
+        }
+
+        void MeasureBarrier()
+        {
+            foreach(var vehicle in walker.Vehicles)
+            {
+                Check(vehicle.ScrapeRecoveryTest(),"steering returns at speed after real barrier scrape");
+                vehicle.Root.position=new Vector3(-3600,0,-4200);
+            }
+        }
+
         IEnumerator VehicleMassOnly()
         {
             walker.enabled=false;
             var cars=walker.Vehicles;
+            if(walker.Rv?.Drive==null || cars==null || cars.Count!=2)
+            {
+                Check(false,"vehicle fixture requires Mesa, El Camino and RV");
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqScrapeOnly")>=0)
+            {
+                MeasureBarrier();
+                yield break;
+            }
             // Keep the other real chassis off the measurement route.
             var a=cars[0].MassRoadTest();
             cars[0].Root.position=new Vector3(-3600,0,-4200);
@@ -122,6 +203,8 @@ namespace ABQ
             Check(c.sixty>a.sixty*1.6f && a.sixty>b.sixty*1.06f,"stock drive mass and engine separate all three launches");
             Check(c.stop>a.stop*1.19f && c.stop>b.stop*1.19f,"coach braking distance differs from passenger cars");
             Check(c.turn<a.turn*.83f && c.turn<b.turn*.83f,"long coach cannot out-turn either car");
+            for(int i=0;i<3;i++)Check(CombinedBraking(i),"braking and cornering share tyre capacity "+i);
+            MeasureBarrier();
             const float dt=1f/120;
             var car=cars[0];var coach=walker.Rv.Drive;var otherCar=cars[1];
             otherCar.ImpactFixture(new Vector3(-3550,0,-4100),0);
