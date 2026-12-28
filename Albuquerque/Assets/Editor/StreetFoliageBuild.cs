@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 // Build-copy only. Splitting disjoint geometry lets Unity frustum-cull each group for
 // each camera and shadow pass. There is deliberately no runtime visibility state.
-[BuildCallbackVersion(6)]
+[BuildCallbackVersion(7)]
 public sealed class StreetFoliageBuild : IProcessSceneWithReport
 {
     const string ScenePath = "Assets/WhiteResidence.unity";
@@ -68,6 +68,16 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             Partition(scene, false, "Milk");
             Partition(scene, false, "Brass");
             Partition(scene, false, "Leaf");
+            Partition(scene, false, "Oak");
+            Partition(scene, false, "Pecan");
+            Partition(scene, false, "Jade");
+            Partition(scene, false, "Charcoal");
+            Partition(scene, false, "Tip");
+            Partition(scene, false, "Sage");
+            Partition(scene, false, "Cotton");
+            Partition(scene, false, "Woven");
+            Partition(scene, false, "LnWalnut");
+            Partition(scene, false, "LnChili");
         }
 #endif
     }
@@ -107,9 +117,19 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
             "Street__FtLeaf3" => (63164, 31582, new[] { 1678, 21834, 3814, 4256 }, -16f, "FtLeaf3"),
             "Street__FtLeaf4" => (17012, 8506, new[] { 268, 6242, 1454, 542 }, -16f, "FtLeaf4"),
             "Street__FtShade" => (13891, 11654, new[] { 504, 336, 1680, 1512, 714, 6908 }, -16f, "FtShade"),
-            "Milk" => (15216, 29596, new[] { 14964, 14632 }, 1.25f, "Milk"),
-            "Brass" => (7082, 12300, new[] { 6780, 5520 }, 1.25f, "Brass"),
+            "Milk" => (15216, 29596, new[] { 720, 14244, 14632 }, 1.25f, "Milk"),
+            "Brass" => (7082, 12300, new[] { 4536, 2244, 5520 }, 1.25f, "Brass"),
             "Leaf" => (6291, 7456, new[] { 3968, 3488 }, 1.25f, "Leaf"),
+            "Oak" => (16352, 8316, new[] { 3172, 5144 }, 1.25f, "Oak"),
+            "Pecan" => (14938, 7548, new[] { 3504, 4044 }, 1.25f, "Pecan"),
+            "Jade" => (2640, 5240, new[] { 524, 4716 }, -2.5f, "Jade"),
+            "Charcoal" => (5064, 8600, new[] { 380, 8220 }, -2.5f, "Charcoal"),
+            "Tip" => (3726, 4416, new[] { 2816, 1600 }, 1.25f, "Tip"),
+            "Sage" => (32676, 16416, new[] { 8208, 8208 }, 1.25f, "Sage"),
+            "Cotton" => (12392, 6672, new[] { 3336, 3336 }, 1.25f, "Cotton"),
+            "Woven" => (3864, 3904, new[] { 2140, 1764 }, 1.25f, "Woven"),
+            "LnWalnut" => (10812, 17568, new[] { 16864, 704 }, -.125f, "LnWalnut"),
+            "LnChili" => (8914, 14816, new[] { 7408, 7408 }, 0f, "LnChili"),
             "Backyard__YBrush" => (176996, 88498, new[] { 5228, 6698, 23168, 14932, 10876, 27596 }, 0f, "YBrush"),
             "Backyard__YGreen" => (156662, 81238, new[] { 5330, 6366, 20772, 13212, 9980, 25578 }, 0f, "YGreen"),
             "Backyard__YLime" => (123200, 61600, new[] { 3608, 4876, 15984, 10468, 7498, 19166 }, 0f, "YLime"),
@@ -222,6 +242,24 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
                 !material.IsKeywordEnabled("_NORMALMAP") || material.GetFloat("_AlphaCutoffEnable") != 0)
                 return false;
         }
+        else if (batch is "Oak" or "Pecan" or "Cotton" or "Woven" or "LnChili" or "LnWalnut")
+        {
+            string map = batch switch
+            {
+                "Oak" or "Pecan" => "Pecan",
+                "Cotton" => "Linen",
+                "Woven" => "Plaid",
+                _ => batch
+            };
+            string ext = batch is "LnChili" or "LnWalnut" ? ".png" : ".jpg";
+            baseMap = material.GetTexture("_BaseColorMap") as Texture2D;
+            normalMap = material.GetTexture("_NormalMap") as Texture2D;
+            if (!baseMap || !normalMap || baseMap.streamingMipmaps || normalMap.streamingMipmaps ||
+                AssetDatabase.GetAssetPath(baseMap) != "Assets/Art/" + map + ext ||
+                AssetDatabase.GetAssetPath(normalMap) != "Assets/Art/" + map + "_Normal" + ext ||
+                !material.IsKeywordEnabled("_NORMALMAP") || material.GetFloat("_AlphaCutoffEnable") != 0)
+                return false;
+        }
         else if (batch is "Backyard__YGreen" or "Backyard__YOlive" or "Street__FtShade")
         {
             baseMap = material.GetTexture("_BaseColorMap") as Texture2D;
@@ -317,15 +355,20 @@ public sealed class StreetFoliageBuild : IProcessSceneWithReport
         var faces = new List<int>[expected.Length];
         for (int j = 0; j < expected.Length; ++j) faces[j] = new List<int>();
         bool backyard = batch.StartsWith("Backyard__", StringComparison.Ordinal);
-        bool lounge = batch is "Milk" or "Brass" or "Leaf";
+        bool street = batch.StartsWith("Street__", StringComparison.Ordinal);
         bool splitGarden = exteriorRevision || batch == "Street__FtShade";
         if (backyard) BackyardCells(p, indices, cells);
         for (int i = 0; i < p.Length; ++i)
         {
             // The lounge upholstery consists of two disjoint pieces separated by 0.409 m.
             if (seats) cells[i] = p[i].x < .07f ? 0 : 1;
-            else if (lounge) cells[i] = p[i].z < audited.firstCut ? 0 : 1;
-            else if (!backyard) cells[i] = StreetCell(p[i], audited.firstCut, splitGarden);
+            else if (street) cells[i] = StreetCell(p[i], audited.firstCut, splitGarden);
+            // Separate the china cabinet and east-wall fittings from the
+            // front reading lamp. All cuts lie between disconnected pieces.
+            else if (batch is "Milk" or "Brass")
+                cells[i] = p[i].z >= audited.firstCut ? 2 : p[i].x < (batch == "Milk" ? 0f : 2.25f) ? 0 : 1;
+            else if (batch is "LnWalnut" or "LnChili") cells[i] = p[i].x < audited.firstCut ? 0 : 1;
+            else if (!backyard) cells[i] = p[i].z < audited.firstCut ? 0 : 1;
             local[i] = counts[cells[i]]++;
         }
         for (int i = 0; i < indices.Length; i += 3)

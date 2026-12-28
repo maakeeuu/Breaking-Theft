@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 import shapely as sh
-from scipy.ndimage import gaussian_filter, label
+from scipy.ndimage import binary_closing, gaussian_filter, label
 from scipy.spatial import cKDTree
 from shapely.ops import nearest_points
 
@@ -15,8 +15,8 @@ TONES = ("yardLight", "yardOchre", "yardEarth", "yardSage", "yardRose")
 TILE = "nm_m_3510652_se_13_1_20110522_20110823"
 
 
-def survey_yards(path):
-    """Derive outlines once from a NAIP RGB+NIR crop and the 2010 ground hits."""
+def _sample(path):
+    """Sample the original four bands and the corresponding 2010 ground hits."""
     import tifffile
     from survey import cfg, out, read, save, wgs
 
@@ -49,6 +49,74 @@ def survey_yards(path):
     distance, hits = cKDTree(ground[:, :2]).query(np.stack((x, z), axis=-1), k=4)
     reflectance = np.median(ground[hits, 2], axis=-1)
     observed = (distance[:, :, 0] < 2.45) & (alpha > 0)
+    return x, z, r, g, b, nir, observed, reflectance
+
+
+def survey_pads(path):
+    """Estimate coherent, bright hardscape near buildings independently of the driveway fit."""
+    import bake
+    from survey import box, out, save
+
+    x, z, r, g, b, nir, observed, reflectance = _sample(path)
+    avoid = sh.union_all([bake.footprints.buffer(0.8), bake.home.buffer(3.2), bake.walk.buffer(2.4)])
+    sh.prepare(avoid)
+    allowed = observed & sh.contains_xy(box, x, z) & ~sh.contains_xy(avoid, x, z)
+    lit = (
+        allowed & (g >= 126) & (g <= 216) & (abs(r - g) < 15) & (abs(r - b) < 28)
+        & (nir < r * 0.83) & (reflectance >= 103) & (reflectance < 218)
+    )
+    ids, _ = label(binary_closing(lit, structure=np.ones((2, 2), bool)) & allowed)
+    estimates = []
+    for k in np.flatnonzero(np.bincount(ids.ravel()) >= 9):
+        if not k:
+            continue
+        mask = ids == k
+        a, c = x[mask], z[mask]
+        area = sh.coverage_union_all(sh.box(a - 0.5, c - 0.5, a + 0.5, c + 0.5))
+        slab = area.minimum_rotated_rectangle
+        if not 10 <= slab.area <= 100 or area.area < 0.70 * slab.area:
+            continue
+        if area.distance(bake.footprints) > 2.6 or slab.buffer(-0.15).intersects(bake.footprints):
+            continue
+        if lit[mask].mean() < 0.82 or g[mask].std() > 19 or slab.area / slab.length < 0.6:
+            continue
+        # An inward offset of 15 cm limits the error at corners of metre pixels.
+        estimates.append(dict(
+            polygon=np.round(slab.buffer(-0.15, join_style="mitre").exterior.coords[:-1], 3).tolist(),
+            samples=int(lit[mask].sum()), confidence="Inferred",
+        ))
+    save(out / "YardPads.json", dict(source=TILE, pads=estimates))
+    print("Potential open hardscape", len(estimates))
+
+
+def pads(ctx):
+    """Join the normal paving pass, including its material flags and height samples."""
+    if ctx["cfg"]["id"] != "Piermont":
+        return
+    keep_out = sh.union_all([
+        sh.union_all(ctx["drives"]).buffer(0.18), ctx["walk"].buffer(1.7), ctx["home"].buffer(3.2),
+        ctx["footprints"].buffer(0.24), sh.box(1, -60, 24, -40),
+        sh.MultiPoint([tree["at"] for tree in ctx["canopy"]]).buffer(0.38),
+    ])
+    sh.prepare(keep_out)
+    accepted = []
+    for record in ctx["read"](ctx["out"] / "YardPads.json")["pads"]:
+        slab = sh.Polygon(record["polygon"])
+        if keep_out.intersects(slab) or any(other.distance(slab) < 0.25 for other in accepted):
+            continue
+        # Reject steep transitions at plot borders.
+        heights = [ctx["height"](*p) for p in slab.exterior.coords]
+        if max(heights) - min(heights) <= 0.38:
+            accepted.append(slab)
+    ctx["drives"].extend(accepted)
+    print("Open hardscape estimates", len(accepted), "area", round(sum(p.area for p in accepted), 1))
+
+
+def survey_yards(path):
+    """Derive outlines once from a NAIP RGB+NIR crop and the 2010 ground hits."""
+    from survey import out, save
+
+    x, z, r, g, b, nir, observed, reflectance = _sample(path)
     light = (r + g + b) / 3
     green = (nir - r) / (nir + r + 1)
     warm = r - b
@@ -178,29 +246,41 @@ def survey_lines(src):
     near = parcel_edges.buffer(1.7)
     sh.prepare(near)
     mask = sh.contains_xy(near, *returns.T)
-    hits, y = returns[mask], y[mask]
+    hits, y, signal = returns[mask], y[mask], pts[active, 4][mask]
+    order = np.lexsort((signal, y, hits[:, 1], hits[:, 0]))
+    hits, y, signal = hits[order], y[order], signal[order]
+    walls = _fit_lines(hits, y, signal, near)
+    s.save(s.out / "YardLines.json", np.round(walls, 2).tolist())
+    print("Candidate wall segments", len(walls))
+
+
+def _fit_lines(hits, y, signal, near):
     tree = cKDTree(hits)
     choices = {}
-    for i, around in enumerate(tree.query_ball_tree(tree, 15)):
+    for i, around in enumerate(tree.query_ball_tree(tree, 24)):
         ids = np.asarray(around)
         ids = ids[np.abs(y[ids] - y[i]) < 0.24]
-        if len(ids) < 5:
+        if len(ids) < 4:
             continue
         rel = hits[ids] - hits[i]
         distance = np.linalg.norm(rel, axis=1)
-        ends = np.flatnonzero((distance > 4) & (ids > i))
+        # The furthest supported pair can be in either acquisition order.
+        ends = np.flatnonzero(distance > 4)
         if not len(ends):
             continue
         direction = rel[ends] / distance[ends, None]
         across = np.abs(direction[:, 0, None] * rel[:, 1] - direction[:, 1, None] * rel[:, 0])
         support = across < 0.22
-        for row in np.flatnonzero(support.sum(axis=1) >= 5):
+        for row in np.flatnonzero(support.sum(axis=1) >= 4):
             d = direction[row]
             order = np.argsort(rel @ d)
             sel = ids[order[support[row, order]]]
             along = hits[sel] @ d
             for group in np.split(sel, np.flatnonzero(np.diff(along) > 3.6) + 1):
-                if len(group) < 5 or group[0] != i:
+                if len(group) < 4 or i not in group:
+                    continue
+                key = tuple(sorted(group))
+                if key in choices:
                     continue
                 points = hits[group]
                 length = np.linalg.norm(points[-1] - points[0])
@@ -212,20 +292,27 @@ def survey_lines(src):
                     continue
                 t = (points - centre) @ axis
                 a, b = centre + axis * t.min(), centre + axis * t.max()
-                choices[tuple(group)] = (a, b, np.median(y[group]), len(group))
+                width = np.max(abs((points - centre) @ np.array([-axis[1], axis[0]])))
+                if width > 0.22:
+                    continue
+                # Sparse reaches must form an especially straight, even crest
+                # with four independent samples spread along the wall.
+                if len(group) == 4 and (width > 0.105 or np.std(y[group]) > 0.08
+                                        or np.min(np.diff(np.sort(t))) < 0.6):
+                    continue
+                choices[key] = (a, b, np.median(y[group]), len(group), np.median(signal[group]))
     walls = []
     occupied = []
-    for a, b, h, n in sorted(choices.values(), key=lambda c: -np.linalg.norm(c[0] - c[1])):
+    for a, b, h, n, signal in sorted(choices.values(), key=lambda c: (c[3] < 5, -np.linalg.norm(c[0] - c[1]))):
         line = sh.LineString([a, b])
-        if not near.covers(line) or any(other.distance(line) < 0.65 for other in occupied):
+        if not near.covers(line) or any(other.distance(line) < 1.3 for other in occupied):
             continue
-        walls.append([*a, *b, h, n])
+        walls.append([*a, *b, h, n, signal])
         occupied.append(line)
-    s.save(s.out / "YardLines.json", np.round(walls, 2).tolist())
-    print("Candidate wall segments", len(walls))
+    return walls
 
 
-def _walls(ctx):
+def _runs(ctx):
     """Reserve pedestrian clearance on both sides and around the authored lots."""
     protected = sh.union_all(
         [
@@ -234,38 +321,83 @@ def _walls(ctx):
             sh.union_all(ctx["drives"]).buffer(1.7),
             ctx["footprints"].buffer(1.25),
             sh.box(1, -60, 24, -40),  # existing block wall and hedge
-            sh.union_all([sh.Point(*tree["at"]).buffer(0.38) for tree in ctx["canopy"]]),
+            sh.union_all([sh.Point(*tree["at"]).buffer(max(0.55, 0.33 + 0.012 * tree["h"])) for tree in ctx["canopy"]]),
         ]
     )
     sh.prepare(protected)
+    for x, z, u, v, height, hits, signal in ctx["read"](ctx["out"] / "YardLines.json"):
+        line = sh.LineString([(x, z), (u, v)])
+        # A tree or a drive at the end of one section need not erase the whole
+        # line. Never extend the measured ends, bridge gaps or snap to a parcel.
+        clear = line.difference(protected) if protected.intersects(line) else line
+        for run in sh.get_parts(clear):
+            if run.length < max(3.0, line.length * (0.8 if hits < 5 else 0.3)):
+                continue
+            yield run, height, signal
+
+
+def wall_clearance(ctx):
+    """Reserve the coping and piers before interpreting low hits as shrubs."""
+    runs = list(_runs(ctx))
+    ctx["_yard_runs"] = runs
+    obstacles = [line.buffer(.18, cap_style="square") for line, _, _ in runs]
+    obstacles.extend((ctx["home"], ctx["footprints"],
+                      sh.box(4.19,-57,4.51,-43)))
+    return sh.STRtree(obstacles)
+
+
+def _walls(ctx):
     count = 0
     length = 0.0
-    for x, z, u, v, height, hits in ctx["read"](ctx["out"] / "YardLines.json"):
-        line = sh.LineString([(x, z), (u, v)])
-        if protected.intersects(line):
-            continue
+    runs = ctx.pop("_yard_runs", None)
+    for line, height, signal in runs if runs is not None else _runs(ctx):
+        (x, z), (u, v) = line.coords[0], line.coords[-1]
         ctx["key"] = ctx["cell"]((x + u) / 2, (z + v) / 2)
         lo, hi = ctx["height"](x, z), ctx["height"](u, v)
 
-        # One sloping solid for collision with a narrow non-colliding coping.
+        # Relative brightness indicates a palette class only. The block piers
+        # and projecting caps are architectural inferences from Orlando.
+        finish, cap = ("sand", "cream") if signal >= 115 else ("stone", "putty") if signal < 50 else ("buff", "sand")
+
         def grade(a, b):
             return lo + (hi - lo) * ((a - x) * (u - x) + (b - z) * (v - z)) / line.length**2
 
+        # Bury the base even on the curved shoulder of a levelled building pad.
+        samples = sh.line_interpolate_point(line, np.arange(0, line.length, 0.5))
+        depth = max(grade(p.x, p.y) - ctx["height"](p.x, p.y) for p in samples) + 0.32
         ctx["shell"](
             line.buffer(0.093, cap_style="flat"),
-            lambda a, b: grade(a, b) - 0.32,
-            lambda a, b: grade(a, b) + height,
-            "sand",
+            lambda a, b: grade(a, b) - depth,
+            lambda a, b: grade(a, b) + height - 0.044,
+            finish,
             "base",
             True,
         )
         ctx["shell"](
-            line.buffer(0.124, cap_style="flat"),
-            lambda a, b: grade(a, b) + height - 0.025,
-            lambda a, b: grade(a, b) + height + 0.058,
-            "buff",
+            line.buffer(0.122, cap_style="square"),
+            lambda a, b: grade(a, b) + height - 0.066,
+            lambda a, b: grade(a, b) + height,
+            cap,
             "base",
+            True,
         )
+        if line.length >= 5.8:
+            for d in np.linspace(0.18, line.length - 0.18, math.ceil(line.length / 3.2) + 1):
+                p = line.interpolate(d)
+                short = sh.LineString([line.interpolate(d - 0.14), line.interpolate(d + 0.14)])
+                lid = sh.LineString([line.interpolate(d - 0.164), line.interpolate(d + 0.164)])
+                ctx["shell"](
+                    short.buffer(0.146, cap_style="flat"),
+                    lambda *_: ctx["height"](p.x, p.y) - 0.275,
+                    lambda a, b: grade(a, b) + height - 0.014,
+                    finish, "base", True,
+                )
+                ctx["shell"](
+                    lid.buffer(0.172, cap_style="flat"),
+                    lambda a, b: grade(a, b) + height - 0.022,
+                    lambda a, b: grade(a, b) + height + 0.055,
+                    cap, "base", True,
+                )
         count += 1
         length += line.length
     print("Yard walls", count, "length", round(length, 1))
@@ -308,7 +440,9 @@ def build(ctx):
 if __name__ == "__main__":
     import sys
 
-    if sys.argv[1] == "--lines":
+    if sys.argv[1] == "--pads":
+        survey_pads(sys.argv[2])
+    elif sys.argv[1] == "--lines":
         from pathlib import Path
 
         survey_lines(Path(sys.argv[2]))

@@ -8,6 +8,8 @@
 
 Проверенная основа — Python 3.12. Оригиналы хранятся вне репозитория в соседней папке geo-sources. Для полного перерасчёта проверить [условия источников](DataLicenses.md) и использовать сохранённые снимки данных. При пустом кеше будут запросы к внешним источникам и возможны отличия от этой версии.
 
+Для пересчёта въездов и дворов сохранить [фрагмент NAIP, указанный в описании дворов](Yards.md#повторное-получение-контуров), под именем `../3510652_se.tif`. Нужен GeoTIFF WGS84 с пятью каналами в порядке R, G, B, ближний ИК и маска. Снимок для определения тона кровель обрабатывался в другой сетке. Порядок указан в [описании отделки](FinishEvidence.md).
+
 ```powershell
 uv venv --python 3.12 ../district-venv
 $py = '../district-venv/Scripts/python.exe'
@@ -16,14 +18,18 @@ uv pip install --python $py -r "$gis/requirements.txt"
 & $py "$gis/piermont_lidar.py" ../geo-sources
 & $py "$gis/survey.py" ../geo-sources
 & $py "$gis/sites.py" ../geo-sources
+& $py "$gis/crown_survey.py" ../geo-sources
+& $py "$gis/frontages.py" ../geo-sources ../3510652_se.tif
 & $py "$gis/storeys.py" ../geo-sources
 & $py "$gis/patios.py" ../geo-sources
+& $py "$gis/yards.py" ../3510652_se.tif
+& $py "$gis/yards.py" --pads ../3510652_se.tif
 & $py "$gis/yards.py" --lines ../geo-sources
 & $py "$gis/map_roads.py"
 & $py "$gis/bake.py"
 & $py "$gis/catalogue.py"
 ```
 
-Для обновления стен дворов требуются локальные points.npy и parcel-check.json. Обновление покрытий из ортофото выполняется отдельно, для этого нужны tifffile и [входные данные дворов](Yards.md). Тоны кровель и отделка фиксируются в [FinishEvidence.json](../GIS/FinishEvidence.json). Для повторной сборки из уже нормализованных JSON достаточно трёх последних команд. Ручные профили в [ManualOverrides.json](../GIS/ManualOverrides.json) применяются на этапе survey. Режим bake.py --benchmark предназначен для сравнения у дома, он перезапишет тот же пакет. Перед продуктовой сборкой запустить полный bake.py.
+Первые два шага обработки создают в geo-sources файлы points.npy и parcel-check.json для последующей оценки стен. [Профили крон](../District/CrownShapes.json) опираются на отражения 2010 года. [Поперечные коньки](../District/Frontages.json) определяются по тем же высотам, в оценке въездов дополнительно участвует снимок 2011 года. Тоны кровель и отделка фиксируются в [FinishEvidence.json](../GIS/FinishEvidence.json). Для повторной сборки из уже нормализованных JSON достаточно трёх последних команд с заданными выше `$py` и `$gis`. Ручные профили в [ManualOverrides.json](../GIS/ManualOverrides.json) применяются на этапе survey. Режим bake.py --benchmark предназначен для сравнения у дома, он перезапишет тот же пакет. Перед продуктовой сборкой запустить полный bake.py.
 
 В Unity открыть ABQ → Geography → District inspector. В Scene View доступны контуры, оси, перекрёстки, тротуары и ячейки. Инспектор сопоставляет ключи и позиции, читает заголовки пакетов. Слой участков доступен только при наличии внешнего parcel-check.json. Компиляция проверена при сборке, ручная работа в окне редактора отдельно не проверялась.

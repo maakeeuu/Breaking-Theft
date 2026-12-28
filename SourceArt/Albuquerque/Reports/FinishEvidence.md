@@ -1,6 +1,6 @@
 # Пирмонт. Как установлены материалы фасадов и оттенки крыш
 
-[Сводка по 221 контуру](../GIS/FinishEvidence.json) привязана к идентификаторам way из [реестра зданий](../District/BuildingRegistry.json). У 219 контуров удалось оценить тон крыши и у 28 установить материал стен по описанию. У двух из этих 28 домов оценка кровли отброшена. На остальные контуры выводы соседей не переносятся.
+[Сводка по 226 контурам](../GIS/FinishEvidence.json) привязана к идентификаторам way из [реестра зданий](../District/BuildingRegistry.json). У 219 контуров удалось оценить тон крыши и у 72 установить хотя бы один материал стен по описанию. Для семи из этих 72 домов оценка кровли отсутствует. На остальные контуры выводы соседей не переносятся.
 
 Время игры — июнь 2009 года. В первую очередь действуют [наблюдения для эпохи](HistoricalResearch.md) и [ручные поправки](../GIS/ManualOverrides.json). Например, для 203989792 кадры 2009 года показывают красно-коричневый скат. У того же контура на более позднем снимке преобладает тёмно-серый тон. Разницу могли дать экспозиция, тень, наклон крыши, смещение контура или замена кровли. Источник расхождения неизвестен.
 
@@ -28,14 +28,33 @@
 
 ## Фасады
 
-Публичная адресная точка [USDOT National Address Database](https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0) должна соответствовать улице и номеру в описании. Для всех 28 записей точка попала внутрь контура и ближайшая альтернативная точка была дальше 4 м от него. [USDOT предупреждает о возможных неточностях](https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer). Выгрузок адресов, границ участков и персональных данных здесь нет.
+Публичная адресная точка [USDOT National Address Database](https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0) должна соответствовать улице и номеру в описании. Для всех 72 записей точка попала внутрь контура и ближайшая альтернативная точка была дальше 4 м от него. [USDOT предупреждает о возможных неточностях](https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer). Выгрузок адресов, границ участков и персональных данных здесь нет.
 
-В `wallSource` сохранена прямая ссылка для каждого из 28 фасадов. Указание деревянного каркаса само по себе не даёт оснований рисовать деревянную обшивку. Смешанный состав не задаёт точных границ облицовки.
+В `wallSource` сохранена прямая ссылка для каждого из 72 фасадов. Указание деревянного каркаса само по себе не даёт оснований рисовать деревянную обшивку. Смешанный состав не задаёт точных границ облицовки.
 
 - [589146196](https://www.realtor.com/realestateandhomes-detail/3816-Piermont-Dr-NE_Albuquerque_NM_87111_M27868-16961) сочетает кирпичную облицовку спереди и штукатурку. Для [785699928](https://www.realtor.com/realestateandhomes-detail/3714-Piermont-Dr-NE_Albuquerque_NM_87111_M10674-80801) указана кирпичная облицовка.
 - Для [785699936](https://www.realtor.com/realestateandhomes-detail/3809-Espejo-St-NE_Albuquerque_NM_87111_M24288-66914) указаны штукатурка и деревянная обшивка, для [887892347](https://www.realtor.com/realestateandhomes-detail/9601-LA-Playa-St-NE_Albuquerque_NM_87111_M11544-58105) штукатурка и вертикальная обшивка с нащельниками.
 - Для [887892357](https://www.realtor.com/realestateandhomes-detail/9605-LA-Playa-St-NE_Albuquerque_NM_87111_M10692-32300) и [754732339](https://www.realtor.com/realestateandhomes-detail/9500-LA-Playa-St-NE_Albuquerque_NM_87111_M28946-53929) описания указывают два этажа и штукатурку.
 
 Это более поздние описания. Дату смены отделки, оттенки стен, дверей и ворот они не подтверждают. Поэтому `confidence` у оценки тона — `Estimated`, у отдельных записей только о стенах — `Inferred`. Состояние стен в 2009 году остаётся предположением в обоих случаях. Данные не разрешают считать весь район поадресно проверенным.
+
+## Уточнение от 28 декабря 2026 года
+
+После повторной привязки нашлось 206 контуров с отдельной адресной точкой за пределами двух сохранённых объектов Уайтов. Для 44 дополнительных контуров нашлись сведения именно об этом доме. В частности, [683022261](https://www.zillow.com/homedetails/3813-Piermont-Dr-NE-Albuquerque-NM-87111/6776211_zpid/) и [785699942](https://www.zillow.com/homedetails/3836-Piermont-Dr-NE-Albuquerque-NM-87111/6776278_zpid/) на Piermont имеют кирпич и штукатурку, [683022071](https://www.redfin.com/NM/Albuquerque/3817-Piermont-Dr-NE-87111/home/92077234) и [683022168](https://www.realtor.com/realestateandhomes-detail/3825-Piermont-Dr-NE_Albuquerque_NM_87111_M27399-73671) — штукатурку, [683022461](https://www.realtor.com/realestateandhomes-detail/9212-Orlando-Pl-NE_Albuquerque_NM_87111_M29841-91394) на Orlando — кирпичную облицовку и штукатурку. Для [785699943](https://www.realtor.com/realestateandhomes-detail/3833-Espejo-St-NE_Albuquerque_NM_87111_M24301-33956) на Espejo отмечена деревянная обшивка, для [683022049](https://www.homes.com/property/3822-espejo-st-ne-albuquerque-nm/13dvv0jlsy1vx/) на той же улице — дерево и кирпичная облицовка. В [другой карточке дома](https://www.redfin.com/NM/Albuquerque/3822-Espejo-St-NE-87111/home/92077646) тоже встречается это сочетание.
+
+| Материалы, упомянутые в описании | Всего контуров |
+|---|---:|
+| Штукатурка | 34 |
+| Кирпич или кирпичная облицовка | 9 |
+| Кирпич и штукатурка, включая два упоминания винила | 21 |
+| Дерево и штукатурка, включая обшивку с нащельниками | 5 |
+| Дерево | 1 |
+| Кирпичная облицовка и дерево | 1 |
+| Камень и штукатурка | 1 |
+| **Всего** | **72** |
+
+У [754732321](https://www.realtor.com/realestateandhomes-detail/9517-Presley-Pl-NE_Albuquerque_NM_87111_M29259-20055) и [887892328](https://www.trulia.com/home/3818-westerfeld-dr-ne-albuquerque-nm-87111-6776511) в дополнение к кирпичу и штукатурке указан винил. Его расположение неизвестно, отдельной зоны винила в модели нет. Для [683021891](https://www.homes.com/property/9601-san-gabriel-rd-ne-albuquerque-nm/0rvtpntfxpth6/) [второй источник](https://www.zillow.com/homedetails/9601-San-Gabriel-Rd-NE-Albuquerque-NM-87111/6776447_zpid/) указывает только штукатурку. Первый источник также указывает кирпичную облицовку. Сведения о работах со штукатуркой для [683022356](https://www.zillow.com/homedetails/3826-Espejo-St-NE-Albuquerque-NM-87111/6776394_zpid/), [683022148](https://www.zillow.com/homedetails/3932-Garcia-St-NE-Albuquerque-NM-87111/6776036_zpid/) и [683021979](https://www.trulia.com/home/9504-san-gabriel-rd-ne-albuquerque-nm-87111-6776307) подтверждают присутствие материала лишь на момент описания. Общая характеристика дома как кирпичного у [683022043](https://www.zumper.com/address/3801-parsifal-st-ne-albuquerque-nm-87111-usa) и [683022159](https://www.ratemyagent.com/property/9216-palo-duro-avenue-northeast-albuquerque-nm-87111-10q5bx) не раскрывает площадь облицовки. Эти менее полные записи отдельно отмечены в `notes`.
+
+Для сопоставления использованы поля номера и названия улицы и координаты точки USDOT. Точки приведены к локальной системе через [survey.py](../GIS/survey.py). Проверялись пересечение исходного контура и зазор до других адресных точек. Описания района, соседних зданий, каминов, покрытий пола и деревянного каркаса не учитывались как материал стен. При расхождении названий улиц запись исключалась.
 
 Привязка по контурам © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Статус исторических данных NAIP описан в [уведомлении USDA FSA](https://www.fsa.usda.gov/Internet/FSA_Notice/ap_26.pdf#page=1) и [справке USGS](https://www.usgs.gov/national-map-supporting-themes). В проект добавлены только категории, численность выборки, атрибуция и ссылки. Ортофото, снимки объявлений и их текст не распространяются.

@@ -184,16 +184,47 @@ class StreetFoliage(unittest.TestCase):
 
     def test_lounge_splits_use_empty_gaps(self):
         src = (ASSETS/"Editor/StreetFoliageBuild.cs").read_text()
-        for name in ("Milk","Brass","Leaf"):
+        # AABB test only, not a draw-call or frame-rate measurement.
+        def candidate(points):
+            low,high=bounds(points)
+            center=(-1.945,1.223,-3.92)
+            return sum(max(0,l-.001-x,x-h-.001)**2 for l,h,x in zip(low,high,center)) <= 3.15**2
+
+        before = after = 0
+        for name in ("Milk","Brass","Leaf","Oak","Pecan","Jade","Charcoal","Tip",
+                     "Sage","Cotton","Woven","LnWalnut","LnChili"):
             raw,points,faces = load_batch(name)
-            cells = [int(z >= 1.25) for _,_,z in points]
-            counts = [0,0]
+            old = [int(z >= 1.25 and name in ("Milk","Brass","Leaf")) for _,_,z in points]
+            cut = {"Jade":-2.5,"Charcoal":-2.5,"LnWalnut":-.125,"LnChili":0}.get(name,1.25)
+            if name in ("Milk","Brass"):
+                cells = [2 if z >= cut else int(x >= (0 if name=="Milk" else 2.25)) for x,_,z in points]
+            elif name in ("LnWalnut","LnChili"):
+                cells = [int(x >= cut) for x,_,_ in points]
+            else:
+                cells = [int(z >= cut) for _,_,z in points]
+            counts = [0]*(max(cells)+1)
+            groups = [[] for _ in counts]
+            local = []
+            for i,cell in enumerate(cells):
+                local.append(len(groups[cell]))
+                groups[cell].append(i)
+            streams = [b''.join(raw[i*32:(i+1)*32] for i in ids) for ids in groups]
             for a,b,c in faces:
                 self.assertEqual(cells[a],cells[b])
                 self.assertEqual(cells[b],cells[c])
                 counts[cells[a]] += 1
+                for i in (a,b,c):
+                    j=local[i]
+                    self.assertEqual(streams[cells[i]][j*32:(j+1)*32],raw[i*32:(i+1)*32])
+            for group in set(old):
+                if candidate([p for p,g in zip(points,old) if g==group]):
+                    before += sum(old[tri[0]]==group for tri in faces)
+            after += sum(n for n,ids in zip(counts,groups) if candidate([points[i] for i in ids]))
             self.assertIn(f'Partition(scene, false, "{name}")',src)
-            self.assertIn(f'"{name}" => ({len(points)}, {len(faces)}, new[] {{ {counts[0]}, {counts[1]} }}, 1.25f',src)
+            sizes=", ".join(map(str,counts))
+            literal="-.125" if cut == -.125 else str(cut)
+            self.assertIn(f'"{name}" => ({len(points)}, {len(faces)}, new[] {{ {sizes} }}, {literal}f',src)
+        self.assertEqual((before,after),(115240,26520))
 
     def test_backyard_leaf_cards_are_whole_and_cullable(self):
         src = (ASSETS/"Editor/StreetFoliageBuild.cs").read_text()
@@ -267,7 +298,7 @@ class StreetFoliage(unittest.TestCase):
         for arg in ("-abqOriginalExtraLeafBatch","-abqOriginalExtraInteriorBatch","-abqOriginalBackyardBatch"):
             self.assertIn(arg,src)
         self.assertIn("Environment.GetCommandLineArgs()",src)
-        self.assertIn("[BuildCallbackVersion(6)]",src,
+        self.assertIn("[BuildCallbackVersion(7)]",src,
                       "Unity must invalidate cached scene import for changed callback")
 
     def test_guardrails_and_native_culling(self):

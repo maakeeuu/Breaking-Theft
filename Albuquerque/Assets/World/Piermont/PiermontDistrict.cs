@@ -139,7 +139,7 @@ namespace ABQ
             Tint("putty",finishes.plaster,"BBAF9E");Tint("adobe",finishes.stucco,"AB7657");
             Tint("stone",finishes.plaster,"ACA79C");Tint("masonry",finishes.brick,"B77053");
             Tint("siding",finishes.boards,"A47B56");
-            Tint("fieldstone",Find("FtRoof"),"977F6A");
+            Tint("fieldstone",finishes.stone,"977F6A");
             Tint("trim",plain,"DDD2BD");Tint("wood",finishes.boards,"604638");
             Tint("clay",finishes.tile,"A28976");Tint("brown",finishes.shingle,"8B6D58");
             Tint("cedar",finishes.shingle,"AD8F71");Tint("shale",finishes.shingle,"595756");
@@ -151,6 +151,7 @@ namespace ABQ
             Tint("metal",plain,"90918B",.53f);Tint("bronze",plain,"584638",.4f);
             Tint("shadow",plain,"29231F");
             var foliage=Find("FtShade");
+            Tint("copper",foliage,"924637");
             Tint("leaf",foliage,"5E7744");Tint("sage",foliage,"94A15C");Tint("pine",foliage,"384D30");
             Tint("twig",Find("FtBark"),"614D3E");Tint("olive",foliage,"778B43");Tint("needles",foliage,"4D6238");
         }
@@ -211,18 +212,28 @@ namespace ABQ
 
             public static Packet Read(byte[] bytes,int offset,int band,Vector3 centre)
             {
-                using var input=new MemoryStream(bytes,false){Position=offset};
+                // Each section is one length-prefixed gzip member. ISIZE gives
+                // the uncompressed byte count including names and offsets.
+                // Reserve its vertex storage once, even on a long cell crossing.
+                int compressed=BitConverter.ToInt32(bytes,offset-4);
+                if(compressed<18 || compressed>bytes.Length-offset)throw new InvalidDataException("Piermont section");
+                int length=BitConverter.ToInt32(bytes,offset+compressed-4);
+                if(length<4 || length>128*1024*1024)throw new InvalidDataException("Piermont section size");
+                using var input=new MemoryStream(bytes,offset,compressed,false);
                 using var zip=new GZipStream(input,CompressionMode.Decompress);
                 using var data=new BinaryReader(zip);
                 int count=data.ReadInt32();
                 var result=new Packet{materials=new string[count],ends=new int[count+1]};
+                result.vertices.Capacity=length/12;
                 for(int i=0;i<count;i++)
                 {
                     result.materials[i]=data.ReadString();
                     int n=data.ReadInt32();
+                    if(n<0 || n%3!=0 || n>length/12-result.vertices.Count)throw new InvalidDataException("Piermont vertices");
                     var block=data.ReadBytes(n*12);
-                    if(block.Length!=n*12 || n%3!=0)throw new InvalidDataException("Piermont triangle packet");
-                    result.vertices.AddRange(System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Vector3>(block.AsSpan()).ToArray());
+                    if(block.Length!=n*12)throw new InvalidDataException("Piermont triangle packet");
+                    var positions=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Vector3>(block.AsSpan());
+                    for(int j=0;j<positions.Length;j++)result.vertices.Add(positions[j]);
                     result.ends[i+1]=result.vertices.Count;
                 }
                 result.indices=new int[result.vertices.Count];
@@ -333,7 +344,7 @@ namespace ABQ
                 for(int m=0;m<materials.Length;m++)
                 {
                     string key=materials[m];
-                    bool leaves=key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles";
+                    bool leaves=key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles" || key=="copper";
                     if(leaves)
                     {
                         sums??=new Dictionary<Vector3,Vector3>();

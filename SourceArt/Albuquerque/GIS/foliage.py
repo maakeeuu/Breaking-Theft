@@ -60,6 +60,7 @@ def spray(c, width, vertical, phase, shade, group, steps, leaves):
             color = ('olive' if u>.08 else 'leaf') if side==1 else shade
             if shade=='pine' and j%3:color='needles'
             if u>.45 and j%4==0:color='sage'
+            if shade=='copper':color='copper' if j%5 else 'olive'
             # The crease changes the normal at the centre vein of the spray.
             breadth = .19+.04*sin(a*3)
             left = local(.81,shift*.5-breadth,rise*.23+.48*breadth*side)
@@ -92,7 +93,7 @@ def trunk(base,h,w,phase):
         cylinder(offset(base,a,w*.44,.2+w),root,.69*w,.13*w,'twig','near',4)
 
 
-def tree(t):
+def tree(t, shape):
     x,z=t['at']
     h=t['h']
     r=t['r']
@@ -102,34 +103,45 @@ def tree(t):
     trunk(base,h,w,phase)
     # A narrow, tall return has a tapered silhouette. Species is not inferred.
     narrow=max(0,min(1,(.44-r/h)*6))
+    # The small reddish tree on the NW corner is visible in the period view D1.
+    red=abs(x-3.12)<.1 and abs(z+35.934)<.1
     for j in range(8):
         s=j/7
         a=phase+j*GOLDEN+.19*sin(phase+j)
         # Reserve the outer 40% of the measured radius for side shoots and leaves.
         span=r*sqrt(1-s)*(.55+.045*cos(3*a))*(1-.44*narrow*s)
+        sector=shape[round(8*a/tau)%8] if shape else None
+        scale=1.
+        height=.475+.335*s+.053*sin(phase+2*j)*(1-s)
+        if sector:
+            extent,level=sector
+            scale=min(1.09,max(.68,extent))
+            span*=scale
+            height=max(.43,min(.81,height+(.36*(level-.78))*(1-s)))
         start=offset(base,a,0,h*(.235+.31*s))
         elbow=offset(base,a+.23,span*.58+w,h*(.34+.31*s+.045*sin(a)))
-        tip=offset(base,a,span,h*(.475+.335*s+.053*sin(phase+2*j)*(1-s)))
-        shade='pine' if narrow>.62 or j<2 else 'leaf'
+        tip=offset(base,a,span,h*height)
+        shade='copper' if red else 'pine' if narrow>.62 or j<2 else 'leaf'
         # Preserve the same branch anchors at every detail level.
         if j in (0,1,2,4,7):
-            spray(tip,.53*r,.23*h,a,shade,'far',4,0)
+            spray(tip,.52*r*scale,.226*h,a,shade,'far',5,4)
         cylinder(start,tip,w*.52,w*.16,'twig','mid',4)
-        spray(tip,.44*r,.171*h,a,shade,'mid',5,8)
+        spray(tip,.44*r*scale,.171*h,a,shade,'mid',5,8)
         cylinder(start,elbow,w*.59,w*.38,'twig','near',6)
         cylinder(elbow,tip,w*.39,w*.122,'twig','near',5)
         for k in (-1,0,1):
             direction=a+k*1.47+.28*sin(a*3+k)
-            reach=r*(.168+.047*cos(a+k))
+            reach=r*(.168+.047*cos(a+k))*scale
             bud=offset(tip,direction,reach,h*(.066*k+.022*cos(phase+j+k)))
             cylinder(elbow if k else tip,bud,w*.23,w*.041,'twig','near',4)
-            pigment=shade if k<1 or narrow>.62 else 'olive'
-            spray(bud,r*(.257+.032*cos(phase+j+k)),h*.119,direction,
+            pigment=shade if k<1 or narrow>.62 or red else 'olive'
+            spray(bud,r*(.257+.032*cos(phase+j+k))*scale,h*.119,direction,
                   pigment,'near',6,18)
 
 
 def vegetation():
     ids=[]
+    shapes=bake['read'](bake['out']/'CrownShapes.json') if bake['config'].production else {}
     aprons=sh.union_all(bake['drives'])
     for t in bake['canopy']:
         p=sh.Point(t['at'])
@@ -139,5 +151,6 @@ def vegetation():
             continue
         bake['key']=bake['cell'](*t['at'])
         ids.append(t['id'])
-        tree(t)
+        tree(t,shapes.get(t['id'],{}).get('sectors'))
+    print('Fitted tree crowns',sum(i in shapes for i in ids))
     return ids

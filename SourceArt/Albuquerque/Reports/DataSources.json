@@ -27,7 +27,7 @@
     ],
     "resolution": "Point cloud. Derived DTM spacing 2m. No guaranteed per-structure accuracy.",
     "licence": "USGS public domain",
-    "use": "ground, estimates of roof profile and canopy. OSM-linked records included with derived ODbL data.",
+    "use": "Ground, roof profiles, canopy shape, driveway and yard surface estimates, possible wall alignments. OSM-linked records included with derived ODbL data.",
     "distribution": "derived data and attribution"
   },
   {
@@ -41,7 +41,7 @@
     ],
     "resolution": "Vector, no verified accuracy guarantee",
     "licence": "No blanket grant verified, check disclaimer obligations before any release",
-    "use": "local aggregate validation only",
+    "use": "Local footprint checks and proximity filter for candidate wall returns. Wall segments follow LiDAR samples.",
     "distribution": "no parcels or linkage table"
   },
   {
@@ -68,8 +68,8 @@
     ],
     "resolution": "1 m, RGB + NIR",
     "terms": "https://www.fsa.usda.gov/Internet/FSA_Notice/ap_26.pdf",
-    "use": "Dominant roof tones and backyard ground classes, see FinishEvidence.md and Yards.md.",
-    "distribution": "Derived categories and polygons only."
+    "use": "Dominant roof tones, likely driveway locations, yard surfaces and possible paving. See FinishEvidence.md, BuildingRegistry.md and Yards.md.",
+    "distribution": "Derived categories, polygons and sample statistics only."
   },
   {
     "id": "Finishes",
@@ -79,7 +79,7 @@
     "urls": [
       "https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0"
     ],
-    "use": "Match 28 wall descriptions to footprints. See wallSource for each item in GIS/FinishEvidence.json.",
+    "use": "Match 72 wall descriptions to footprints. See wallSource for each item in GIS/FinishEvidence.json.",
     "distribution": "Categories and attribution only. No listing text, photos or address dataset."
   },
   {

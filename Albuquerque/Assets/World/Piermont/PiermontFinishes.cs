@@ -5,7 +5,7 @@ namespace ABQ
     // Explicit references also work before the separate landmark prefabs stream in.
     public sealed class PiermontFinishes : ScriptableObject
     {
-        public Material stucco, plaster, brick, boards, shingle, tile;
+        public Material stucco, plaster, brick, boards, shingle, tile, stone;
         public Texture2D gravel, gravelNormal, sand, sandNormal, grass, grassNormal;
     }
 }

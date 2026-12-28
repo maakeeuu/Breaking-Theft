@@ -318,3 +318,15 @@ python Tools/compare_probe.py --base main1.log main2.log main3.log --candidate a
 В маршруте Piermont сравнить UpperWing, BayCourt, Brick, Siding, Veneer и три дистанции Fronts. Проверить верхние окна, пороги гаражей и отсутствие исчезающих проёмов. Проверить, что после выстрела и смены ячейки разбита только панель Breakfast_B. [Порядок получения отчёта](SourceArt/Albuquerque/Reports/CaptureGuide.md). Для измерения FPS использовать отдельный запуск с -abqTest -abqPerfFixed -abqFrameMetrics -piermontRender. Не смешивать результат с записью видео и замером с другой запущенной игрой.
 
 В текущем пакете 726 секций, 5 475 окон на каждом уровне детализации и 4 416 проб дорожных осей на асфальте. 79 проверок маршрута пройдены, все 12 переходов с опорой. 11 тестов из test_foliage_partition и test_upholstery_partition прошли при запуске через python -m unittest из Tools. [Показатели по каждой камере](SourceArt/Albuquerque/Reports/PerformanceReport.md).
+
+## Пирмонт · проёмы и покрытие · 28 декабря 2026 года
+
+Из корня рабочей копии с зависимостями [GIS](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md) проверяются разбиение статических групп, граница внешнего песка, упакованный тип поверхности, направления скатов и оконные вырезы.
+
+```powershell
+$py = '../district-venv/Scripts/python.exe'
+& $py -B -m unittest discover -s Tools -p 'test_*_partition.py'
+& $py -B -m unittest discover -s SourceArt/Albuquerque/GIS -p test_reveals.py
+```
+
+16 и 2 успешных теста. Проверка внешнего песка сверена с фактическим журналом Player, 100 групп и 31 638 треугольников. [Маршрут и замеры](SourceArt/Albuquerque/Reports/GameplayQAReport.md) для a5b8daa6. Для нового запуска задайте отдельный выходной каталог параметром `-abqOutput` и соседний лог `-logFile`. Используйте `-force-d3d11 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -abqTest`, добавьте `-abqPiermont -piermontVideo` для маршрута или `-abqPerfFixed -abqFrameMetrics -piermontRender` для замеров. [Галерея и видео](SourceArt/Albuquerque/Reports/CaptureGuide.md). Интервалы записи не использовать для расчёта игрового FPS.

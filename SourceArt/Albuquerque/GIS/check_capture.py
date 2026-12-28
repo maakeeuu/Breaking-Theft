@@ -192,6 +192,7 @@ def parse_log(path):
         ],
         "gpu": pick(r"ABQ TEST ([^\r\n]+ vSync=\d+)"),
         "clock": pick(r"ABQ FIXED PERF clock=(\S+)"),
+        "quality": pick(r"ABQ quality (\d+, DXR ambient occlusion \w+)"),
         "metrics": metrics,
         "poses": poses,
         "fixed": fixed,
@@ -331,6 +332,10 @@ LABELS = {
     "LowWing": "Гараж перед верхним этажом",
     "BayCourt": "Bay Court · перепад высот",
     "Veneer": "Частичная кирпичная облицовка",
+    "CrossGables": "Поперечные коньки на La Playa",
+    "Recess": "Откосы и рамы вблизи",
+    "PiermontBays": "Гаражные выступы на Piermont",
+    "BlockWall": "Ограждение между дворами",
     "Brick": "Кирпичный фасад",
     "Siding": "Деревянная обшивка",
     "Courtyards": "Покрытия дворов между улицами",
@@ -412,6 +417,24 @@ def performance(base, perf):
         and base["complete"] == perf["complete"] == "True"
     )
     rows = []
+    if perf["render"]:
+        old = {r["name"]:r for r in base["render"]}
+        for sample in perf["render"]:
+            name=sample["name"]
+            ref=old.get(name)
+            before="—"
+            if (compare and ref and name in perf["poses"]
+                    and base["poses"].get(name)==perf["poses"].get(name)
+                    and base["quality"]==perf["quality"] and base["quality"]):
+                before=f"{ref['fps']:.2f}"
+            rows.append(f"<tr><td>{ESC(name)}</td><td>{before}</td><td>{sample['fps']:.2f}</td>"
+                        f"<td>{sample['p95']:.2f}</td><td>{sample['low']:.2f}</td></tr>")
+        return (
+            f"<p>{ESC(perf['gpu'])} · {ESC(perf['guid'])}</p>"
+            "<table><thead><tr><th>Точка</th><th>FPS до</th><th>FPS после</th>"
+            "<th>p95, мс</th><th>1% low, FPS</th></tr></thead><tbody>"
+            + "".join(rows) + "</tbody></table>"
+        )
     for name, current in perf["fixed"].items():
         previous = base["fixed"].get(name)
         before = delta = "—"
@@ -471,16 +494,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ["run", "perf_log", "output"]:
         parser.add_argument(key, type=Path)
+    parser.add_argument("--measurements", type=Path,
+                        help="Directory with the paired baseline, repeats and GPU samples")
     parser.add_argument("--repeat-under-load", action="store_true",
                         help="Show the concurrent GPU workload separately from the baseline")
     args = parser.parse_args()
     run = args.run.resolve()
+    metrics_dir = args.measurements.resolve() if args.measurements else run.parent
     output = args.output.resolve()
     if output == run:
         parser.error("Use a separate output directory")
     log = parse_log(run.with_suffix(".log"))
     perf = parse_log(args.perf_log)
-    base = parse_log(run.parent / "base.log")
+    base = parse_log(metrics_dir / ("previous.log" if perf["render"] else "base.log"))
     cfg, world, buildings, roads = [
         district(n)
         for n in ("DistrictDefinition", "WorldCells", "BuildingRegistry", "Roads")
@@ -514,10 +540,23 @@ def main():
     rendered = []
     loaded = []
     render_rows = []
-    for filename in ["hdrp.log", "hdrp-repeat.log"]:
-        if not (run.parent/filename).is_file():
+    load_note = ""
+    for path in [metrics_dir/"previous-load.csv", metrics_dir/"hdrp-load.csv"]:
+        if not path.exists():
             continue
-        measurement = parse_log(run.parent/filename)
+        with path.open(encoding="utf-8-sig") as src:
+            load = [float(row["background3D"]) for row in csv.DictReader(src)
+                    if float(row["player3D"] or 0)>0 and row["background3D"]]
+        if load:
+            load_note += f" {ESC(path.stem)} · медиана {np.median(load):.0f}%."
+    if load_note:
+        load_note = ("<p>Параллельно запущена другая игра. Занятость движка 3D этой игрой "
+                     "при ненулевой загрузке Player по счётчикам Windows." + load_note +
+                     " Нагрузки различаются, сравнение ориентировочное.</p>")
+    for filename in ["hdrp.log", "hdrp-repeat.log"]:
+        if not (metrics_dir/filename).is_file():
+            continue
+        measurement = parse_log(metrics_dir/filename)
         if measurement["guid"]!=log["guid"] or measurement["districtHash"]!=digest or measurement["complete"]!="True":
             warnings.append("Замер не подтверждён " + filename)
             continue
@@ -587,6 +626,7 @@ def main():
 <details><summary>Контрольные точки маршрута и фактические счётчики ячеек</summary>
 <pre>{ESC(chr(10).join(log["checkpoints"]))}</pre></details></section>
 <section id="perf"><small>03 &nbsp; / &nbsp; ПРОИЗВОДИТЕЛЬНОСТЬ</small><h2>Отрисовка HDRP · {heading}</h2>
+{load_note}
 {'<p>Среднее в заголовке относится к первому прогону. Во время второго запуска видеокарту занимала другая игра. Результаты этого запуска приведены отдельно в таблице.</p>' if loaded else ''}
 <p>Среднее по суммарному времени всех точек. Синхронное чтение одного пикселя с GPU включает ожидание видеокарты.
 Вывод кадров на монитор не измерялся. Время p95 дано в миллисекундах.</p>

@@ -6,3 +6,4 @@ pillow==13.0.0
 imageio-ffmpeg==0.8.2
 laspy[lazrs]
 requests
+tifffile==2026.12.12
