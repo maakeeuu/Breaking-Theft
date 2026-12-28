@@ -4,7 +4,19 @@ namespace ABQ
 {
     internal struct AirControls
     {
-        bool pitchDriven,rollDriven,yawDriven;
+        Vector3 lever,used;
+        Vector3 inertia,torque;
+
+        // Principal moments (kg m²), estimated from axle spacing, track and
+        // operating weight. Cache once per takeoff. The longer coach only trims.
+        internal AirControls(VehicleMass mass,float wheelbase,float halfTrack,bool coach=false)
+        {
+            lever=used=Vector3.zero;
+            float height2=mass.CentreHeight*mass.CentreHeight;
+            inertia=new Vector3(mass.Kg*(.25f*wheelbase*wheelbase+.45f*height2),
+                mass.YawMoment+mass.Kg*height2,mass.Kg*(.5f*halfTrack*halfTrack+.45f*height2));
+            torque=coach?new Vector3(19300,18400,4500):new Vector3(7350,5430,2790*halfTrack);
+        }
 
         internal static float ReadPitch()
         {
@@ -14,28 +26,58 @@ namespace ABQ
             return (down?1:0)-(up?1:0);
         }
 
-        // Only damp axes the driver has used. An uneven takeoff or an
-        // uncommanded rollover keeps its natural angular momentum.
-        static float Axis(float rate,float command,float limit,float torque,float h,ref bool driven)
+        // A button requests torque, never a target angle or spin. Let go
+        // and the small drag on the commanded axis leaves a long coast.
+        static float Axis(float rate,float input,float acceleration,float limit,float h,ref float drive,ref float weight)
         {
-            if(command!=0)driven=true;
-            if(!driven)return rate;
-            float target=command*limit;
-            float impulse=(target-rate)*(1-Mathf.Exp(-13*h));
-            float step=torque*h*(rate*command<=0?1.35f:1);
-            rate+=Mathf.Clamp(impulse,-step,step);
-            if(command==0 && Mathf.Abs(rate)<.008f){driven=false;return 0;}
+            if(input==0 && weight==0)return rate;
+            float tau=input==0?.032f:.064f;
+            drive+=(input-drive)*(1-Mathf.Exp(-h/tau));
+            weight=Mathf.Max(weight,Mathf.Abs(drive));
+            float fraction=Mathf.Clamp01(Mathf.Abs(rate)/limit);
+            float authority=drive*rate<0 ? 1f+.35f*Mathf.Min(1,Mathf.Abs(rate)*3) : 1-fraction*fraction;
+            rate+=drive*acceleration*authority*h;
+            if(input==0)
+            {
+                rate*=Mathf.Exp(-.79f*weight*h);
+                if(Mathf.Abs(drive)<.0001f && Mathf.Abs(rate)<.006f)drive=weight=0;
+            }
             return rate;
         }
 
-        internal void Apply(ref Vector3 spin,Quaternion frame,float steer,float pitch,bool turn,float gain,float h)
+        internal void Release()=>lever=used=Vector3.zero;
+
+        internal void Drive(ref Vector3 local,float steer,float pitch,bool turn,float h)
         {
-            if(steer==0 && pitch==0 && !pitchDriven && !rollDriven && !yawDriven)return;
-            var local=Quaternion.Inverse(frame)*spin;
-            local.x=Axis(local.x,pitch,2.95f*gain,12*gain,h,ref pitchDriven);
-            local.y=Axis(local.y,turn?steer:0,2.55f*gain,10*gain,h,ref yawDriven);
-            local.z=Axis(local.z,turn?0:-steer,3.98f*gain,16*gain,h,ref rollDriven);
-            spin=frame*local;
+            var command=Vector3.ClampMagnitude(new Vector3(pitch,turn?steer:0,turn?0:-steer),1);
+            local.x=Axis(local.x,command.x,torque.x/inertia.x,2.85f,h,ref lever.x,ref used.x);
+            local.y=Axis(local.y,command.y,torque.y/inertia.y,2.25f,h,ref lever.y,ref used.y);
+            local.z=Axis(local.z,command.z,torque.z/inertia.z,3.35f,h,ref lever.z,ref used.z);
+        }
+
+        static Quaternion Advance(Quaternion q,Vector3 velocity,float h)
+        {
+            float speed=velocity.magnitude;
+            return speed<.00001f?q:Quaternion.AngleAxis(speed*h*Mathf.Rad2Deg,velocity/speed)*q;
+        }
+
+        Vector3 AngularVelocity(Quaternion q,Vector3 momentum)
+        {
+            var m=Quaternion.Inverse(q)*momentum;
+            return q*new Vector3(m.x/inertia.x,m.y/inertia.y,m.z/inertia.z);
+        }
+
+        internal Quaternion Integrate(Quaternion q,ref Vector3 spin,float steer,float pitch,bool turn,float h)
+        {
+            var local=Quaternion.Inverse(q)*spin;
+            Drive(ref local,steer,pitch,turn,h);
+            // Transport angular momentum in world space. On a diagonal
+            // tumble the principal axes move underneath that momentum.
+            var momentum=q*Vector3.Scale(inertia,local);
+            var mid=Advance(q,q*local,h*.5f);
+            var next=Advance(q,AngularVelocity(mid,momentum),h).normalized;
+            spin=AngularVelocity(next,momentum);
+            return next;
         }
     }
 
@@ -45,6 +87,9 @@ namespace ABQ
         // road level, so integrate about the mass centre and rebuild the pivot.
         Vector3 spin;
         float quietTime,lipRoll,unsupportedTime,flightHeading;
+        float extension,tyreImpact,freeWheelSpeed;
+        Vector2 strikeOffset;
+        Vector4 wheelTravel;
         AirControls airControls;
         bool freeBody,rolledOver,rocking,releaseSteering;
         float rockHold;
@@ -66,10 +111,12 @@ namespace ABQ
         void StartFlight(Vector3 p,Quaternion heading,Vector3 velocity,float pitchRate,float rollRate)
         {
             Airborne=freeBody=true;
-            quietTime=unsupportedTime=0;
-            airControls=default;
+            quietTime=unsupportedTime=extension=tyreImpact=0;
+            strikeOffset=Vector2.zero;
+            airControls=new AirControls(RoadMass,model.Wheelbase,model.HalfTrack);
             flightHeading=heading.eulerAngles.y;
             tyres.Lift();
+            freeWheelSpeed=speed;
             var rotation=heading*Quaternion.Euler(airPitch+tilt,0,airRoll+lean);
             spin=heading*new Vector3(pitchRate,airYaw,rollRate);
             airVelocity=new Vector3(velocity.x,0,velocity.z);
@@ -77,7 +124,7 @@ namespace ABQ
             tilt=lean=bounce=tiltRate=leanRate=bounceRate=airPitch=airRoll=0;
             model.Root.SetPositionAndRotation(p,rotation);
             model.SetSprungPose(0,0,0);
-            model.SetAxlePlane(0,0,.001f);
+            model.SetAirWheels(wheelTravel=Vector4.zero);
         }
 
         // Use the relative velocity of an accepted hull contact. Forward speed
@@ -137,23 +184,39 @@ namespace ABQ
                            out int count,out int wheels,out float impact)
         {
             int n=0,tyresDown=0;
-            float deepest=0,closing=0;
+            float deepest=0,closing=0,tyreSpeed=0,totalLoad=0;
+            Vector2 pressure=Vector2.zero;
+            float upright=(q*Vector3.up).y;
+            float droop=extension*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.2f,.8f,upright));
+            wheelTravel=Vector4.one*droop;
             var centre=q*Vector3.up*MassHeight;
             var pivot=p;
             var incoming=velocity;
-            void ContactAt(Vector3 local,float radius)
+            void ContactAt(Vector3 local,float radius,int wheel=-1)
             {
                 var offset=q*local;
                 var bottom=pivot+offset-Vector3.up*radius;
                 if(bottom.y>.28f && !Street.IsRamp(bottom))return;
                 float floor=Street.BodyHeight(bottom,radius);
                 float depth=floor-bottom.y;
+                // Reuse the contact query. Each unloaded hub can extend only
+                // as far as the road allows, even on a one-corner landing.
+                if(wheel>=0 && droop>0)wheelTravel[wheel]=Mathf.Clamp(-depth/upright,0,droop);
                 if(depth<-.004f)return;
                 deepest=Mathf.Max(deepest,depth);
                 Vector3 arm=offset-centre-Vector3.up*radius;
                 float down=-incoming.y-Vector3.Cross(spin,arm).y;
                 closing=Mathf.Max(closing,down);
-                if(radius>0)tyresDown++;
+                if(wheel>=0)
+                {
+                    tyresDown++;
+                    if(down>0 && upright>.6f)
+                    {
+                        tyreSpeed=Mathf.Max(tyreSpeed,down);
+                        totalLoad+=down;
+                        pressure+=new Vector2(local.z/(.5f*model.Wheelbase),-local.x/model.HalfTrack)*down;
+                    }
+                }
                 patches[n++]=new Contact {arm=arm,tyre=radius>0,bounce=down>1.3f?down*(radius>0?.08f:.16f):0};
             }
             foreach(var hull in model.Hulls)
@@ -184,7 +247,15 @@ namespace ABQ
                 const float halfWidth=.115f;
                 float support=Mathf.Sqrt(Mathf.Lerp(radius*radius,halfWidth*halfWidth,axleY*axleY));
                 ContactAt(new Vector3((i&1)==0?-model.HalfTrack:model.HalfTrack,radius,
-                    model.Wheelbase*(i<2?.5f:-.5f)),support);
+                    model.Wheelbase*(i<2?.5f:-.5f)),support,i);
+            }
+            model.SetAirWheels(wheelTravel);
+            // The strongest axle strike can precede the handoff to road
+            // springs by several substeps. Symmetric strikes cancel tilt.
+            if(tyreSpeed>tyreImpact)
+            {
+                tyreImpact=tyreSpeed;
+                strikeOffset=pressure/totalLoad;
             }
             count=n;wheels=tyresDown;impact=closing;
             if(n==0)return;
@@ -233,17 +304,24 @@ namespace ABQ
             rolledOver=false;
             flightHeading=Heading;
             unsupportedTime=0;
-            airControls=default;
+            airControls.Release();
+            tyreImpact=extension=freeWheelSpeed=0;
             rocking=Airborne=freeBody=true;
         }
 
         void StepBody(float h,float steering,float pitchCommand)
         {
             var rotation=Root.rotation;
-            if(Seated && !rocking && unsupportedTime>.04f)
-                airControls.Apply(ref spin,rotation,steering,pitchCommand,Handbrake,IsJesse?1.06f:1,h);
-            float omega=spin.magnitude;
-            Quaternion next=omega>.0001f?Quaternion.AngleAxis(omega*h*Mathf.Rad2Deg,spin/omega)*rotation:rotation;
+            Quaternion next;
+            if(!rocking && unsupportedTime>.04f)
+            {
+                next=airControls.Integrate(rotation,ref spin,Seated?steering:0,Seated?pitchCommand:0,Handbrake,h);
+            }
+            else
+            {
+                float omega=spin.magnitude;
+                next=omega>.0001f?Quaternion.AngleAxis(omega*h*Mathf.Rad2Deg,spin/omega)*rotation:rotation;
+            }
             spin*=Mathf.Exp(-.065f*h);
             Vector3 velocity=FlightVelocity;
             var centre=Position+rotation*Vector3.up*MassHeight;
@@ -272,6 +350,8 @@ namespace ABQ
                     out _,out _,out _))point=Position;
             }
 
+            extension=Mathf.Lerp(extension,rocking?0:IsJesse?.048f:.062f,1-Mathf.Exp(-11*h));
+            tyreImpact*=Mathf.Exp(-5.4f*h);
             ResolveGround(ref point,next,ref velocity,out int contacts,out int wheels,out float closingSpeed);
             if(closingSpeed>1.6f && LandingSpeed==0)
             {
@@ -281,10 +361,13 @@ namespace ABQ
             Root.SetPositionAndRotation(point,next);
             airVelocity=new Vector3(velocity.x,0,velocity.z);
             verticalSpeed=velocity.y;
-            speed=Vector3.Dot(airVelocity,Root.forward);
+            // The wheels coast through a flip. Projecting the trajectory onto
+            // the rotating nose would stop and reverse them at vertical.
+            freeWheelSpeed*=Mathf.Exp(-.09f*h);
+            speed=Mathf.Sign(freeWheelSpeed)*airVelocity.magnitude;
             if(contacts==0){unsupportedTime+=h;quietTime=0;return;}
             unsupportedTime=0;
-            airControls=default;
+            airControls.Release();
             spin*=Mathf.Exp(-1.35f*h);
             var up=next*Vector3.up;
             if(rocking && Seated && up.y<.56f && Mathf.Abs(steering)>.1f)
@@ -311,8 +394,10 @@ namespace ABQ
                     tilt-=airPitch;lean-=airRoll;
                 }
                 Vector3 rates=Quaternion.Inverse(heading)*spin*Mathf.Rad2Deg;
-                tiltRate=rates.x;leanRate=rates.z;
-                bounceRate=-Mathf.Min(3,closingSpeed*.32f);
+                float load=Mathf.Min(1.82f,tyreImpact*.225f);
+                tiltRate=rates.x+strikeOffset.x*load*8;
+                leanRate=rates.z+strikeOffset.y*load*11;
+                bounceRate=-load;
                 tyres.TouchDown(Quaternion.Inverse(heading)*airVelocity);
                 tyres.Yaw=Mathf.Clamp(spin.y,-1.7f,1.7f);
                 speed=Mathf.Sign(tyres.Velocity.z)*tyres.Velocity.magnitude;
@@ -357,7 +442,8 @@ namespace ABQ
                     Position,Root.rotation,p,upright,out _,out _,out _))continue;
                 Root.SetPositionAndRotation(p,upright);
                 rolledOver=unattended=false;
-                airPitch=airRoll=landingBlend=tilt=lean=bounce=0;
+                airPitch=airRoll=tilt=lean=bounce=0;
+                flightView=default;
                 tiltRate=leanRate=bounceRate=0;
                 ResetSkid();
                 Suspend(p,upright,0,0,1f/120,true);

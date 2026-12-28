@@ -26,6 +26,7 @@ namespace ABQ
         public float condition,alignment,dirt,steamTime,steamSide,orbit,lookPitch;
         public double fuel;
         public int engine,brakes,suspension,lights,tyres,detached;
+        public int handling; // Older saves default to stock steering (level 0).
         public float[] flat;
         public Dent[] dents;
         public Glass[] panes;
@@ -37,7 +38,8 @@ namespace ABQ
                 !(fuel>=0 && fuel<=FuelTank.Capacity) || !(condition>=0 && condition<=1) ||
                 !float.IsFinite(alignment) || !(dirt>=0 && dirt<=1) || !float.IsFinite(steamSide) || !float.IsFinite(steamTime) ||
                 !float.IsFinite(orbit) || !float.IsFinite(lookPitch) || lights< -1 || lights>1 ||
-                (uint)engine>3 || (uint)brakes>3 || (uint)suspension>3 || (uint)tyres>15 || (uint)detached>15 ||
+                (uint)engine>3 || (uint)brakes>3 || (uint)suspension>3 || (uint)handling>3 ||
+                (uint)tyres>15 || (uint)detached>15 ||
                 flat==null || flat.Length!=4 || panes==null || panes.Length>9 || dents==null || dents.Length>128 ||
                 trunk==null || trunk.cash<0)return false;
             foreach(float loss in flat)if(!(loss>=0 && loss<=1))return false;
@@ -60,7 +62,7 @@ namespace ABQ
                 pose=new SavedPose(Root),seated=Seated,running=Running,locked=locked,
                 jesseIgnition=jesseIgnition,inside=Inside,overturned=OnSide,lights=manualLight==null?-1:manualLight.Value?1:0,
                 fuel=FuelLitres,condition=Condition,alignment=AlignmentPull,dirt=Dirt,orbit=orbit,lookPitch=lookPitch,
-                engine=EngineLevel,brakes=BrakeLevel,suspension=SuspensionLevel,
+                engine=EngineLevel,brakes=BrakeLevel,suspension=SuspensionLevel,handling=HandlingLevel,
                 tyres=model.Tires.Mask,flat=new float[4],trunk=CaptureTrunk()
             };
             for(int i=0;i<4;i++)data.flat[i]=model.Tires.Loss(i);
@@ -76,6 +78,7 @@ namespace ABQ
             EngineLevel=data.engine;
             BrakeLevel=data.brakes;
             SuspensionLevel=data.suspension;
+            HandlingLevel=data.handling;
             Condition=data.condition;
             AlignmentPull=data.alignment;
             locked=data.locked;

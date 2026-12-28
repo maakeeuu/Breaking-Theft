@@ -5,6 +5,34 @@ using UnityEngine.Rendering.HighDefinition;
 
 namespace ABQ
 {
+    // External cameras use the travel vector and keep a level horizon.
+    // Avoid a half-turn when the nose passes through vertical in a flip.
+    internal struct FlightView
+    {
+        float blend,heading;
+        internal float Pitch,Height;
+        internal float Pullback=>blend*.88f;
+
+        internal float Follow(float roadYaw,float takeoff,Vector3 velocity,float climb,bool flying,float dt)
+        {
+            if(flying)
+            {
+                float course=Mathf.Atan2(velocity.x,velocity.z)*Mathf.Rad2Deg;
+                float alignment=Mathf.Abs(Mathf.DeltaAngle(takeoff,course));
+                float amount=Mathf.InverseLerp(4,17,velocity.magnitude)*Mathf.InverseLerp(95,40,alignment);
+                heading=Mathf.LerpAngle(takeoff,course,amount);
+            }
+            float k=1-Mathf.Exp(-(flying?3.1f:4.6f)*dt);
+            blend=Mathf.Lerp(blend,flying?1:0,k);
+            // Lag the rise a little and look further down on descent. Keep
+            // that offset through the first instant of suspension compression.
+            float descent=flying?Mathf.Clamp(-climb,-8,15):0;
+            Height=Mathf.Lerp(Height,descent*.035f,1-Mathf.Exp(-7*dt));
+            Pitch=Mathf.Lerp(Pitch,descent*.65f,1-Mathf.Exp(-4.8f*dt));
+            return flying?heading:Mathf.LerpAngle(roadYaw,heading,blend);
+        }
+    }
+
     internal sealed partial class Car : System.IDisposable
     {
         enum State { Parked, Entering, Driving, Leaving, MovingLeaving }
@@ -26,6 +54,7 @@ namespace ABQ
         readonly Vector3 threshold;
         State state;
         Pose start,viewStart;
+        FlightView flightView;
         float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach,crashOrbit;
         string message;
         int signal;
@@ -268,6 +297,7 @@ namespace ABQ
             walk.view.transform.GetPositionAndRotation(out viewStart.position,out viewStart.rotation);
             state=State.Entering;
             phase=notice=lookDelay=orbit=lookPitch=crashOrbit=0;
+            flightView=default;
             reach=5.8f;
             followYaw=Heading;
             shut=false;
@@ -517,7 +547,8 @@ namespace ABQ
                     HDCamera.GetOrCreate(walk.view).Reset();
                     Inside=!Inside;
                     orbit=lookPitch=lookDelay=crashOrbit=0;
-                    followYaw=Heading;
+                    followYaw=freeBody?flightHeading:Heading;
+                    flightView=default;
                 }
                 Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt,
                     usingPhone?0:AirControls.ReadPitch());
@@ -630,28 +661,24 @@ namespace ABQ
             }
             float blend=state==State.Entering?Ease(.04f,.92f,phase):
                 ExitingAtSpeed?Ease(0,.92f,phase):1;
-            // The projected nose direction flips by 180° at vertical pitch.
-            // Keep the outside camera on the takeoff heading throughout a flip.
             float pace=Mathf.InverseLerp(2,19,Airborne?airVelocity.magnitude:Mathf.Abs(Speed));
             float chase=Seated && !Airborne && speed>5 ? tyres.ChaseOffset : 0;
-            float facing=freeBody?flightHeading:Heading+chase;
+            float facing=flightView.Follow(Heading+chase,flightHeading,airVelocity,verticalSpeed,freeBody && !rocking,dt);
             float difference=Mathf.DeltaAngle(followYaw,facing);
             float maxTurn=155*dt;
             followYaw+=Mathf.Clamp(difference*(1-Mathf.Exp(-7.8f*dt)),-maxTurn,maxTurn);
             // Look over the open door during the transfer, then settle behind the axle.
             ApproachImpactView(dt);
             float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
-            // Keep the horizon level and give the driver a view of the landing.
-            float descent=Airborne?Mathf.Clamp(-verticalSpeed*.64f,-5,9):0;
-            landingBlend=Mathf.Lerp(landingBlend,descent,1-Mathf.Exp(-6*dt));
             var pivot=freeBody || OnSide ? Position+model.Root.up*MassHeight+Vector3.up*(.92f-MassHeight) : model.Body.position+Vector3.up*.92f;
+            pivot.y+=flightView.Height;
             float yaw=followYaw+orbit+side;
-            var rotation=Quaternion.Euler(17+lookPitch+landingBlend,yaw,0);
+            var rotation=Quaternion.Euler(17+lookPitch+flightView.Pitch,yaw,0);
             Vector3 back=rotation*Vector3.back;
-            float range=ClearBoom(pivot,back,6.55f+.76f*pace);
+            float range=ClearBoom(pivot,back,6.55f+.76f*pace+flightView.Pullback);
             reach=Mathf.Min(range,Mathf.MoveTowards(reach,range,dt*4.8f));
             float close=Ease(6.3f,3.8f,reach);
-            float pitch=17+lookPitch+landingBlend+close*9;
+            float pitch=17+lookPitch+flightView.Pitch+close*9;
             // Keep the eye above the roof when backed up to a wall. The steep
             // ray can also encounter a garage lintel, so constrain the final ray.
             float tight=Ease(3.55f,1.05f,reach);

@@ -29,7 +29,7 @@ namespace ABQ
         // Ground speed is measured along the slope. In flight the horizontal
         // and vertical velocities evolve independently until tire contact.
         const float Gravity=9.81f;
-        float verticalSpeed,airPitch,airRoll,airYaw,landingBlend;
+        float verticalSpeed,airPitch,airRoll,airYaw;
         Vector3 airVelocity;
         LaunchRamp.Edge edge;
         internal bool Airborne {get; private set;}
@@ -220,7 +220,7 @@ namespace ABQ
                     if(crashClosing>0 || Slide.Active)break;
                 }
             }
-            model.Axles(steer,wheelAngle,speed,turnRate,Rpm,dt,Handbrake && !Airborne);
+            model.Axles(steer,wheelAngle,freeBody?freeWheelSpeed:speed,turnRate,Rpm,dt,Handbrake && !Airborne);
             if(!Airborne)model.Grime.Travel(startPosition,model);
         }
 
@@ -294,7 +294,7 @@ namespace ABQ
             if(!Running && !unattended && !OutOfFuel)speed=0;
 
             tyres.Step(input.x,speed,gas,brake,Handbrake,unattended,IsJesse,model.Wheelbase,
-                SteeringTravel,AlignmentPull+model.Tires.Pull,model.Tires.Total,h);
+                SteeringTravel,AlignmentPull+model.Tires.Pull,model.Tires.Total,h,handling:HandlingFactor);
             var next=rotation*Quaternion.AngleAxis(turnRate*h*Mathf.Rad2Deg,Vector3.up);
             var velocity=tyres.Velocity;
             velocity.z*=cosine;

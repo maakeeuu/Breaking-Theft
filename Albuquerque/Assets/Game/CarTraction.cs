@@ -50,7 +50,7 @@ namespace ABQ
         internal float ChaseOffset=>Mathf.Clamp(angle*Mathf.Rad2Deg*.40f,-14,14);
 
         internal void Step(float input, float speed, float gas, float brake, bool hand,
-            bool unattended, bool pickup, float wheelbase, float steeringTravel, float pull, float flat, float h, bool coach=false)
+            bool unattended, bool pickup, float wheelbase, float steeringTravel, float pull, float flat, float h, bool coach=false, float handling=1)
         {
             var mass=coach?VehicleMass.Coach:VehicleMass.ForCar(pickup);
             float v=Mathf.Abs(speed);
@@ -60,7 +60,7 @@ namespace ABQ
             float frequency=Mathf.Lerp(pickup?25:24,15,highway);
             if(input==0)frequency+=5;
             else if(correcting || input*Steer<0)frequency+=9;
-            SteerTowards(input,frequency*(coach?.76f:1),h);
+            SteerTowards(input,frequency*(coach?.76f:handling),h);
             float lockDegrees=coach?35:pickup?40:39;
             float range=lockDegrees*steeringTravel*Mathf.Deg2Rad/(1+(pickup?.0048f:.0052f)*v*v);
             float progression=Mathf.Lerp(.72f,.55f,highway);
@@ -73,8 +73,12 @@ namespace ABQ
 
             // Steering asks for a turn around the rear axle. The tyres can
             // only follow a fraction of that demand under combined load.
-            float demand=speed*Mathf.Tan(WheelAngle)/wheelbase;
-            float grip=mass.Grip;
+            // Preserve mechanical lock at parking speeds. Across a road bend
+            // both the steering request and available lateral force scale from
+            // stock, so the existing slip curve still has a rounded shoulder.
+            float cornering=Mathf.Lerp(1,handling,Mathf.SmoothStep(0,1,Mathf.InverseLerp(3,10,v)));
+            float demand=speed*Mathf.Tan(WheelAngle)/wheelbase*cornering;
+            float grip=mass.Grip*cornering;
             grip*=1-.14f*highway;
             grip*=1-.045f*flat;
             float freeYaw=grip/Mathf.Max(1,v);
@@ -90,7 +94,7 @@ namespace ABQ
             float hold=Mathf.Min(breakaway,pickup?.76f:.57f)*gas*corner;
             float target=hand ? rolling : Mathf.Max(loaded,hold);
             if(correcting || unattended)target=0;
-            float rate=target>breakaway ? (hand?10:1.75f) : (correcting?3.7f:1.45f);
+            float rate=target>breakaway ? (hand?10:1.75f) : (correcting?3.7f*handling:1.45f);
             breakaway=Mathf.MoveTowards(breakaway,target,h*rate);
 
             float kick=hand ? rolling : breakaway*brake;
@@ -106,7 +110,7 @@ namespace ABQ
             float response=(correcting?17:Mathf.Lerp(12.6f,7.4f,breakaway))*(coach?.72f:1);
             // Rearward load under power softens turn-in. Braking loads the steering axle.
             response*=1+frontTransfer*.78f;
-            float change=mass.MaxYawAcceleration*(1+frontTransfer)*(correcting?1.65f:1);
+            float change=mass.MaxYawAcceleration*cornering*(1+frontTransfer)*(correcting?1.65f:1);
             Yaw+=Mathf.Clamp((yaw-Yaw)*(1-Mathf.Exp(-response*h)),-h*change,h*change);
 
             // The body rotates under a momentum vector. Lateral traction
@@ -115,6 +119,7 @@ namespace ABQ
             // sign flip on a fast steering reversal or an abrupt grip change.
             float baseTime=Mathf.Lerp(.024f,pickup?.059f:.052f,road);
             float recovery=baseTime+(pickup?.89f:.78f)*breakaway*breakaway;
+            if(correcting)recovery/=handling;
             float previous=angle;
             float maxAngle=Mathf.Lerp(.13f,pickup?.78f:.70f,rolling);
             // Bleed off extra rotation before the rear reaches full lock.

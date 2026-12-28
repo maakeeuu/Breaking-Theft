@@ -221,19 +221,26 @@ namespace ABQ
 
         Quaternion axlePlane=Quaternion.identity;
         bool followDeck;
-        float droop;
+        Vector4 droop;
         internal void SetAxlePlane(float pitch,float roll,float extension)
         {
             followDeck=extension>0 || pitch!=0 || roll!=0;
             axlePlane=followDeck?Quaternion.Euler(pitch,0,roll):Quaternion.identity;
-            droop=extension;
+            droop=Vector4.one*extension;
         }
 
-        Vector3 WheelCentre(Vector3 hub,float radius)
+        internal void SetAirWheels(Vector4 travel)
+        {
+            followDeck=true;
+            axlePlane=Quaternion.identity;
+            droop=travel;
+        }
+
+        Vector3 WheelCentre(Vector3 hub,float radius,int wheel)
         {
             if(followDeck)
             {
-                hub.y=radius-droop;
+                hub.y=radius-droop[wheel];
                 return axlePlane*hub;
             }
             float offset=Street.WheelHeight(Root.TransformPoint(hub),radius)-Root.position.y;
@@ -254,7 +261,7 @@ namespace ABQ
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
                 float radius=.355f-MesaTires.RadiusLoss*Tires.Loss(i);
-                hub=WheelCentre(hub,radius);
+                hub=WheelCentre(hub,radius,i);
                 float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
                 if(i<2 || !rearLocked)turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
                 var rotation=axlePlane*Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum ServicePart { Engine, Body, Tires, Glass, All }
+    internal enum ServicePart { Engine, Body, Tires, Glass, All, Handling }
 
     internal sealed partial class Car
     {
@@ -10,8 +10,11 @@ namespace ABQ
         internal int EngineLevel { get; private set; }
         internal int BrakeLevel { get; private set; }
         internal int SuspensionLevel { get; private set; }
+        internal int HandlingLevel { get; private set; }
+        internal float HandlingFactor=>1f+.01f*HandlingPercent(HandlingLevel);
 
         internal static int TunePercent(int level)=>level switch {1=>8,2=>16,3=>25,_=>0};
+        internal static int HandlingPercent(int level)=>level switch {1=>10,2=>20,3=>30,_=>0};
         static float TuneFactor(int level)=>1f+.01f*TunePercent(level);
         internal static int SpeedPercent(int level)=>level switch {1=>10,2=>20,3=>30,_=>0};
         internal static int AccelerationPercent(int level)=>level switch {1=>15,2=>30,3=>50,_=>0};
@@ -106,6 +109,7 @@ namespace ABQ
                 case ServicePart.Engine: EngineLevel=level; return true;
                 case ServicePart.Tires: BrakeLevel=level; return true;
                 case ServicePart.Body: SuspensionLevel=level; return true;
+                case ServicePart.Handling: HandlingLevel=level; return true;
                 default:return false;
             }
         }

@@ -35,7 +35,8 @@ namespace ABQ
         Vector3 airRates;
         float airBank,airTilt;
         int gear=1;
-        float follow,orbit,look,lookDelay,reach,drop,savedFov,savedNear;
+        FlightView flightView;
+        float follow,orbit,look,lookDelay,reach,takeoffYaw,savedFov,savedNear;
         int savedMask;
 
         float roadSpeed;
@@ -108,7 +109,8 @@ namespace ABQ
             savedNear=cam.nearClipPlane;
             savedMask=cam.cullingMask;
             follow=root.eulerAngles.y;
-            orbit=look=lookDelay=drop=0;
+            orbit=look=lookDelay=0;
+            flightView=default;
             reach=11;
             HDCamera.GetOrCreate(cam).Reset();
             if(startEngine)ToggleEngine();
@@ -270,7 +272,8 @@ namespace ABQ
                             launch=delta/h;
                             vertical=Vector3.Dot(grade,launch);
                             airYaw=tyres.Yaw;
-                            airControls=default;
+                            takeoffYaw=next.eulerAngles.y;
+                            airControls=new AirControls(VehicleMass.Coach,Base,Track,true);
                             airRates=Vector3.zero;
                             airTilt=airBank=0;
                             tyres.Lift();
@@ -352,10 +355,13 @@ namespace ABQ
             {
                 // A long coach can trim a jump, with less authority and less
                 // clearance than a car. Measure the envelope at the bumpers.
-                airControls.Apply(ref airRates,Quaternion.identity,steering,pitchCommand,turn,.32f,h);
+                airControls.Drive(ref airRates,steering,pitchCommand,turn,h);
+                airRates*=Mathf.Exp(-.18f*h);
                 next*=Quaternion.AngleAxis(airRates.y*h*Mathf.Rad2Deg,Vector3.up);
                 airTilt=Mathf.Clamp(airTilt+airRates.x*h*Mathf.Rad2Deg,-18,18);
                 airBank=Mathf.Clamp(airBank+airRates.z*h*Mathf.Rad2Deg,-23,23);
+                if(Mathf.Abs(airTilt)>=18)airRates.x=0;
+                if(Mathf.Abs(airBank)>=23)airRates.z=0;
             }
             var local=Quaternion.Inverse(next)*launch;
             Speed=local.z;
@@ -406,13 +412,13 @@ namespace ABQ
                 look=Mathf.Lerp(look,0,settle);
             }
             float chase=Speed>5 && !Airborne?tyres.ChaseOffset:0;
-            follow=Mathf.LerpAngle(follow,root.eulerAngles.y+chase,1-Mathf.Exp(-6.3f*dt));
-            drop=Mathf.Lerp(drop,Airborne?Mathf.Clamp(-vertical*.6f,-6,9):0,1-Mathf.Exp(-6*dt));
-            float pace=Mathf.InverseLerp(2,27,Mathf.Abs(Speed));
-            var pivot=root.position+Vector3.up*2.06f;
-            float pitch=19+look+drop;
+            float facing=flightView.Follow(root.eulerAngles.y+chase,takeoffYaw,launch,vertical,Airborne,dt);
+            follow=Mathf.LerpAngle(follow,facing,1-Mathf.Exp(-6.3f*dt));
+            float pace=Mathf.InverseLerp(2,27,Airborne?launch.magnitude:Mathf.Abs(Speed));
+            var pivot=root.position+Vector3.up*(2.06f+flightView.Height);
+            float pitch=19+look+flightView.Pitch;
             var rotation=Quaternion.Euler(pitch,follow+orbit,0);
-            float max=10.6f+1.35f*pace;
+            float max=10.6f+1.35f*pace+flightView.Pullback;
             float length=Car.ClearBoom(pivot,rotation*Vector3.back,max);
             reach=Mathf.Min(length,Mathf.MoveTowards(reach,length,dt*6.6f));
             // Rise over the roof if the rear is parked against a wall.

@@ -8,6 +8,22 @@ namespace ABQ
         int workshopTab,workshopFocus;
         Car workshopVehicle;
         string workshopRepairNote;
+        static readonly (ServicePart part,string label)[] TuneRows=
+        {
+            (ServicePart.Engine,"Двигатель"),
+            (ServicePart.Tires,"Тормоза"),
+            (ServicePart.Body,"Жёсткость подвески"),
+            (ServicePart.Handling,"Управляемость")
+        };
+
+        static int TuneLevel(Car vehicle,ServicePart part)=>part switch
+        {
+            ServicePart.Engine=>vehicle.EngineLevel,
+            ServicePart.Tires=>vehicle.BrakeLevel,
+            ServicePart.Body=>vehicle.SuspensionLevel,
+            ServicePart.Handling=>vehicle.HandlingLevel,
+            _=>0
+        };
 
         Car WorkshopTarget=>workshopVehicle!=null && workshopVehicle.CanService?workshopVehicle:null;
 
@@ -42,7 +58,7 @@ namespace ABQ
             int horizontal=Hit(KeyCode.A)?-1:Hit(KeyCode.D)?1:0;
             if(move!=0)
             {
-                int count=workshopTab==0?1:3;
+                int count=workshopTab==0?1:TuneRows.Length;
                 workshopFocus=(workshopFocus+move+count)%count;cues.Tick();return;
             }
             bool apply=Hit(KeyCode.Return)||Hit(KeyCode.KeypadEnter)||Hit(KeyCode.Space);
@@ -61,8 +77,8 @@ namespace ABQ
                 cues.Accept();
                 return;
             }
-            int level=workshopFocus==0?vehicle.EngineLevel:workshopFocus==1?vehicle.BrakeLevel:vehicle.SuspensionLevel;
-            var part=workshopFocus==0?ServicePart.Engine:workshopFocus==1?ServicePart.Tires:ServicePart.Body;
+            var part=TuneRows[workshopFocus].part;
+            int level=TuneLevel(vehicle,part);
             if(vehicle.Tune(part,level+(horizontal==0?1:horizontal)))cues.Accept();
         }
 
@@ -123,34 +139,46 @@ namespace ABQ
             Text(x+25,by+92,w-50,52,workshopRepairNote??hint,18,workshopRepairNote==null?Muted:needs?Gold:Lime);
         }
 
+        const string HandlingHint="На дороге машина быстрее реагирует на поворот руля.";
+        static float TuneRowTop(int row)=>72+row*68;
+        static float TuneSummaryTop=>TuneRowTop(TuneRows.Length)+18;
+
         void DrawTunePanel(Car vehicle,float x,float y,float w)
         {
             bool blocked=vehicle.NeedsRepair(ServicePart.All);
             Text(x+25,y+18,w-50,36,"НАСТРОЙКА АВТОМОБИЛЯ",21,Ivory,true);
-            void DrawPart(int i,string label,int level,string bonus)
+            for(int i=0;i<TuneRows.Length;i++)
             {
-                float py=y+72+i*68;
+                var (part,label)=TuneRows[i];
+                int level=TuneLevel(vehicle,part);
+                string bonus=part switch
+                {
+                    ServicePart.Engine=>$"Разгон  +{Car.AccelerationPercent(level)}%",
+                    ServicePart.Handling=>$"+{Car.HandlingPercent(level)}%",
+                    _=>$"+{Car.TunePercent(level)}%"
+                };
+                float py=y+TuneRowTop(i);
+                if(i==workshopFocus)Box(x+25,py,w-50,67,Opacity(blocked?Muted:Lime,.1f));
                 Box(x+25,py,w-50,1,Rule);
                 Text(x+25,py+5,w-420,35,label,21,blocked?Muted:Ivory,i==workshopFocus);
                 Text(x+w-375,py+5,210,35,bonus,21,blocked?Muted:Gold,true,TextAnchor.MiddleRight);
                 Text(x+w-160,py+5,135,35,level+" / 3",22,blocked?Muted:(i==workshopFocus?Lime:Ivory),true,TextAnchor.MiddleRight);
                 for(int n=0;n<3;n++)Box(x+25+n*30,py+46,22,6,n<level?(blocked?Muted:Gold):Rule);
             }
-            DrawPart(0,"Двигатель",vehicle.EngineLevel,$"Разгон  +{Car.AccelerationPercent(vehicle.EngineLevel)}%");
-            DrawPart(1,"Тормоза",vehicle.BrakeLevel,$"+{Car.TunePercent(vehicle.BrakeLevel)}%");
-            DrawPart(2,"Жёсткость подвески",vehicle.SuspensionLevel,$"+{Car.TunePercent(vehicle.SuspensionLevel)}%");
-
+            float summaryY=y+TuneSummaryTop;
             float split=.40f*w;
             string stock=$"С завода   {Car.SpeedLimit(vehicle.IsJesse,0)*3.6f:0} км/ч";
             string limit=$"Макс. скорость   {vehicle.MaximumSpeed*3.6f:0} км/ч   +{Car.SpeedPercent(vehicle.EngineLevel)}%";
-            Box(x+25,y+300,w-50,66,Opacity(blocked?Ivory:Lime,.12f));
-            Text(x+40,y+300,split-50,66,stock,19,Muted);
-            Text(x+split,y+300,w-split-40,66,limit,20,blocked?Muted:Lime,true,TextAnchor.MiddleRight);
+            Box(x+25,summaryY,w-50,66,Opacity(blocked?Ivory:Lime,.12f));
+            Text(x+40,summaryY,split-50,66,stock,19,Muted);
+            Text(x+split,summaryY,w-split-40,66,limit,20,blocked?Muted:Lime,true,TextAnchor.MiddleRight);
             if(blocked)
             {
-                Box(x+25,y+385,w-50,66,Opacity(Gold,.16f));
-                Text(x+40,y+385,w-80,66,"Сначала выполните ремонт",22,Gold,true,TextAnchor.MiddleCenter);
+                Box(x+25,summaryY+85,w-50,66,Opacity(Gold,.16f));
+                Text(x+40,summaryY+85,w-80,66,"Сначала выполните ремонт",22,Gold,true,TextAnchor.MiddleCenter);
             }
+            else if(TuneRows[workshopFocus].part==ServicePart.Handling)
+                Text(x+25,summaryY+85,w-50,52,HandlingHint,19,Muted);
         }
     }
 }
