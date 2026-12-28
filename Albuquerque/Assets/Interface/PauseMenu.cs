@@ -523,6 +523,8 @@ namespace ABQ
                 int owner=cast.IsJesse?1:0;
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
+                bool useSchool=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.E));
+                if(AdvanceSchool(Time.deltaTime,useSchool))return;
                 bool useStory=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.K) && CanStartBatch);
                 if(AdvanceStory(Time.deltaTime,useStory,!Probe.Active && Input.GetKey(KeyCode.Backspace)))
                 {

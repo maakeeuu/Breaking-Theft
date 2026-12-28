@@ -21,6 +21,7 @@ namespace ABQ
         public SavedCoach coach;
         public SavedPhone[] phones;
         public StoryState story;
+        public SchoolState school;
 
         internal bool Valid()
         {
@@ -33,7 +34,7 @@ namespace ABQ
                 items==null || !items.Valid(mesa.trunk,camino.trunk) ||
                 phones==null || phones.Length!=2 || phones[0]==null || !phones[0].Valid(PhoneBook.Walter.Length) ||
                 phones[1]==null || !phones[1].Valid(PhoneBook.Jesse.Length) ||
-                story==null || !story.Valid() || jesse && story.RequiresWalter)return false;
+                story==null || !story.Valid() || school!=null && !school.Valid() || jesse && story.RequiresWalter)return false;
             var account=jesse?jesseMoney:walterMoney;
             return cash==account.cash && bank==account.bank && (!camino.seated || jesse) &&
                 (!mesa.running || HouseKeys.IgnitionSaved(items)) && (!camino.running || camino.jesseIgnition) &&
@@ -143,7 +144,7 @@ namespace ABQ
                 walterHealth=Health.Capture(false),jesseHealth=Health.Capture(true),
                 items=Wheel.CaptureItems(),phones=Phone.CapturePhones(),
                 mesa=walker.MesaCar.CaptureCar(),camino=walker.JesseCar.CaptureCar(),
-                coach=walker.Rv.CaptureCoach(),story=CaptureStory()
+                coach=walker.Rv.CaptureCoach(),story=CaptureStory(),school=CaptureSchool()
             };
             walker.RememberHeroes(data);
             return data;
@@ -151,6 +152,7 @@ namespace ABQ
 
         internal void RestoreGame(GameState data)
         {
+            if(data!=null && data.school==null)data.school=new SchoolState();
             if(data==null || !data.Valid())throw new ArgumentException("Повреждены данные сохранения");
             if(walker.Rv==null)throw new InvalidOperationException("Сцена ещё загружается");
             Clock.Restore(data.activeSeconds);
@@ -168,6 +170,7 @@ namespace ABQ
             walker.MesaCar.RestoreTrunk(data.mesa.trunk);
             walker.JesseCar.RestoreTrunk(data.camino.trunk);
             RestoreStory(data.story);
+            RestoreSchool(data.school);
             Physics.SyncTransforms();
         }
     }

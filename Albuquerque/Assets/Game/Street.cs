@@ -120,6 +120,7 @@ namespace ABQ
                         n.StartsWith("COL_Sidewalk_") || n.StartsWith("COL_ParkingStop") ||
                         n.StartsWith("COL_PeriodStop") || n.StartsWith("COL_DetailStop") ||
                         n.StartsWith("COL_GarageDrive_") || n.StartsWith("COL_A1A_LotSlab_") ||
+                        n.StartsWith("COL_School_") ||
                         n is "COL_Walk" or "COL_Apron" or "COL_RearApron" or "COL_LobbyWalkway" or "COL_TunnelSlab"))continue;
                     if(boxes.Count==0)region=bounds;else region.Encapsulate(bounds);
                     boxes.Add((box,bounds));
@@ -219,6 +220,7 @@ namespace ABQ
         static float RoadHeight(Vector3 p)
         {
             if(FuelStations.OnLot(p))return -.039f;
+            if(CityBuildings.SchoolLot(p))return -.039f;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             if(!In(p.x,West,East) || !In(p.z,-29.65f,27))return Desert;
             if(p.z<Far)return -.022f;                             // opposite sidewalk

@@ -25,6 +25,7 @@ namespace ABQ
                     "A1A Car Wash site"=>"A1ACarWash",
                     "Saul Goodman office site"=>"SaulOffice",
                     "Jesse Pinkman house site"=>"JesseHouse",
+                    "Walter White school site"=>"WalterSchool",
                     "Sol Mesa"=>"SolMesa",
                     "Walter White exterior site"=>"WalterExterior",
                     _=>null

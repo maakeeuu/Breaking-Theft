@@ -370,3 +370,10 @@ Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `sta
 `Game/SaveBook.cs` хранит в `Application.persistentDataPath/Saves` файлы auto1, auto2 и slot1–slot5 с расширением json. Каждая запись проходит проверку формата и данных перед заменой. Временный файл имеет суффикс `.writing`. При ошибке чтения «Продолжить» пропускает запись. Класс GameState содержит данные без ссылок на объекты сцены. При изменении схемы учитывайте номер формата и совместимость уже записанных файлов. Загрузка из паузы пересоздаёт сцену, стартовое меню использует свежий мир. Изменения настроек по-прежнему хранятся отдельно.
 
 В `Game/VehicleCargo.cs` находятся петли, укладка предметов и обработка команд у заднего борта. У Mesa остекление и нижний борт имеют свои оси в `SourceArt/Recipes/aztek.py`. При пересборке проверьте правильность имён узлов и креплений. Положение единственного сюжетного кейса задаётся этапом из `Interface/OldFriendSave.cs`. См. [миссию](OldFriend.md) и [проверку багажников](Tools/VehicleCargoQA.md).
+## Школа
+
+Школа подключена из `Assets/Art/School/Walter_White_School.fbx` и `Resources/Landmarks/WalterSchool.prefab`. Источник `.blend` хранится в `SourceArt/WalterSchool/Walter_White_School.blend`. Не заменять портфель и журналы простыми примитивами. В сцене уже есть авторские меши `LAB.Leather_teachers_briefcase.01`, журналы и бумаги.
+
+Миссия реализована в `Interface/SchoolMission.cs` и сохраняется через `Interface/SchoolSave.cs`. Фазы `Locked`, `GoToSchool`, `AtDesk`, `Completed`. Смена активируется у входа и стола клавишами E или F, после 1,15 секунды подготовки время переходит к 15:00, выплата составляет $180. Старые записи без `school` мигрируют при загрузке.
+
+Ключевые точки prefab: `SchoolEntrance`, `ChemistryClassroom`, `TeacherDesk`, `DeskPortfolio`, `DeskJournal`. Если меняется положение школы, синхронно править `CityBuildings.SchoolCentre`, bounds `SchoolLot` и проверять высоту в `Street.RoadHeight`.

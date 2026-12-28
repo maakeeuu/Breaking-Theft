@@ -17,6 +17,11 @@ namespace ABQ
 
         internal static readonly Vector3 CarWashCentre = new(118.1f, 0, -1772.9f);
         internal static readonly Vector3 SaulOfficeCentre = new(420f, 0, 344f);
+        // School frontage sits beside the verified east/west road slice at Z=320.
+        // The imported school prefab keeps its authored interior and entrance anchors.
+        internal static readonly Vector3 SchoolCentre = new(240f, 0, 290f);
+        const float SchoolLotWidth = 86f;
+        const float SchoolLotDepth = 102f;
         // North of Z=-11150, facade facing south across the parking lot.
         // 34 m lot: its near edge meets the road's 5.1 m asphalt shoulder.
         internal static readonly Vector3 LosPollosCentre = new(-12260f, 0, -11127.9f);
@@ -33,12 +38,17 @@ namespace ABQ
         internal static bool CarWashLot(Vector3 point) =>
             Within(point, CarWashCentre, -38f, 38f, -19f, 19f);
 
+        internal static bool SchoolLot(Vector3 point) =>
+            Within(point, SchoolCentre, -SchoolLotWidth * .5f, SchoolLotWidth * .5f,
+                -SchoolLotDepth * .5f, SchoolLotDepth * .5f);
+
         // These are the existing landmark pavement bounds, not building
         // trigger volumes. Shared with the surface/dust classification.
         internal static bool IsPavedLandmark(Vector3 point) =>
             FuelStations.OnLot(point) ||
             LosPollosParking(point) ||
             CarWashLot(point) ||
+            SchoolLot(point) ||
             Within(point, SaulOfficeCentre, -20.9f, 20.9f, -18.9f, 11.8f);
 
         static bool Within(Vector3 point, Vector3 centre, float minX, float maxX, float minZ, float maxZ)
@@ -63,6 +73,7 @@ namespace ABQ
             // Jesse's original south parcel; the entrance faces its existing frontage road.
             JesseHouse(JesseHouseSite.Centre);
             LosPollos(LosPollosCentre);
+            School(SchoolCentre);
             Stations=new FuelStations(root.transform);
         }
 
@@ -127,6 +138,25 @@ namespace ABQ
             site.name = "Jesse Pinkman house site";
             site.transform.SetLocalPositionAndRotation(centre,JesseHouseSite.Facing);
             JesseTreadSupport.Install(site.transform);
+        }
+
+        void School(Vector3 centre)
+        {
+            var asset = Resources.Load<GameObject>("Landmarks/WalterSchool");
+            if (!asset)
+            {
+                Debug.LogError("Missing Walter White school prefab. Rebuild it with ABQ/Landmarks/Bake Walter White school.");
+                return;
+            }
+            var site = Object.Instantiate(asset, root.transform, false);
+            site.name = "Walter White school site";
+            site.transform.localPosition = centre;
+            // A shallow authored apron keeps the walkable frontage level with the road.
+            var parking = new GameObject("COL_School_Parking");
+            parking.transform.SetParent(site.transform, false);
+            parking.transform.localPosition = new Vector3(2.4f, ParkingTop - ParkingThickness * .5f, -15.5f);
+            var box = parking.AddComponent<BoxCollider>();
+            box.size = new Vector3(SchoolLotWidth - 8f, ParkingThickness, 30f);
         }
 
         void LosPollos(Vector3 centre)

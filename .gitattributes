@@ -1,0 +1,2 @@
+Albuquerque/Assets/Art/School/*.fbx filter=lfs diff=lfs merge=lfs -text
+SourceArt/WalterSchool/*.blend filter=lfs diff=lfs merge=lfs -text

@@ -34,7 +34,7 @@ namespace ABQ
         internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
-        bool StoryVisible => props!=null && !cast.IsJesse && (OnJob || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12));
+        bool StoryVisible => props!=null && !cast.IsJesse && (OnJob || SchoolActive || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12));
         bool Standing => !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
             !walker.WorldTraversalActive && !walker.WorldSeatActive &&
             !walker.Jumping && !walker.Pool.Wet && !walker.Fall.Active && !walker.Fuel.Active &&
@@ -74,12 +74,14 @@ namespace ABQ
             rvCamp=Rv.Root.position;
             props=new OldFriendProps(walker);
             film=new OldFriendFilm(walker);
+            StartSchool();
         }
 
         void DisposeStory()
         {
             film?.Dispose();
             props?.Dispose();
+            DisposeSchool();
         }
 
         void ParkCamino()
@@ -180,6 +182,7 @@ namespace ABQ
                     RouteTo(null);
                     bannerTime=6.2f;
                     Phone.JesseMessage("Есть ещё один заказ. Намного больше.");
+                    UnlockSchool();
                     break;
             }
             PlaceStoryObjects();

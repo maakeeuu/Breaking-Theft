@@ -36,21 +36,29 @@ namespace ABQ
     public sealed partial class PauseMenu
     {
         internal bool StoryCanSave=>!FilmPlaying && !storyTable;
-        internal string SaveObjective=>job switch
+        internal string SaveObjective
         {
-            Job.Bill=>suspended?"Задание отложено":"Свободная игра",
-            Job.Dial=>"Звонок Джесси",
-            Job.Parking=>"Встреча у мойки",
-            Job.Inspect=>"Кейс в El Camino",
-            Job.CloseTruck=>"Задний борт El Camino",
-            Job.Trailer=>sealedOrder?"Кейс в автодоме":"Автодом Джесси",
-            Job.Load=>"Погрузка в Mesa",
-            Job.Secure=>"Кейс в багажнике",
-            Job.Deliver=>"Доставка заказа",
-            Job.Carry=>"Передача заказа",
-            Job.Home=>"Возвращение домой",
-            _=>"Глава 01 пройдена"
-        };
+            get
+            {
+                var school=SchoolObjectiveOrNull();
+                if(school!=null)return school;
+                return job switch
+                {
+                    Job.Bill=>suspended?"Задание отложено":"Свободная игра",
+                    Job.Dial=>"Звонок Джесси",
+                    Job.Parking=>"Встреча у мойки",
+                    Job.Inspect=>"Кейс в El Camino",
+                    Job.CloseTruck=>"Задний борт El Camino",
+                    Job.Trailer=>sealedOrder?"Кейс в автодоме":"Автодом Джесси",
+                    Job.Load=>"Погрузка в Mesa",
+                    Job.Secure=>"Кейс в багажнике",
+                    Job.Deliver=>"Доставка заказа",
+                    Job.Carry=>"Передача заказа",
+                    Job.Home=>"Возвращение домой",
+                    _=>"Глава 01 пройдена"
+                };
+            }
+        }
 
         internal StoryState CaptureStory()
         {
