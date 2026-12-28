@@ -55,7 +55,7 @@ namespace ABQ
             switch(part)
             {
                 case ServicePart.Engine: return Condition < .999f || HoodLeaking;
-                case ServicePart.Body: return OnSide || DentedParts > 0 || DetachedParts > 0 || Mathf.Abs(AlignmentPull) > .0005f;
+                case ServicePart.Body: return OnSide || model.HasPaintDamage || DentedParts > 0 || DetachedParts > 0 || Mathf.Abs(AlignmentPull) > .0005f;
                 case ServicePart.Tires: return model.Tires.Mask != 0 || model.Tires.Total > .001f;
                 case ServicePart.Glass: return model.Windows.Damaged;
                 default: return NeedsRepair(ServicePart.Engine) || NeedsRepair(ServicePart.Body) ||
@@ -69,7 +69,7 @@ namespace ABQ
             {
                 case ServicePart.Engine: return Mathf.Clamp01(Condition);
                 case ServicePart.Body:
-                    return OnSide?0:Mathf.Clamp01(1f-.14f*DentedParts-.18f*DetachedParts-Mathf.Abs(AlignmentPull)*20f);
+                    return OnSide?0:Mathf.Clamp01(1f-.14f*DentedParts-(model.HasPaintDamage?.025f:0)-.18f*DetachedParts-Mathf.Abs(AlignmentPull)*20f);
                 case ServicePart.Tires: return Mathf.Clamp01(1f-model.Tires.Total*.25f);
                 case ServicePart.Glass: return Mathf.Clamp01(GlassHealth);
                 default:

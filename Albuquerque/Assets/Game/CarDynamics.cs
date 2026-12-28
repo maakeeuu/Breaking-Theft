@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal sealed partial class Car
+    internal sealed partial class Car : ICrashBody
     {
         internal const float ForwardLimit=50f; // m/s; the HUD converts to km/h.
         internal const float ElCaminoLimit=250f/3.6f;
@@ -41,8 +41,6 @@ namespace ABQ
         internal float LandingSpeed {get; private set;}
         float spinUp,shiftWait,directionWait,contactTime,impactCooldown;
         float pairCooldown;
-        // A fresh car is identical to the original. Condition is kept for the
-        // lifetime of this scene, across changes of driver/seat, not saved to disk.
         internal float Condition {get; private set;}=1;
         internal int DentedParts=>model.DentedParts;
         internal int PunctureMask=>model.Tires.Mask;
@@ -72,104 +70,74 @@ namespace ABQ
         internal bool Handbrake {get; private set;}
         internal string Gear=>!Running?(Mathf.Abs(speed)>.08f?"N":"P"):direction<0?"R":DriveLabels[gear];
 
-        Vector3 VelocityAt(Vector3 point)=>(Airborne?airVelocity:RoadVelocity)+
-            Vector3.Cross(Vector3.up*RoadYaw,point-Position);
-
-        Car OtherVehicle(Transform root)
-        {
-            if(!root || walk.Vehicles==null)return null;
-            foreach(var vehicle in walk.Vehicles)if(vehicle!=this && vehicle.Root==root)return vehicle;
-            return null;
-        }
+        ScrapeTrail scrapeTrail;
+        float ICrashBody.Mass=>RoadMass.Kg;
+        bool ICrashBody.PairLocked=>pairCooldown>0;
+        Vector3 ICrashBody.VelocityAt(Vector3 point)=>Airborne?
+            FlightVelocity+Vector3.Cross(spin,point-Position-Root.up*MassHeight):
+            RoadVelocity+Vector3.Cross(Vector3.up*RoadYaw,point-Position);
 
         Vector3 Impact(Vector3 from,Quaternion rotation,Vector3 to,Quaternion next,
-                    Vector3 point,Vector3 normal,float h,Car other=null)
+            Vector3 point,Vector3 normal,float h,Transform target,out Car other)
         {
-            // Zero normal is a play-area limit, not a physical object. Ordinary
-            // wheel suspension, braking and supported curb transitions never enter here.
-            if(impactCooldown>0 || normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0)return Vector3.zero;
-            normal.Normalize();
-            // The contacted hull point, not the car's total speed: a glancing pass
-            // or slow parking bump must not take the same toll as a head-on crash.
-            var toLocal=Quaternion.Inverse(next);
-            Vector3 local=toLocal*(point-to);
-            Vector3 previousPoint=from+rotation*local;
-            Vector3 motion=point-previousPoint;
-            Vector3 relativeVelocity=other==null?motion/h:motion/h-other.VelocityAt(point);
-            float closing=other==null?-Vector3.Dot(motion,normal)/h:-Vector3.Dot(relativeVelocity,normal);
-            if(closing<=2.4f)return Vector3.zero;
-            if(other!=null)
+            var body=walk.CrashTarget(target,out other);
+            if(impactCooldown>0)return Vector3.zero;
+            return CrashContact.Sweep(this,body,from,rotation,to,next,point,normal,h);
+        }
+
+        void ICrashBody.Strike(in CrashContact hit)=>ApplyContact(hit,false);
+
+        void ApplyContact(in CrashContact hit,bool ground)
+        {
+            var local=Root.InverseTransformPoint(hit.Point);
+            var axis=Root.InverseTransformDirection(hit.Inward);
+            float strength=hit.Strength;
+            var carry=Airborne?FlightVelocity:RoadVelocity;
+            bool stamp=true;
+            if(hit.Rub)
             {
-                // One accepted contact per pair, even when both kinematic
-                // vehicles move in the same frame and test their hulls in turn.
-                if(pairCooldown>0 || other.pairCooldown>0)return Vector3.zero;
-                pairCooldown=other.pairCooldown=.42f;
-                other.ReceiveVehicleContact(point,-normal,-relativeVelocity,closing);
-            }
-            if((Seated || ExitingAtSpeed) && closing>=EjectClosing)
-            {
-                crashClosing=closing;
-                crashVelocity=rotation*LocalVelocity;
-            }
-            float strength=Mathf.InverseLerp(2.4f,17f,closing);
-            impactCooldown=.42f;
-            audio.Impact(closing);
-            Condition=Mathf.Max(0,Condition-.32f*strength);
-            // Only a genuinely severe front contact; an already worn car does
-            // not develop a new alignment fault from a scratch or rear impact.
-            if(closing>=13.5f && Condition<=.78f && local.z>1.0f && (toLocal*normal).z<-.55f)
-            {
-                float side=local.x<-.04f?-1f:1f;
-                float magnitude=Mathf.Lerp(.012f,.026f,Mathf.InverseLerp(13.5f,24f,closing));
-                if(magnitude>=Mathf.Abs(AlignmentPull))AlignmentPull=side*magnitude;
-                hoodSteam??=new CarExhaustVfx(model.Body,walk.view.transform,model.ExhaustOutlets,model.HoodOutlets,IsJesse?"El Camino":"Mesa");
-                hoodSteam.Leak(side,strength);
-            }
-            // Show the mark on the old pose (the blocked trial pose was not accepted).
-            if(IsJesse)
-            {
-                local.x=Mathf.Clamp(local.x,-HalfWidth,HalfWidth);
-                local.y=Mathf.Clamp(local.y,.25f,1.41f);
-                local.z=Mathf.Clamp(local.z,-HalfLength,HalfLength);
+                if(!scrapeTrail.Accept(local,Time.time,out stamp))return;
             }
             else
             {
-                local.x=Mathf.Clamp(local.x,-.94f,.94f);
-                local.y=Mathf.Clamp(local.y,.44f,1.26f);
-                local.z=Mathf.Clamp(local.z,-2.27f,2.27f);
+                if(hit.Pair)pairCooldown=.42f;
+                if(hit.Primary)
+                {
+                    impactCooldown=.42f;
+                    if(!ground)audio.Impact(hit.Dose);
+                    if(!ground && !Slide.Active && (Seated || ExitingAtSpeed) && hit.Closing>=EjectClosing)
+                    {
+                        crashClosing=hit.Closing;
+                        crashVelocity=carry;
+                    }
+                }
+                Condition=Mathf.Max(0,Condition-.32f*strength);
+                if(hit.Dose>=13.5f && Condition<=.78f && local.z>1 && axis.z<-.55f)
+                {
+                    float side=local.x<-.04f?-1f:1f;
+                    float pull=Mathf.Lerp(.012f,.026f,Mathf.InverseLerp(13.5f,24,hit.Dose));
+                    if(pull>=Mathf.Abs(AlignmentPull))AlignmentPull=side*pull;
+                    hoodSteam??=new CarExhaustVfx(model.Body,walk.view.transform,model.ExhaustOutlets,model.HoodOutlets,DisplayName);
+                    hoodSteam.Leak(side,strength);
+                }
             }
-            Vector3 surfaceNormal=rotation*(toLocal*normal);
-            model.Dent(from+rotation*local,surfaceNormal,strength);
-            // Use the physical contact, not the cosmetic dent's clamped stamp.
-            // A qualifying strike still sheds nothing when no attached piece is nearby.
-            if(closing>=BreakawayClosing)
-                model.TryDetachPart(previousPoint,surfaceNormal,relativeVelocity);
-            return relativeVelocity;
-        }
 
-        // The contacted car receives the same accepted closing-speed dose on
-        // its own actual surface, not a second fake collision and not shared
-        // damage state. No new ejection of a parked or unattended actor.
-        internal void ReceiveVehicleContact(Vector3 point,Vector3 inward,Vector3 relativeVelocity,float closing)
-        {
-            float strength=Mathf.InverseLerp(2.4f,17f,closing);
-            Condition=Mathf.Max(0,Condition-.32f*strength);
-            var rotation=model.Root.rotation;
-            var inverse=Quaternion.Inverse(rotation);
-            var local=inverse*(point-Position);
-            if(closing>=13.5f && Condition<=.78f && local.z>1.0f && (inverse*inward).z<-.55f)
-            {
-                float contactSide=local.x<-.04f?-1f:1f;
-                float amount=Mathf.Lerp(.012f,.026f,Mathf.InverseLerp(13.5f,24f,closing));
-                if(amount>=Mathf.Abs(AlignmentPull))AlignmentPull=contactSide*amount;
-                hoodSteam??=new CarExhaustVfx(model.Body,walk.view.transform,model.ExhaustOutlets,model.HoodOutlets,IsJesse?"El Camino":"Mesa");
-                hoodSteam.Leak(contactSide,strength);
-            }
+            if(Seated)driveCamera.Hit(axis,hit.Dose,hit.Scrape);
+            if(hit.Primary && (hit.Scrape>4 || hit.Dose>6))
+                (crashDebris??=new CrashDebris(walk.view.transform)).Emit(hit.Point,-hit.Inward,carry,hit.Dose,hit.Scrape);
+            if(!stamp)return;
+
             local.x=Mathf.Clamp(local.x,IsJesse?-HalfWidth:-.94f,IsJesse?HalfWidth:.94f);
-            local.y=Mathf.Clamp(local.y,IsJesse?.25f:.44f,IsJesse?1.41f:1.26f);
+            local.y=Mathf.Clamp(local.y,IsJesse?.25f:.36f,IsJesse?1.46f:1.67f);
             local.z=Mathf.Clamp(local.z,IsJesse?-HalfLength:-2.27f,IsJesse?HalfLength:2.27f);
-            model.Dent(Position+rotation*local,inward,strength);
-            if(closing>=BreakawayClosing)model.TryDetachPart(point,inward,relativeVelocity);
+            model.Dent(Root.TransformPoint(local),hit.Inward,strength,CrashProfile.RubDirection(hit.Relative,hit.Inward),hit.Rub);
+            if(!hit.Rub)
+            {
+                var fragments=Vector3.ProjectOnPlane(carry,hit.Inward)*.72f;
+                model.Windows.Crash(hit.Point,hit.Inward,fragments,hit.Dose);
+            }
+            // Keep the actual, unclamped contact for the breakaway fittings.
+            model.TryDetachPart(hit.Point,hit.Inward,hit.Relative);
         }
 
         internal void StopAfterVehicleContact()
@@ -312,8 +280,7 @@ namespace ABQ
             if(onRamp)point.y=deck+Vector3.Dot(grade,point-Position);
             if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle))
             {
-                var other=OtherVehicle(hitVehicle);
-                var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,other);
+                var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,hitVehicle,out var other);
                 if(Trip(Position,rotation,travel/h,hitNormal,contact))
                 {other?.StopAfterVehicleContact();return;}
                 if(!hitVehicle && !onRamp && ChassisSlide.GuideAlongWall(street,model.Hulls,model.Wheelbase,
@@ -391,8 +358,7 @@ namespace ABQ
             if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,
                 out var hit,out var normal,out var vehicle))
             {
-                var other=OtherVehicle(vehicle);
-                var contact=Impact(Position,rotation,point,next,hit,normal,h,other);
+                var contact=Impact(Position,rotation,point,next,hit,normal,h,vehicle,out var other);
                 other?.StopAfterVehicleContact();
                 if(!Trip(Position,rotation,airVelocity,normal,contact))
                     StartFlight(Position,rotation,Vector3.up*verticalSpeed,0,lipRoll);

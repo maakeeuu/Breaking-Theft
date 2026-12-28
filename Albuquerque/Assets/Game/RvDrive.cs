@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 namespace ABQ
 {
     // Rev2 origin is the centre of its bumpers, not the midpoint of the wheelbase.
-    internal sealed partial class RvDrive : System.IDisposable
+    internal sealed partial class RvDrive : System.IDisposable, ICrashBody
     {
         internal const float MaximumSpeed=132f/3.6f;
         const float Front=3.390f, Rear=-1.131f, Track=1f, Radius=.475f;
@@ -39,6 +39,8 @@ namespace ABQ
         float airBank,airTilt;
         int gear=1;
         FlightView flightView;
+        DriveCamera driveCamera;
+        CrashDebris crashDebris;
         float follow,orbit,look,lookDelay,reach,takeoffYaw,savedFov,savedNear;
         int savedMask;
 
@@ -113,7 +115,7 @@ namespace ABQ
             savedMask=cam.cullingMask;
             follow=root.eulerAngles.y;
             orbit=look=lookDelay=0;
-            flightView=default;
+            flightView=default;driveCamera=default;
             reach=11;
             HDCamera.GetOrCreate(cam).Reset();
             if(startEngine)ToggleEngine();
@@ -227,6 +229,31 @@ namespace ABQ
             Rpm=Running?Mathf.Lerp(Rpm,rpm,1-Mathf.Exp(-9*h)):0;
         }
 
+        ScrapeTrail scrapeTrail;
+        float nextCrash;
+        float ICrashBody.Mass=>VehicleMass.Coach.Kg;
+        bool ICrashBody.PairLocked=>Time.time<nextCrash;
+        Vector3 ICrashBody.VelocityAt(Vector3 point)=>Airborne?launch+Vector3.up*vertical:
+            RoadVelocity+Vector3.Cross(Vector3.up*RoadYaw,point-AxleCentre);
+
+        void ICrashBody.Strike(in CrashContact hit)
+        {
+            if(hit.Rub)
+            {
+                if(!scrapeTrail.Accept(root.InverseTransformPoint(hit.Point),Time.time,out _))return;
+            }
+            else
+            {
+                nextCrash=Time.time+.42f;
+                if(hit.Primary)audio.Impact(hit.Dose);
+                CrushPanel(hit.Point,hit.Inward,hit.Strength);
+            }
+            if(occupied)driveCamera.Hit(root.InverseTransformDirection(hit.Inward),hit.Dose,hit.Scrape);
+            if(hit.Primary && (hit.Scrape>4 || hit.Dose>6))
+                (crashDebris??=new CrashDebris(walk.view.transform)).Emit(hit.Point,-hit.Inward,
+                    Airborne?launch:RoadVelocity,hit.Dose,hit.Scrape);
+        }
+
         void Step(Vector2 input,bool hand,float h,float pitchCommand=0)
         {
             if(Slide.Active)return;
@@ -294,13 +321,14 @@ namespace ABQ
 
             if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out var point,out var normal,out var vehicle,Middle))
             {
+                if(Time.time>=nextCrash)
+                    CrashContact.Sweep(this,walk.CrashTarget(vehicle,out _),from,rotation,to,next,point,normal,h);
                 if(!vehicle && !Airborne && !Street.IsRamp(from) &&
                     ChassisSlide.GuideAlongWall(street,hulls,Base,Track,Middle,from,rotation,ref to,next,
                         normal,Speed,h,ref tyres,out var guided))
                     Speed=guided;
                 else
                 {
-                    if(contact<=0 && Mathf.Abs(before)>1.2f)audio.Impact(Mathf.Abs(before));
                     var axleVelocity=(to-from+(next*Vector3.forward-rotation*Vector3.forward)*Middle)/h;
                     if(!Airborne && !walk.RoadImpact(root,vehicle,point,normal,axleVelocity) && !vehicle)
                         Slide.Scrape(axleVelocity,normal,tyres.Yaw,point-AxleCentre,VehicleMass.Coach);
@@ -423,14 +451,17 @@ namespace ABQ
                 orbit=Mathf.LerpAngle(orbit,0,settle);
                 look=Mathf.Lerp(look,0,settle);
             }
-            float chase=Speed>5 && !Airborne?tyres.ChaseOffset:0;
-            float facing=flightView.Follow(root.eulerAngles.y+chase,takeoffYaw,launch,vertical,Airborne,dt);
-            follow=Mathf.LerpAngle(follow,facing,1-Mathf.Exp(-6.3f*dt));
-            float pace=Mathf.InverseLerp(2,27,Airborne?launch.magnitude:Mathf.Abs(Speed));
-            var pivot=root.position+Vector3.up*(2.06f+flightView.Height);
-            float pitch=19+look+flightView.Pitch;
-            var rotation=Quaternion.Euler(pitch,follow+orbit,0);
-            float max=10.6f+1.35f*pace+flightView.Pullback;
+            float velocity=Airborne?launch.magnitude:Speed;
+            driveCamera.TrackSlide(Slide,root,ref velocity,out float drift,tyres.SlideAngle);
+            driveCamera.Step(velocity,drift,tyres.LateralLoad,Airborne,lookDelay>0,dt);
+            float facing=flightView.Follow(root.eulerAngles.y+driveCamera.Chase,takeoffYaw,launch,vertical,Airborne,dt);
+            follow=driveCamera.Follow(follow,facing,true,dt);
+            var pivot=root.position+Vector3.up*(2.06f+flightView.Height)+
+                Quaternion.Euler(0,follow,0)*Vector3.right*driveCamera.Side;
+            float pitch=19+look+flightView.Pitch+driveCamera.Pitch;
+            float azimuth=follow+orbit+driveCamera.Yaw;
+            var rotation=Quaternion.Euler(pitch,azimuth,driveCamera.Roll);
+            float max=10.6f+1.5f*driveCamera.Pullback+flightView.Pullback;
             float length=Car.ClearBoom(pivot,rotation*Vector3.back,max);
             reach=Mathf.Min(length,Mathf.MoveTowards(reach,length,dt*6.6f));
             // Rise over the roof if the rear is parked against a wall.
@@ -438,18 +469,19 @@ namespace ABQ
             if(tight>0)
             {
                 pitch=Mathf.Lerp(pitch,Mathf.Max(pitch,69),tight);
-                rotation=Quaternion.Euler(pitch,follow+orbit,0);
+                rotation=Quaternion.Euler(pitch,azimuth,driveCamera.Roll);
                 length=Car.ClearBoom(pivot,rotation*Vector3.back,Mathf.Max(reach,5.3f));
             }
             else length=reach;
             cam.cullingMask=~0;
             cam.nearClipPlane=.09f;
-            cam.fieldOfView=57+6*pace+12*tight;
+            cam.fieldOfView=driveCamera.Fov+12*tight;
             cam.transform.SetPositionAndRotation(pivot+rotation*Vector3.back*length,rotation);
         }
 
         public void Dispose()
         {
+            crashDebris?.Dispose();
             audio.Dispose();
             dust.Dispose();
             foreach(var beam in beams)if(beam)Object.Destroy(beam.gameObject);

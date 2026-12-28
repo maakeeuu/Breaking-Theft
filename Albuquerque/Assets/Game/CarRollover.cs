@@ -251,6 +251,26 @@ namespace ABQ
                     model.Wheelbase*(i<2?.5f:-.5f)),support,i);
             }
             model.SetAirWheels(wheelTravel);
+            if(n>0 && upright<.60f && !rocking && impactCooldown<=0)
+            {
+                int struck=-1;
+                float fastest=-.05f;
+                for(int i=0;i<n;i++)
+                {
+                    if(patches[i].tyre)continue;
+                    float down=-incoming.y-Vector3.Cross(spin,patches[i].arm).y;
+                    if(down<fastest)continue;
+                    struck=i;fastest=down;
+                }
+                if(struck>=0)
+                {
+                    var arm=patches[struck].arm;
+                    var back=Root.rotation*Quaternion.Inverse(q);
+                    var touch=new CrashContact(Position+back*(centre+arm),back*Vector3.up,
+                        back*(incoming+Vector3.Cross(spin,arm)),RoadMass.Kg);
+                    if(touch.Visible)ApplyContact(touch,true);
+                }
+            }
             // The strongest axle strike can precede the handoff to road
             // springs by several substeps. Symmetric strikes cancel tilt.
             if(tyreSpeed>tyreImpact)
@@ -332,8 +352,7 @@ namespace ABQ
             if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,
                 out var hit,out var normal,out var vehicle))
             {
-                var other=OtherVehicle(vehicle);
-                Impact(Position,rotation,point,next,hit,normal,h,other);
+                Impact(Position,rotation,point,next,hit,normal,h,vehicle,out var other);
                 other?.StopAfterVehicleContact();
                 if(normal.sqrMagnitude>.25f)
                 {
@@ -444,7 +463,7 @@ namespace ABQ
                 Root.SetPositionAndRotation(p,upright);
                 rolledOver=unattended=false;
                 airPitch=airRoll=tilt=lean=bounce=0;
-                flightView=default;
+                flightView=default;driveCamera=default;
                 tiltRate=leanRate=bounceRate=0;
                 ResetSkid();
                 Suspend(p,upright,0,0,1f/120,true);

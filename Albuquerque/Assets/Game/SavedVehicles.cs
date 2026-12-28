@@ -10,15 +10,19 @@ namespace ABQ
         [Serializable]
         internal struct Dent
         {
-            public Vector3 point,normal;
+            public Vector3 point,normal,slide;
             public float strength;
+            public bool rub;
+
+            internal bool Valid()=>point.sqrMagnitude<100 && normal.sqrMagnitude<4 &&
+                slide.sqrMagnitude<=1.01f && strength>=0 && strength<=1;
         }
         [Serializable]
         internal struct Glass
         {
             public Vector3 point;
             public int seed;
-            public bool broken;
+            public bool broken,stress;
         }
 
         public SavedPose pose;
@@ -43,8 +47,7 @@ namespace ABQ
                 flat==null || flat.Length!=4 || panes==null || panes.Length>9 || dents==null || dents.Length>128 ||
                 trunk==null || trunk.cash<0)return false;
             foreach(float loss in flat)if(!(loss>=0 && loss<=1))return false;
-            foreach(var dent in dents)if(!(dent.point.sqrMagnitude<100 && dent.normal.sqrMagnitude<4 &&
-                dent.strength>=0 && dent.strength<=1))return false;
+            foreach(var dent in dents)if(!dent.Valid())return false;
             foreach(var pane in panes)if(!float.IsFinite(pane.point.sqrMagnitude))return false;
             return true;
         }
@@ -132,14 +135,20 @@ namespace ABQ
     internal sealed partial class Mesa
     {
         readonly List<SavedCar.Dent> marks=new();
-        void RememberDent(Vector3 point,Vector3 inward,float severity)
+        void RememberDent(Vector3 point,Vector3 inward,float severity,Vector3 slide,bool rub)
         {
             // Keep a bounded impact history in cabin coordinates. Replaying a stamp
             // also rebuilds the deformed triangles used by weapon queries.
-            if(marks.Count>=128)marks.RemoveAt(0);
+            if(marks.Count>=128)
+            {
+                int oldestRub=marks.FindIndex(m=>m.rub);
+                if(oldestRub<0 && rub)return;
+                marks.RemoveAt(Math.Max(0,oldestRub));
+            }
             marks.Add(new SavedCar.Dent
             {
-                point=Body.InverseTransformPoint(point),normal=Body.InverseTransformDirection(inward),strength=severity
+                point=Body.InverseTransformPoint(point),normal=Body.InverseTransformDirection(inward),strength=severity,
+                slide=Body.InverseTransformDirection(slide),rub=rub
             });
         }
         internal void CaptureDamage(SavedCar data)
@@ -153,7 +162,8 @@ namespace ABQ
             Grime.RestoreAmount(data.dirt);
             Tires.RestorePressure(data);
             foreach(var stamp in data.dents)
-                Dent(Body.TransformPoint(stamp.point),Body.TransformDirection(stamp.normal),stamp.strength);
+                Dent(Body.TransformPoint(stamp.point),Body.TransformDirection(stamp.normal),stamp.strength,
+                    Body.TransformDirection(stamp.slide),stamp.rub);
             detach.RestoreMissing(data.detached);
             Windows.RestorePanes(data.panes);
         }
@@ -193,7 +203,7 @@ namespace ABQ
             for(int i=0;i<result.Length;i++)
                 if(films[i]!=null)result[i]=new SavedCar.Glass
                 {
-                    point=films[i].ImpactPoint,seed=films[i].PatternSeed,broken=(removed&(1<<i))!=0
+                    point=films[i].ImpactPoint,seed=films[i].PatternSeed,stress=films[i].Stress,broken=(removed&(1<<i))!=0
                 };
             return result;
         }
@@ -207,7 +217,7 @@ namespace ABQ
                     removed|=1<<i;Broken++;
                     films[i].TearOut();
                 }
-                else if(data[i].seed>0)films[i].Puncture(data[i].point,data[i].seed);
+                else if(data[i].seed>0)films[i].Puncture(data[i].point,data[i].seed,data[i].stress);
                 else continue;
                 Refresh(byPane[i]);
             }
@@ -222,9 +232,19 @@ namespace ABQ
         public float yaw,pitch,orbit,look;
         public int lights;
         public double fuel;
-        internal bool Valid()=>pose.Valid() && fuel>=0 && fuel<=FuelTank.Capacity && (!driving || inside) &&
-            (!running || driving && fuel>0) && float.IsFinite(yaw) && float.IsFinite(pitch) &&
-            float.IsFinite(orbit) && float.IsFinite(look) && lights>=-1 && lights<=1;
+        public SavedCar.Dent[] dents;
+        internal bool Valid()
+        {
+            // Coach damage was absent from earlier save files.
+            if(dents!=null)
+            {
+                if(dents.Length>32)return false;
+                foreach(var dent in dents)if(!dent.Valid())return false;
+            }
+            return pose.Valid() && fuel>=0 && fuel<=FuelTank.Capacity && (!driving || inside) &&
+                (!running || driving && fuel>0) && float.IsFinite(yaw) && float.IsFinite(pitch) &&
+                float.IsFinite(orbit) && float.IsFinite(look) && lights>=-1 && lights<=1;
+        }
     }
 
     internal sealed partial class Motorhome
@@ -242,6 +262,7 @@ namespace ABQ
         {
             data.pose.Apply(root);
             Drive.RestoreTank(data.fuel);
+            Drive.RestorePanels(data.dents);
         }
         internal void RestoreCabin(SavedCoach data)
         {
@@ -263,10 +284,27 @@ namespace ABQ
 
     internal sealed partial class RvDrive
     {
+        readonly List<SavedCar.Dent> coachMarks=new();
+        void CrushPanel(Vector3 point,Vector3 inward,float strength)
+        {
+            if(coachMarks.Count>=32)coachMarks.RemoveAt(0);
+            coachMarks.Add(new SavedCar.Dent
+            {
+                point=art.Body.InverseTransformPoint(point),normal=art.Body.InverseTransformDirection(inward),
+                strength=strength
+            });
+            art.Crush(point,inward,strength);
+        }
+        internal void RestorePanels(SavedCar.Dent[] marks)
+        {
+            if(marks==null)return;
+            foreach(var dent in marks)
+                CrushPanel(art.Body.TransformPoint(dent.point),art.Body.TransformDirection(dent.normal),dent.strength);
+        }
         internal void RestoreTank(double litres)=>tank.RestoreLitres(litres);
         internal SavedCoach CaptureDrive()=>new()
         {
-            running=Running,fuel=FuelLitres,orbit=orbit,look=look,
+            running=Running,fuel=FuelLitres,orbit=orbit,look=look,dents=coachMarks.ToArray(),
             lights=manualLight==null?-1:manualLight.Value?1:0
         };
         internal void ResumeDriver(SavedCoach data)

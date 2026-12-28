@@ -555,8 +555,10 @@ namespace ABQ
                     if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
                     if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth)
                         && depth<=oldDepth)continue; // allow backing out of contact
-                    hitPoint=other is MeshCollider mesh && !mesh.convex
-                        ? other.ClosestPointOnBounds(to+next*hull.center):other.ClosestPoint(to+next*hull.center);
+                    var mid=to+next*hull.center;
+                    var near=other is MeshCollider mesh && !mesh.convex
+                        ? other.ClosestPointOnBounds(mid):other.ClosestPoint(mid);
+                    hitPoint=CrashProfile.Contact(mid,hull.size*.5f,next,normal,near);
                     hitNormal=normal;
                     return true;
                 }
@@ -580,7 +582,9 @@ namespace ABQ
                         Vector3 local=other.transform.InverseTransformPoint(to+next*hull.center)-other.center;
                         Vector3 half=other.size*.5f;
                         local=new Vector3(Mathf.Clamp(local.x,-half.x,half.x),Mathf.Clamp(local.y,-half.y,half.y),Mathf.Clamp(local.z,-half.z,half.z));
-                        hitPoint=other.transform.TransformPoint(other.center+local);hitNormal=normal;hitVehicle=other.transform;
+                        var near=other.transform.TransformPoint(other.center+local);
+                        hitPoint=CrashProfile.Contact(to+next*hull.center,hull.size*.5f,next,normal,near);
+                        hitNormal=normal;hitVehicle=other.transform;
                         return true;
                     }
                 }

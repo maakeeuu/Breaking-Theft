@@ -13,6 +13,7 @@ namespace ABQ
     {
         static readonly string[] Names={"FrontBumper","RearBumper","LeftMirror","RightMirror"};
         const float Lifetime=18f;
+        const float BumperSpeedLimit=14f,MirrorSpeedLimit=18f,BumperSpinLimit=10f,MirrorSpinLimit=15f;
         readonly List<Part> parts=new();
         readonly List<Loose> loose=new();
         MesaDents dents;
@@ -242,25 +243,29 @@ namespace ABQ
             return Mathf.Min(Segment(q,a,b),Mathf.Min(Segment(q,b,c),Segment(q,c,a)));
         }
 
-        // Called only for an accepted strong collision. Test the newest dented triangle positions,
-        // not an oversized trigger or a material group whose bounds cover the whole vehicle.
+        // A fast glancing contact can catch an exposed mirror. Restrict it to
+        // the actual mirror triangles and never relax the bumper threshold.
         internal bool TryDrop(Vector3 point,Vector3 normal,Vector3 velocity)
         {
-            if(normal.sqrMagnitude<.5f || -Vector3.Dot(velocity,normal.normalized)<6.5f)return false;
-            const float reach=.36f;
+            if(normal.sqrMagnitude<.5f)return false;
+            normal.Normalize();
+            float closing=-Vector3.Dot(velocity,normal);
+            bool glance=closing<Car.BreakawayClosing;
+            if(glance && (closing<1.2f || (velocity+normal*closing).sqrMagnitude<9f*9f))return false;
+            float reach=glance?.18f:.36f;
             int winner=-1;float best=reach*reach;
-            var verts=new List<Vector3>();
+            List<Vector3> verts=null;
             foreach(var p in parts)
             {
                 bool loaded=false;
                 if(!p.View || !p.View.enabled || !p.Filter || !p.Filter.sharedMesh)continue;
                 Vector3 local=p.View.transform.InverseTransformPoint(point);
-                for(int id=0;id<4;id++)
+                for(int id=glance?2:0;id<4;id++)
                 {
                     var s=p.Slices[id];
                     if(!ready[id] || (removed&(1<<id))!=0 || s==null ||
                        s.RestBounds.SqrDistance(local)>(reach+.25f)*(reach+.25f))continue;
-                    if(!loaded){p.Filter.sharedMesh.GetVertices(verts);loaded=true;}
+                    if(!loaded){verts??=new List<Vector3>();p.Filter.sharedMesh.GetVertices(verts);loaded=true;}
                     if(verts.Count!=p.Source.vertexCount)continue;
                     foreach(int face in s.Faces)
                     {
@@ -270,7 +275,30 @@ namespace ABQ
                     }
                 }
             }
-            return winner>=0 && Drop(winner,normal.normalized,velocity);
+            return winner>=0 && Drop(winner,normal,velocity,point);
+        }
+
+        // All vectors are in the detached box's axes. Only part of the
+        // impulse twists the fitting while it is breaking free of its mounts.
+        internal static void BreakawayMotion(bool mirror,Vector3 velocity,Vector3 normal,Vector3 arm,Vector3 size,
+                                             out Vector3 launch,out Vector3 spin)
+        {
+            float closing=Mathf.Max(0,-Vector3.Dot(velocity,normal));
+            var slip=velocity+normal*closing;
+            float carry=Mathf.Max(0,slip.magnitude*(mirror?.70f:.58f)-closing*.23f);
+            var rebound=normal*(closing*(mirror?.20f:.13f));
+            launch=Vector3.ClampMagnitude(slip.normalized*carry+rebound,mirror?MirrorSpeedLimit:BumperSpeedLimit);
+
+            var half=size*.5f;
+            arm=Vector3.Max(-half,Vector3.Min(half,arm));
+            var torque=Vector3.Cross(arm,launch-velocity)*(mirror?.105f:.14f);
+            // Inverse box inertia per unit mass. The impulse above is a
+            // change in velocity, so the mass cancels on each axis.
+            var sq=Vector3.Scale(size,size);
+            var angular=new Vector3(torque.x/Mathf.Max(.01f,sq.y+sq.z),
+                                    torque.y/Mathf.Max(.01f,sq.x+sq.z),
+                                    torque.z/Mathf.Max(.01f,sq.x+sq.y));
+            spin=Vector3.ClampMagnitude(angular*12f,mirror?MirrorSpinLimit:BumperSpinLimit);
         }
 
         // Copy exactly the selected current vertex records in every stream, including padding,
@@ -309,8 +337,9 @@ namespace ABQ
         }
 
         sealed class Swap {internal Part P;internal Mesh Before,After;}
-        bool Drop(int id,Vector3 normal,Vector3 velocity)
+        bool Drop(int id,Vector3 normal,Vector3 velocity,Vector3? point=null)
         {
+            if(!ready[id] || (removed&(1<<id))!=0)return false;
             foreach(var p in parts)if(p.Slices[id]!=null)
             {
                 if(!p.View || !p.View.enabled || !p.Filter || !p.Filter.sharedMesh)return false;
@@ -359,14 +388,18 @@ namespace ABQ
                     after.name=p.Source.name+" (remaining bodywork)";after.SetTriangles(remain,0,false);after.bounds=live.bounds;
                 }
                 if(!hasBounds)return false;
-                contact??=new PhysicsMaterial("Mesa detached fittings"){bounciness=.23f,dynamicFriction=.52f,staticFriction=.6f};
+                contact??=new PhysicsMaterial("Mesa detached fittings"){bounciness=.10f,dynamicFriction=.72f,staticFriction=.84f};
                 var proxy=go.AddComponent<BoxCollider>();proxy.center=bounds.center;
                 proxy.size=Vector3.Max(bounds.size,new Vector3(.025f,.025f,.025f));proxy.sharedMaterial=contact;
                 proxy.excludeLayers=~1;proxy.layerOverridePriority=100; // interact only with world geometry, never car/shot layers
                 var body=go.AddComponent<Rigidbody>();body.mass=id<2?5f:.65f;
                 body.useGravity=true;body.interpolation=RigidbodyInterpolation.Interpolate;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-                body.maxAngularVelocity=11;
+                bool mirror=id>=2;
+                body.maxLinearVelocity=mirror?MirrorSpeedLimit:BumperSpeedLimit;
+                body.maxAngularVelocity=mirror?MirrorSpinLimit:BumperSpinLimit;
+                body.maxDepenetrationVelocity=3f;
+                body.linearDamping=mirror?.15f:.09f;body.angularDamping=mirror?.52f:.38f;
                 foreach(var swap in swaps)
                 {
                     var p=swap.P;
@@ -379,8 +412,13 @@ namespace ABQ
                 }
                 removed=next;Count++;Last=Names[id];Latest=body;loose.Add(item);enabled=true;committed=true;
                 windows.GeometryChanged();go.SetActive(true);
-                body.linearVelocity=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(velocity,normal)*.45f,8)+normal*1.35f+Vector3.up*1.05f;
-                body.angularVelocity=Vector3.Cross(Vector3.up,normal)*4.2f+normal*(id<2?1.4f:3.1f);
+                if(point.HasValue)
+                {
+                    BreakawayMotion(mirror,root.InverseTransformDirection(velocity),root.InverseTransformDirection(normal),
+                        root.InverseTransformPoint(point.Value)-bounds.center,proxy.size,out var launch,out var spin);
+                    body.linearVelocity=root.TransformDirection(launch);
+                    body.angularVelocity=root.TransformDirection(spin);
+                }
                 return true;
             }
             finally

@@ -37,11 +37,12 @@ namespace ABQ
         internal bool TryDetachPart(Vector3 worldPoint,Vector3 worldNormal,Vector3 contactVelocity)
             =>detach.TryDrop(worldPoint,worldNormal,contactVelocity);
         internal int DentedParts=>dents.AlteredParts;
-        internal void Dent(Vector3 point,Vector3 inward,float severity)
+        internal bool HasPaintDamage=>marks.Count>0;
+        internal void Dent(Vector3 point,Vector3 inward,float severity,Vector3 slide=default,bool rub=false)
         {
-            RememberDent(point,inward,severity);
-            dents.Stamp(point,inward,severity);
-            Windows.GeometryChanged();
+            RememberDent(point,inward,severity,slide,rub);
+            dents.Stamp(point,inward,severity,slide,rub);
+            if(!rub)Windows.GeometryChanged();
         }
         internal void RestoreCosmeticDamage()
         {

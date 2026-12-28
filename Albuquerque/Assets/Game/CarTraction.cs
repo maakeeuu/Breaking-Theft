@@ -81,7 +81,6 @@ namespace ABQ
             splitYaw+=(-road.Split*applied*.045f-splitYaw)*mix;
             return Mathf.MoveTowards(v,0,(drag+road.Drag)*h);
         }
-        internal float ChaseOffset=>Mathf.Clamp(angle*Mathf.Rad2Deg*.40f,-14,14);
 
         internal void Step(float input, float speed, float gas, float brake, bool hand,
             bool unattended, bool pickup, float wheelbase, float steeringTravel, float pull, float flat, float h, bool coach=false, float handling=1)

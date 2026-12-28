@@ -176,7 +176,7 @@ namespace ABQ
             if(!Tune(ServicePart.Handling,0))return false;
             state=State.Driving;Running=true;unattended=false;speed=20;
             airYaw=airPitch=airRoll=lean=tilt=0;
-            followYaw=Heading;reach=7;flightView=default;
+            followYaw=Heading;reach=7;flightView=default;driveCamera=default;
             StartFlight(Position+Vector3.up*85,Root.rotation,Vector3.right*20,0,0);
             float total=0,maxCameraYaw=0,horizon=0;
             for(int i=0;i<432;i++)

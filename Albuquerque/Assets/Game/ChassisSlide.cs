@@ -86,7 +86,7 @@ namespace ABQ
         }
 
         internal void Advance(Transform root,Street street,BoxCollider[] hulls,float wheelbase,float track,
-            float middle,VehicleMass mass,int driveDirection,float dt)
+            float middle,VehicleMass mass,int driveDirection,float dt,Walk walk,ICrashBody owner)
         {
             if(!Active || dt<=0)return;
             int n=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(120,V.magnitude/.20f)));float h=dt/n;
@@ -98,7 +98,11 @@ namespace ABQ
                 // Rotate around the axle midpoint (not the coach bumper midpoint).
                 to+=(rotation*Vector3.forward-next*Vector3.forward)*middle;
                 to.y+=Street.Height(to)-Street.Height(from);
-                bool hit=street.BlocksCar(hulls,wheelbase,track,from,rotation,to,next,out _,out var normal,out var blocked,middle);
+                bool hit=street.BlocksCar(hulls,wheelbase,track,from,rotation,to,next,out var point,out var normal,out var blocked,middle);
+                // The original partner is already separating. A different car
+                // or a wall can still catch the moving body during its skid.
+                if(hit && (!blocked || blocked!=partner))
+                    CrashContact.Sweep(owner,walk.CrashTarget(blocked,out _),from,rotation,to,next,point,normal,h);
                 if(!hit)root.SetPositionAndRotation(to,next);
                 else if(!blocked && normal.sqrMagnitude>.25f && Mathf.Abs(normal.y)<.68f)
                 {
@@ -139,7 +143,7 @@ namespace ABQ
                 speed=recovered;
                 return;
             }
-            Slide.Advance(Root,street,model.Hulls,model.Wheelbase,model.HalfTrack,0,RoadMass,drive,dt);
+            Slide.Advance(Root,street,model.Hulls,model.Wheelbase,model.HalfTrack,0,RoadMass,drive,dt,walk,this);
             Suspend(Position,Root.rotation,0,0,Mathf.Min(.0167f,dt),true);
             model.Axles(steer,wheelAngle,Speed,RoadYaw,Rpm,dt,Handbrake);
         }
@@ -153,6 +157,7 @@ namespace ABQ
         internal Vector3 AxleCentre=>root.position+root.forward*Middle;
         internal void AdvanceSlide(float dt)
         {
+            crashDebris?.Advance(dt);
             if(!Slide.Active)return;
             int drive=occupied && Running?(gear==0?-1:1):0;
             if(drive!=0 && Slide.Resume(root,drive,ref tyres,out float recovered))
@@ -160,7 +165,7 @@ namespace ABQ
                 Speed=recovered;
                 return;
             }
-            Slide.Advance(root,street,hulls,Base,Track,Middle,VehicleMass.Coach,drive,dt);
+            Slide.Advance(root,street,hulls,Base,Track,Middle,VehicleMass.Coach,drive,dt,walk,this);
             float rolling=Vector3.Dot(Slide.V,root.forward);
             spin=Mathf.Repeat(spin+rolling/Radius*Mathf.Rad2Deg*dt,360);
             art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg,travel,rearOffset);
@@ -194,8 +199,6 @@ namespace ABQ
             if(closing<=.8f)return false;
             float j=VehicleMass.ContactImpulse(a,b,armA,armB,closing);
             var afterA=va+n*(j/a.Kg);var afterB=vb-n*(j/b.Kg);
-            if(ar && cb!=null && closing>2.4f)
-                cb.ReceiveVehicleContact(point,-n,vb-va,closing);
             if(ar)Rv.Drive.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
             else ca.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
             if(br)Rv.Drive.Slide.Start(afterB,wb-j*armB/b.YawMoment,mover);

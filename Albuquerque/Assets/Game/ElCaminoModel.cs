@@ -162,7 +162,7 @@ namespace ABQ
             detach=MesaDetach.Bind(Root,dents,Windows,true);
         }
 
-        static bool ElCaminoPanel(Transform t)
+        internal static bool ElCaminoPanel(Transform t)
         {
             // Only authored exterior metal groups; do not dent cabin, glass,
             // wheels, light lenses, or the hidden crash-only hull.
