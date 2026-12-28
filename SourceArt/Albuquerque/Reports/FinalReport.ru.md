@@ -8,7 +8,7 @@
 
 ## Сборка и передача
 
-- Локальная ветка **astra/dev**. Код и данные билда фиксируются вместе с отчётом. [Контрольные суммы файлов](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Courts/Review/Build.json>). База этого обновления `67a96f58e9454657e4319edaccbb02de0cf0bd27`. Публикации и слияния не проводились.
+- Локальная ветка **astra/dev**. Коммит кода и данных билда `2b1b3b60ae48c860e3bc4fd391b8f904368b4507`. [Контрольные суммы файлов](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Courts/Review/Build.json>). База этого обновления `67a96f58e9454657e4319edaccbb02de0cf0bd27`. Публикации и слияния не проводились.
 - Windows x64, версия 1.0, Unity 6000.7.1f1, HDRP 17.7.0. Production.Build завершена без ошибок, сборка проверена запуском. GUID `a5b8daa600434111b7b79c8c501e3200`. Данные Player обновлены 28.12.2026 в 03:36 по местному времени, Assembly-CSharp.dll в 03:23. Общая оболочка Unity EXE сохранила старую дату, для проверки версии служат GUID и контрольные суммы. Запускать с соседним каталогом данных.
 - Исполняемый файл — `C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/work/bt/Windows/Breaking Theft.exe`.
 - [Локальный журнал сборки](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Courts/district-build.log>). В переносимый архив включены выдержки из журналов без служебных идентификаторов.
