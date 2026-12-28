@@ -8,7 +8,7 @@ namespace ABQ
         internal bool MeasureEngine()
         {
             if(!Probe.Active)return false;
-            ImpactFixture(new Vector3(-7500,0,-5800),0);
+            ImpactFixture(new Vector3(-7500,0,-3855),0);
             float stock=ProbeFullThrottle(out float first);
             bool ok=Mathf.Abs(stock-SpeedLimit(IsJesse,0))<.01f && first>0;
             for(int level=1;level<=3;level++)
@@ -60,7 +60,8 @@ namespace ABQ
         {
             if(!Probe.Active)return false;
             const float h=1f/120,initial=60f/3.6f;
-            Vector3 start=new(-4200,0,-4100);
+            // The horizontal and southbound roads meet here, leaving room for the turn.
+            Vector3 start=new(-10222,0,-3850);
             int untouched=other.HandlingLevel;
             float factory=0,previous=0;
             bool ok=true;

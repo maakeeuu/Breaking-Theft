@@ -26,6 +26,7 @@ namespace ABQ
         static readonly Vector3 Column=new(0,-.592f,.806f);
         readonly Transform rig;
         readonly Transform[] parts=new Transform[7];
+        readonly Vector3[] hubs=new Vector3[4];
         readonly List<Mesh> meshes=new();
         readonly List<(Material material,int circuit)> lamps=new();
         readonly Material[] finishes;
@@ -76,6 +77,7 @@ namespace ABQ
                 HDMaterial.ValidateMaterial(mat);
             }
             ReadCoach(Resources.Load<TextAsset>("Rv/Bounder"));
+            for(int i=0;i<4;i++)hubs[i]=parts[i+3].localPosition;
         }
 
         static Texture2D Map(string name)=>string.IsNullOrEmpty(name)?null:Resources.Load<Texture2D>("Rv/"+name);
@@ -164,12 +166,13 @@ namespace ABQ
         internal void Door(float open01)
             =>parts[1].localRotation=Quaternion.Euler(0,-105*Mathf.Clamp01(open01),0);
 
-        internal void Wheels(float degrees,float steerDegrees)
+        internal void Wheels(float degrees,float steerDegrees,Vector4 travel=default,float rearOffset=0)
         {
-            var spin=Quaternion.AngleAxis(degrees,Vector3.right);
             var steer=Quaternion.AngleAxis(steerDegrees,Vector3.up);
-            parts[3].localRotation=parts[4].localRotation=steer*spin;
-            parts[5].localRotation=parts[6].localRotation=spin;
+            var front=steer*Quaternion.AngleAxis(degrees,Vector3.right);
+            var rear=Quaternion.AngleAxis(degrees+rearOffset,Vector3.right);
+            for(int i=0;i<4;i++)
+                parts[i+3].SetLocalPositionAndRotation(hubs[i]+Vector3.up*travel[i],i<2?front:rear);
             parts[2].localRotation=Quaternion.AngleAxis(-steerDegrees*7.5f,Column);
         }
 

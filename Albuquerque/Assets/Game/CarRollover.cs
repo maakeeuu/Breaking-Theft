@@ -115,6 +115,7 @@ namespace ABQ
             strikeOffset=Vector2.zero;
             airControls=new AirControls(RoadMass,model.Wheelbase,model.HalfTrack);
             flightHeading=heading.eulerAngles.y;
+            ride.Lift();
             tyres.Lift();
             freeWheelSpeed=speed;
             var rotation=heading*Quaternion.Euler(airPitch+tilt,0,airRoll+lean);

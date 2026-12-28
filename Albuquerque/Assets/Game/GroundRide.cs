@@ -1,0 +1,147 @@
+using UnityEngine;
+
+namespace ABQ
+{
+    // x,y,z,w are always front left, front right, rear left, rear right.
+    // Tyre heights are world coordinates until the last conversion to hub offsets.
+    internal struct GroundRide
+    {
+        Vector3 lastFront,lastRear,previous;
+        Vector4 compound,resistance,grip,loss,hub,vertical,contact,soil,depth;
+        float outside;
+        bool mapped;
+        internal bool Supported {get;private set;}
+        internal Vector4 Offsets {get;private set;}
+        internal Vector4 Loads {get;private set;}
+
+        static float Mean(Vector4 v)=>(v.x+v.y+v.z+v.w)*.25f;
+
+        // Values relative to clean pavement, extra rolling loss in m/s².
+        void Surface(int i,Vector3 p)
+        {
+            float softness;
+            switch(Street.TyreSurface(p))
+            {
+                case RoadCompound.Gravel: compound[i]=.76f;resistance[i]=.32f;softness=.007f;break;
+                case RoadCompound.Sand: compound[i]=.53f;resistance[i]=.78f;softness=.016f;break;
+                case RoadCompound.Grass: compound[i]=.64f;resistance[i]=.53f;softness=.011f;break;
+                default: compound[i]=1;resistance[i]=soil[i]=0;return;
+            }
+            // Soft ground yields a few millimetres. Axles crossing the same
+            // spot encounter the same surface, including when reversing.
+            soil[i]=softness*Mathf.Clamp01(1.7f*Mathf.PerlinNoise(p.x*.58f,p.z*.58f)-.35f);
+        }
+
+        // Axle midpoints invalidate the cache under both translation and rotation.
+        internal TyrePatch Footprint(Vector3 centre,Quaternion yaw,float wheelbase,float track,
+            VehicleMass mass,float transfer,float lateral,float h)
+        {
+            Vector3 axle=yaw*Vector3.forward*(wheelbase*.5f);
+            var f=centre+axle;var r=centre-axle;
+            if(!mapped || (lastFront-f).sqrMagnitude>.0225f || (lastRear-r).sqrMagnitude>.0225f)
+            {
+                var side=yaw*Vector3.right*track;
+                Surface(0,f-side);Surface(1,f+side);
+                Surface(2,r-side);Surface(3,r+side);
+                if(!mapped || (lastFront-f).sqrMagnitude>4)
+                {
+                    grip=compound;loss=resistance;depth=soil;
+                    outside=0;Supported=false;
+                }
+                lastFront=f;lastRear=r;mapped=true;
+            }
+            float blend=1-Mathf.Exp(-16*h);
+            grip+=(compound-grip)*blend;
+            loss+=(resistance-loss)*blend;
+            depth+=(soil-depth)*blend;
+            // Transfer a fraction of each axle's load to the outside tyres.
+            // Centre of mass and track give the moment arm. Preserve total load.
+            float shift=lateral*mass.CentreHeight/(19.62f*track);
+            outside+=(Mathf.Clamp(shift,-.43f,.43f)-outside)*(1-Mathf.Exp(-mass.RideHz*8*h));
+            float front=Mathf.Clamp(mass.StaticFront+transfer,.2f,.83f);
+            var weights=new Vector4(.5f+outside,.5f-outside,.5f+outside,.5f-outside);
+            var available=Supported?contact:Vector4.one;
+            var loaded=Vector4.Scale(weights,available);
+            // The body can redistribute normal force but cannot create grip.
+            float total=(loaded.x+loaded.y)*front+(loaded.z+loaded.w)*(1-front);
+            if(total>1)loaded/=total;
+            Loads=Vector4.Scale(loaded,new Vector4(front,front,1-front,1-front));
+            var force=Vector4.Scale(loaded,grip);
+            float a=Mathf.Clamp(force.x+force.y,.12f,1.05f);
+            float b=Mathf.Clamp(force.z+force.w,.12f,1.05f);
+            // The unload of the inside driven tyre is most noticeable under power.
+            float bias=1-.28f*Mathf.Abs(outside);
+            float driven=mass.FrontDrive?a:b;
+            float split=(grip.y-grip.x)*front+(grip.w-grip.z)*(1-front);
+            return new TyrePatch(a,b,Vector4.Dot(Loads,loss),split,driven*bias);
+        }
+
+        // Heights under rolling tyres. Reuse these four casts when rendering.
+        // Discard the back of a tall ramp when a tyre passes alongside it.
+        static float Height(Vector3 p,float radius,float limit,float fallback)
+        {
+            float y=Street.WheelHeight(p,radius);
+            return y>limit?fallback:y;
+        }
+
+        internal void Lift()
+        {
+            Supported=mapped=false;
+            Offsets=vertical=Vector4.zero;
+        }
+
+        internal struct Targets
+        {
+            internal float Height,Pitch,Roll,Heave;
+        }
+
+        internal Targets Sample(Vector3 centre,Quaternion yaw,float wheelbase,float track,float radius,
+            float bodyY,float pitch,float roll,float h,float stiffness,bool coach=false)
+        {
+            var axle=yaw*Vector3.forward*(wheelbase*.5f);
+            var side=yaw*Vector3.right*track;
+            float floor=Street.Height(centre),ceiling=floor+(coach?.34f:.245f);
+            Vector4 ground=new(Height(centre+axle-side,radius,ceiling,floor),Height(centre+axle+side,radius,ceiling,floor),
+                Height(centre-axle-side,radius,ceiling,floor),Height(centre-axle+side,radius,ceiling,floor));
+            if(mapped)ground-=depth;
+            float baseY=Mean(ground);
+            if(!Supported || (previous-centre).sqrMagnitude>4)
+            {
+                hub=ground;vertical=Vector4.zero;contact=Vector4.one;
+            }
+            previous=centre;
+            Supported=true;
+            float p=Mathf.Sin(pitch*Mathf.Deg2Rad)*wheelbase*.5f;
+            float r=Mathf.Sin(roll*Mathf.Deg2Rad)*track;
+            var mounts=Vector4.one*bodyY+new Vector4(-p-r,-p+r,p-r,p+r);
+            Vector4 force=default;
+            float stroke=coach?.16f:.115f;
+            float response=1-Mathf.Exp(-32*h);
+            for(int i=0;i<4;i++)
+            {
+                // Wheel inertia matters when a kerb ends. Extend into the gap
+                // until the tyre touches down or reaches its rebound stop.
+                float spring=(mounts[i]-hub[i])*165*stiffness;
+                float down=vertical[i]+(spring-32-vertical[i]*9)*h;
+                float free=Mathf.Max(mounts[i]-stroke,hub[i]+Mathf.Min(0,down)*h);
+                bool touching=free<=ground[i]+.001f;
+                hub[i]=touching?ground[i]:free;
+                vertical[i]=touching?0:Mathf.Max(-3.8f,down);
+                float compression=hub[i]-mounts[i];
+                float normal=touching?Mathf.Clamp(1+compression*2.8f,.42f,1.28f):0;
+                contact[i]+=(normal-contact[i])*response;
+                // Progressive bump stops and reduced pull at full extension.
+                float bump=Mathf.Max(0,compression-stroke*.78f);
+                force[i]=Mathf.Max(-stroke,compression)+bump*bump*8;
+            }
+            Offsets=hub-Vector4.one*baseY;
+            // Project the four strut reactions into heave, pitch and roll.
+            // Opposite corners may move independently even on the same axle.
+            return new Targets {
+                Height=baseY,Heave=bodyY-baseY+Mean(force),
+                Pitch=pitch+Mathf.Atan((force.z+force.w-force.x-force.y)/(2*wheelbase))*Mathf.Rad2Deg,
+                Roll=roll+Mathf.Atan((force.y+force.w-force.x-force.z)/(4*track))*Mathf.Rad2Deg
+            };
+        }
+    }
+}

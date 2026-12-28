@@ -163,7 +163,7 @@ namespace ABQ
             Slide.Advance(root,street,hulls,Base,Track,Middle,VehicleMass.Coach,drive,dt);
             float rolling=Vector3.Dot(Slide.V,root.forward);
             spin=Mathf.Repeat(spin+rolling/Radius*Mathf.Rad2Deg*dt,360);
-            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg);
+            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg,travel,rearOffset);
         }
     }
 

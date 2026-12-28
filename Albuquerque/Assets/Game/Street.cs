@@ -5,6 +5,8 @@ using Object=UnityEngine.Object;
 
 namespace ABQ
 {
+    internal enum RoadCompound : byte { Pavement, Gravel, Sand, Grass }
+
     // One physical desert surface. Visual cells are grouped for native culling; no tiles stream or change collision.
     internal sealed class Street : System.IDisposable
     {
@@ -232,6 +234,66 @@ namespace ABQ
             if(In(p.x,LotW,LotE))return p.z<=LotN?0:Desert;
             if(SideDrive(p,-15.27f,-5.83f)||SideDrive(p,30.58f,-5.17f))return 0;
             return -.036f;                                        // existing gravel yards
+        }
+
+        // Sample at each tyre, independently of the effect masks. A road
+        // crossing or a forecourt takes precedence over an adjacent verge.
+        internal static RoadCompound TyreSurface(Vector3 p)
+        {
+            if(IsRamp(p) || RoadNetwork.IsPaved(p) || CityBuildings.IsPavedLandmark(p))
+                return RoadCompound.Pavement;
+            if(JesseHouseSite.AuthoredParcel(p))
+                return JesseLawn(JesseHouseSite.Centre-p)?RoadCompound.Grass:RoadCompound.Pavement;
+
+            // FtGravel beds and poured driveways from SourceArt/Recipes/front.py.
+            if(In(p.x,West,East) && In(p.z,-29.65f,27))
+            {
+                if(p.z<=WalkFront || SideDrive(p,-15.27f,-5.83f) || SideDrive(p,30.58f,-5.17f) ||
+                   Neighbor(p,-15.27f,-5.83f) || Neighbor(p,30.58f,-5.17f))return RoadCompound.Pavement;
+                if(!In(p.x,LotW,LotE))return RoadCompound.Gravel;
+                if(p.z>LotN)return RoadCompound.Sand;
+                if(p.x<2.95f && p.z< -5.08f || p.x<4.66f && p.z< -9.22f || p.x>10 && p.z< -3.24f)
+                    return RoadCompound.Gravel;
+                return RoadCompound.Pavement;
+            }
+            if(In(p.x,-65,65) && In(p.z,-80,-29.65f) || RoadNetwork.WithinVerge(p))
+                return RoadCompound.Gravel;
+            return RoadCompound.Sand;
+        }
+
+        static bool JesseLawn(Vector3 local)
+        {
+            // Parcel faces north. Exclude the sidewalk, house, courtyard and
+            // full garage approach before checking the curved pedestrian walks.
+            float x=local.x,z=local.z;
+            if(z<=-10.65f || In(x,11.85f,18.45f) && z<=3.76f ||
+               In(x,-6.08f,6.76f) && In(z,-3.48f,10.85f) ||
+               In(x,-9.35f,-6.08f) && In(z,4.5f,10.85f) ||
+               In(x,6.76f,9.26f) && In(z,.1f,6.39f) ||
+               In(x,9.38f,11.75f) && In(z,3.3f,6.05f))return false;
+            if(z>3.3f)return true;
+            var point=new Vector2(x,z);
+            // Cubic control points and half widths from author_landscape.py.
+            bool OnWalk(Vector2 a,Vector2 b,Vector2 c,Vector2 d,float radius)
+            {
+                if(z<a.y-radius || z>d.y+radius)return false;
+                var previous=a;
+                for(int i=1;i<=8;i++)
+                {
+                    float t=i*.125f,u=1-t;
+                    var end=a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t);
+                    var offset=point-previous;
+                    var segment=end-previous;
+                    float f=Mathf.Clamp01(Vector2.Dot(offset,segment)/segment.sqrMagnitude);
+                    if((offset-segment*f).sqrMagnitude<=radius*radius)return true;
+                    previous=end;
+                }
+                return false;
+            }
+            if(x< -6)return !OnWalk(new(-10.65f,-10.65f),new(-12.2f,-6.8f),new(-9.1f,-2.05f),new(-6.4f,-1.55f),.525f);
+            if(x<9)return !OnWalk(new(3.35f,-10.65f),new(2.75f,-8.6f),new(-4.65f,-7),new(-4.87f,-3.4f),.615f);
+            return !OnWalk(new(9.83f,-10.65f),new(9.96f,-8.45f),new(9.54f,-6.22f),new(9.8f,-3.59f),.48f) &&
+                   !OnWalk(new(9.8f,-3.59f),new(9.8f,-1.44f),new(10.9f,.05f),new(10.77f,3.3f),.46f);
         }
 
         // Dry dust is reserved for the open desert and gravel shoulders. The

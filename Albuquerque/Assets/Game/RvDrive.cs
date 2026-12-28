@@ -24,6 +24,9 @@ namespace ABQ
         readonly DesertDust dust;
         readonly Light[] beams=new Light[2];
         CarTraction tyres;
+        GroundRide ride;
+        Vector4 travel;
+        float rearOffset;
         LaunchRamp.Edge lip;
         bool occupied;
         bool? manualLight;
@@ -146,7 +149,7 @@ namespace ABQ
             audio.Horn(false);
             audio.Drive(0,0,0,0,false,false,1,1,false,false);
             dust.Tick(5);
-            art.Wheels(spin,0);
+            art.Wheels(spin,0,travel,rearOffset);
             art.Suspension(0,0,0);
             SetLights(false);
             var cam=walk.view;
@@ -182,8 +185,8 @@ namespace ABQ
             float h=dt/steps;
             float pitchCommand=AirControls.ReadPitch();
             for(int i=0;i<steps;i++)Step(input,handbrake,h,pitchCommand);
-            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg);
-            art.Suspension(pitch,roll,bounce);
+            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg,travel,rearOffset);
+            art.Suspension(pitch,roll,bounce+Middle*Mathf.Sin(pitch*Mathf.Deg2Rad));
             bool stopping=brake>.08f || handbrake;
             SetLights(stopping);
             audio.Horn(horn);
@@ -212,7 +215,7 @@ namespace ABQ
             float target=Running && !slowing && !hand && contact<=0?Mathf.Abs(pedal):0;
             gas=Mathf.MoveTowards(gas,target,h*(target>gas?2.55f:8));
             brake=Mathf.MoveTowards(brake,slowing?1:0,h*7.7f);
-            float revs=Mathf.Abs(Speed)*Ratios[gear];
+            float revs=Mathf.Abs(Speed+tyres.WheelSpin)*Ratios[gear];
             if(Running && gear>0 && change<=0)
             {
                 int old=gear;
@@ -234,6 +237,7 @@ namespace ABQ
             Transmission(input.y,hand,h);
             var to=from;
             var next=yaw;
+            bool deckSupported=false;
             if(Airborne)Fly(ref to,ref next,h,input.x,pitchCommand,hand);
             else
             {
@@ -249,6 +253,9 @@ namespace ABQ
                 if(Running && !hand)
                     drag+=(1-gas)*(1-brake)*clutch*Mathf.InverseLerp(2,15,v)*.21f;
                 if(ramp && Speed!=0)Speed-=Gravity*slope*cosine*h;
+                deckSupported=ramp;
+                tyres.SetContact(ramp?TyrePatch.Paved:ride.Footprint(from+yaw*Vector3.forward*Middle,yaw,
+                    Base,Track,mass,tyres.FrontShift,tyres.LateralLoad,h));
                 Speed=tyres.ApplyForces(mass,Speed,thrust,Mathf.Max(brake,hand?.70f:0),1,drag,Base,0,h);
                 Speed=Mathf.Clamp(Speed,-6,MaximumSpeed);
 
@@ -280,7 +287,7 @@ namespace ABQ
                         }
                         next=SurfaceRotation(next,grade);
                     }
-                    else Settle(ref to,ref next);
+
                 }
                 else next=rotation;
             }
@@ -305,14 +312,19 @@ namespace ABQ
                     next=rotation;
                 }
             }
-            if(to!=from || Airborne)root.SetPositionAndRotation(to,next);
+            GroundRide.Targets ground=default;
+            if(!Airborne && !deckSupported)ground=Settle(ref to,ref next,h);
+            else {ride.Lift();travel=Vector4.zero;}
+            if(to!=from || next!=rotation || Airborne)root.SetPositionAndRotation(to,next);
             spin=Mathf.Repeat(spin+Speed/Radius*Mathf.Rad2Deg*h,360);
+            if(!Airborne)rearOffset=Mathf.Repeat(rearOffset+(hand?-Speed:tyres.WheelSpin)*Mathf.Rad2Deg*h/Radius,360);
             float accel=Mathf.Clamp((Speed-before)/h,-10,8);
             var body=VehicleMass.Coach;
             float lean=Airborne?0:Mathf.Clamp(tyres.LateralLoad*body.RollPerG/Gravity,-5.7f,5.7f);
-            body.Spring(ref pitch,ref pitchRate,-accel*body.PitchPerG/Gravity,1,h);
-            body.Spring(ref roll,ref rollRate,lean,.85f,h);
-            body.Spring(ref bounce,ref bounceRate,0,1.24f,h);
+            body.Spring(ref pitch,ref pitchRate,ground.Pitch-accel*body.PitchPerG/Gravity,1,h);
+            body.Spring(ref roll,ref rollRate,ground.Roll+lean,.85f,h);
+            body.Spring(ref bounce,ref bounceRate,ground.Heave,1.24f,h);
+            bounce=Mathf.Clamp(bounce,-.10f,.11f);
         }
 
         static Quaternion SurfaceRotation(Quaternion yaw,Vector3 slope)
@@ -322,24 +334,28 @@ namespace ABQ
             return yaw*Quaternion.Euler(pitch,0,roll);
         }
 
-        void Settle(ref Vector3 to,ref Quaternion yaw)
+        GroundRide.Targets Settle(ref Vector3 to,ref Quaternion next,float h)
         {
-            var side=yaw*Vector3.right*Track;
-            var front=to+yaw*Vector3.forward*Front;
-            var back=to+yaw*Vector3.forward*Rear;
-            float fl=Street.WheelHeight(front-side,Radius),fr=Street.WheelHeight(front+side,Radius);
-            float bl=Street.WheelHeight(back-side,Radius),br=Street.WheelHeight(back+side,Radius);
-            float ground=Street.Height(to);
-            // Do not sample the high side of the ramp when approaching its back.
-            if(fl>ground+.34f)fl=ground;
-            if(fr>ground+.34f)fr=ground;
-            if(bl>ground+.34f)bl=ground;
-            if(br>ground+.34f)br=ground;
-            float rise=(fl+fr-bl-br)/(2*Base);
-            float bank=(fr+br-fl-bl)/(4*Track);
-            to.y=(fl+fr+bl+br)*.25f-rise*Middle;
-            yaw*=Quaternion.Euler(-Mathf.Atan(rise)*Mathf.Rad2Deg,0,Mathf.Atan(bank)*Mathf.Rad2Deg);
-            bounce=Mathf.Clamp(bounce+root.position.y-to.y,-.072f,.072f);
+            // Keep the walkable cabin and door on the wheel plane. The sprung
+            // shell and each hub carry only their displacement from that plane.
+            var yaw=Quaternion.Euler(0,next.eulerAngles.y,0);
+            float oldPitch=Mathf.DeltaAngle(0,root.eulerAngles.x)+pitch;
+            float oldRoll=Mathf.DeltaAngle(0,root.eulerAngles.z)+roll;
+            float bodyY=AxleCentre.y+bounce;
+            var target=ride.Sample(to+yaw*Vector3.forward*Middle,yaw,Base,Track,Radius,
+                bodyY,oldPitch,oldRoll,h,1,true);
+            var hubs=ride.Offsets;
+            float rise=(hubs.x+hubs.y-hubs.z-hubs.w)/(2*Base);
+            float bank=(hubs.y+hubs.w-hubs.x-hubs.z)/(4*Track);
+            float planePitch=-Mathf.Atan(rise)*Mathf.Rad2Deg,planeRoll=Mathf.Atan(bank)*Mathf.Rad2Deg;
+            to.y=target.Height-rise*Middle;
+            next=yaw*Quaternion.Euler(planePitch,0,planeRoll);
+            float z=rise*Base*.5f,x=bank*Track;
+            travel=hubs-new Vector4(z-x,z+x,-z-x,-z+x);
+            pitch=oldPitch-planePitch;roll=oldRoll-planeRoll;
+            bounce=Mathf.Clamp(bodyY-target.Height,-.1f,.11f);
+            target.Pitch-=planePitch;target.Roll-=planeRoll;
+            return target;
         }
 
         void Fly(ref Vector3 to,ref Quaternion next,float h,float steering,float pitchCommand,bool turn)
@@ -374,11 +390,7 @@ namespace ABQ
                 Speed=Mathf.Sign(local.z)*tyres.Velocity.magnitude;
                 Airborne=false;
                 vertical=0;
-                var before=root.rotation;
-                Settle(ref to,ref next);
-                var residual=(Quaternion.Inverse(next)*before).eulerAngles;
-                pitch+=Mathf.DeltaAngle(0,residual.x);
-                roll+=Mathf.DeltaAngle(0,residual.z);
+                to.y=ground;
                 return;
             }
             if(onLip)next=SurfaceRotation(next,plane);

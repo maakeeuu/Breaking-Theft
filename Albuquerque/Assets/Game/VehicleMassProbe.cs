@@ -54,7 +54,8 @@ namespace ABQ
         internal MassRun MassRoadTest()
         {
             if(!Probe.Active)return default;
-            Vector3 start=new(-4200,0,-4100);
+            // The horizontal and southbound roads meet here, leaving room for the turn.
+            Vector3 start=new(-10222,0,-3850);
             void Reset(float v)
             {
                 Slide=default;
@@ -121,7 +122,8 @@ namespace ABQ
         internal MassRun MassRoadTest()
         {
             if(!Probe.Active)return default;
-            Vector3 start=new(-4200,0,-4100);
+            // The horizontal and southbound roads meet here, leaving room for the turn.
+            Vector3 start=new(-10222,0,-3850);
             void Reset(float v)
             {
                 Slide=default;

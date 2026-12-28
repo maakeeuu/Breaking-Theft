@@ -123,7 +123,7 @@ namespace ABQ
         {
             sprint=0;
             if(!Probe.Active)return 0;
-            ProbeApproach(new Vector3(-7500,0,-5800),0);
+            ProbeApproach(new Vector3(-7500,0,-3855),0);
             unattended=false;
             state=State.Driving;
             Running=true;

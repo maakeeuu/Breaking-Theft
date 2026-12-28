@@ -16,6 +16,7 @@ namespace ABQ
         float crashClosing; Vector3 crashVelocity; bool unattended;
         float speed,gas,brake;
         CarTraction tyres;
+        GroundRide ride;
         float steer=>tyres.Steer;
         float wheelAngle=>tyres.WheelAngle;
         float turnRate=>tyres.Yaw;
@@ -24,7 +25,11 @@ namespace ABQ
         internal float FrontSkid=>tyres.FrontSkid;
         internal float RearSkid=>tyres.RearSkid;
         float skid=>Mathf.Max(FrontSkid,RearSkid);
-        void ResetSkid()=>tyres=default;
+        void ResetSkid()
+        {
+            tyres=default;
+            ride.Lift();
+        }
         float tilt,lean,bounce,tiltRate,leanRate,bounceRate;
         // Ground speed is measured along the slope. In flight the horizontal
         // and vertical velocities evolve independently until tire contact.
@@ -220,7 +225,8 @@ namespace ABQ
                     if(crashClosing>0 || Slide.Active)break;
                 }
             }
-            model.Axles(steer,wheelAngle,freeBody?freeWheelSpeed:speed,turnRate,Rpm,dt,Handbrake && !Airborne);
+            model.Axles(steer,wheelAngle,freeBody?freeWheelSpeed:speed,turnRate,Rpm,dt,Handbrake && !Airborne,
+                Airborne?0:tyres.WheelSpin);
             if(!Airborne)model.Grime.Travel(startPosition,model);
         }
 
@@ -288,6 +294,8 @@ namespace ABQ
             if(direction<0)thrust=-Mathf.Min(thrust,Mathf.Max(0,speed+7.8f)/h);
             if(Running && !unattended && !Handbrake)
                 resist+=(1-gas)*(1-brake)*clutch*Mathf.InverseLerp(2,15,v)*(.10f+.13f*Ratios[gear]);
+            tyres.SetContact(onRamp?TyrePatch.Paved:ride.Footprint(Position,rotation,model.Wheelbase,model.HalfTrack,
+                RoadMass,tyres.FrontShift,tyres.LateralLoad,h));
             speed=tyres.ApplyForces(RoadMass,speed,thrust,Mathf.Max(brake,Handbrake?.70f:0),
                 BrakePower,resist,model.Wheelbase,model.Tires.Total,h);
             speed=Mathf.Min(MaximumSpeed,speed);
@@ -340,6 +348,7 @@ namespace ABQ
                 edge=new LaunchRamp.Edge(point,grade,sag,Mathf.Abs((rotation*Vector3.forward).x)*model.Wheelbase*.5f);
                 point.y-=sag;
                 Airborne=true;
+                ride.Lift();
                 tyres.Lift();
                 airVelocity=travel/h;
                 verticalSpeed=Vector3.Dot(grade,airVelocity);
@@ -351,7 +360,7 @@ namespace ABQ
             }
             else Suspend(point,next,accel,tyres.LateralLoad,h,finalStep||crashClosing>0);
             // Engine load follows the driven wheels, not the sideways travel.
-            float rollingSpeed=Mathf.Abs(tyres.Velocity.z);
+            float rollingSpeed=Mathf.Abs(tyres.Velocity.z+tyres.WheelSpin);
             float rpm=rollingSpeed*83.5f*(direction<0?2.38f:Ratios[gear]);
             if(shiftWait<=0 && direction>0)
             {
@@ -404,7 +413,8 @@ namespace ABQ
         void PublishSuspension()
         {
             model.SetSprungPose(bounce,airPitch+tilt,airRoll+lean);
-            model.SetAxlePlane(airPitch,airRoll,0);
+            if(ride.Supported)model.SetHubOffsets(ride.Offsets);
+            else model.SetAxlePlane(airPitch,airRoll,0);
         }
 
         void FollowPlane(Quaternion rot,Vector3 grade)
@@ -417,38 +427,23 @@ namespace ABQ
         {
             float wheelbase=IsJesse?model.Wheelbase:Wheelbase;
             float halfTrack=IsJesse?model.HalfTrack:HalfTrack;
-            var forward=rot*Vector3.forward*(wheelbase/2);
-            var right=rot*Vector3.right*halfTrack;
-            float pitch=0,roll=0;
+            float pitch=0,roll=0,heave=0;
             if(Street.RampSurface(centre,out float deck,out var grade))
             {
+                ride.Lift();
                 float sag=LaunchRamp.Overhang(centre,rot,wheelbase*.5f,speed);
                 centre.y=deck-sag;
-                if(sag>0)grade.x-=sag/Mathf.Abs(forward.x);
+                if(sag>0)grade.x-=sag/Mathf.Abs((rot*Vector3.forward).x*wheelbase*.5f);
                 FollowPlane(rot,grade);
             }
             else
             {
                 airPitch=airRoll=0;
-                float radius=model.WheelRadius;
-                float fl=Street.WheelHeight(centre+forward-right,radius),fr=Street.WheelHeight(centre+forward+right,radius);
-                float bl=Street.WheelHeight(centre-forward-right,radius),br=Street.WheelHeight(centre-forward+right,radius);
-                // The high back of the ramp must not lift a nearby car.
-                float ceiling=Position.y+.24f;
-                if(fl>ceiling || fr>ceiling || bl>ceiling || br>ceiling)
-                {
-                    float level=Street.Height(centre);
-                    if(fl>ceiling)fl=level;
-                    if(fr>ceiling)fr=level;
-                    if(bl>ceiling)bl=level;
-                    if(br>ceiling)br=level;
-                }
-                // A driveable step only loads the suspension, even in a slide.
-                centre.y=(fl+fr+bl+br)*.25f;
-                pitch=Mathf.Atan((bl+br-fl-fr)/(2*wheelbase))*Mathf.Rad2Deg;
-                roll=Mathf.Atan((fr+br-fl-bl)/(4*halfTrack))*Mathf.Rad2Deg;
-                // Let the unsprung mass climb first; the chassis then follows.
+                var suspension=ride.Sample(centre,rot,wheelbase,halfTrack,model.WheelRadius,
+                    Position.y+bounce,tilt,lean,h,SuspensionStiffness);
+                centre.y=suspension.Height;
                 bounce+=Position.y-centre.y;
+                pitch=suspension.Pitch;roll=suspension.Roll;heave=suspension.Heave;
             }
             // Positive lateral acceleration loads the outside (left in a right turn).
             var mass=RoadMass;
@@ -457,7 +452,7 @@ namespace ABQ
             roll+=Mathf.Clamp(side*mass.RollPerG/(Gravity*stiffness),-6,6);
             mass.Spring(ref tilt,ref tiltRate,pitch,stiffness,h);
             mass.Spring(ref lean,ref leanRate,roll,stiffness*.88f,h);
-            mass.Spring(ref bounce,ref bounceRate,0,stiffness*1.22f,h);
+            mass.Spring(ref bounce,ref bounceRate,heave,stiffness*1.22f,h);
             if(bounce<-.095f){bounce=-.095f;bounceRate=Mathf.Max(0,bounceRate);}
             if(bounce>.11f){bounce=.11f;bounceRate=Mathf.Min(0,bounceRate);}
             model.Root.SetPositionAndRotation(centre,rot);

@@ -144,6 +144,10 @@ namespace ABQ
         // query affects surface effects, not the existing road height/collider.
         internal static bool IsPaved(Vector3 point) => Covers(point, ShoulderExtraWidth);
 
+        // The visible strip is wider than the collider. Loose gravel only
+        // begins beyond its outer edge, for two metres on either side.
+        internal static bool WithinVerge(Vector3 point) => Covers(point, ShoulderExtraWidth + 4f);
+
         static bool Covers(Vector3 point, float extraWidth)
         {
             if (IsBlocked(point)) return false;
