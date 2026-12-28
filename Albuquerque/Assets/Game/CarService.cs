@@ -6,15 +6,18 @@ namespace ABQ
 
     internal sealed partial class Car
     {
-        // Session-only workshop state. Persistence belongs to the later save system.
+        // SavedVehicles stores levels, so existing cars pick up the current calibration.
         internal int EngineLevel { get; private set; }
         internal int BrakeLevel { get; private set; }
         internal int SuspensionLevel { get; private set; }
 
         internal static int TunePercent(int level)=>level switch {1=>8,2=>16,3=>25,_=>0};
         static float TuneFactor(int level)=>1f+.01f*TunePercent(level);
+        internal static int SpeedPercent(int level)=>level switch {1=>10,2=>20,3=>30,_=>0};
+        internal static int AccelerationPercent(int level)=>level switch {1=>15,2=>30,3=>50,_=>0};
+        internal static float AccelerationFactor(int level)=>1f+.01f*AccelerationPercent(level);
         internal static float SpeedLimit(bool pickup,int level)=>
-            (pickup?ElCaminoLimit:ForwardLimit)*TuneFactor(level);
+            (pickup?ElCaminoLimit:ForwardLimit)*(1f+.01f*SpeedPercent(level));
 
         // At full pedal the upgrade increases net acceleration on level ground.
         // Air drag still acts on the actual speed while coasting, braking or turning.
@@ -30,10 +33,11 @@ namespace ABQ
             drive=chassis.Push(sample);
             if(level>0)
             {
-                // Workshop promises +8/16/25% net pull and retains its extended top gear.
-                float reserve=drive-chassis.Drag(sample);
-                float taper=1f-.4f*Mathf.Clamp01((v-sample)/(.25f*stock));
-                drive=resistance+reserve*TuneFactor(level)*taper;
+                // Scale the stock net pull. Only taper it in the extra speed range.
+                float reserve=(drive-chassis.Drag(sample))*AccelerationFactor(level);
+                if(v>stock)
+                    reserve*=Mathf.SmoothStep(1f,.60f,Mathf.InverseLerp(stock,SpeedLimit(pickup,level),v));
+                drive=resistance+reserve;
             }
             drive*=condition;
         }

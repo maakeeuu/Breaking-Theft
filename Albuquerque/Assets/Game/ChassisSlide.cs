@@ -26,7 +26,7 @@ namespace ABQ
             result=0;
             if(normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.2f || Mathf.Abs(speed)<1)return false;
             var n=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
-            var v=Vector3.ProjectOnPlane(rotation*tyres.Velocity,Vector3.up);
+            var v=Vector3.ProjectOnPlane(next*tyres.Velocity,Vector3.up);
             float into=-Vector3.Dot(v,n);
             if(into>1.3f)return false; // Fresh impacts go through the impulse solver.
             var tangent=v+into*n;

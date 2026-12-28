@@ -126,29 +126,30 @@ namespace ABQ
         void DrawTunePanel(Car vehicle,float x,float y,float w)
         {
             bool blocked=vehicle.NeedsRepair(ServicePart.All);
-            Text(x+25,y+18,w-50,36,"НАСТРОЙКА ХОДОВОЙ",21,Ivory,true);
-            string[] labels={"Двигатель","Тормоза","Жёсткость подвески"};
-            int[] levels={vehicle.EngineLevel,vehicle.BrakeLevel,vehicle.SuspensionLevel};
-            for(int i=0;i<labels.Length;i++)
+            Text(x+25,y+18,w-50,36,"НАСТРОЙКА АВТОМОБИЛЯ",21,Ivory,true);
+            void DrawPart(int i,string label,int level,string bonus)
             {
                 float py=y+72+i*68;
                 Box(x+25,py,w-50,1,Rule);
-                Text(x+25,py+5,w-310,35,labels[i],21,blocked?Muted:Ivory,i==workshopFocus);
-                Text(x+w-275,py+5,110,35,"+"+Car.TunePercent(levels[i])+"%",21,blocked?Muted:Gold,true,TextAnchor.MiddleRight);
-                Text(x+w-160,py+5,135,35,levels[i]+" / 3",22,blocked?Muted:(i==workshopFocus?Lime:Ivory),true,TextAnchor.MiddleRight);
-                for(int n=0;n<3;n++)Box(x+25+n*30,py+46,22,6,n<levels[i]?(blocked?Muted:Gold):Rule);
+                Text(x+25,py+5,w-420,35,label,21,blocked?Muted:Ivory,i==workshopFocus);
+                Text(x+w-375,py+5,210,35,bonus,21,blocked?Muted:Gold,true,TextAnchor.MiddleRight);
+                Text(x+w-160,py+5,135,35,level+" / 3",22,blocked?Muted:(i==workshopFocus?Lime:Ivory),true,TextAnchor.MiddleRight);
+                for(int n=0;n<3;n++)Box(x+25+n*30,py+46,22,6,n<level?(blocked?Muted:Gold):Rule);
             }
-            string limit=$"Предел скорости   {vehicle.MaximumSpeed*3.6f:0.#} км/ч     ·     С завода   {Car.SpeedLimit(vehicle.IsJesse,0)*3.6f:0.#} км/ч";
+            DrawPart(0,"Двигатель",vehicle.EngineLevel,$"Разгон  +{Car.AccelerationPercent(vehicle.EngineLevel)}%");
+            DrawPart(1,"Тормоза",vehicle.BrakeLevel,$"+{Car.TunePercent(vehicle.BrakeLevel)}%");
+            DrawPart(2,"Жёсткость подвески",vehicle.SuspensionLevel,$"+{Car.TunePercent(vehicle.SuspensionLevel)}%");
+
+            float split=.40f*w;
+            string stock=$"С завода   {Car.SpeedLimit(vehicle.IsJesse,0)*3.6f:0} км/ч";
+            string limit=$"Макс. скорость   {vehicle.MaximumSpeed*3.6f:0} км/ч   +{Car.SpeedPercent(vehicle.EngineLevel)}%";
+            Box(x+25,y+300,w-50,66,Opacity(blocked?Ivory:Lime,.12f));
+            Text(x+40,y+300,split-50,66,stock,19,Muted);
+            Text(x+split,y+300,w-split-40,66,limit,20,blocked?Muted:Lime,true,TextAnchor.MiddleRight);
             if(blocked)
             {
-                Box(x+25,y+315,w-50,66,Opacity(Gold,.16f));
-                Text(x+40,y+320,w-80,55,"Сначала выполните ремонт",22,Gold,true,TextAnchor.MiddleCenter);
-                Text(x+40,y+395,w-80,55,limit,18,Muted,false,TextAnchor.MiddleCenter);
-            }
-            else
-            {
-                Box(x+25,y+315,w-50,66,Opacity(Lime,.12f));
-                Text(x+40,y+320,w-80,55,limit,20,Ivory,true,TextAnchor.MiddleCenter);
+                Box(x+25,y+385,w-50,66,Opacity(Gold,.16f));
+                Text(x+40,y+385,w-80,66,"Сначала выполните ремонт",22,Gold,true,TextAnchor.MiddleCenter);
             }
         }
     }

@@ -27,8 +27,8 @@ namespace ABQ
                 bool p=id==1,rv=id==2;
                 var m=rv?VehicleMass.Coach:VehicleMass.ForCar(p);
                 float mid=Heading(m,p,rv,0,1,120,out float lateral);
-                Need(mid>(rv?28:48) && mid<(rv?38:61),"mass-specific 60 km/h steering range");
-                Need(lateral<=(rv?6f:9f) && lateral>(rv?4.9f:7.6f),"physically bounded lateral load");
+                Need(mid>(rv?40:76) && mid<(rv?52:92),"mass-specific 60 km/h steering range");
+                Need(lateral<=m.Grip+.001f && lateral>m.Grip*.94f,"physically bounded lateral load");
                 foreach(int hz in new[]{60,120,240})
                     Need(Math.Abs(mid+Heading(m,p,rv,0,-1,hz,out _))<.5f,"mirrored steering/frequency stability");
                 float damaged=Heading(m,p,rv,4,1,120,out float flat);

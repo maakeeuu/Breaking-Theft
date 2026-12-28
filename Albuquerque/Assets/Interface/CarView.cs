@@ -123,11 +123,14 @@ namespace ABQ
         {
             ("Сесть или выйти", "E"),
             ("Центральный замок снаружи", "U"),
-            ("Вставить / вынуть ключ на стоянке", "F"),
+            ("Ключ зажигания на стоянке", "F"),
             ("Газ", "W"),
             ("Тормоз и задний ход", "S"),
-            ("Руль / раскачка после переворота", "A  /  D"),
+            ("Руль / раскачка на боку", "A / D"),
             ("Ручник", "Пробел"),
+            ("Крен в полёте", "A / D"),
+            ("Нос вниз / вверх", "Shift / Ctrl"),
+            ("Разворот в полёте", "Пробел + A / D"),
             ("Камера", "C"),
             ("Фары", "L"),
             ("Поворотники", "Q  /  R"),
@@ -146,11 +149,11 @@ namespace ABQ
             for(int i=0;i<CarControls.Length;i++)
             {
                 var (action,key)=CarControls[i];
-                const float step=39;
+                float step=538f/CarControls.Length;
                 float line=y+110+i*step;
                 Box(x+20,line,width-40,1,Rule);
-                Text(x+20,line,width-119,step-1,action,20,Ivory);
-                Text(x+width-115,line,95,step-1,key,20,Gold,true,Right);
+                Text(x+20,line,width-202,step-1,action,19,Ivory);
+                Text(x+width-180,line,160,step-1,key,19,Gold,true,Right);
             }
         }
 

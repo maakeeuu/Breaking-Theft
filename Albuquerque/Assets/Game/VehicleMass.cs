@@ -15,9 +15,11 @@ namespace ABQ
             YawMoment=kg*yawRadius*yawRadius;TurnTorque=turnTorque;RollPerG=roll;PitchPerG=pitch;RideHz=hz;Damping=damping;
             CentreHeight=centreHeight;
         }
-        internal static readonly VehicleMass Mesa=new(1775,7100,116000,14600,.94f,.017f,8.35f,1.37f,12000,4.8f,3.2f,1.40f,.69f,.64f);
-        internal static readonly VehicleMass Camino=new(1640,8200,238000,13100,.76f,.018f,8.65f,1.48f,12800,3.8f,2.8f,1.52f,.70f,.55f);
-        internal static readonly VehicleMass Coach=new(6100,14100,150000,35000,3.4f,.019f,5.50f,2.65f,43000,7.3f,4.3f,1.05f,.75f,1.12f);
+        // Grip is the game's lateral acceleration budget in m/s². Keep braking,
+        // axle loading and collision inertia independent of the steering assist.
+        internal static readonly VehicleMass Mesa=new(1775,7100,116000,14600,.94f,.017f,12.65f,1.37f,21100,4.15f,3.2f,1.40f,.69f,.64f);
+        internal static readonly VehicleMass Camino=new(1640,8200,238000,13100,.76f,.018f,13.15f,1.48f,22800,3.4f,2.8f,1.52f,.70f,.55f);
+        internal static readonly VehicleMass Coach=new(6100,14100,150000,35000,3.4f,.019f,7.60f,2.65f,76000,6.6f,4.3f,1.05f,.75f,1.12f);
         internal static VehicleMass ForCar(bool pickup)=>pickup?Camino:Mesa;
         internal float Push(float v)=>Mathf.Min(WheelForce,WheelWatts/Mathf.Max(1,v))/Kg;
         internal float Drag(float v)=>9.81f*Rolling+.5f*1.225f*AirArea*v*v/Kg;

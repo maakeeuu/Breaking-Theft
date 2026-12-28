@@ -487,7 +487,8 @@ namespace ABQ
                 var input=Probe.Active?Probe.InputVector:new Vector2(
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-                if(OnSide && (walk.menu.Phone.Open || walk.menu.Phone.Visible))input=Vector2.zero;
+                bool usingPhone=walk.menu.Phone.Open || walk.menu.Phone.Visible;
+                if((OnSide || Airborne) && usingPhone)input=Vector2.zero;
                 FuelService(elapsed,OnSide || changeKey || input!=Vector2.zero);
                 if(changeKey && !OnSide)
                 {
@@ -518,7 +519,8 @@ namespace ABQ
                     orbit=lookPitch=lookDelay=crashOrbit=0;
                     followYaw=Heading;
                 }
-                Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt);
+                Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt,
+                    usingPhone?0:AirControls.ReadPitch());
                 if(crashClosing>0)
                 {
                     Eject(crashVelocity,crashClosing);
@@ -628,9 +630,14 @@ namespace ABQ
             }
             float blend=state==State.Entering?Ease(.04f,.92f,phase):
                 ExitingAtSpeed?Ease(0,.92f,phase):1;
-            float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
+            // The projected nose direction flips by 180° at vertical pitch.
+            // Keep the outside camera on the takeoff heading throughout a flip.
+            float pace=Mathf.InverseLerp(2,19,Airborne?airVelocity.magnitude:Mathf.Abs(Speed));
             float chase=Seated && !Airborne && speed>5 ? tyres.ChaseOffset : 0;
-            followYaw=Mathf.LerpAngle(followYaw,Heading+chase,1-Mathf.Exp(-6.8f*dt));
+            float facing=freeBody?flightHeading:Heading+chase;
+            float difference=Mathf.DeltaAngle(followYaw,facing);
+            float maxTurn=155*dt;
+            followYaw+=Mathf.Clamp(difference*(1-Mathf.Exp(-7.8f*dt)),-maxTurn,maxTurn);
             // Look over the open door during the transfer, then settle behind the axle.
             ApproachImpactView(dt);
             float side=Seated?crashOrbit:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;

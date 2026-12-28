@@ -180,7 +180,14 @@ namespace ABQ
                 Check(false,"vehicle fixture requires Mesa, El Camino and RV");
                 yield break;
             }
-            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqScrapeOnly")>=0)
+            var args=System.Environment.GetCommandLineArgs();
+            int drive=System.Array.IndexOf(args,"-abqDriveControls");
+            if(drive>=0)
+            {
+                yield return DriveControlsOnly(drive+1<args.Length?args[drive+1]:"all");
+                yield break;
+            }
+            if(System.Array.IndexOf(args,"-abqScrapeOnly")>=0)
             {
                 MeasureBarrier();
                 yield break;
@@ -198,7 +205,7 @@ namespace ABQ
             Debug.Log("ABQ MASS RV "+c.Summary);
             foreach(var m in new[]{a,b,c})
                 Check(m.sixty>m.thirty && m.thirty>0 && m.stop>13 && m.stop<45 && m.stopSeconds>1.3f &&
-                    m.coast>35 && m.coast<60 && m.turn>15 && m.turn<90 && m.yawEarly<4 && m.lean>.5f,
+                    m.coast>35 && m.coast<60 && m.turn>37 && m.turn<104 && m.yawEarly<9 && m.lean>.5f,
                     "60 km/h launch/coast/service brake/corner measured on real chassis: "+m.Summary);
             Check(c.sixty>a.sixty*1.6f && a.sixty>b.sixty*1.06f,"stock drive mass and engine separate all three launches");
             Check(c.stop>a.stop*1.19f && c.stop>b.stop*1.19f,"coach braking distance differs from passenger cars");

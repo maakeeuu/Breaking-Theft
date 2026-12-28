@@ -39,18 +39,21 @@ namespace ABQ
 
         public static void Run()
         {
-            int[] bonuses={0,8,16,25};
+            int[] chassis={0,8,16,25}, topSpeed={0,10,20,30}, acceleration={0,15,30,50};
             foreach(bool pickup in new[]{false,true})
             {
                 float stockKph=pickup?250f:180f;
                 float[] speeds={0,10,25,stockKph/3.6f};
-                for(int level=0;level<bonuses.Length;level++)
+                for(int level=0;level<acceleration.Length;level++)
                 {
                     string label=$"{(pickup?"El Camino":"Mesa")} L{level}";
-                    float factor=1f+.01f*bonuses[level];
+                    float factor=1f+.01f*acceleration[level];
                     float limit=Car.SpeedLimit(pickup,level);
-                    Require(Car.TunePercent(level)==bonuses[level],$"{label} expected +{bonuses[level]}%");
-                    Require(Mathf.Abs(limit*3.6f-stockKph*factor)<.001f,$"{label} limit {limit*3.6f:F2} km/h");
+                    Require(Car.TunePercent(level)==chassis[level],$"{label} chassis bonus");
+                    Require(Car.AccelerationPercent(level)==acceleration[level],$"{label} acceleration bonus");
+                    Require(Car.SpeedPercent(level)==topSpeed[level],$"{label} speed bonus");
+                    float expectedKph=stockKph*(1f+.01f*topSpeed[level]);
+                    Require(Mathf.Abs(limit*3.6f-expectedKph)<.001f,$"{label} limit {limit*3.6f:F2} km/h");
                     foreach(float speed in speeds)
                     {
                         float stock=Acceleration(pickup,0,speed);

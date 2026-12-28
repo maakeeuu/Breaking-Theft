@@ -48,7 +48,7 @@ namespace ABQ
         internal int DetachedParts=>model.DetachedParts;
         internal string LastDetachedPart=>model.LastDetachedPart;
         internal Rigidbody LatestDebris=>model.LatestDebris;
-        internal float EnginePull=>Mathf.Lerp(.48f,1f,Condition)*TuneFactor(EngineLevel);
+        internal float EnginePull=>Mathf.Lerp(.48f,1f,Condition)*AccelerationFactor(EngineLevel);
         internal float SteeringTravel=>Mathf.Lerp(.80f,1f,Condition);
         internal float BrakePower=>TuneFactor(BrakeLevel);
         internal float SuspensionStiffness=>TuneFactor(SuspensionLevel);
@@ -197,7 +197,7 @@ namespace ABQ
 
         // Integrate in short steps so counter-steering, wheel grip and damping
         // stay consistent even if HDRP drops a frame.
-        void Dynamics(Vector2 input,bool hand,float dt)
+        void Dynamics(Vector2 input,bool hand,float dt,float pitchCommand=0)
         {
             LandingSpeed=0;
             if(Slide.Active)return;
@@ -213,7 +213,7 @@ namespace ABQ
                 float rpmBlend=1-Mathf.Exp(-11*h);
                 for(int i=0;i<steps;i++)
                 {
-                    Integrate(input,h,i==steps-1,rpmBlend);
+                    Integrate(input,h,i==steps-1,rpmBlend,pitchCommand);
                     // An ejection transfers the driver to the physics rig at the
                     // first qualifying contact. A long render frame must not let
                     // the stopped car accelerate again before that transfer.
@@ -232,7 +232,7 @@ namespace ABQ
             if(spinUp==0)Running=true;
         }
 
-        void Integrate(Vector2 input,float h,bool finalStep,float rpmBlend)
+        void Integrate(Vector2 input,float h,bool finalStep,float rpmBlend,float pitchCommand)
         {
             bool coastBrake=!Running && OutOfFuel && speed*input.y<0;
             if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
@@ -246,7 +246,7 @@ namespace ABQ
             }
             if(Airborne)
             {
-                Fly(input,h,finalStep,rpmBlend);
+                Fly(input,h,finalStep,rpmBlend,pitchCommand);
                 return;
             }
             bool reversing=input.y*direction<0;
@@ -298,7 +298,8 @@ namespace ABQ
             var next=rotation*Quaternion.AngleAxis(turnRate*h*Mathf.Rad2Deg,Vector3.up);
             var velocity=tyres.Velocity;
             velocity.z*=cosine;
-            var travel=rotation*velocity*h;
+            // Slip is already expressed in the new wheel frame.
+            var travel=next*velocity*h;
             var point=Position+travel;
             if(onRamp)point.y=deck+Vector3.Dot(grade,point-Position);
             if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle))
@@ -365,12 +366,12 @@ namespace ABQ
 
         // The airborne car carries its launch velocity, including any drift.
         // Throttle can spin the unloaded engine but cannot bend the trajectory.
-        void Fly(Vector2 input,float h,bool finalStep,float rpmBlend)
+        void Fly(Vector2 input,float h,bool finalStep,float rpmBlend,float pitchCommand)
         {
             gas=Mathf.MoveTowards(gas,Running?Mathf.Abs(input.y):0,6*h);
             float freeRev=Running?760+gas*4910:0;
             Rpm=Mathf.Lerp(Rpm,freeRev,freeRev>Rpm?rpmBlend:1-Mathf.Exp(-2.2f*h));
-            if(freeBody){StepBody(h,input.x);return;}
+            if(freeBody){StepBody(h,input.x,pitchCommand);return;}
             var rotation=Root.rotation;
             var next=rotation*Quaternion.AngleAxis(airYaw*h*Mathf.Rad2Deg,Vector3.up);
             var point=Position+airVelocity*h;

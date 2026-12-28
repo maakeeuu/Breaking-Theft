@@ -42,11 +42,11 @@ namespace ABQ
                 float radius=travel/Mathf.Max(.01f,angle*Mathf.Deg2Rad);
                 // Leave plenty of room for frame cadence, geometry and the
                 // authored suspension: the timing is an envelope, not a cutscene.
-                float minTime=targetSpeed<20?2.55f:4.20f,maxTime=targetSpeed<20?3.55f:6.7f;
-                float minRadius=targetSpeed<20?23f:70f,maxRadius=targetSpeed<20?43f:130f;
+                float minTime=targetSpeed<20?1.65f:2.9f,maxTime=targetSpeed<20?2.35f:4.50f;
+                float minRadius=targetSpeed<20?16f:44f,maxRadius=targetSpeed<20?27f:88f;
                 Debug.Log($"ABQ HANDLING {label} approach={initial*3.6f:F2} exit={exitSpeed*3.6f:F2} yaw={angle:F2} t={duration:F2} radius={radius:F2} peak={peakYaw:F2} origin={origin} end={car.Position}");
                 Check(angle>=83f && duration>=minTime && duration<=maxTime &&
-                    radius>minRadius && radius<maxRadius && peakYaw<(targetSpeed<20?36f:24f) &&
+                    radius>minRadius && radius<maxRadius && peakYaw<(targetSpeed<20?56f:34f) &&
                     exitSpeed>initial*.81f && car.Condition==1 && car.Seated,
                     $"{label} makes a broad right angle without heavy braking, snap or spin");
                 yield return Shot("MesaHandling"+label);

@@ -31,6 +31,9 @@ namespace ABQ
         float pitch,roll,bounce,pitchRate,rollRate,bounceRate;
         Vector3 launch;
         float vertical,airYaw;
+        AirControls airControls;
+        Vector3 airRates;
+        float airBank,airTilt;
         int gear=1;
         float follow,orbit,look,lookDelay,reach,drop,savedFov,savedNear;
         int savedMask;
@@ -175,7 +178,8 @@ namespace ABQ
             // Sample even a narrow kerb at highway speed, as on the Mesa.
             int steps=Mathf.CeilToInt(dt*Mathf.Max(120,Mathf.Abs(Speed)/.28f));
             float h=dt/steps;
-            for(int i=0;i<steps;i++)Step(input,handbrake,h);
+            float pitchCommand=AirControls.ReadPitch();
+            for(int i=0;i<steps;i++)Step(input,handbrake,h,pitchCommand);
             art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg);
             art.Suspension(pitch,roll,bounce);
             bool stopping=brake>.08f || handbrake;
@@ -218,7 +222,7 @@ namespace ABQ
             Rpm=Running?Mathf.Lerp(Rpm,rpm,1-Mathf.Exp(-9*h)):0;
         }
 
-        void Step(Vector2 input,bool hand,float h)
+        void Step(Vector2 input,bool hand,float h,float pitchCommand=0)
         {
             if(Slide.Active)return;
             contact=Mathf.Max(0,contact-h);
@@ -228,7 +232,7 @@ namespace ABQ
             Transmission(input.y,hand,h);
             var to=from;
             var next=yaw;
-            if(Airborne)Fly(ref to,ref next,h);
+            if(Airborne)Fly(ref to,ref next,h,input.x,pitchCommand,hand);
             else
             {
                 float v=Mathf.Abs(Speed);
@@ -254,7 +258,7 @@ namespace ABQ
                     var velocity=tyres.Velocity;
                     velocity.z*=cosine;
                     // Rebase the axle-centred tyre model to the asymmetric shell.
-                    var delta=yaw*velocity*h+(yaw*Vector3.forward-next*Vector3.forward)*Middle;
+                    var delta=next*velocity*h+(yaw*Vector3.forward-next*Vector3.forward)*Middle;
                     to+=delta;
                     if(ramp)
                     {
@@ -266,6 +270,9 @@ namespace ABQ
                             launch=delta/h;
                             vertical=Vector3.Dot(grade,launch);
                             airYaw=tyres.Yaw;
+                            airControls=default;
+                            airRates=Vector3.zero;
+                            airTilt=airBank=0;
                             tyres.Lift();
                         }
                         next=SurfaceRotation(next,grade);
@@ -332,7 +339,7 @@ namespace ABQ
             bounce=Mathf.Clamp(bounce+root.position.y-to.y,-.072f,.072f);
         }
 
-        void Fly(ref Vector3 to,ref Quaternion next,float h)
+        void Fly(ref Vector3 to,ref Quaternion next,float h,float steering,float pitchCommand,bool turn)
         {
             next*=Quaternion.AngleAxis(airYaw*h*Mathf.Rad2Deg,Vector3.up);
             airYaw*=Mathf.Exp(-1.7f*h);
@@ -340,25 +347,45 @@ namespace ABQ
             to.y+=(vertical-.5f*Gravity*h)*h;
             vertical-=Gravity*h;
             bool onLip=lip.Support(ref to,ref launch,ref vertical,next,Length,Width,h,Gravity,out var plane);
+            float ground=Street.Height(to);
+            if(!onLip && occupied)
+            {
+                // A long coach can trim a jump, with less authority and less
+                // clearance than a car. Measure the envelope at the bumpers.
+                airControls.Apply(ref airRates,Quaternion.identity,steering,pitchCommand,turn,.32f,h);
+                next*=Quaternion.AngleAxis(airRates.y*h*Mathf.Rad2Deg,Vector3.up);
+                airTilt=Mathf.Clamp(airTilt+airRates.x*h*Mathf.Rad2Deg,-18,18);
+                airBank=Mathf.Clamp(airBank+airRates.z*h*Mathf.Rad2Deg,-23,23);
+            }
             var local=Quaternion.Inverse(next)*launch;
             Speed=local.z;
-            float ground=Street.Height(to);
             if(!onLip && vertical<0 && to.y<=ground)
             {
                 audio.Land(-vertical);
                 bounceRate=-Mathf.Min(1.7f,-vertical*.35f);
                 tyres.TouchDown(local);
+                tyres.Yaw=airYaw+airRates.y;
+                Speed=Mathf.Sign(local.z)*tyres.Velocity.magnitude;
                 Airborne=false;
                 vertical=0;
+                var before=root.rotation;
                 Settle(ref to,ref next);
+                var residual=(Quaternion.Inverse(next)*before).eulerAngles;
+                pitch+=Mathf.DeltaAngle(0,residual.x);
+                roll+=Mathf.DeltaAngle(0,residual.z);
                 return;
             }
             if(onLip)next=SurfaceRotation(next,plane);
             else
             {
                 float desired=-Mathf.Atan2(vertical,Mathf.Max(6,launch.magnitude))*Mathf.Rad2Deg;
-                float airPitch=Mathf.MoveTowardsAngle(root.eulerAngles.x,Mathf.Clamp(desired,-19,8),17*h);
-                next*=Quaternion.Euler(airPitch,0,0);
+                float airPitch=Mathf.MoveTowardsAngle(root.eulerAngles.x,Mathf.Clamp(desired+airTilt,-27,24),38*h);
+                float bank=Mathf.MoveTowardsAngle(root.eulerAngles.z,airBank,65*h);
+                float clearance=Mathf.Max(0,to.y-ground);
+                float reach=Length*Mathf.Abs(Mathf.Sin(airPitch*Mathf.Deg2Rad))+
+                    Width*Mathf.Abs(Mathf.Sin(bank*Mathf.Deg2Rad));
+                float support=Mathf.Min(1,clearance/Mathf.Max(.01f,reach));
+                next*=Quaternion.Euler(Mathf.DeltaAngle(0,airPitch)*support,0,Mathf.DeltaAngle(0,bank)*support);
             }
         }
 

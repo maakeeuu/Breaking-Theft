@@ -298,7 +298,7 @@ namespace ABQ
                 }
                 Check(car.EngineLevel==3,label+" offset launch reaches stable rollover and recovery");
                 float tuned=car.ProbeFullThrottle(out float tunedSprint);
-                Check(Mathf.Abs(tuned-stock*1.25f)<.01f && tunedSprint>0 && tunedSprint<stockSprint,
+                Check(Mathf.Abs(tuned-stock*1.30f)<.01f && tunedSprint>0 && tunedSprint<stockSprint,
                     $"{label} tuned {tuned*3.6f:F1} km/h 0-100 {tunedSprint:F2}s");
                 car.Root.position=new Vector3(-1300,0,-1000);
             }

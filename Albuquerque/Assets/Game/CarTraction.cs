@@ -8,7 +8,23 @@ namespace ABQ
         internal float Steer, WheelAngle, Yaw, Slip;
         internal float FrontSkid, RearSkid, LateralLoad;
         internal Vector3 Velocity;
-        float breakaway, angle, frontTransfer, longitudinalUse;
+        float breakaway, angle, frontTransfer, longitudinalUse, steerVelocity;
+
+        // Exact critically damped steering rack. A quick tap can trim the line
+        // without applying full lock. The rack retains its velocity on release.
+        void SteerTowards(float input,float frequency,float h)
+        {
+            float offset=Steer-input;
+            float response=steerVelocity+frequency*offset;
+            float decay=Mathf.Exp(-frequency*h);
+            Steer=Mathf.Clamp(input+(offset+response*h)*decay,-1,1);
+            steerVelocity=(steerVelocity-frequency*response*h)*decay;
+            if(Mathf.Abs(Steer-input)<.0001f && Mathf.Abs(steerVelocity)<.002f)
+            {
+                Steer=input;
+                steerVelocity=0;
+            }
+        }
 
         // Positive drive points towards the nose. Brakes always oppose travel.
         // Leave the steering axle some capacity under braking into a bend.
@@ -40,11 +56,15 @@ namespace ABQ
             float v=Mathf.Abs(speed);
             float road=unattended || speed<0 ? 0 : Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,15.2f,v));
             bool correcting=angle*input>0 && Mathf.Abs(angle)>.065f;
-            float steerRate=input==0 ? 4.7f+(pickup?1.56f:.84f)*road :
-                Steer*input<0 ? 6.3f+(pickup?1.65f:1.12f)*road : 3+(pickup?1.7f:1.05f)*road;
-            Steer=Mathf.MoveTowards(Steer,input,h*(steerRate+(correcting?2.3f:0))*(coach?.56f:.92f));
-            float range=34*steeringTravel*Mathf.Deg2Rad/(1+(pickup?.0045f:.0056f)*v*v);
-            WheelAngle=range*(Steer*(.72f+.28f*Mathf.Abs(Steer))*(1-.09f*road)+Mathf.Clamp(pull,-.042f,.042f));
+            float highway=Mathf.SmoothStep(0,1,Mathf.InverseLerp(15,46,v));
+            float frequency=Mathf.Lerp(pickup?25:24,15,highway);
+            if(input==0)frequency+=5;
+            else if(correcting || input*Steer<0)frequency+=9;
+            SteerTowards(input,frequency*(coach?.76f:1),h);
+            float lockDegrees=coach?35:pickup?40:39;
+            float range=lockDegrees*steeringTravel*Mathf.Deg2Rad/(1+(pickup?.0048f:.0052f)*v*v);
+            float progression=Mathf.Lerp(.72f,.55f,highway);
+            WheelAngle=range*(Steer*Mathf.Lerp(progression,1,Mathf.Abs(Steer))+Mathf.Clamp(pull,-.042f,.042f));
             if(speed==0)
             {
                 ClearMotion();
@@ -55,8 +75,7 @@ namespace ABQ
             // only follow a fraction of that demand under combined load.
             float demand=speed*Mathf.Tan(WheelAngle)/wheelbase;
             float grip=mass.Grip;
-            float limit=coach?132f/3.6f:pickup?Car.ElCaminoLimit:Car.ForwardLimit;
-            grip*=1-.20f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(28,limit,v));
+            grip*=1-.14f*highway;
             grip*=1-.045f*flat;
             float freeYaw=grip/Mathf.Max(1,v);
             grip*=Mathf.Sqrt(Mathf.Max(0,1-longitudinalUse*longitudinalUse));
@@ -67,8 +86,8 @@ namespace ABQ
             // breaks the rear loose. Throttle can then sustain a power slide,
             // especially in the pickup. Straight braking cannot create yaw.
             float rolling=speed>0 ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(4,11,v)) : 0;
-            float loaded=(coach?.38f:1)*corner*road*((pickup?.39f:.26f)+(pickup?.36f:.25f)*gas+.47f*brake);
-            float hold=Mathf.Min(breakaway,pickup?.82f:.625f)*gas*corner;
+            float loaded=(coach?.38f:1)*corner*road*((pickup?.26f:.19f)+(pickup?.34f:.22f)*gas+.39f*brake);
+            float hold=Mathf.Min(breakaway,pickup?.76f:.57f)*gas*corner;
             float target=hand ? rolling : Mathf.Max(loaded,hold);
             if(correcting || unattended)target=0;
             float rate=target>breakaway ? (hand?10:1.75f) : (correcting?3.7f:1.45f);
@@ -77,9 +96,14 @@ namespace ABQ
             float kick=hand ? rolling : breakaway*brake;
             // Locked rear wheels let the shell rotate relative to the momentum vector.
             // Only body yaw gets this freedom; lateral tyre acceleration stays capped below.
-            float bodyYawLimit=hand && !coach?freeYaw*(1+.97f*rolling):yawLimit;
-            float yaw=Mathf.Clamp(demand*(1+.58f*kick),-bodyYawLimit,bodyYawLimit)*(1+.39f*kick);
-            float response=(correcting?14:Mathf.Lerp(8.7f,5.8f,breakaway))*(coach?.62f:1);
+            float bodyYawLimit=hand && !coach?freeYaw*(1+.57f*rolling):yawLimit;
+            float requested=demand*(1+.38f*kick);
+            // Round the shoulder of the slip curve instead of snapping to a limiter.
+            float ratio=Mathf.Abs(requested)/bodyYawLimit;
+            float shoulder=Mathf.Max(0,ratio-.78f);
+            float saturation=ratio<=.78f?ratio:1-.22f*Mathf.Exp(-shoulder/.22f);
+            float yaw=Mathf.Sign(requested)*saturation*bodyYawLimit*(1+.29f*kick);
+            float response=(correcting?17:Mathf.Lerp(12.6f,7.4f,breakaway))*(coach?.72f:1);
             // Rearward load under power softens turn-in. Braking loads the steering axle.
             response*=1+frontTransfer*.78f;
             float change=mass.MaxYawAcceleration*(1+frontTransfer)*(correcting?1.65f:1);
@@ -89,7 +113,7 @@ namespace ABQ
             // pulls that vector back towards the nose, with a longer time
             // constant on a sliding rear axle. Implicit relaxation avoids a
             // sign flip on a fast steering reversal or an abrupt grip change.
-            float baseTime=Mathf.Lerp(.023f,pickup?.074f:.061f,road);
+            float baseTime=Mathf.Lerp(.024f,pickup?.059f:.052f,road);
             float recovery=baseTime+(pickup?.89f:.78f)*breakaway*breakaway;
             float previous=angle;
             float maxAngle=Mathf.Lerp(.13f,pickup?.78f:.70f,rolling);
@@ -111,7 +135,8 @@ namespace ABQ
             // Low-speed steering pivots around the rear axle. At road
             // speed use the centre of mass. Resolve signed road speed into
             // components instead of adding extra speed sideways in a drift.
-            float side=Slip+Yaw*(wheelbase*.5f)*(1-rolling);
+            float axlePivot=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(4,11,v));
+            float side=Slip+Yaw*(wheelbase*.5f)*axlePivot;
             side=Mathf.Clamp(side,-v,v);
             Velocity=new Vector3(side,0,Mathf.Sign(speed)*Mathf.Sqrt(Mathf.Max(0,speed*speed-side*side)));
 
@@ -120,7 +145,7 @@ namespace ABQ
             float moving=Mathf.InverseLerp(2,6,v);
             float braking=Mathf.InverseLerp(.67f,1,brake)*Mathf.InverseLerp(4,13,v);
             float slide=Mathf.InverseLerp(.085f,.37f,Mathf.Abs(angle))*rolling;
-            float push=Mathf.InverseLerp(1.02f,1.75f,Mathf.Abs(demand)/yawLimit)*road;
+            float push=Mathf.InverseLerp(1.18f,2.1f,Mathf.Abs(demand)/yawLimit)*road;
             FrontSkid=moving*Mathf.Max(.88f*braking,Mathf.Max(.48f*push,.4f*slide));
             RearSkid=moving*(hand?1:Mathf.Max(.63f*braking,slide));
         }

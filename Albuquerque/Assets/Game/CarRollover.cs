@@ -2,12 +2,50 @@ using UnityEngine;
 
 namespace ABQ
 {
+    internal struct AirControls
+    {
+        bool pitchDriven,rollDriven,yawDriven;
+
+        internal static float ReadPitch()
+        {
+            if(Probe.Active)return 0;
+            bool down=Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool up=Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            return (down?1:0)-(up?1:0);
+        }
+
+        // Only damp axes the driver has used. An uneven takeoff or an
+        // uncommanded rollover keeps its natural angular momentum.
+        static float Axis(float rate,float command,float limit,float torque,float h,ref bool driven)
+        {
+            if(command!=0)driven=true;
+            if(!driven)return rate;
+            float target=command*limit;
+            float impulse=(target-rate)*(1-Mathf.Exp(-13*h));
+            float step=torque*h*(rate*command<=0?1.35f:1);
+            rate+=Mathf.Clamp(impulse,-step,step);
+            if(command==0 && Mathf.Abs(rate)<.008f){driven=false;return 0;}
+            return rate;
+        }
+
+        internal void Apply(ref Vector3 spin,Quaternion frame,float steer,float pitch,bool turn,float gain,float h)
+        {
+            if(steer==0 && pitch==0 && !pitchDriven && !rollDriven && !yawDriven)return;
+            var local=Quaternion.Inverse(frame)*spin;
+            local.x=Axis(local.x,pitch,2.95f*gain,12*gain,h,ref pitchDriven);
+            local.y=Axis(local.y,turn?steer:0,2.55f*gain,10*gain,h,ref yawDriven);
+            local.z=Axis(local.z,turn?0:-steer,3.98f*gain,16*gain,h,ref rollDriven);
+            spin=frame*local;
+        }
+    }
+
     internal sealed partial class Car
     {
         // Velocities in world space, radians / second. The driving pivot is at
         // road level, so integrate about the mass centre and rebuild the pivot.
         Vector3 spin;
-        float quietTime,lipRoll;
+        float quietTime,lipRoll,unsupportedTime,flightHeading;
+        AirControls airControls;
         bool freeBody,rolledOver,rocking,releaseSteering;
         float rockHold;
         float MassHeight=>IsJesse?.57f:.70f;
@@ -28,7 +66,9 @@ namespace ABQ
         void StartFlight(Vector3 p,Quaternion heading,Vector3 velocity,float pitchRate,float rollRate)
         {
             Airborne=freeBody=true;
-            quietTime=0;
+            quietTime=unsupportedTime=0;
+            airControls=default;
+            flightHeading=heading.eulerAngles.y;
             tyres.Lift();
             var rotation=heading*Quaternion.Euler(airPitch+tilt,0,airRoll+lean);
             spin=heading*new Vector3(pitchRate,airYaw,rollRate);
@@ -191,19 +231,25 @@ namespace ABQ
             if(rockHold<.15f)return;
             rockHold=quietTime=0;
             rolledOver=false;
+            flightHeading=Heading;
+            unsupportedTime=0;
+            airControls=default;
             rocking=Airborne=freeBody=true;
         }
 
-        void StepBody(float h,float steering)
+        void StepBody(float h,float steering,float pitchCommand)
         {
             var rotation=Root.rotation;
+            if(Seated && !rocking && unsupportedTime>.04f)
+                airControls.Apply(ref spin,rotation,steering,pitchCommand,Handbrake,IsJesse?1.06f:1,h);
             float omega=spin.magnitude;
             Quaternion next=omega>.0001f?Quaternion.AngleAxis(omega*h*Mathf.Rad2Deg,spin/omega)*rotation:rotation;
             spin*=Mathf.Exp(-.065f*h);
             Vector3 velocity=FlightVelocity;
-            velocity.y-=Gravity*h;
             var centre=Position+rotation*Vector3.up*MassHeight;
             var point=centre+velocity*h-next*Vector3.up*MassHeight;
+            point.y-=.5f*Gravity*h*h;
+            velocity.y-=Gravity*h;
             if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,
                 out var hit,out var normal,out var vehicle))
             {
@@ -236,7 +282,9 @@ namespace ABQ
             airVelocity=new Vector3(velocity.x,0,velocity.z);
             verticalSpeed=velocity.y;
             speed=Vector3.Dot(airVelocity,Root.forward);
-            if(contacts==0){quietTime=0;return;}
+            if(contacts==0){unsupportedTime+=h;quietTime=0;return;}
+            unsupportedTime=0;
+            airControls=default;
             spin*=Mathf.Exp(-1.35f*h);
             var up=next*Vector3.up;
             if(rocking && Seated && up.y<.56f && Mathf.Abs(steering)>.1f)
