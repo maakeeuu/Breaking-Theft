@@ -77,7 +77,7 @@ namespace ABQ
             float x=sw*.5f-960*size-420*zoom+drift.x*25+Mathf.Sin(smokeTime*.16f)*29;
             float y=sh*.5f-540*size+drift.y*18+Mathf.Cos(smokeTime*.12f)*19;
             if(table)Box(new Rect(x,y,1920*size,1080*size),
-                Opacity(Ivory,.086f+.52f*Reveal(t,0,.57f)*(1-Reveal(t,1.12f,1.27f))),table);
+                Opacity(Ivory,.063f+.52f*Reveal(t,0,.57f)*(1-Reveal(t,1.12f,1.27f))),table);
             if(front!=Front.Main)
             {
                 Box(0,0,sw,sh,Opacity(Color.black,.48f));
@@ -102,7 +102,7 @@ namespace ABQ
             if(settle<1)
             {
                 Tile(22,32,1464,386,.74f);
-                Tile(460,470,1272,770,1.03f);
+                Tile(460,470,756,578,1.03f);
             }
             float appear=Reveal(t,1.99f,.4f);
             var logo=new Rect(org.x,org.y,w,940*ratio);

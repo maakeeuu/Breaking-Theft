@@ -7,12 +7,38 @@ namespace ABQ
 {
     public sealed partial class Probe
     {
-        // The title route runs in an isolated QA profile. Do not reload the scene
-        // here, as that would restart the probe with an occupied output directory.
+        // Keep one isolated save folder across scene loads. Evidence goes in
+        // a new subdirectory for each stage and never overwrites other probes.
+        internal static readonly string TitleDirectory="TitleQA-"+Guid.NewGuid().ToString("N");
+        static int titleStage,expectedCash;
         IEnumerator TitleOnly()
         {
             var menu=walker.menu;
             var saves=menu.TitleTestBook;
+            if(titleStage>0)
+            {
+                Check(saves.Latest==SaveBook.Automatic,"manual save latest across scene load "+titleStage);
+                if(titleStage==1)
+                {
+                    Check(!menu.Paused && menu.Ledger.For(false).Cash==expectedCash && walker.view.enabled,
+                        "fresh scene restored manual save and camera");
+                    if(failed)yield break;
+                    menu.SetPaused(true);
+                    menu.TitleReturnHome();
+                    titleStage=2;
+                    yield return new WaitForSecondsRealtime(30);
+                    Check(false,"return to title timed out");
+                    yield break;
+                }
+                Check(menu.TitleOnMain,"back on main with existing saves");
+                if(failed)yield break;
+                yield return Snap("Continue");
+                menu.TitlePick(0);
+                yield return new WaitForSecondsRealtime(.8f);
+                Check(!menu.Paused && walker.view.enabled && menu.Ledger.For(false).Cash==expectedCash,
+                    "Continue restores the latest manual save on a new scene");
+                yield break;
+            }
             Check(menu.TitleOnMain && saves!=null && saves.Latest<0,"fresh title, no existing saves");
             if(failed)yield break;
             yield return new WaitForSecondsRealtime(2.5f);
@@ -50,6 +76,8 @@ namespace ABQ
             Check(saves.Latest==0 && saves.entries[0].stamp>saves.entries[1].stamp &&
                 saves.entries[1].stamp>first,"oldest automatic slot replaced on disk");
 
+            Check(menu.Ledger.AddCash(false,18,"Title QA"),"distinct manual balance");
+            expectedCash=menu.Ledger.For(false).Cash;
             menu.SetPaused(true);
             menu.Page(3);
             menu.TitleOpenSlots(true);
@@ -66,6 +94,12 @@ namespace ABQ
             Check(menu.ConfirmingExit,"load requests confirmation");
             menu.Back();
             Check(menu.TitleReading && !menu.ConfirmingExit,"cancel load preserves slot list");
+            if(failed)yield break;
+            menu.TitlePickSlot(SaveBook.Automatic);
+            titleStage=1;
+            menu.TitleYes();
+            yield return new WaitForSecondsRealtime(30);
+            Check(false,"load from pause timed out");
         }
 
         void CheckTitleMotion()
@@ -103,5 +137,7 @@ namespace ABQ
         internal void TitleClosePage()=>ClosePage();
         internal void TitleOpenSlots(bool write)=>OpenSlots(write);
         internal void TitleRequestSave()=>RequestAutosave();
+        internal void TitleYes(){confirm=true;AcceptDecision();}
+        internal void TitleReturnHome(){Ask(Decision.Home);TitleYes();}
     }
 }

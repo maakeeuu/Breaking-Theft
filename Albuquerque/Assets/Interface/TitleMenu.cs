@@ -122,7 +122,7 @@ namespace ABQ
                 if(titleIndex==0 && book.Latest>=0)
                 {
                     var item=book.entries[book.Latest];
-                    Text(TitleLeft,line.y-77,600,35,item.hero+"    /    "+item.date,21,Opacity(Muted,a));
+                    Text(TitleLeft,line.y-77,600,35,item.caption,21,Opacity(Muted,a));
                 }
             }
             else if(front==Front.Loading)
@@ -200,11 +200,11 @@ namespace ABQ
             var r=new Rect(sw-766,sh-104,690,49);
             style.font=sans;
             style.fontSize=Mathf.RoundToInt(21*scale);
-            float width=Mathf.Min(r.width,style.CalcSize(new GUIContent(saveNotice)).x/scale+48);
+            float width=Mathf.Min(r.width,style.CalcSize(saveNotice).x/scale+48);
             Box(r.xMax-width,r.y,width,r.height,Opacity(Black,a));
             Box(r.xMax-4,r.y,4,r.height,Opacity(Lime,a));
             r.x-=22;
-            Label(r,saveNotice,21,Opacity(Ivory,a),TextAnchor.MiddleRight);
+            Label(r,saveNotice.text,21,Opacity(Ivory,a),TextAnchor.MiddleRight);
         }
     }
 }

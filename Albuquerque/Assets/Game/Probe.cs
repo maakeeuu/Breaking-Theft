@@ -970,6 +970,7 @@ namespace ABQ
                 if(output>=0 && output+1>=args.Length)throw new IOException("Missing -abqOutput path");
                 folder=output>=0?Path.GetFullPath(args[output+1]):
                     Path.Combine(Application.persistentDataPath,"QA",DateTime.UtcNow.ToString("yyyyMMddTHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+                if(titleStage>0)folder=Path.Combine(folder,"Load"+titleStage);
                 if(Directory.Exists(folder))
                 {
                     using var entries=Directory.EnumerateFileSystemEntries(folder).GetEnumerator();

@@ -81,6 +81,9 @@ for($j=0;$j -lt 20;$j++){
     Draw-TitleText $sym[$j] ($x+96-$w/2) ($y+60) $w 64 $ink Arial 1
     Draw-TitleText ([string]$num[$j]) ($x+10) ($y+153) 38 26 $ink
 }
+$g.DrawRectangle([Pen]::new([Color]::FromArgb(160,235,255,202),2),756,578,192,192)
+Draw-TitleText 'Th' 807 638 89 64 $ink Arial 1
+Draw-TitleText '90' 766 731 38 26 $ink
 Draw-TitleText 'C₁₀ H₁₅ N' 603 115 205 43 $ink 'Times New Roman' 1
 Draw-TitleText '149.24' 879 178 79 21 $ink 'Times New Roman'
 Draw-TitleText 'H' 878 837 132 142 $ink 'Times New Roman' 1

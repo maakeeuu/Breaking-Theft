@@ -29,7 +29,7 @@ namespace ABQ
             internal long stamp;
             internal bool unreadable;
             internal GameState data;
-            internal string date,hero,summary;
+            internal string date,hero,summary,caption;
             internal bool Available=>data!=null;
             internal string When=>Available?date:unreadable?"Не удалось прочитать":"Свободно";
         }
@@ -61,11 +61,12 @@ namespace ABQ
                 string.IsNullOrEmpty(r.data) || r.digest!=Digest(r))throw new InvalidDataException("Save header or checksum");
             var data=JsonUtility.FromJson<GameState>(r.data);
             if(data==null || !data.Valid())throw new InvalidDataException("Invalid game state");
+            string hero=data.jesse?"Джесси Пинкман":"Уолтер Уайт";
+            string date=new DateTime(r.stamp,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy   HH:mm");
             return new Entry
             {
                 data=data,stamp=r.stamp,
-                date=new DateTime(r.stamp,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy   HH:mm"),
-                hero=data.jesse?"Джесси Пинкман":"Уолтер Уайт",
+                date=date,hero=hero,caption=hero+"    /    "+date,
                 summary=$"{new DateTime(data.clockTicks):HH:mm}    ·    {data.cash:N0} $"
             };
         }

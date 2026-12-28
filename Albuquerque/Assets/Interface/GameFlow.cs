@@ -15,7 +15,7 @@ namespace ABQ
         int titleIndex,slotIndex;
         bool playing,autoPending,entering;
         float autoElapsed,retryAt;
-        string saveNotice;
+        readonly GUIContent saveNotice=new GUIContent();
         float saveNoticeUntil;
         static GameState pendingLoad;
         static bool backToTitle;
@@ -26,7 +26,7 @@ namespace ABQ
         void StartFrontEnd()
         {
             if(Probe.Active && Array.IndexOf(Environment.GetCommandLineArgs(),"-abqTitle")<0)return;
-            string directory=Probe.Active?"TitleQA-"+Guid.NewGuid().ToString("N"):"Saves";
+            string directory=Probe.Active?Probe.TitleDirectory:"Saves";
             book=new SaveBook(Path.Combine(Application.persistentDataPath,directory));
             SetPaused(true);
             if(pendingLoad!=null)
@@ -98,7 +98,7 @@ namespace ABQ
 
         void NotifySave(string text)
         {
-            saveNotice=text;
+            saveNotice.text=text;
             saveNoticeUntil=Time.unscaledTime+3.4f;
         }
 
