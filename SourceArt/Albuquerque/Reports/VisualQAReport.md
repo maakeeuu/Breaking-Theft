@@ -1,5 +1,24 @@
 # Визуальная проверка Пирмонта
 
+## Кровля, ограды и отделка · 33491b94 · 29.12.2026
+
+[Сравнение с a180674b](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Compare.html>) · [60 снимков](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/index.html#photos>) · [Обход дерева](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Video/19-Canopy.mp4>).
+
+| Область | Наблюдение |
+|---|---|
+| [Гараж с красными воротами](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/GarageRake.camera.png>), [южный дом](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/SouthRake.camera.png>), [Орландо](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/OrlandoRake.camera.png>) | У трёх соседей заменены отдельные передние скаты и перенесены решётки. Примыкание проверено [по геометрии](RoofJunctions.md). |
+| [Стык в глубине участка](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/RearJunction.camera.png>) и [боковая ограда](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/SideRun.camera.png>) | К стенам разных материалов подведены пролёты и опоры. Вдоль стены видны группы растений. Вблизи рельеф блоков местами контрастный. С края участка виден обрыв застройки на границе квадрата. |
+| [Крона днём](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/Canopy.camera.png>) и [ночью](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/CanopyNight.camera.png>) | В дневной тени просматриваются листья. На виде PiermontBays под отдельными группами ветвей остались тёмные пятна. В контровом свете ещё заметны пересечения плоских веточек. Ночью нет дневной подсветки. |
+| [Уличная сторона](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/PiermontBays.camera.png>), [вид сзади](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/district/RearBorder.camera.png>) | Чередуются низкие и высокие проёмы, шторы и ширина рам. У стен и въездов изменилась фактура. Встречаются близкие по цвету рамы и прямые границы грунта. |
+
+В промежуточной сборке затенённые участки листвы оставались почти чёрными. Для следующего варианта в Blender уменьшены и разделены листовые пластины, число граней исходных ветвей выросло до 26 802. Изменены нормали, рассеивание и порог тени на частично закрытых участках. Вклад рассеивания зависит от солнечного света и альбедо. Это приближение с помощью материала, без новых ламп и изменения глобальной экспозиции.
+
+Для контрольной камеры Canopy взята одна область 718 × 650 пикселей с началом (562, 50). Доля пикселей с 0,2126 R + 0,7152 G + 0,0722 B < 18 по восьмибитным RGB в исходных PNG снизилась с 44,74% до 7,45%. Это оценка одной области изображения с ветвями, просветами и частью неба. Общая светотехническая точность и отсутствие артефактов во всех кронах из неё не следуют.
+
+[Окна](FacadeDetails.md) проверены по самому пакету на трёх уровнях детализации. [Ограды](Enclosures.md) и [дворы](Yards.md) проверены по геометрии и выборочным кадрам. Исторический вид всех участков и персональный осмотр каждой стороны каждого дома не подтверждены.
+
+---
+
 ## Кроны, дворы и фасады · a180674b · 29.12.2026
 
 [Сравнить десять ракурсов](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Все 54 снимка](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/index.html#photos>) · [Обход дерева](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Video/19-Canopy.mp4>).

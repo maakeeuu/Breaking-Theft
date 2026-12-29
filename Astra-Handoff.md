@@ -6,6 +6,18 @@
 
 ## Текущая передача
 
+### Пирмонт · кровля, ограды, растительность и материалы · 29.12.2026, 20:24
+
+Локальная `astra/dev` от `a94142b732097946f6bc14e25cc61f4e41b1c155`. Слияний и отправки на GitHub не было. Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `33491b94c2284e8a992c0f606b266fcc`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [16 пар снимков](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Compare.html>) · [60 ракурсов и производительность](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/index.html>).
+
+Устранены отдельные скаты трёх гаражей. Высота навесов учитывает свес дома. 4 793 окна на каждом уровне, троек близких проёмов одного размера и высоты по геометрии стекла стало 9 вместо 633. Ограды с боковыми стенками достигли 8 939,8 м. В 229 дворах 6 069 растений, помимо растительности по съёмке. У листвы обновлены ветви и рассеивание света. Пять комплектов карт Poly Haven подключены через PiermontFinishes. Непрозрачные сетки теней объединены для совместимых материалов без изменения глобальных настроек.
+
+30 декабря пройдены 46 автономных тестов и 103 проверки Player с записью, сверены 726 секций. В скрытом окне на RX 580 в 1080p при работающей Dying Light среднее в движении 50,44 FPS, p95 31,28 мс. По пяти наружным точкам за две серии прежний билд дал 52,30 FPS, новый 52,97. Цель 60 FPS остаётся открытой. У 14 концов оград нет очевидного продолжения, вблизи в листве видны плоскости. Внешность большинства соседних домов и дворов в 2009 году известна частично.
+
+При переносе сохранить все карты с метаданными, атлас PiermontBoughs, ресурсы PiermontFinishes, пакет района, скрипты Unity, редакторские инструменты и исходники SourceArt/Albuquerque. [Изменённые файлы](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/ChangedFiles.txt>) · [Контрольные суммы](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Build.json>) · [Исходники района](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Sources.zip>) · [Отчёты](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Reports.zip>) · [Запись](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Videos.zip>).
+
+## Предыдущие передачи
+
 ### Пирмонт · кроны, дворы и фасады · 29.12.2026, 14:38
 
 Локальная `astra/dev` от `4cb7336cb66a9189ce9a48b891e174e4841942d4`. Код сборки `e4f489c6d2cd082caf3155adb95f09caa9663f0d`. Слияний и отправки на GitHub не было. Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `a180674bc2604bfe93f770571e36742d`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [Сравнение с 8bfaec0b](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Материалы](SourceArt/Albuquerque/Reports/CaptureGuide.md). Каталог `outputs/Piermont/Canopy/Release`.
@@ -15,8 +27,6 @@
 Пройдены 34 автономных теста и 97 проверок в игре с записью. Проверены 726 секций и 4 791 окно на каждом уровне. На RX 580 в 1080p в движении 49,98 FPS. По двум сериям снаружи 50,28 FPS у старой сборки и 46,97 у новой при работающей Dying Light. Требование 60 FPS не выполнено. Остались тёмные плоскости внутри крон, редкие посадки у части стен и повторы окон. Для неподтверждённых дворов использована оценка по местным ориентирам и замерам.
 
 Для повторной генерации использовать [руководство](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md). Атлас [PiermontBoughs](SourceArt/Albuquerque/Modules/README.md) и его .meta должны быть в проекте до сборки. Остальные изменения в ветке сохранять при повторном экспорте.
-
-## Предыдущие передачи
 
 ### Пирмонт · дворы и фасады · 28.12.2026, 20:39
 

@@ -134,12 +134,45 @@ def bay_sizes(span, model, front, upper, wall, aspect=0.):
         outer = 0 if aspect<0 else count-1
         widths[outer] = .76 if upper else .85
         widths[count-1-outer] = 1.17
+    # Do not lay out the long returns like a fence. Keep one broad light
+    # facing the patio, flank the projected living bay with narrower lights
+    # and keep a pair close together on the bedroom side of a long wall.
+    # Leave the documented street elevations in their original positions.
+    documented = front and (model.get('streetPhoto') or scheme in ('thermal','storm')
+                            or model.get('profile','Ranch')!='Ranch')
+    rear = not front and abs(aspect)<.6
+    pair = ()
+    if not documented and count>=3:
+        if not hero:
+            main = (count-1)//2 if aspect<0 else count//2
+            widths[main] = 1.32 if rear and not upper else 1.15
+        # A living room and two adjacent narrow sashes use one continuous
+        # head line. Mirror the pair on opposing walls.
+        if count>=4 or hero and main in (0,count-1):
+            left = main>=count//2 if hero else aspect>=0
+            start = 0 if left else count-2
+            pair = (start,start+1)
+            widths[start]=widths[start+1]=.83
     total = sum(widths)
     cursor = 0.
     for i, weight in enumerate(widths):
         pitch = span*weight/total
         centre = cursor+pitch*.5
         cursor += pitch
+        if i in pair:
+            # Pair two narrower openings in the available double bay.
+            # The central masonry pier is at least 0.52 m, even on a
+            # short return. The displaced space becomes an outer pier.
+            # Narrow sash proportions under deep eaves. Broader lights
+            # under a tall parapet still retain a common level head.
+            target = 1.24 if upper else 1.37
+            if scheme in ('posts','vertical','grille'):
+                target -= .21
+            actual = min(target,pitch-.52)
+            centre += (1 if i==pair[0] else -1)*(pitch-actual-.52)*.5
+            sill=max(.36,min(.86,wall-1.52)) if upper else .83
+            yield centre, 'sash', False, actual/1.7, sill, 1.
+            continue
         if upper:
             sill = max(.36,min(.86,wall-1.52))
             if count>1 and i==outer:
@@ -148,25 +181,36 @@ def bay_sizes(span, model, front, upper, wall, aspect=0.):
                 yield centre, style, False, min(.82,(pitch-.52)/1.7), sill+.26, .76
             else:
                 style='thermal' if scheme in ('picture','thermal') else 'casement' if front else 'paired'
-                yield centre, style, False, min(1.2,(pitch-.52)/1.7,pitch/2.75), sill, 1.
+                if not documented and i!=main:
+                    style = 'sash' if i<main else 'casement'
+                limit = .88 if style=='sash' else 1.2
+                yield centre, style, False, min(limit,(pitch-.52)/1.7,pitch/2.75), sill, 1.
             continue
         if front:
             style = scheme if i == main or not hero else 'casement' if i < main else 'paired'
+            if not documented and not hero and count>1 and i!=main:
+                style = 'casement' if i<main else 'sash'
             tall = (pitch < 2.6 and not hero) or (style=='posts' and pitch < 3.15)
             sill = .58 if style=='posts' else .65 if tall else .71 if hero and i==main else .86
             scale = 1.14 if hero and i==main and not tall else 1.
-            limit = 1.84 if hero and i==main else 1.16
+            limit = 1.84 if hero and i==main else .86 if style=='sash' else 1.16
         else:
-            if span<4.2 or count>1 and i==outer and abs(aspect)>.6:
+            if span<4.2 or count>1 and i==outer and not rear:
                 style, tall, sill, scale, limit = 'awning',False,1.22,.68,.88
-            elif abs(aspect)<.6 and i==main:
+            elif rear and i==main:
                 style, tall, sill, scale, limit = 'thermal',False,.71,1.13,1.57
+            elif count>3 and i==outer and rear:
+                style, tall, sill, scale, limit = 'awning',False,1.08,.82,.96
+            elif pair and abs(i-main)>=2 and i>main:
+                # Extra-long elevations have a second high utility opening.
+                style, tall, sill, scale, limit = 'awning',False,1.18,.74,.92
             else:
-                # One of the smaller corner rooms uses a projecting vertical
-                # casement. Keep Blender sliders on the longer return.
-                style = 'casement' if i==main else 'paired' if i<main else None
+                # Use compact inserts on the returns. The more expensive
+                # bevelled Blender sliders are retained on the street.
+                style = 'casement' if i==main else 'paired' if i<main else 'sash'
                 tall = pitch<2.6 or (style=='casement' and wall>2.9)
-                sill, scale, limit = .63 if tall else .91, 1., 1.14
+                limit = .86 if style=='sash' else 1.27 if i==main else 1.14
+                sill, scale = .63 if tall else .91, 1.
         width = min(limit,(pitch-.52)/(1.22 if tall else 1.7))
         yield centre, None if style=='slider' else style, tall, width, sill, scale
 
@@ -207,7 +251,7 @@ class Joinery:
         b = self.centre[1] + x*self.side[1] + d*self.normal[1]
         return a, self.base+y, b
 
-    def box(self, mat, x, y, w, h, back, front, closed=False):
+    def box(self, mat, x, y, w, h, back, front, closed=False, sides=range(4)):
         # Ordering: lower left, upper left, upper right, lower right.
         l, r, a, b = x-w*.5, x+w*.5, y-h*.5, y+h*.5
         def ring(d):
@@ -216,43 +260,62 @@ class Joinery:
         self.quad(self.band, mat, *near)
         if closed:
             self.quad(self.band, mat, *reversed(far))
-        for i in range(4):
+        for i in sides:
             self.quad(self.band, mat, far[i-1], far[i], near[i], near[i-1])
 
-    def slats(self, w, h, vertical, colour):
+    def slats(self, w, h, colour):
         # Fold broad leaves towards the frame with a clear centre. Thin
         # alternating gaps across the entire pane produced a moire pattern.
-        if vertical:
-            for sign in (-1,1):
-                length = w*(.22 if sign<0 else .30)
-                count = max(2,round(length/.12))
-                lo = -w*.5 if sign<0 else w*.5-length
-                for i in range(count):
-                    a,b = lo+length*i/count,lo+length*(i+1)/count
-                    u,v = (-.102,-.075) if i%2 else (-.075,-.102)
-                    self.quad(self.band, colour, self.pt(a,.065,u), self.pt(a,h-.065,u),
-                              self.pt(b,h-.065,v), self.pt(b,.065,v))
-        else:
-            drop=min(.48*h,.14+.16*w)
-            self.quad(self.band,colour,self.pt(-w*.5,h-drop,-.087),self.pt(-w*.5,h-.05,-.104),
-                      self.pt(w*.5,h-.05,-.104), self.pt(w*.5,h-drop,-.087))
-            self.box('joint', 0,h-drop,w,.021,-.089,-.072)
+        for sign in (-1,1):
+            length = w*(.22 if sign<0 else .30)
+            count = max(2,round(length/.12))
+            lo = -w*.5 if sign<0 else w*.5-length
+            for i in range(count):
+                a,b = lo+length*i/count,lo+length*(i+1)/count
+                u,v = (-.102,-.075) if i%2 else (-.075,-.102)
+                self.quad(self.band, colour, self.pt(a,.065,u), self.pt(a,h-.065,u),
+                          self.pt(b,h-.065,v), self.pt(b,.065,v))
+
+    def shade(self, w, h, drop, tone):
+        # A fabric shade and weighted hem in front of the opaque glass
+        # and behind the sash. Keep the hem on the middle detail level.
+        l, r, bottom = -.5*w+.052, .5*w-.052, h*(1-drop)
+        p = self.pt
+        self.quad(self.band,tone,p(l,bottom,-.092),p(l,h-.051,-.103),
+                  p(r,h-.051,-.103),p(r,bottom,-.092))
+        self.quad(self.band,'bronze',p(l,bottom-.016,-.087),p(l,bottom,-.092),
+                  p(r,bottom,-.092),p(r,bottom-.016,-.087))
 
     def window(self, style, frame, w, h, apron=False):
         # One closed glass insert in each aperture at both distances. The
         # far quad and four reveals are generated by Elevation.insert().
         close = self.band == 'near'
         self.box('glass', 0, h*.5, w+.012, h+.012, -.127, -.110, True)
+        # Only the return facing the glass is visible inside a recessed
+        # perimeter frame. Ends are buried in the adjoining jamb or wall.
         for sign in (-1, 1):
-            self.box(frame, sign*(w*.5-.024), h*.5, .062, h+.012, -.119, -.027)
-            self.box(frame, 0, h*.5+sign*(h*.5-.024), w-.11, .062, -.118, -.026)
+            self.box(frame, sign*(w*.5-.024), h*.5, .062, h+.012, -.119, -.027,
+                     sides=(3,) if sign<0 else (1,))
+            self.box(frame, 0, h*.5+sign*(h*.5-.024), w-.11, .062, -.118, -.026,
+                     sides=(2,) if sign<0 else (0,))
         self.box('concrete', 0, .011, w+.025, .049, -.103, .052)
+        # In district coordinates +X points south, -Z west. Lower shades on
+        # south and west exposures. These are estimates, not measured shades.
+        warm = self.normal[0]>.6 or self.normal[1]<-.6
+        cloth = 'trim' if frame in ('wood','bronze','slateTrim') else 'joint'
+        if style=='sash':
+            self.box(frame, 0, h*.47, w-.108, .05, -.117, -.030, sides=(0,2))
+            self.shade(w,h,.57 if warm else .28,cloth)
+            return
         if style == 'awning':
             self.box('metal', 0, h*.55, w-.108, .029, -.117, -.030)
+            self.shade(w,h,.78 if warm else .41,'joint')
             return
         if style=='casement':
             self.box(frame, -.124*w, h*.5, .052, h-.109, -.114, -.032)
             self.box(frame, .19*w, h*.68, .626*w-.10, .032, -.112, -.035)
+            if warm or h>w:
+                self.shade(w,h,.42 if h>w else .24,cloth)
             return
         if style in ('thermal','storm'):
             split = h*(.5 if style=='storm' else .78)
@@ -263,6 +326,8 @@ class Joinery:
                     self.box(frame,0,h*.5+sign*(h*.5-.037),w-.105,.043,-.043,.029)
             else:
                 self.box(frame,.17*w,split*.5,.054,split-.072,-.115,-.042)
+                if w>1.82:
+                    self.slats(w-.118,h,cloth)
             return
         if style in ('picture', 'posts', 'vertical'):
             for s in (-1, 1):
@@ -277,10 +342,14 @@ class Joinery:
             for s in (-1, 1):
                 self.box(frame, s*(w*.5+.054), (h-.39)*.5, .106, h+.49, -.016, .072)
             self.box(frame, 0, h+.046, w+.11, .105, -.017, .069)
+        if style in ('picture','posts') and w>1.85:
+            self.slats(w-.118,h,cloth)
+        if style=='paired':
+            self.shade(w,h,.46 if warm else .19,cloth)
         if not close:
             return
-        if style in ('paired', 'vertical', 'grille'):
-            self.slats(w-.118, h, style != 'paired', 'joint' if style=='grille' else 'trim')
+        if style in ('vertical', 'grille'):
+            self.slats(w-.118, h, 'joint' if style=='grille' else 'trim')
         elif style == 'picture':
             self.box('joint', 0, h-.122, w-.114, .121, -.109, -.072)
         if style == 'grille':

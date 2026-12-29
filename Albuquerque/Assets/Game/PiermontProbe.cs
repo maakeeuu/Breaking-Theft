@@ -380,6 +380,32 @@ namespace ABQ
                 if(broken!=null)GlassState("after F6 return");
             }
 
+            IEnumerator Seams()
+            {
+                yield return View("GarageRake",Site(-10,-17,1.63f),Site(-19.03f,-7.36f,3.35f),49);
+                yield return View("OrlandoRake",Site(-20,-27,1.77f),Site(-11.81f,-36.68f,3.26f),50);
+                yield return View("SouthRake",Site(26,-17,1.65f),Site(33.1f,-7.77f,3.5f),50);
+            }
+
+            // Isolate surface diagnostics from the timed route. No input replay,
+            // video capture, or modification of the camera benchmark.
+            if(Array.IndexOf(args,"-piermontFinishes")>=0)
+            {
+                yield return Seams();
+                yield return View("PiermontBays",Site(38,-22,3.6f),Site(48,-6,2.32f),53);
+                yield return View("Canopy",Site(43,10.4f,3.8f),Site(49.97f,14.7f,6.6f),63);
+                yield return View("RearBorder",Site(46,12.5f,4.35f),Site(47,18.1f,.75f),65);
+                yield return View("Treetops",Site(31,-3,13.2f),Site(21,28,5),55);
+                yield return View("BoardFence",Site(44,12.4f,1.68f),Site(51,18.2f,1.4f),60);
+                yield return View("Fronts",Site(-3,-25,1.65f),Site(-14,-7,2.1f),51);
+                clock.SkipTo(day.AddHours(22));
+                yield return Hold(Vector2.zero,2);
+                yield return View("CanopyNight",Site(43,10.4f,3.8f),Site(49.97f,14.7f,6.6f),63);
+                Debug.Log($"ABQ PIERMONT finishes. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+
             bool travel=!quick && !video && Array.IndexOf(args,"-piermontTravel")>=0;
             IEnumerator film=video?PiermontFrames():travel?TravelFrames():null;
             if(film!=null)StartCoroutine(film);
@@ -435,8 +461,12 @@ namespace ABQ
                             yield return View("Ironwork",Site(72,139,1.9f),Site(83,131,1.4f),55);
                         }
                     }
+                    yield return View("SideRun",Site(128.8f,-12,2.4f),Site(128.8f,-2,1.35f),61);
                     yield return View("Courtyards",Site(95,49,32),Site(75,14,1),57);
                     yield return View("BlockWall",Site(84,91,5.4f),Site(75,100,1),61);
+                    yield return Place(-34.3f,203.9f,0,Site(-34.3f,203.9f).y);
+                    yield return Hold(Vector2.zero,2);
+                    yield return View("RearJunction",Site(-34.3f,203.9f,3.8f),Site(-41.4f,211,1.05f),63);
                     yield return Place(4,-16.3f,0,Site(4,-16.3f).y);
                     yield return Hold(Vector2.zero,2);
                     yield return View("PatioRoof",Site(24.1f,18.3f,2),Site(24.5f,11.3f,1.5f),60);
@@ -447,6 +477,7 @@ namespace ABQ
                         "19-Canopy",Vector3.left*4);
                     yield return View("RearBorder",Site(46,12.5f,4.35f),Site(47,18.1f,.75f),65);
                     yield return View("Treetops",Site(31,-3,13.2f),Site(21,28,5),55);
+                    yield return Seams();
                     yield return View("PaleGable",Site(33,-22,1.75f),Site(33,-38,1.85f),55);
                     yield return View("Timber",Site(-8,-23,1.75f),Site(-8,-39,1.7f),56);
                     yield return View("SouthGable",Site(22,-23,1.8f),Site(31,-4,2.3f),55);
@@ -569,6 +600,7 @@ namespace ABQ
                     car.TestBrake=false;
                     clock.SkipTo(day.AddHours(22));
                     yield return Hold(Vector2.zero,2);
+                    yield return View("CanopyNight",Site(43,10.4f,3.8f),Site(49.97f,14.7f,6.6f),63);
                     yield return View("PiermontNight",Site(5,-23,1.68f),Site(5,-4,1.82f),60,"11b-Night",Vector3.left*5);
                 }
             }

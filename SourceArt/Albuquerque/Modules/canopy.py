@@ -74,17 +74,20 @@ def branch(slot):
                 a=b
                 side=1 if j%2 else -1
                 az=angle+side*(1.14-.35*u+.29*sin(key+j))
-                length=(.134+.045*sin(j*2.1+key))*(1.06-u*.32)
+                length=(.146+.051*sin(j*2.1+key))*(1.07-u*.35)
                 c=b+unit(az)*length
                 c.z+=.04*cos(j+key)
                 stem(b,c,.0022)
-                for k in range(11 if needle else 8):
-                    s=(k+1)/(11 if needle else 8)
+                # Separate sprays at the base instead of overlapping each
+                # blade with its neighbour. Keep more individual tips.
+                leaf_count=12 if needle else 9
+                for k in range(leaf_count):
+                    s=(k+1)/leaf_count
                     root=b.lerp(c,s)
                     seed=key+j*9.3+k*3.1
-                    size=(.067+.022*cos(seed))*(1-.22*s)
+                    size=(.057+.018*cos(seed))*(1-.20*s)*(.92+.115*cos(key+j))
                     d=az+(-1 if k%2 else 1)*(.97-.55*s+.27*sin(seed))
-                    blade(root,d,size,size*(.094 if needle else (.278-.033*slot)),seed)
+                    blade(root,d,size,size*(.093 if needle else (.253-.024*slot)),seed)
     # Reserve a transparent margin in every quadrant, even on smaller mips.
     lo = [min(v[i] for v in verts) for i in range(2)]
     hi = [max(v[i] for v in verts) for i in range(2)]

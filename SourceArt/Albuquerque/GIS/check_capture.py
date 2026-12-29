@@ -353,6 +353,12 @@ LABELS = {
     "Brick": "Кирпичный фасад",
     "Siding": "Деревянная обшивка",
     "Courtyards": "Покрытия дворов между улицами",
+    "GarageRake": "Примыкание гаража к дому на Пирмонте",
+    "OrlandoRake": "Скат со стороны Орландо",
+    "SouthRake": "Подшивка фронтона",
+    "RearJunction": "Стык стен в глубине участка",
+    "SideRun": "Боковое ограждение у гаража",
+    "CanopyNight": "Крона ночью",
     "PatioRoof": "Терраса за южным домом",
     "Garage": "Дом Уайтов со стороны улицы",
     "PiermontEast": "Piermont по направлению +X",
@@ -405,6 +411,7 @@ def gallery(run, log, layer):
                 "LaPlaya", "UpperWing", "LowWing", "BayCourt", "Veneer", "Brick", "Siding", "Courtyards", "PatioRoof",
                 "CrossGables", "Recess", "PiermontBays", "BlockWall", "PiermontFront", "GravelBed",
                 "Espejo", "EspejoPath", "GardenWalls", "DryCreek", "PaleGable", "Timber",
+                "GarageRake", "OrlandoRake", "SouthRake", "RearJunction", "SideRun", "CanopyNight",
                 "Ironwork", "BoardFence", "OpenGate", "Canopy", "RearBorder", "Treetops",
                 "Orlando",
                 "Verge",
@@ -507,6 +514,42 @@ dialog img{max-height:80vh;object-fit:contain;cursor:zoom-out}
 """
 
 
+def travel_plot(series, ms, title):
+    """Show sustained slow sections independently of single-frame spikes."""
+    starts = np.cumsum(ms) - ms
+    groups = []
+    for bucket in np.unique((starts // 2000).astype(int)):
+        idx = np.flatnonzero((starts >= 2000 * bucket) & (starts < 2000 * (bucket + 1)))
+        if ms[idx].sum() < 1900:  # Skip the short tail in this diagnostic only.
+            continue
+        groups.append((1000 / ms[idx].mean(), series[idx[0]], series[idx[-1]], int(bucket)))
+    if not groups:
+        return ""
+    low, first, last, _ = min(groups, key=lambda group: group[0])
+    ceiling = max(80, 10 * math.ceil(max(group[0] for group in groups) / 10))
+    width = 428 / len(groups)
+    target = 130 - 120 * 60 / ceiling
+    bars = []
+    for i, (fps, begin, end, bucket) in enumerate(groups):
+        height = 120 * fps / ceiling
+        color = "#f3af7b" if begin is first else "#73ccb6"
+        hint = f"{2*bucket}–{2*bucket+2} с · {fps:.2f} FPS · кадры {begin['frame']}–{end['frame']}"
+        bars.append(f'<rect x="{40+i*width:.2f}" y="{130-height:.2f}" width="{width*.86:.2f}" '
+                    f'height="{height:.2f}" fill="{color}"><title>{ESC(hint)}</title></rect>')
+    position = ""
+    if all(k in first for k in ("x", "z")):
+        position = f" · x {float(first['x']):.1f}, z {float(first['z']):.1f} м"
+    return (
+        f'<figure><b>{ESC(title)}</b><svg viewBox="0 0 480 158" role="img" aria-label="{ESC(title)} · FPS">'
+        + "".join(bars)
+        + f'<path d="M37,{target:.2f}h431" stroke="#f4f8fc" stroke-dasharray="4 4"/>'
+        + f'<text x="8" y="{target+5:.2f}">60</text><text x="40" y="151">0 с</text>'
+        + f'<text x="468" y="151" text-anchor="end">{2*len(groups)} с</text></svg>'
+        + f'<figcaption>Минимум {low:.2f} FPS · кадры {int(first["frame"])}–{int(last["frame"])}'
+        + position + "</figcaption></figure>"
+    )
+
+
 def moving_camera(run, log, warnings):
     """Keep film encoding and static poses out of the walking/driving measurements."""
     path = run.parent / "travel" / "Travel.csv"
@@ -519,7 +562,7 @@ def moving_camera(run, log, warnings):
         return {}, ""
     with path.open(encoding="utf-8-sig") as src:
         rows = list(csv.DictReader(src))
-    result, table = {}, []
+    result, table, charts = {}, [], []
     for key, title in [("02-FrontDoor","Вход и выход"), ("03-Walk","Пешком по району"),
                        ("15-Jesse","Пробежка"), ("07-Driving","Езда и торможение")]:
         series = [r for r in rows if r["leg"] == key]
@@ -529,6 +572,7 @@ def moving_camera(run, log, warnings):
                 or any(b != a+1 for a,b in zip(frames, frames[1:]))):
             warnings.append("Неполный замер в движении " + key)
             continue
+        charts.append(travel_plot(series, ms, title))
         ordered = np.sort(ms)
         p95 = ordered[math.ceil(.95*len(ms))-1]
         low = 1000 / ordered[-math.ceil(.01*len(ms)):].mean()
@@ -544,6 +588,10 @@ def moving_camera(run, log, warnings):
         '<div class="scroll"><table><thead><tr><th>Отрезок</th><th>Кадры</th><th>FPS</th>'
         "<th>p95, мс</th><th>1% low</th><th>Макс., мс</th></tr></thead><tbody>"
         + "".join(table) + "</tbody></table></div>"
+        + "<p>Средний FPS за каждые две секунды. Пунктир отмечает 60 FPS, оранжевый столбец "
+          "показывает самый медленный отрезок и начало его пути в координатах Unity. "
+          "В таблице учтены все кадры, на графике опущен неполный хвост короче 1,9 с.</p>"
+        + '<div class="two">' + "".join(charts) + "</div>"
     )
 
 
@@ -555,6 +603,8 @@ def compare_builds(output, run, log, earlier, baseline):
     if any(old[k] != log[k] for k in ("gpu", "quality")):
         raise ValueError("Photo comparison requires the same hardware and quality")
     views = {
+        "Canopy": "Крона снизу", "Treetops": "Кроны сверху", "RearBorder": "Посадки у ограды",
+        "SouthGable": "Свес гаража", "BlockWall": "Кладка", "PiermontEast": "Улица",
         "BoardFence": "Задний двор", "PiermontBays": "Парные ворота",
         "GardenWalls": "Границы участков", "Fronts": "Соседний дом",
         "DryCreek": "Сухое русло", "Espejo": "Кирпичная облицовка",
@@ -564,6 +614,8 @@ def compare_builds(output, run, log, earlier, baseline):
     sources = []
     matched = []
     for name in views:
+        if name not in old["poses"] or name not in log["poses"]:
+            continue
         a, b = old["poses"][name], log["poses"][name]
         if any(a[k] != b[k] for k in ("eye", "q", "fov", "w", "h")):
             continue

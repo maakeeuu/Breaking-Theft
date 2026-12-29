@@ -233,36 +233,62 @@ def _rosette(ctx, x, z, y, radius, angle, upright):
             ctx["cylinder"](base,tip,.009,.038,"cream" if i%3 else "rush","near",3)
 
 
+def _bank_positions(area, phase):
+    """Plant along the inside of a curved boundary, including the short return.
+
+    The old perimeter sample moved *both* ways across the soil edge and could
+    miss almost all of a long narrow bed. An eroded ring has space on all sides.
+    Sample alternating depths, leaving room for a lower fringe between shrubs.
+    """
+    for inset in (.73, .49, .29):
+        for piece in _pieces(area.buffer(-inset, quad_segs=2), .18):
+            rim = piece.exterior
+            steps = max(3, ceil(rim.length/(2.25*inset)))
+            for i in range(steps):
+                # A long bank can reach its budget before all points are
+                # processed. Visit both ends and the middle from the start.
+                f = (phase*.07 + i*GOLDEN/tau) % 1
+                yield rim.interpolate(f, normalized=True).coords[0]
+
+
 def _plant(ctx, bed, finish, side, kind, reserve, counts):
     """An asymmetric clump of perennials, small shrubs and local stone."""
     import foliage
     safe = bed.buffer(-.095,quad_segs=2)
     if safe.is_empty:
         return 0
-    centre = np.asarray(sh.maximum_inscribed_circle(safe,tolerance=.12).coords[0])
+    # A surveyed shrub or a tree can cover the old centre of a planting bed.
+    # Place the anchor in the largest remaining pocket before adding outliers.
+    planting = _subtract(safe, reserve)
+    if planting.is_empty:
+        return 0
+    centre = np.asarray(sh.maximum_inscribed_circle(planting,tolerance=.055).coords[0])
     normal = np.asarray([-side[1],side[0]])
     phase = float(centre @ side)*.61 + float(centre @ normal)*.38
     width,length = np.ptp((np.asarray(bed.exterior.coords)-centre) @ np.stack((side,normal),axis=1),axis=0)
-    limit = min(16 if kind=="bank" else 10, max(2, ceil(sqrt(bed.area)*(2.6 if kind=="bank" else 1.94))))
+    limit = min(15 if kind=="bank" else 10, max(2, ceil(sqrt(bed.area)*(2.25 if kind=="bank" else 1.94))))
+    bank = _bank_positions(planting, phase) if kind=="bank" else None
     placed = []
     count = 0
     sh.prepare(safe)
-    for j in range(76 if kind=="bank" else 46):
+    for j in range(125 if bank else 46):
         a = phase + GOLDEN*j
         # Alternate a tight cluster at the crown of the bed with an outlier.
         s = 0 if j==0 else .19+.27*((j*7)%11)/10
-        if kind=="bank" and j:
-            # Spread the taller shrubs along the whole rear screen, even for
-            # L-shaped pockets where the largest inscribed circle is at one end.
-            rim = bed.exterior.interpolate((j*.618033989)%1, normalized=True)
-            x,z = np.asarray(rim.coords[0]) + (.37+.45*s)*(cos(a)*side+sin(a)*normal)
+        if bank and j:
+            pos = next(bank, None)
+            if pos is None:
+                break
+            x,z = pos
         else:
             x,z = centre+s*(cos(a)*width*side+sin(a)*length*normal)
         if not sh.contains_xy(safe,x,z):
             continue
         p = sh.Point(x,z)
         target = (.89 if kind=="bank" else .76) if count==0 else .49
-        radius = min(p.distance(safe.boundary), target+.12*sin(a))
+        if bank and 0 < count < 5:
+            target = .68
+        radius = min(p.distance(planting.boundary)-.047, target+.12*sin(a))
         for px,pz,r in placed:
             radius = min(radius, dist((x,z),(px,pz))-r-.045)
         if radius < .195 or len(reserve.query(p,predicate="dwithin",distance=radius+.045)):
@@ -273,7 +299,7 @@ def _plant(ctx, bed, finish, side, kind, reserve, counts):
         if count and cos(a*1.37) < -.62 and kind not in ("shrub","bank"):
             _rock(ctx,x,z,radius,a,"stone" if finish=="mulch" else "fieldstone",y)
             counts["stone"]+=1
-        elif (kind=="shrub" or kind=="bank" and (not count or radius>.32) or
+        elif (kind=="shrub" or kind=="bank" and (not count or radius>.43) or
               count==0 and sin(phase)>-.27 or radius>.42 and sin(phase+a)>.68):
             pigment = "olive" if cos(phase)>.35 else "leaf"
             h = radius*((1.73 if kind=="bank" else 1.32)+.43*cos(a))
@@ -282,7 +308,9 @@ def _plant(ctx, bed, finish, side, kind, reserve, counts):
             # including the sparser second level of detail on a bank.
             for layer in ("near","mid"):
                 ctx["cylinder"]((x,y-.08,z),bud,radius*.068,radius*.028,"twig",layer,4)
-            for direction in (a,a+2.41):
+            # A continuous hedge shares its outline with the next plant.
+            # Smaller bushes along that line only need one projecting spray.
+            for direction in ((a,) if bank and radius < .59 else (a,a+2.41)):
                 end = foliage.offset(bud,direction,.38*radius,.12*h)
                 ctx["cylinder"]((x,y-.04,z),end,radius*.043,radius*.015,"twig","near",3)
                 foliage.spray(end,radius*.49,h*.46,direction,pigment,"near",4,6)
@@ -408,6 +436,21 @@ def _plot(ctx, plan, house, footprint, front, rear, obstacles, wet, settled):
     # Inset behind the widest projecting bay to catch the entry return.
     start = max(cross.max() - 3.9, cross.max()*.53)
     end = cross.max() + (7.5 if rear else 10.)
+    if rear and "_enclosures" in ctx:
+        # A fixed seven-metre bed never reached the wall of a deep back yard.
+        # Probe perpendicular to the rear elevation and stop at the divider.
+        # Ignore isolated side returns and unsupported open land at map edges.
+        hits = []
+        tree = ctx["_yard_clearance"]
+        for u in np.linspace(lo+.6, hi-.6, 5):
+            p = centre + u*side + (cross.max()+.04)*direction
+            ray = sh.LineString([p, p + 18*direction])
+            ids = tree.query(ray, predicate="intersects")
+            if len(ids):
+                spans = sh.intersection(tree.geometries[ids], ray)
+                hits.append(min(sh.distance(sh.Point(p), spans)))
+        if len(hits) >= 3:
+            end = max(end, cross.max()+float(np.median(hits)))
     band = _rectangle(centre, side, direction, lo, hi, start, end)
     free = _subtract(band, obstacles)
     if not free.is_empty:
@@ -418,6 +461,8 @@ def _plot(ctx, plan, house, footprint, front, rear, obstacles, wet, settled):
     # complex outlines near clipped roofs. It never dilates beyond the envelope.
     free = free.buffer(-.63, quad_segs=2).buffer(.60, quad_segs=2)
     spaces = sorted(_pieces(free,4.2), key=lambda a:-a.area)
+    if rear and end > cross.max()+7.5:
+        spaces = [g for g in spaces if g.distance(footprint) < 7.5]
     if not spaces:
         return
     plot = house["garden"]

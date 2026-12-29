@@ -2,7 +2,9 @@
 import json
 import struct
 import unittest
+from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import shapely as sh
@@ -50,6 +52,38 @@ class GardenCoverage(unittest.TestCase):
         self.assertTrue(sh.contains_xy(by_name["yardSage"], 15, 5))
         self.assertTrue(sh.contains_xy(by_name["yardFringe"], 16.15, 5))
         self.assertTrue(sh.contains_xy(by_name["gravel"], 16.6, 5))
+
+    def test_long_planting_screen_reaches_both_ends(self):
+        import foliage
+        bed = sh.box(0, 0, 24, 2.2)
+        reserve = sh.STRtree([sh.Point(12, 1.1).buffer(1.05)])
+        anchors = []
+        ctx = dict(height=lambda x,z: 0., cylinder=lambda *_: None, quad=lambda *_: None,
+                   cell=lambda x,z: anchors.append(sh.Point(x,z)))
+        with patch.object(foliage, "spray"):
+            n = gardens._plant(ctx, bed, "yardEarth", np.array([1.,0.]), "bank",
+                               reserve, Counter())
+        self.assertEqual(n, len(anchors))
+        self.assertGreater(n, 6)
+        self.assertLess(min(p.x for p in anchors), 4.)
+        self.assertGreater(max(p.x for p in anchors), 20.)
+        for p in anchors:
+            self.assertTrue(bed.contains(p))
+            self.assertGreater(p.distance(reserve.geometries[0]), .19)
+
+    def test_deep_plot_reaches_its_own_wall_only(self):
+        home = sh.box(0, 0, 12, 8)
+        fence = sh.box(-2, -15.25, 14, -15)
+        yard = gardens.GardenPlan()
+        ctx = dict(_enclosures=True, _yard_clearance=sh.STRtree([home, fence]),
+                   _fence_area=fence, reflectance=lambda _: 128.)
+        house = dict(at=[6, 4], id="test", garden={}, finish="cream")
+        gardens._plot(ctx, yard, house, home, np.array([0.,1.]), True,
+                      sh.STRtree([home.buffer(.3), fence.buffer(.28)]), sh.Polygon(), [])
+        screens = [b for b, *_, k in yard.beds if k == "bank"]
+        self.assertEqual(len(screens), 1)
+        self.assertLess(screens[0].distance(fence), 1.)
+        self.assertTrue(all(b.bounds[1] > -15 for b,*_ in yard.beds))
 
     def test_curved_corners_stay_out_of_recess(self):
         area = sh.box(0, 0, 12, 4)

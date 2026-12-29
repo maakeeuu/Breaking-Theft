@@ -83,6 +83,51 @@ class Enclosures(unittest.TestCase):
     def distance(self, shape):
         return shape.distance(self.edges.geometries[self.edges.nearest(shape)])
 
+    def test_staggered_houses_and_rear_junction(self):
+        # Both ends of the bay used to be lost in a footprint after fitting.
+        passage = sh.LineString([(128.8, -9), (128.8, 3.9)])
+        self.assertTrue(self.dividers.buffer(.16).covers(passage))
+        corner = sh.Point(-41.4, 211.0)
+        self.assertEqual(sum(g.distance(corner) < .1 for g in self.runs), 3)
+
+    def test_detour_rejoins_both_original_ends(self):
+        divider = sh.LineString([(0, 0), (12, 0)])
+        tree = sh.Point(4, .11).buffer(.52)
+        house = sh.box(2, -.95, 8, -.3)
+        blocked = tree.union(house)
+        path = enclosures._bypass(divider, [tree], blocked)
+        self.assertTrue(path.disjoint(blocked))
+        self.assertTrue(path.boundary.equals(divider.boundary))
+        self.assertLess(path.length, divider.length + 1.)
+
+        # A tree right at a T junction needs the three spans to move together.
+        joint = sh.MultiLineString([[(0, 0), (12, 0)], [(12, 0), (21, 0)], [(12, 0), (12, 9)]])
+        trunk = sh.Point(12.2, -.15).buffer(.53)
+        rerouted = enclosures._bypass(joint, [trunk], trunk)
+        self.assertTrue(rerouted.disjoint(trunk))
+        self.assertEqual(len(sh.get_parts(rerouted)), 3)
+        ends = Counter(p for g in sh.get_parts(rerouted) for p in (g.coords[0],g.coords[-1]))
+        self.assertEqual(sorted(ends.values()), [1, 1, 1, 3])
+
+    def test_rear_returns_connect_without_blocking_a_drive(self):
+        sides = [sh.LineString([(x, 0), (x, 22)]) for x in (0, 18)]
+        walk = sh.box(-30, -5, 40, -1)
+        links = enclosures._rear_returns(sides, walk, walk)
+        self.assertEqual(len(links), 1)
+        self.assertTrue(links[0].equals(sh.LineString([(0, 22), (18, 22)])))
+        drive = sh.box(8, 3, 10, 28)
+        self.assertFalse(enclosures._rear_returns(sides, walk.union(drive), walk))
+
+        rear = sh.LineString([(-7, 26), (24, 26)])
+        spans = [sides[0], rear]
+        enclosures._resume(spans, walk, walk)
+        self.assertTrue(spans[0].touches(spans[1]))
+        self.assertIn(spans[0].coords[-1], spans[1].coords)
+        slabs = sh.box(-2, 23, 3, 25)
+        spans = [sides[0], rear]
+        enclosures._resume(spans, walk.union(slabs), walk)
+        self.assertTrue(spans[0].equals(sides[0]))
+
     def test_short_sections_must_connect_to_a_neighbour(self):
         degree = Counter(p for g in self.runs for p in (g.coords[0], g.coords[-1]))
         for g in self.runs:

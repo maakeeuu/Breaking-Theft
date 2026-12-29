@@ -31,7 +31,7 @@ def _gaps(houses):
     parts = sh.get_parts(sh.voronoi_polygons(sh.MultiPoint(seeds), ordered=True))
     owners = np.asarray(owners)
     cells = [sh.coverage_union_all(parts[owners == i]) for i in range(len(houses))]
-    simple = sh.coverage_simplify(cells, 2.2)
+    simple = sh.coverage_simplify(cells, 1.65)
     return sh.union_all([cell.boundary for cell in simple])
 
 
@@ -126,6 +126,18 @@ def _straighten(lines, houses, obs):
         return sh.LineString()
     system = coo_matrix((values, (row, col)), shape=(len(rhs), 2*len(pts))).tocsr()
     solved = lsqr(system, rhs, atol=1e-10, btol=1e-10)[0].reshape(-1, 2)
+    # A straightening target can be inside the next house, particularly on
+    # staggered rows. Ease both endpoints back towards the original free gap
+    # before clipping. Always move the junction including all incident bays.
+    corners = np.array(list(pts))
+    idx = np.array(edges)
+    for _ in range(3):
+        touch = sh.linestrings(solved[idx])
+        where = house_index.query(touch, predicate='dwithin', distance=.61)[0]
+        if not len(where):
+            break
+        affected = np.unique(idx[where])
+        solved[affected] = .45*solved[affected] + .55*corners[affected]
     # Collapse a sub-pier offset into one junction rather than two interleaved
     # caps and a few centimetres of wall.
     for i, j in sorted(cKDTree(solved).query_pairs(.59)):
@@ -133,10 +145,166 @@ def _straighten(lines, houses, obs):
     return sh.union_all(sh.linestrings(solved[np.array(edges)]), grid_size=.005)
 
 
+def _clear_corners(sections, woods, stop):
+    """Shift a junction as a unit if the original pier collides with a tree."""
+    links = {}
+    for i, line in enumerate(sections):
+        for j in (0,-1):
+            links.setdefault(line.coords[j], []).append((i,j))
+    # Restrict the search to conflicting corners. Other measured endpoints stay put.
+    for p, adjacent in links.items():
+        if len(adjacent) < 2:
+            continue
+        point = sh.Point(p)
+        trees = woods.query(point, predicate="dwithin", distance=.75)
+        if not any(sections[i].intersects(woods.geometries[t]) for t in trees for i,j in adjacent):
+            continue
+        far = [sections[i].coords[-1-j] for i,j in adjacent]
+        origin = np.asarray(p)
+        for radius in (.25, .48, .72, .96):
+            for k in range(8):
+                angle = math.pi*k/4
+                q = origin + radius*np.array([math.cos(angle),math.sin(angle)])
+                spans = [sh.LineString([q,b]) for b in far]
+                if all(g.length>.7 and stop.disjoint(g) for g in spans):
+                    for (i,j),g in zip(adjacent,spans):
+                        sections[i] = g if j==0 else sh.reverse(g)
+                    break
+            else:
+                continue
+            break
+
+
+def _resume(runs, stop, walk):
+    """Tie an isolated back end to the first neighbouring span in its path."""
+    from shapely.ops import nearest_points
+    degree = Counter(p for g in runs for p in (g.coords[0],g.coords[-1]))
+    index = sh.STRtree(runs)
+    for i,g in enumerate(runs):
+        for a,b in [(g.coords[0],g.coords[1]),(g.coords[-1],g.coords[-2])]:
+            start = sh.Point(a)
+            if degree[a] != 1 or start.distance(walk) < 13 or start.distance(stop) < .35:
+                continue
+            nearby = index.query(start, predicate='dwithin', distance=10.)
+            j = min((k for k in nearby if k != i), key=lambda k:(runs[k].distance(start), k), default=None)
+            if j is None:
+                continue
+            other = runs[j]
+            target = nearest_points(other,start)[0]
+            direct = np.subtract(target.coords[0], a)
+            reach = np.linalg.norm(direct)
+            if reach < .75 or (direct@np.subtract(a,b)) < .55*reach*math.dist(a,b):
+                continue
+            # Reuse an existing post when it is close to the projected contact.
+            nodes = np.asarray(other.coords)
+            distances = np.linalg.norm(nodes-target.coords[0],axis=1)
+            if distances.min() < .72:
+                contact = nodes[distances.argmin()]
+            else:
+                contact = np.array(target.coords[0])
+            link = sh.LineString([a, contact])
+            if not stop.disjoint(link) or link.length < .7 or link.crosses(other):
+                continue
+            core = sh.LineString([link.interpolate(.28),link.interpolate(-.28)])
+            if any(k != i and k != j for k in index.query(core,predicate="dwithin",distance=.22)):
+                continue
+            if distances.min() >= .72:
+                parts = sh.linestrings(np.stack((nodes[:-1], nodes[1:]), axis=1))
+                n = np.argmin(sh.distance(parts,target))
+                runs[j] = sh.LineString(np.insert(nodes,n+1,contact,axis=0))
+            runs[i] = sh.LineString([contact, *g.coords] if a == g.coords[0] else [*g.coords, contact])
+            index = sh.STRtree(runs)
+            break
+
+
+def _bypass(graph, trees, stop):
+    """Keep both ends of a divider and dogleg round a trunk if space permits."""
+    woods = sh.STRtree(trees)
+    sections = sh.get_parts(graph)
+    _clear_corners(sections, woods, stop)
+    index = sh.STRtree(sections)
+    changed = []
+    for i, line in enumerate(sections):
+        hits = woods.query(line, predicate='intersects')
+        if not len(hits):
+            continue
+        a, b = np.array([line.coords[0], line.coords[-1]])
+        u = _axis(line)
+        n = np.array([-u[1], u[0]])
+        # One straight bay across the whole group with short angled returns.
+        group = sh.get_coordinates(woods.geometries[hits]) - a
+        start, end = (group @ u).min() - .28, (group @ u).max() + .28
+        if start < .5 or line.length-end < .5:
+            continue
+        shift = group @ n
+        first = max(0., start - .95)
+        last = min(line.length, end + .95)
+        # Do not introduce a tiny piece between a corner and the first pier.
+        if first < .65:
+            first = 0.
+        if line.length-last < .65:
+            last = line.length
+        for offset in sorted([shift.min()-.16, shift.max()+.16], key=abs):
+            if abs(offset) > 1.6:
+                continue
+            path = sh.LineString([a+u*first, a+u*start+n*offset,
+                                  a+u*end+n*offset, a+u*last])
+            if not path.disjoint(stop):
+                continue
+            inner = sh.LineString(path.coords[1:3])
+            if any(j != i for j in index.query(inner, predicate='dwithin', distance=.45)):
+                continue
+            if any(path.crosses(other) for other in changed):
+                continue
+            pts = [a, *path.coords[1:-1], b]
+            if first > 0:
+                pts.insert(1, a+u*first)
+            if last < line.length:
+                pts.insert(-1, a+u*last)
+            sections[i] = sh.LineString(pts)
+            changed.append(path)
+            break
+    return sh.union_all(sections, grid_size=.005)
+
+
+def _rear_returns(runs, stop, walk):
+    """At the survey edge a missing neighbour can leave two long stubs.
+
+    Join only parallel returns facing away from the street on the same block.
+    Keep the end posts shared with both returns, and never close a road.
+    """
+    degree = Counter(p for g in runs for p in (g.coords[0], g.coords[-1]))
+    tips = []
+    for line in runs:
+        for p, q in [(line.coords[0], line.coords[1]), (line.coords[-1], line.coords[-2])]:
+            point = sh.Point(p)
+            if degree[p] == 1 and point.distance(walk) > 13 and point.distance(stop) > .4:
+                tips.append((np.array(p), np.subtract(p,q)/math.dist(p,q)))
+    if not tips:
+        return []
+    network = sh.union_all(runs)
+    accepted = []
+    for i,j in sorted(cKDTree([p for p,u in tips]).query_pairs(33.)):
+        a, u = tips[i]
+        b, v = tips[j]
+        length = math.dist(a,b)
+        if length < 7 or u@v < .73:
+            continue
+        direction = (b-a)/length
+        if max(abs(direction@u), abs(direction@v)) > .58:
+            continue
+        link = sh.LineString([a,b])
+        interior = sh.LineString([a+direction*.52,b-direction*.52])
+        if (link.distance(stop) > .15 and interior.distance(network) > .30
+                and all(interior.distance(other) > .3 for other in accepted)):
+            accepted.append(link)
+    return accepted
+
+
 def _network(ctx, houses, obs):
     """Keep side/back yards private, leave street-facing approaches open."""
     margin = sh.box(*ctx['cfg']['bounds']).buffer(6, join_style='mitre')
-    outside = ctx['walk'].buffer(6, quad_segs=3)
+    outside = ctx['walk'].buffer(4.0, quad_segs=3)
     inside = margin.intersection(sh.union_all(houses).buffer(19, quad_segs=3))
     rough = _gaps(houses).intersection(inside).difference(outside)
     graph = _straighten(rough, houses, obs)
@@ -148,6 +316,8 @@ def _network(ctx, houses, obs):
                           sh.union_all(ctx['drives']).buffer(.59, quad_segs=3),
                           *trees])
     stop = sh.union_all([fixed, ctx['footprints'].buffer(.53, quad_segs=3)])
+    sh.prepare(stop)
+    graph = _bypass(graph, trees, stop)
     # Keep a supported crest at the edge of a block even where the opposite
     # house is outside the survey. Avoid a second fence along the same divide.
     extra = []
@@ -176,6 +346,8 @@ def _network(ctx, houses, obs):
         links = sum(ends[p] > 1 for p in (g.coords[0], g.coords[-1]))
         if g.length >= (.48 if links == 2 else 3.7 if links else 8.5):
             kept.append(g)
+    kept.extend(_rear_returns(kept, stop, ctx['walk']))
+    _resume(kept,stop,ctx["walk"])
     # Re-node the graph after pruning. Short returns are allowed only while
     # attached. Joining again also removes degree-two nodes left by pruning.
     result = []
@@ -289,7 +461,8 @@ def _treatment(line, profile, crest):
     if crest:
         *_, height, samples, strength = crest[2]
         finish = 'stone' if strength < 55 else 'sand' if strength < 145 else 'cream'
-        return Treatment('block', finish, 'putty' if strength < 55 else 'trim', height, 3.8)
+        block = {'stone':'blockGray', 'sand':'blockSand', 'cream':'blockIvory'}
+        return Treatment('block', block[finish], 'putty' if strength < 55 else 'trim', height, 3.8)
     finish = profile.get('finish')
     if finish in ('masonry', 'adobe'):
         return Treatment('brick', 'brick' if finish == 'masonry' else 'masonry', 'buff', 1.62, 3.25)
@@ -300,11 +473,11 @@ def _treatment(line, profile, crest):
     if finish == 'cream':
         return Treatment('plaster', 'cream', 'sand', 1.58, 4.1)
     if finish == 'putty':
-        return Treatment('block', 'stone', 'cream', 1.74, 3.7)
+        return Treatment('block', 'blockGray', 'cream', 1.74, 3.7)
     return Treatment('plaster', finish or 'stucco', 'trim', 1.68, 3.85)
 
 
-def _box(ctx, a, b, width, lo, hi, material, *, detail=False, lift=0, bottom=False):
+def _box(ctx, a, b, width, lo, hi, material, *, detail=False, lift=0, bottom=False, between_posts=False):
     """A closed-top oriented rail with optional slope and a matching query mesh."""
     dx, dz = b[0]-a[0], b[1]-a[1]
     half = .5*width / math.hypot(dx, dz)
@@ -315,7 +488,9 @@ def _box(ctx, a, b, width, lo, hi, material, *, detail=False, lift=0, bottom=Fal
     p, q = ring(lo), ring(hi)
     quad = ctx['quad']
     for band, mat in ([('near', material)] if detail else [('base', material), ('solid', 'solid')]):
-        for i in range(4):
+        # The side ends of rails and wall leaves are completely inside the
+        # shared piers. Preserve the solid shell used for gameplay queries.
+        for i in ((1, 3) if between_posts and band != 'solid' else range(4)):
             quad(band, mat, p[i-1], q[i-1], q[i], p[i])
         quad(band, mat, *reversed(q))
         if bottom:
@@ -362,20 +537,28 @@ def _span(ctx, start, end, style, posts):
         low = min(ground) - .155
         for pt in (p,q):
             k = tuple(pt)
-            if k not in posts or h > posts[k][0]:
+            previous = posts.get(k)
+            if not previous:
                 posts[k] = (h,tangent,style)
+            else:
+                # The taller board bay must not narrow a masonry corner post.
+                old_height, old_axis, old_style = previous
+                if (style.kind!='boards', h) > (old_style.kind!='boards', old_height):
+                    posts[k] = (max(h, old_height), tangent, style)
+                else:
+                    posts[k] = (max(h, old_height), old_axis, old_style)
         if math.dist(p,q)<.23:
             continue
         # Stop just inside the column so no coplanar ends from neighbouring
         # bays overlap. The reveal behind the cap catches the afternoon sun.
-        inset = .052 if style.kind=='boards' else .096
+        inset = .052 if style.kind=='boards' else .076
         x,y = p+tangent*inset, q-tangent*inset
         if style.kind=='boards':
-            _box(ctx,x,y,.057,low,h,style.face)
+            _box(ctx,x,y,.057,low,h,style.face,between_posts=True)
             side = normal*.042
             for z in (h-.24,h-1.29):
-                _box(ctx,x+side,y+side,.043,z-.041,z+.041,style.cap,detail=True,bottom=True)
-            _box(ctx,x,y,.103,h-.006,h+.038,style.cap,detail=True,bottom=True)
+                _box(ctx,x+side,y+side,.043,z-.041,z+.041,style.cap,detail=True,bottom=True,between_posts=True)
+            _box(ctx,x,y,.103,h-.006,h+.038,style.cap,detail=True,bottom=True,between_posts=True)
             # Narrow battens on the outward face stand proud of the timber.
             # The continuous backing and rails remain visible in the gaps.
             boards = max(1,round(math.dist(x,y)/.196))
@@ -393,8 +576,8 @@ def _span(ctx, start, end, style, posts):
                                 (b[0],h-.008,b[1]),(a[0],h-.008,a[1]))
         else:
             top = h-.82 if style.kind=='iron' else h
-            _box(ctx,x,y,.18,low,top-.061,style.face)
-            _box(ctx,x,y,.228,top-.063,top,style.cap)
+            _box(ctx,x,y,.18,low,top-.061,style.face,between_posts=True)
+            _box(ctx,x,y,.228,top-.063,top,style.cap,between_posts=True)
             if style.kind=='iron':
                 _metalwork(ctx,x,y,top-.005,h,'bronze')
 

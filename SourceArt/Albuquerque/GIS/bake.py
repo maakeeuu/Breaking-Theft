@@ -121,6 +121,10 @@ def unit_mesh(part):
 
 units=[{k:[unit_mesh(m) for m in sections] for k,sections in data.items()} for data in modules]
 
+# Garage returns on the three neighbours of the protected lot. Edge numbers
+# refer to the CCW exterior in BuildingRegistry, not to an inferred entrance.
+GARAGE_GABLE={'203989792':3,'203989793':1,'754732313':7}
+
 def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
     from facade_details import Joinery, approach, bay_sizes
     from reveals import SIZES
@@ -315,30 +319,10 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
             result['windows'][int(upper)]+=1
     if garage is not None:
         result['garage']='inferred on projecting street elevation'
-        _,c,length,right,normal=garage
-        pos=c+right*(length/2-2.85)*side
-        if rec['profile'] in ('NorthPine','OrlandoNW','SouthGable'):
-            # Gable over the projecting bay, with fascia and a louvered vent.
-            v=wall+.10
-            centre=c+normal*.41
-            span=length/2+.24
-            ridge=base+v+1.12
-            lo=at(centre-right*span,base+v)
-            hi=at(centre+right*span,base+v)
-            tip=at(centre,ridge)
-            tri('base','buff' if rec['profile']=='SouthGable' else result['finish'],lo,tip,hi)
-            for sign in (-1,1):
-                a=centre+right*(span+.09)*sign
-                b=centre+right*(span+.09)*sign-normal*3.25
-                top=at(centre,ridge+.08)
-                end=at(centre-normal*3.25,ridge+.08)
-                outer=at(a,base+v+.065)
-                inner=at(b,base+v+.065)
-                panel('base','cream',a if sign<0 else centre,centre if sign<0 else a,
-                      lambda x,z:ridge-.07-abs((np.array([x,z])-centre)@right)*1.12/span,
-                      lambda x,z:ridge+.08-abs((np.array([x,z])-centre)@right)*1.12/span)
-                quad('base',rec.get('shingle','brown'),*( [outer,inner,end,top] if sign<0 else [top,end,inner,outer] ))
-            draw((1,centre,length,right,normal),'vent',0,v+.25)
+        if GARAGE_GABLE.get(rec['id'])==edge_ids[id(garage)]:
+            _,c,length,right,normal=garage
+            # The back of the Blender grille is 11 mm in front of its origin.
+            draw((1,c-normal*.015,length,right,normal),'vent',0,wall+.35)
 
 def facade_palette(rec,shape,reflect):
     from facade_details import schedule
@@ -429,6 +413,7 @@ def building(rec):
                         result['accent'] if veneer else result['finish'])
             panel('solid','solid',a,b,lambda *_:min(elevations)-.42,lambda *_:lip)
         apron=poly.buffer(.17,join_style='mitre')
+        if 'patioBase' in result:result['patioLimit']=lip
         # The roof has its own cap and a soffit along the exterior lip.
         for a,b in zip(apron.exterior.coords,list(apron.exterior.coords)[1:]):
             panel('base',result['trim'],b,a,lambda *_:lip,lambda *_:lip+.14)
@@ -474,6 +459,21 @@ def building(rec):
         if peak>min(np.dot(np.r_[apex,1.],p) for p in planes)+.10:
             caps.append(wing)
     if len(caps)>2:result['crossGables']=len(caps)-2
+    garage_edge=GARAGE_GABLE.get(rec['id']) if not u else None
+    if garage_edge is not None:
+        # A floating second roof leaves the gable ends open. Intersect the
+        # slopes with the main roof so walls, soffit, fascia and collider
+        # share a single continuous profile, including the rear valley.
+        a,b=coords[garage_edge:garage_edge+2]
+        apex=(a+b)*.5
+        width=math.dist(a,b)
+        side=(b-a)/width
+        normal=np.array([side[1],-side[0]])
+        pitch=1.12/(width*.5+.24)
+        peak=y+1.15  # Preserve the old ridge surface 1.30 m above the eave.
+        wing=[np.r_[s*pitch*side,peak-s*pitch*(side@apex)] for s in (-1,1)]
+        wing.append(np.r_[normal*.48,peak+.48*(3.25-normal@apex)])
+        caps.append(wing)
     if not u and 'streetPhoto' in result:
         wings=list(wing_planes(rec,coords,planes,base))
         if wings:
@@ -485,6 +485,8 @@ def building(rec):
     roof=poly.buffer(.35 if shape!='flat' else .115,join_style='mitre',mitre_limit=2)
     if roof.geom_type!='Polygon':roof=poly
     seams=[]
+    cuts=[]
+    bounds=np.array(sh.box(*roof.bounds).exterior.coords)
     centre=np.mean(coords,axis=0)
     all_planes=[p for cap in caps for p in cap]
     for i,first in enumerate(all_planes):
@@ -495,6 +497,13 @@ def building(rec):
             normal=delta[:2]/length
             offset=centre@normal+delta[2]/length
             if abs(offset)>np.max(abs((coords-centre)@normal))+1:continue
+            # Nearly coincident cuts from rounded axes can produce slivers
+            # below the triangulator's area threshold. Compare signed distances
+            # over the entire roof, allowing either direction of the normal.
+            dist=(bounds-centre)@normal+offset
+            if any(max(abs(dist-d))<.0001 or max(abs(dist+d))<.0001 for d in cuts):
+                continue
+            cuts.append(dist)
             origin=centre-offset*normal
             arm=np.array([-normal[1],normal[0]])*120
             seams.append(sh.LineString([origin-arm,origin+arm]))
@@ -516,7 +525,9 @@ def building(rec):
         facing=np.dot([b[1]-a[1],a[0]-b[0]],front)>.55*math.dist(a,b)
         for seg in cut(sh.LineString([a,b])):
             p,q=seg.coords[0],seg.coords[-1]
-            if facing and result.get('streetPhoto') in ('589146196','785699937','683022168'):
+            if i==garage_edge and rec['profile']=='SouthGable':
+                elevation.wall(i,p,q,floor,top,'buff',finish,y+.10)
+            elif facing and result.get('streetPhoto') in ('589146196','785699937','683022168'):
                 # The street elevation has full-height veneer up to the
                 # eaves. Horizontal separation keeps the gable infill clear.
                 infill='trim' if rec['id']=='785699937' else finish
@@ -531,7 +542,17 @@ def building(rec):
                 upper_siding=upper is not None and result['accent']=='siding' and facing
                 elevation.wall(i,p,q,floor,top,'siding' if upper_siding else finish)
             panel('solid','solid',p,q,lambda *_:floor,top)
-    for part in cut(roof):
+    parts=cut(roof)
+    if 'patioBase' in result and upper is None:
+        # Minimise the clearance on the actual overhang. Both planes are
+        # linear within each cut polygon, so their extrema lie at vertices.
+        a,b,depth,_,_=patios[rec['id']]
+        a,b=np.array(a),np.array(b)
+        normal=np.array([b[1]-a[1],a[0]-b[0]])/math.dist(a,b)
+        slab=sh.Polygon([a,b,b+normal*depth,a+normal*depth])
+        result['patioLimit']=min(top(*p)+PATIO_PITCH*((p-a)@normal)
+                                 for part in parts for p in sh.get_coordinates(part.intersection(slab)))
+    for part in parts:
         flat(part,lambda *v:top(*v)+.15,'base',covering)
         flat(part,top,'base','wood',True)
         flat(part,lambda *v:top(*v)+.15,'solid','solid')
@@ -552,6 +573,8 @@ def building(rec):
             for off in (2,3.8):
                 cylinder((x+off,y,z),(x+off,top(x+off,z)+.48,z),.1,.1,'metal','base')
 
+PATIO_PITCH=.026
+
 def covered_patio(house,plan):
     """Keep the original footprint and entry route. The slab joins the paving pass."""
     global key
@@ -562,22 +585,26 @@ def covered_patio(house,plan):
     normal=np.array([right[1],-right[0]])
     slab=sh.Polygon([a,b,b+normal*depth,a+normal*depth])
     base=house.pop('patioBase')
+    limit=house.pop('patioLimit')
     if any(slab.intersection(d).area>.05 for d in drives):return
     if min(height(*p) for p in slab.exterior.coords)<base-.45:return
     key=tuple(house['cell'])
     drives.append(slab.difference(footprints))
     house['patio']=dict(depth=depth,samples=hits,confidence='Inferred')
-    roof=base+max(2.58,min(3.2,measured))
+    roof=min(base+max(2.58,min(3.2,measured)),limit-.015)
     def ceiling(x,z):
-        return roof-.13-.026*float((np.array([x,z])-a)@normal)
-    shell(slab,ceiling,lambda x,z:ceiling(x,z)+.13,house['trim'],'base',True)
-    flat(slab,ceiling,'base','wood',True)
+        return roof-.13-PATIO_PITCH*float((np.array([x,z])-a)@normal)
+    # Seat the ledger 12 mm into the house. Survey points for the slab are
+    # rounded to millimetres and must not leave a light slit at the wall.
+    canopy=sh.Polygon([a-normal*.012,b-normal*.012,b+normal*depth,a+normal*depth])
+    shell(canopy,ceiling,lambda x,z:ceiling(x,z)+.13,house['trim'],'base',True)
+    flat(canopy,ceiling,'base','wood',True)
     # Keep every support and its simple collision at all distances. The
     # recording does not resolve post spacing, so span and pitch are inferred.
     for offset in np.linspace(.18,length-.18,1+math.ceil(length/3.65)):
         centre=a+right*offset+normal*(depth-.18)
         floor=height(*centre)-.09
-        top=ceiling(*centre)
+        top=ceiling(*centre)+.006
         pad=sh.Polygon([centre+right*i*.079+normal*j*.079 for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
         for p,q in zip(pad.exterior.coords,list(pad.exterior.coords)[1:]):
             panel('solid','solid',q,p,lambda *_:floor,ceiling)

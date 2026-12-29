@@ -27,3 +27,18 @@ MonoBehaviour:
   sand: {fileID: 2800000, guid: ee643a4665424519abe6c4df099ae4ab, type: 3}
   sandNormal: {fileID: 2800000, guid: e313434084aa4bdb97e89c7b8b9df6d8, type: 3}
   boughs: {fileID: 2800000, guid: aaed52d6f88c4e4ca4c4ba39dcd6083d, type: 3}
+  blockMask: {fileID: 2800000, guid: 685091017a9e40f88c40ff22c6e4a83b, type: 3}
+  blockColor: {fileID: 2800000, guid: 6653054558c7481a91be89430f3b2f7e, type: 3}
+  blockNormal: {fileID: 2800000, guid: e9dfe18c42ef4e0f88f984d4f3380fe7, type: 3}
+  slabMask: {fileID: 2800000, guid: 0dd4fa17308f4646842ed67394684412, type: 3}
+  slabColor: {fileID: 2800000, guid: 158a37ed8c1e46ba98f67d09f6a76887, type: 3}
+  slabNormal: {fileID: 2800000, guid: 9d1ecfe41829429ba4f95350046d396b, type: 3}
+  renderMask: {fileID: 2800000, guid: 622f0595718f4bcdb55d40ebce03189d, type: 3}
+  renderColor: {fileID: 2800000, guid: 2ed903b561ae442da9cc4a7271824947, type: 3}
+  renderNormal: {fileID: 2800000, guid: 7de5a94293c4425ebe52c9721c4a6c10, type: 3}
+  roadMask: {fileID: 2800000, guid: 132bae407cc24880af781506da157e80, type: 3}
+  roadColor: {fileID: 2800000, guid: 43ed198236ec4fbc8e2ed55cf98b960a, type: 3}
+  roadNormal: {fileID: 2800000, guid: eb690ad1d61a424ba40b8e1e17ca0ca4, type: 3}
+  terracottaMask: {fileID: 2800000, guid: b78d11db13d64c3ca97a6b31629252f3, type: 3}
+  terracottaColor: {fileID: 2800000, guid: 3a287581bcd14fbf82bf2b539c7e0bd1, type: 3}
+  terracottaNormal: {fileID: 2800000, guid: 4bca5b5bb195442c967d52969a2ec740, type: 3}

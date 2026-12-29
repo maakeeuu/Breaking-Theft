@@ -130,6 +130,8 @@ namespace ABQ
             key.intensity=day?Ramp(.0f,.12f,s)*(255+1180*Mathf.Max(0,s)):
                 moonLight*(4+6*Mathf.Max(0,-s));
 
+            PiermontDistrict.SetCanopySun(day?key.intensity:0,key.color);
+
             // Window fill lights and the remaining luminous fixtures fade with the
             // sky. Tungsten fixtures in occupied rooms stay independently lit.
             float direct=blue+.14f*golden;

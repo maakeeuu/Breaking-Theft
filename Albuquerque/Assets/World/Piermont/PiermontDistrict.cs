@@ -20,6 +20,9 @@ namespace ABQ
         readonly List<Mesh> owned=new();
         int sourceSections,renderSections,triangleCorners,uploadedVertices;
         readonly Dictionary<string,Material> palette=new();
+        // Built before the first decode. Workers only read this immutable lookup.
+        readonly Dictionary<string,(string name,bool cutout)> casterKeys=new();
+        int shadowSource,shadowGroups,shadowCorners,shadowVertices;
         Texture2D paintColors,paintFinish;
         // Only opaque FtTrim variants with constant color/smoothness and no maps.
         // Keep this table on the CPU so the worker can project UVs without Unity objects.
@@ -81,6 +84,8 @@ namespace ABQ
             reader.BaseStream.Position+=grade.Length*4;
             surfaces=reader.ReadBytes(grade.Length);
             Materials();
+            if(!Probe.Active || Array.IndexOf(Environment.GetCommandLineArgs(),"-piermontOriginalCasters")<0)
+                CollectCasterKeys();
             TrimBackdrop();
             for(int i=0;i<count;i++)
             {
@@ -101,7 +106,25 @@ namespace ABQ
             focus=FindAnyObjectByType<Walk>()?.transform;
             Stream(focus?focus.position:Vector3.zero,true);
             if(Probe.Active)Debug.Log($"PIERMONT GEOMETRY startup sections={sourceSections} grouped={renderSections} corners={triangleCorners} vertices={uploadedVertices}");
+            if(Probe.Active)Debug.Log($"PIERMONT SHADOWS startup sections={shadowSource} grouped={shadowGroups} corners={shadowCorners} vertices={shadowVertices}");
             Debug.Log($"Piermont {count} cells, {ActiveCells} detailed, {legacy.Count} trimmed street batches");
+        }
+
+        readonly Material[] foliageGroups=new Material[4];
+        float previousScatter=-1;
+
+        // Approximate diffuse transmission by a sunlit leaf. HDRP multiplies
+        // this radiance by the actual leaf albedo, so holes remain empty and
+        // even shaded clusters retain the individual leaf veins. No night glow.
+        internal static void SetCanopySun(float illuminance,Color tint)
+        {
+            if(!current)return;
+            float scatter=.224f*illuminance/Mathf.PI;
+            if(scatter>0 && Mathf.Abs(current.previousScatter-scatter)<.14f)return;
+            if(scatter==current.previousScatter)return;
+            current.previousScatter=scatter;
+            Color gain=tint.linear*new Color(.74f,1,.56f)*scatter;
+            foreach(var m in current.foliageGroups)m.SetColor("_EmissiveColor",gain);
         }
 
         void Materials()
@@ -110,13 +133,6 @@ namespace ABQ
             var plaster=Find("FtCement");
             var finishes=Resources.Load<PiermontFinishes>("PiermontFinishes");
             var plain=Find("FtTrim");
-            Material Pavement(string key,Material fallback)
-            {
-                var obj=GameObject.Find("Environment_Core_A1P_"+key);
-                return obj && obj.TryGetComponent<Renderer>(out var r)?r.sharedMaterial:fallback;
-            }
-            palette["concrete"]=Pavement("Concrete",plaster);
-            palette["pave"]=Find("FtPave");
             void Tint(string name,Material template,string hex,float smooth=.17f)
             {
                 var m=new Material(template){name="Piermont "+name};
@@ -124,7 +140,37 @@ namespace ABQ
                 m.SetColor("_BaseColor",c);m.SetFloat("_Smoothness",smooth);
                 palette[name]=m;
             }
-            Tint("tar",Pavement("Asphalt",Find("FtTar")),"4B5361",.13f);
+            // The maps share the Lit shader's base UV transform. The ARM
+            // importer swizzles (AO, roughness, metal) to (0, AO, 1, 1-R).
+            void Surface(string key,Texture2D color,Texture2D normal,Texture2D mask,
+                         float width,float height,float strength,float maxSmoothness)
+            {
+                var m=palette[key];
+                m.SetTexture("_BaseColorMap",color);
+                m.SetTexture("_NormalMap",normal);
+                m.SetTexture("_MaskMap",mask);
+                m.SetTextureScale("_BaseColorMap",new Vector2(1/width,1/height));
+                m.SetFloat("_NormalScale",strength);
+                m.SetFloat("_AORemapMin",.14f);
+                m.SetFloat("_AORemapMax",1);
+                m.SetFloat("_SmoothnessRemapMin",.025f);
+                m.SetFloat("_SmoothnessRemapMax",maxSmoothness);
+                m.EnableKeyword("_NORMALMAP");
+                m.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
+                m.EnableKeyword("_MASKMAP");
+                if(Probe.Active)Debug.Log($"PIERMONT SURFACE {key} {color.name} {normal.format} {mask.format} mip={color.mipmapCount}");
+            }
+            Tint("tar",finishes.plaster,"BBC5CE");
+            Surface("tar",finishes.roadColor,finishes.roadNormal,finishes.roadMask,3.8f,3.8f,.58f,.52f);
+            Tint("concrete",finishes.plaster,"D3D7DB");
+            Tint("pave",finishes.plaster,"DBDCDF");
+            Surface("concrete",finishes.slabColor,finishes.slabNormal,finishes.slabMask,3.65f,3.65f,.59f,.61f);
+            Surface("pave",finishes.slabColor,finishes.slabNormal,finishes.slabMask,5.2f,5.2f,.56f,.58f);
+            Tint("blockGray",finishes.plaster,"C5C6C7");
+            Tint("blockSand",finishes.plaster,"E0CDB5");
+            Tint("blockIvory",finishes.plaster,"F6F1E2");
+            foreach(string k in new[]{"blockGray","blockSand","blockIvory"})
+                Surface(k,finishes.blockColor,finishes.blockNormal,finishes.blockMask,2.14f,2.14f,.54f,.46f);
             void Ground(string key,string hex,Texture2D albedo,Texture2D normal,float scale)
             {
                 Tint(key,plaster,hex,.12f);
@@ -160,16 +206,34 @@ namespace ABQ
             Tint("oxblood",plain,"8D3326");Tint("glass",plain,"33424A",.82f);
             Tint("metal",plain,"90918B",.53f);Tint("bronze",plain,"584638",.4f);
             Tint("shadow",plain,"29231F");
+            foreach(string k in new[]{"clay","russet"})
+                Surface(k,finishes.terracottaColor,finishes.terracottaNormal,finishes.terracottaMask,2,2,.81f,.55f);
+            foreach(string k in new[]{"stucco","buff","sand","adobe"})
+            {
+                Surface(k,finishes.renderColor,finishes.renderNormal,finishes.renderMask,3,.75f,.84f,.42f);
+                // Compensate for beige pigment in the scan before applying
+                // the lot's paint tint. Avoid staining every wall orange.
+                var m=palette[k];
+                m.SetColor("_BaseColor",m.GetColor("_BaseColor")*new Color(1.38f,1.56f,1.90f));
+            }
             var foliage=Find("FtShade");
             Tint("yucca",foliage,"7B9985");
             // These are individual solid blades. Only leafy branches need holes.
             palette["yucca"].SetTexture("_BaseColorMap",Texture2D.whiteTexture);
             Tint("rush",palette["yucca"],"A89F5F");
+            int leafIndex=0;
             void Bough(string key,string hex)
             {
                 Tint(key,finishes.branch,hex,.14f);
                 var m=palette[key];
+                foliageGroups[leafIndex++]=m;
                 m.SetTexture("_BaseColorMap",finishes.boughs);
+                m.SetFloat("_AlbedoAffectEmissive",.933f);
+                // A filtered edge transmits light. Avoid opaque shadows
+                // where several partly covered mip texels overlap.
+                m.SetFloat("_UseShadowThreshold",1);
+                m.SetFloat("_AlphaCutoffShadow",.55f);
+                m.SetFloat("_EmissiveExposureWeight",1);
                 // Keep the bent canopy normals on both sides of each twig.
                 m.SetFloat("_DoubleSidedNormalMode",2);
                 m.SetVector("_DoubleSidedConstants",Vector4.one);
@@ -200,6 +264,27 @@ namespace ABQ
             paint.SetTexture("_MaskMap",paintFinish);
             paint.EnableKeyword("_MASKMAP");
             palette["paint"]=paint;
+        }
+
+        void CollectCasterKeys()
+        {
+            // Only solid, non-displaced HDRP/Lit depth passes with the same
+            // culling state are interchangeable. Keep cutouts in their own
+            // groups with original UVs. Fall back for custom materials.
+            var solids=new Dictionary<float,string>();
+            foreach(var (key,m) in palette)
+            {
+                if(m.shader.name!="HDRP/Lit" || m.GetFloat("_SurfaceType")!=0 ||
+                    m.GetFloat("_DisplacementMode")!=0 || !m.GetShaderPassEnabled("ShadowCaster"))continue;
+                if(m.IsKeywordEnabled("_ALPHATEST_ON"))
+                {
+                    casterKeys[key]=(key,true);
+                    continue;
+                }
+                float state=m.GetFloat("_CullMode");
+                if(!solids.TryGetValue(state,out var first))solids[state]=first=key;
+                casterKeys[key]=(first,false);
+            }
         }
 
         // Preserve the actual front yard and the existing house, pool and crawlspace.
@@ -256,8 +341,10 @@ namespace ABQ
             public Vector3[] normals;
             public Vector4[] tangents;
             public Packet strip;
+            public ShadowGeometry shadows;
 
-            public static Packet Read(byte[] bytes,int offset,int band,Vector3 centre)
+            public static Packet Read(byte[] bytes,int offset,int band,Vector3 centre,
+                                      Dictionary<string,(string name,bool cutout)> casters)
             {
                 // Each section is one length-prefixed gzip member. ISIZE gives
                 // the uncompressed byte count including names and offsets.
@@ -308,6 +395,8 @@ namespace ABQ
                     {
                         corners-=part.ends[^1];
                         part.IndexCorners();
+                        if(band is 2 or Mid or Near)
+                            part.shadows=ShadowGeometry.Pack(part,casters);
                     }
                     if(corners!=0)throw new InvalidDataException("Piermont partition lost triangles");
                 }
@@ -477,7 +566,7 @@ namespace ABQ
                     {
                         bool right=j==1 || j==2 || j==4;
                         bool tip=j==2 || j==4 || j==5;
-                        var n=(Vector3.up*.56f+axis*(tip ? .90f : .48f)+across*(right ? .51f : -.51f)).normalized;
+                        var n=(Vector3.up*.95f+axis*(tip ? .78f : .37f)+across*(right ? .39f : -.39f)).normalized;
                         var tangent=Vector3.ProjectOnPlane(across,n).normalized;
                         normals[i+j]=n;
                         tangents[i+j]=new Vector4(tangent.x,tangent.y,tangent.z,1);
@@ -499,6 +588,8 @@ namespace ABQ
                         ProjectBoughs(ends[m],ends[m+1],key=="boughNeedle");
                         continue;
                     }
+                    bool roof=key is "clay" or "russet" or "ash" or "shale" or "pewter" or "brown" or "cedar";
+                    bool courses=key is "blockGray" or "blockSand" or "blockIvory" or "brick" or "masonry" or "limebrick" or "siding";
                     bool leaves=key=="twig" || key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles" || key=="copper" || key=="yucca";
                     if(leaves)
                     {
@@ -514,6 +605,14 @@ namespace ABQ
                         bool side=!top && Math.Abs(n.x)>Math.Abs(n.z);
                         Vector3 u=side?Vector3.forward:Vector3.right;
                         Vector3 v=top?Vector3.forward:Vector3.up;
+                        // Follow the eave rather than projecting the shingles
+                        // down the world axes on rotated, pitched roofs.
+                        if((roof && top && n.y<.99995f && n.y>0) ||
+                           (courses && !top && Mathf.Abs(n.y)<.001f))
+                        {
+                            u=Vector3.Cross(n,Vector3.up).normalized;
+                            if(roof)v=Vector3.Cross(u,n);
+                        }
                         Vector3 axis=Vector3.Cross(u,v);
                         float facing=Vector3.Dot(n,axis);
                         Vector3 t=(u-axis*(Vector3.Dot(n,u)/(facing==0?1:facing))).normalized;
@@ -543,9 +642,95 @@ namespace ABQ
             }
         }
 
+        // ShadowCaster on plain HDRP Lit reads position alone. Use the same
+        // triangles and winding with a compact buffer instead of re-submitting
+        // every paint, masonry and roof material separately in each cascade.
+        sealed class ShadowGeometry
+        {
+            readonly List<Vector3> points=new();
+            readonly List<Vector2> uv=new();
+            readonly Dictionary<string,List<int>> faces=new();
+            public static ShadowGeometry Pack(Packet part,Dictionary<string,(string name,bool cutout)> keys)
+            {
+                if(part.materials.Length<5)return null;
+                var data=new ShadowGeometry();
+                var sizes=new Dictionary<string,int>();
+                for(int m=0;m<part.materials.Length;m++)
+                {
+                    if(!keys.TryGetValue(part.materials[m],out var key))return null;
+                    sizes.TryGetValue(key.name,out int n);
+                    sizes[key.name]=n+part.ends[m+1]-part.ends[m];
+                }
+                if(sizes.Count+3>part.materials.Length)return null;
+                foreach(var (name,size) in sizes)data.faces.Add(name,new List<int>(size));
+                // Reuse positions across face and material boundaries.
+                // UVs still participate in the key on alpha-tested leaves.
+                int capacity=part.vertices.Count;
+                data.points.Capacity=capacity;
+                data.uv.Capacity=capacity;
+                var map=new Dictionary<(Vector3,Vector2),int>(capacity);
+                for(int m=0;m<part.materials.Length;m++)
+                {
+                    var key=keys[part.materials[m]];
+                    var indices=data.faces[key.name];
+                    for(int i=part.ends[m];i<part.ends[m+1];i++)
+                    {
+                        int k=part.indices[i];
+                        var pos=part.vertices[k];
+                        var tex=key.cutout?part.uv[k]:Vector2.zero;
+                        if(!map.TryGetValue((pos,tex),out int id))
+                        {
+                            id=data.points.Count;
+                            data.points.Add(pos);
+                            data.uv.Add(tex);
+                            map.Add((pos,tex),id);
+                        }
+                        indices.Add(id);
+                    }
+                }
+                return data;
+            }
+
+            public void Install(PiermontDistrict owner,GameObject parent,Packet part,Bounds bounds,bool resident)
+            {
+                var obj=new GameObject("Piermont shadows");
+                obj.transform.SetParent(parent.transform,false);
+                var mesh=new Mesh{name=parent.name+" depth",indexFormat=points.Count>65534?IndexFormat.UInt32:IndexFormat.UInt16};
+                if(resident)owner.owned.Add(mesh);
+                mesh.SetVertices(points);
+                mesh.SetUVs(0,uv);
+                mesh.subMeshCount=faces.Count;
+                var materials=new Material[faces.Count];
+                int group=0,count=0;
+                foreach(var (key,indices) in faces)
+                {
+                    materials[group]=owner.palette[key];
+                    mesh.SetTriangles(indices,group++,false);
+                    count+=indices.Count;
+                }
+                if(count!=part.ends[^1])throw new InvalidDataException("Piermont shadow coverage");
+                mesh.bounds=bounds;
+                mesh.UploadMeshData(true);
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var renderer=obj.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials=materials;
+                renderer.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+                renderer.lightProbeUsage=LightProbeUsage.Off;
+                renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+                if(Probe.Active)
+                {
+                    owner.shadowSource+=part.materials.Length;
+                    owner.shadowGroups+=group;
+                    owner.shadowCorners+=count;
+                    owner.shadowVertices+=points.Count;
+                }
+            }
+        }
+
         GameObject CreateMesh(Cell cell,int band,Packet packet=null)
         {
-            packet??=Packet.Read(source,cell.packet[band],band,cell.centre);
+            packet??=Packet.Read(source,cell.packet[band],band,cell.centre,casterKeys);
             int count=packet.materials.Length;
             if(count==0)return null;
             string label=cell.name+" / "+band;
@@ -576,7 +761,8 @@ namespace ABQ
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var renderer=go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials=mats;
-                if(band==0 || band==Far)renderer.shadowCastingMode=ShadowCastingMode.Off;
+                if(band==0 || band==Far || packet.shadows!=null)renderer.shadowCastingMode=ShadowCastingMode.Off;
+                packet.shadows?.Install(this,go,packet,mesh.bounds,band<=Far);
             }
             if(band<=1)
             {
@@ -688,7 +874,7 @@ namespace ABQ
                 int offset=best.packet[desired];
                 var bytes=source;
                 var centre=best.centre;
-                best.loading=Task.Run(()=>Packet.Read(bytes,offset,desired,centre));
+                best.loading=Task.Run(()=>Packet.Read(bytes,offset,desired,centre,casterKeys));
                 loading++;
             }
         }

@@ -1,11 +1,50 @@
 """Offline tests for inferred approaches and the actual opening geometry."""
+import json
+from itertools import groupby
+from pathlib import Path
 import unittest
 
 import numpy as np
-from shapely import Polygon, box, union_all
+from shapely import LineString, Point, Polygon, box, union_all
+from shapely.geometry.polygon import orient
 
 from facade_details import Joinery, approach, bay_sizes
 from reveals import SIZES
+
+
+def residential_returns():
+    """Unobstructed layout inputs before party-wall and roof filtering."""
+    district = Path(__file__).resolve().parents[1]/'District'
+    def load(name):
+        return json.loads((district/(name+'.json')).read_bytes())
+
+    models = {e['id']:e for e in load('WorldCells')['buildings']}
+    uppers = load('UpperRoofs')
+    for rec in load('BuildingRegistry'):
+        model = models[rec['id']]
+        if model['profile']!='Ranch' or not 45<=rec['area']<560 or rec['use']=='business':
+            continue
+        for upper in range(model['levels']):
+            ring = uppers[rec['id']]['outline'] if upper else None
+            poly = orient(Polygon(ring or rec['outline']),1)
+            pts = np.array(poly.exterior.coords)
+            for x,y in zip(pts,pts[1:]):
+                length = np.linalg.norm(y-x)
+                if length<2.12:
+                    continue
+                right = (y-x)/length
+                normal = np.array([right[1],-right[0]])
+                if normal@model['facing']>.64 or poly.contains(Point((x+y)*.5+normal*.45)):
+                    continue
+                if not upper and 'entry' in model and LineString([x,y]).distance(Point(model['entry']))<.03:
+                    continue
+                if model['levels']==2:
+                    u = uppers[rec['id']]
+                    slab = min(u['apron'],u['eave']-2.22) if u['outline'] else 2.92
+                    wall = u['eave']-slab if upper else slab
+                else:
+                    wall = max(2.58,min(7.5,rec['roof'].get('eave',2.8)))
+                yield length-.52,model,False,bool(upper),wall,float(right@model['facing'])
 
 
 class FacadeLayout(unittest.TestCase):
@@ -47,7 +86,8 @@ class FacadeLayout(unittest.TestCase):
 
     def test_near_and_mid_inserts_fill_the_reveals(self):
         for band in ('near','mid'):
-            for variant in ('twin','framed','flush','storm','thermal','casement','vertical'):
+            for variant in ('twin','framed','flush','storm','thermal','casement','vertical',
+                            'sash','picture','paired','awning','posts'):
                 faces=[]
                 def emit(level,material,*quad):
                     self.assertEqual(level,band)
@@ -69,3 +109,36 @@ class FacadeLayout(unittest.TestCase):
                     lo,hi=0,1.148
                     item.window(variant,'trim',2*half,hi)
                 self.assertLess(box(-half,lo,half,hi).difference(union_all(faces)).area,1e-8)
+
+    def test_long_residential_returns_do_not_repeat_three_identical_openings(self):
+        walls=0
+        for args in residential_returns():
+            rows=list(bay_sizes(*args))
+            if len(rows)<3:
+                continue
+            walls+=1
+            # Compare actual widths, sill heights and window heights. A
+            # change in colour or mullion style alone cannot pass this test.
+            openings=[]
+            for _,_,tall,scale,sill,h in rows:
+                half,low,high,_ = SIZES['windowTall' if tall else 'window']
+                openings.append((round(2*half*scale,2),round(sill+low*h,2),round((high-low)*h,2)))
+            for _,run in groupby(openings):
+                self.assertLess(len(list(run)),3,(args[1]['id'],openings))
+        self.assertGreater(walls,600)
+
+    def test_shade_responds_to_exposure_and_keeps_closed_glass(self):
+        def drop(direction,band):
+            parts=[]
+            side = self.side*direction
+            normal = self.normal*direction
+            item=Joinery(lambda _,m,*q:parts.append((m,np.array(q))),self.origin,side,normal,0,band)
+            item.window('sash','wood',1.31,1.08)
+            self.assertEqual(sum(m=='glass' for m,q in parts),6)
+            self.assertEqual(len(parts),24)
+            cloth,=[q for m,q in parts if m=='trim']
+            depth=(cloth[:,[0,2]]-self.origin)@normal
+            self.assertTrue(np.all((depth>-.110)&(depth<-.03)))
+            return 1.08-min(cloth[:,1])
+        for band in ('near','mid'):
+            self.assertGreater(drop(1,band),drop(-1,band))
