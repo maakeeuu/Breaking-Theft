@@ -8,7 +8,7 @@
 
 ### Пирмонт · кроны, дворы и фасады · 29.12.2026, 14:38
 
-Локальная `astra/dev` от `4cb7336cb66a9189ce9a48b891e174e4841942d4`. Слияний и отправки на GitHub не было. Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `a180674bc2604bfe93f770571e36742d`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [Сравнение с 8bfaec0b](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Материалы](SourceArt/Albuquerque/Reports/CaptureGuide.md). Каталог `outputs/Piermont/Canopy/Release`.
+Локальная `astra/dev` от `4cb7336cb66a9189ce9a48b891e174e4841942d4`. Код сборки `e4f489c6d2cd082caf3155adb95f09caa9663f0d`. Слияний и отправки на GitHub не было. Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `a180674bc2604bfe93f770571e36742d`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [Сравнение с 8bfaec0b](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Материалы](SourceArt/Albuquerque/Reports/CaptureGuide.md). Каталог `outputs/Piermont/Canopy/Release`.
 
 405 деревьев получили группы листьев с четырьмя вариантами ветвей из Blender. Уточнены развилки, добавлены стебли кустарников и продольные посадки в 144 местах у оград. На 229 дворах 5 050 растений в 989 группах. На 24 фасадах уточнено место входа, изменены 92 гаражных проёма без переноса въездов. Восемь вариантов окон. Крупные сетки ближних деталей разделены для отсечения. Две лампы сохраняют тени в пустой комнате. Новая геометрия, материалы, поведение при сборке и проверки входят в ветку.
 
