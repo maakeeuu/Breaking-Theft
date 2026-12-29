@@ -1,0 +1,100 @@
+[
+  {
+    "id": "OSM",
+    "name": "© OpenStreetMap contributors",
+    "accessed": "2026-12-26",
+    "vintage": "contemporary, edit dates in feature tables",
+    "urls": [
+      "https://api.openstreetmap.org/api/0.6/map.json?bbox=-106.541,35.122,-106.532,35.13",
+      "https://overpass-api.de/api/interpreter",
+      "https://www.openstreetmap.org/copyright"
+    ],
+    "resolution": "Vector, source accuracy varies. Incomplete paths and parcels.",
+    "licence": "ODbL-1.0",
+    "terms": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "use": "Street axes and footprints. Attribute and offer derivative database under ODbL when publicly used. Commercial use subject to licence.",
+    "distribution": "normalized derivatives, see District and GIS"
+  },
+  {
+    "id": "USGS2010",
+    "name": "USGS 3DEP, MRCOG, USACE",
+    "accessed": "2026-12-26",
+    "vintage": "spring 2010",
+    "urls": [
+      "https://registry.opendata.aws/usgs-lidar/",
+      "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/NM_Albuquerque_2010/ept.json",
+      "https://www.mrcog-nm.gov/201/LiDAR"
+    ],
+    "resolution": "Point cloud. Derived DTM spacing 2m. No guaranteed per-structure accuracy.",
+    "licence": "USGS public domain",
+    "use": "Ground, roof profiles, canopy shape, driveway and yard surface estimates, possible wall alignments. OSM-linked records included with derived ODbL data.",
+    "distribution": "derived data and attribution"
+  },
+  {
+    "id": "CABQ",
+    "name": "Bernalillo County Assessor via CABQ AGIS",
+    "accessed": "2026-12-26",
+    "vintage": "contemporary, not 2009",
+    "urls": [
+      "https://www.arcgis.com/home/item.html?id=faccc9a1fe1643399e9f5959869ed78a",
+      "https://www.cabq.gov/abq-data/abq-data-disclaimer-1"
+    ],
+    "resolution": "Vector, no verified accuracy guarantee",
+    "licence": "No blanket grant verified, check disclaimer obligations before any release",
+    "use": "Local footprint checks and proximity filter for candidate wall returns. Wall segments follow LiDAR samples.",
+    "distribution": "no parcels or linkage table"
+  },
+  {
+    "id": "Visual",
+    "name": "Historic and modern visual sources",
+    "accessed": "2026-12-26",
+    "vintage": "2008–2010, later context only",
+    "urls": [
+      "HistoricalResearch.md",
+      "ReferenceDatabase.md"
+    ],
+    "resolution": "Individual observations, no photogrammetry",
+    "licence": "Separate rights per image, no assumption of commercial reuse",
+    "use": "reference only, no texture extraction",
+    "distribution": "links and original descriptions only"
+  },
+  {
+    "id": "NAIP2011",
+    "name": "USDA NAIP, New Mexico",
+    "accessed": "2026-12-27",
+    "vintage": "2011-05-22",
+    "urls": [
+      "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/nm_m_3510652_se_13_1_20110522_20110823"
+    ],
+    "resolution": "1 m, RGB + NIR",
+    "terms": "https://www.fsa.usda.gov/Internet/FSA_Notice/ap_26.pdf",
+    "use": "Dominant roof tones, likely driveway locations, yard surfaces and possible paving. See FinishEvidence.md, BuildingRegistry.md and Yards.md.",
+    "distribution": "Derived categories, polygons and sample statistics only."
+  },
+  {
+    "id": "Finishes",
+    "name": "USDOT National Address Database and public building descriptions",
+    "accessed": "2026-12-27",
+    "vintage": "Later than June 2009",
+    "urls": [
+      "https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0"
+    ],
+    "use": "Match 72 wall descriptions to footprints. See wallSource for each item in GIS/FinishEvidence.json.",
+    "distribution": "Categories and attribution only. No listing text, photos or address dataset."
+  },
+  {
+    "id": "PolyHaven",
+    "name": "Poly Haven",
+    "accessed": "2026-12-27",
+    "urls": [
+      "https://polyhaven.com/a/gravel_floor",
+      "https://polyhaven.com/a/gravelly_sand",
+      "https://polyhaven.com/a/sparse_grass"
+    ],
+    "resolution": "2K",
+    "licence": "CC0",
+    "terms": "https://polyhaven.com/license",
+    "use": "Yard surfaces",
+    "distribution": "Diffuse and OpenGL normal JPG files."
+  }
+]

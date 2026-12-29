@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f07e2c215274477b9778578c82731134, type: 3}
+  m_Name: PiermontFinishes
+  m_EditorClassIdentifier:
+  stucco: {fileID: 2100000, guid: 90c5905e2491e6443a38dc45d14c05fd, type: 2}
+  plaster: {fileID: 2100000, guid: 825160ca205733b40afcdbbfaa72715b, type: 2}
+  brick: {fileID: 2100000, guid: 32119348fa7705e448961fe1956a6376, type: 2}
+  boards: {fileID: 2100000, guid: 63b2f0c7569e19e42b5cba1e931f651c, type: 2}
+  shingle: {fileID: 2100000, guid: ce0dfd34b9057de49816c1763ac7a9e5, type: 2}
+  tile: {fileID: 2100000, guid: c171c533c3efa3c48b5b297a4f406250, type: 2}
+  stone: {fileID: 2100000, guid: b2a499e99a819ed4aa881cbfb3465f69, type: 2}
+  branch: {fileID: 2100000, guid: 04191afbdac2b31499f1ccc637fbfe46, type: 2}
+  grass: {fileID: 2800000, guid: f578d68ab3f0404993a4b81bd37f7868, type: 3}
+  grassNormal: {fileID: 2800000, guid: deda7d8916664c9fba620a6eb61b2ef5, type: 3}
+  gravel: {fileID: 2800000, guid: e578c71247364a71b228e2125229e3aa, type: 3}
+  gravelNormal: {fileID: 2800000, guid: e7085cfbf6dc43e89c9d2f8a4a831997, type: 3}
+  sand: {fileID: 2800000, guid: ee643a4665424519abe6c4df099ae4ab, type: 3}
+  sandNormal: {fileID: 2800000, guid: e313434084aa4bdb97e89c7b8b9df6d8, type: 3}
+  boughs: {fileID: 2800000, guid: aaed52d6f88c4e4ca4c4ba39dcd6083d, type: 3}
+  blockMask: {fileID: 2800000, guid: 685091017a9e40f88c40ff22c6e4a83b, type: 3}
+  blockColor: {fileID: 2800000, guid: 6653054558c7481a91be89430f3b2f7e, type: 3}
+  blockNormal: {fileID: 2800000, guid: e9dfe18c42ef4e0f88f984d4f3380fe7, type: 3}
+  slabMask: {fileID: 2800000, guid: 0dd4fa17308f4646842ed67394684412, type: 3}
+  slabColor: {fileID: 2800000, guid: 158a37ed8c1e46ba98f67d09f6a76887, type: 3}
+  slabNormal: {fileID: 2800000, guid: 9d1ecfe41829429ba4f95350046d396b, type: 3}
+  renderMask: {fileID: 2800000, guid: 622f0595718f4bcdb55d40ebce03189d, type: 3}
+  renderColor: {fileID: 2800000, guid: 2ed903b561ae442da9cc4a7271824947, type: 3}
+  renderNormal: {fileID: 2800000, guid: 7de5a94293c4425ebe52c9721c4a6c10, type: 3}
+  roadMask: {fileID: 2800000, guid: 132bae407cc24880af781506da157e80, type: 3}
+  roadColor: {fileID: 2800000, guid: 43ed198236ec4fbc8e2ed55cf98b960a, type: 3}
+  roadNormal: {fileID: 2800000, guid: eb690ad1d61a424ba40b8e1e17ca0ca4, type: 3}
+  terracottaMask: {fileID: 2800000, guid: b78d11db13d64c3ca97a6b31629252f3, type: 3}
+  terracottaColor: {fileID: 2800000, guid: 3a287581bcd14fbf82bf2b539c7e0bd1, type: 3}
+  terracottaNormal: {fileID: 2800000, guid: 4bca5b5bb195442c967d52969a2ec740, type: 3}

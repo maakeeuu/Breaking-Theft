@@ -26,6 +26,7 @@ namespace UnityEngine
     {
         public readonly float x,y,z;
         public Vector3(float x,float y,float z) { this.x=x;this.y=y;this.z=z; }
+        public static Vector3 operator -(Vector3 a,Vector3 b) => new(a.x-b.x,a.y-b.y,a.z-b.z);
         public static Vector3 zero => new(0,0,0);
         public static Vector3 operator +(Vector3 a,Vector3 b) => new(a.x+b.x,a.y+b.y,a.z+b.z);
     }
@@ -41,6 +42,8 @@ namespace UnityEngine
     {
         public static float Min(float a,float b)=>Math.Min(a,b);
         public static float Max(float a,float b)=>Math.Max(a,b);
+        public static int RoundToInt(float x)=>(int)Math.Round(x);
+        public static float Lerp(float a,float b,float t)=>a+(b-a)*t;
         public static float Abs(float x)=>Math.Abs(x);
     }
     class Transform
@@ -80,6 +83,7 @@ namespace UnityEngine
         public void RecalculateNormals()=>normals=true;
         public void RecalculateTangents()=>tangents=normals&&uv!=null&&uv.Count==vertices.Count;
         public void RecalculateBounds(){}
+        public void UploadMeshData(bool markNoLongerReadable){} // record mesh data for offline assertions
     }
     namespace Rendering { enum IndexFormat { UInt16,UInt32 } }
     class MeshFilter:Component { public Mesh sharedMesh; }
@@ -110,6 +114,37 @@ namespace ABQ
         internal static Transform Installed;
         internal static void Install(Transform site) => Installed=site;
     }
+    // Geometry boundary only: the production OnLot method and sites are extracted by the runner.
+    partial class FuelStations
+    {
+        internal readonly List<VendingMachine> DrinkMachines=new();
+        internal FuelStations(Transform parent) { }
+    }
+    sealed class VendingMachine
+    {
+        internal VendingMachine(Transform parent,Vector3 position,float rotation,float width) { }
+    }
+    // The test compiles the production Sample method against the exported
+    // height and surface grids. No scene objects or detail meshes are needed.
+    partial class PiermontDistrict : UnityEngine.Object
+    {
+        static readonly PiermontDistrict current=new();
+        static int Extent, Size;
+        readonly float[] grade;
+        readonly byte[] surfaces;
+        PiermontDistrict()
+        {
+            using var r=new System.IO.BinaryReader(System.IO.File.OpenRead("Piermont.bytes"));
+            if(r.ReadUInt32()!=0x31514241)throw new System.IO.InvalidDataException();
+            Extent=r.ReadInt32();
+            Size=Extent*4+1;
+            r.ReadInt32(); // cell count
+            grade=new float[Size*Size];
+            Buffer.BlockCopy(r.ReadBytes(grade.Length*4),0,grade,0,grade.Length*4);
+            surfaces=r.ReadBytes(grade.Length);
+            if(surfaces.Length!=grade.Length)throw new System.IO.EndOfStreamException();
+        }
+    }
     static class RoadRegression
     {
         static void Require(bool good,string message){if(!good)throw new Exception(message);}
@@ -129,7 +164,7 @@ namespace ABQ
                 var obj=new GameObject(name);var material=new Material(Shader.Find("HDRP/Lit"));material.name=name;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=material;materials.Add(material);
             }
-            foreach(string p in new[]{"WalterExterior","A1ACarWash","SaulOffice","JesseHouse"})new GameObject("Landmarks/"+p);
+            foreach(string p in new[]{"A1ACarWash","SaulOffice","JesseHouse","SolMesa","WalterExterior","LosPollos"})new GameObject("Landmarks/"+p);
             var roads=new RoadNetwork();
             var buildings=new CityBuildings();
             Test("Jesse stair installer receives the live house root",()=>
@@ -158,26 +193,19 @@ namespace ABQ
                     }
                 }
             },ref failures);
-            Test("Los Pollos clear frontage; parking contiguous and above ground",()=>{
-                var lot=GameObject.Find("Los Pollos Hermanos parking");
-                var building=GameObject.Find("Los Pollos restaurant");
-                Require(lot!=null&&building!=null,"missing landmarks");
-                // Frontage corridor spans -11154..-11146 and shoulder to -11144.9.
-                float lotFront=lot.transform.position.z-lot.transform.localScale.z/2;
-                float buildingFront=building.transform.position.z-building.transform.localScale.z/2;
-                Near(lotFront,-11144.9f,.002f,"lot abuts but does not occupy pavement");
-                Require(buildingFront>=-11144.9f+10,"building still in frontage");
-                float top=lot.transform.position.y+lot.transform.localScale.y/2;
-                Require(top>-.05f&&top<=-.04f,"parking hidden or raised above drive surface: "+top);
-                Near(lot.transform.position.x,-12260f,.001f,"x");
+            Test("Los Pollos baked site is anchored and parking does not occupy pavement",()=>{
+                var site=GameObject.Find(PollosSite.RootName);
+                Require(site!=null,"missing baked site root");
+                Near(site.transform.position.x,-12260f,.001f,"x");
+                Near(site.transform.position.z,-11127.9f,.002f,"z");
+                Require(CityBuildings.LosPollosParking(new Vector3(-12260,0,-11144.9f)),"parking frontage missing");
+                Require(!CityBuildings.LosPollosParking(new Vector3(-12260,0,-11145f)),"parking encroaches road");
             },ref failures);
             Test("Los Pollos frontage retains both lanes and shoulders across the lot",()=>{
-                var lot=GameObject.Find("Los Pollos Hermanos parking");
-                float west=lot.transform.position.x-lot.transform.localScale.x/2,
-                      east=lot.transform.position.x+lot.transform.localScale.x/2;
-                var building=GameObject.Find("Los Pollos restaurant");
+                var site=GameObject.Find(PollosSite.RootName);
+                Require(site!=null,"missing baked site root");
+                float west=site.transform.position.x-23f,east=site.transform.position.x+23f;
                 var asphalt=surfaces.Where(o=>o.name.StartsWith("Road asphalt")).Select(o=>o.GetComponent<MeshFilter>().sharedMesh).ToArray();
-                var shoulders=surfaces.Where(o=>o.name.StartsWith("Road shoulders")).Select(o=>o.GetComponent<MeshFilter>().sharedMesh).ToArray();
                 bool RenderedAt(Mesh[] set,float x,float z) {
                     // AddQuad adds four corners before its two indices, so
                     // these rectangles describe the exact deposited surface.
@@ -188,21 +216,15 @@ namespace ABQ
                     }
                     return false;
                 }
-                bool PhysAt(float x,float z)=>GameObject.All.Any(o=>{
-                    var box=o.GetComponent<BoxCollider>();
-                    return o.name=="Road collision"&&box!=null&&
-                        Math.Abs(x-box.center.x)<=box.size.x/2&&Math.Abs(z-box.center.z)<=box.size.z/2;
-                });
                 for(float x=west;x<=east;x+=.5f)
                 {
                     foreach(float z in new[]{-11154f,-11153f,-11152f,-11150f,-11148f,-11147f,-11146f})
                     {
-                        Require(RenderedAt(asphalt,x,z)&&PhysAt(x,z),"gap in existing carriageway at "+x+","+z);
+                        Require(RenderedAt(asphalt,x,z),"gap in existing carriageway at "+x+","+z);
                         Require(RoadNetwork.TryHeight(new Vector3(x,0,z),out _),"height gap in carriageway at "+x+","+z);
-                        Require(z<lot.transform.position.z-lot.transform.localScale.z/2 &&
-                                z<building.transform.position.z-building.transform.localScale.z/2,"lot/building encroaches");
+                        Require(!CityBuildings.LosPollosParking(new Vector3(x,0,z)),"lot encroaches");
                     }
-                    Require(RenderedAt(shoulders,x,-11155.09f)&&RenderedAt(shoulders,x,-11144.91f),"missing shoulder at "+x);
+                    Require(RenderedAt(asphalt,x,-11155.09f)&&RenderedAt(asphalt,x,-11144.91f),"missing shoulder at "+x);
                     Require(!RoadNetwork.TryHeight(new Vector3(x,0,-11155.09f),out _)&&
                             !RoadNetwork.TryHeight(new Vector3(x,0,-11144.91f),out _),"shoulder changed road height");
                 }
@@ -210,12 +232,12 @@ namespace ABQ
             Test("road topology and physical support unaffected at representative points",()=>{
                 foreach(var p in new[]{new Vector3(330,0,0),new Vector3(-12260,0,-11150),new Vector3(-10200,0,-3855),new Vector3(75,0,-1770)})
                 {
-                    Require(RoadNetwork.TryHeight(p,out float h),"missing road height at "+p.x+","+p.z); Near(h,-.045f,.0001f,"road height");
+                    Require(RoadNetwork.TryHeight(p,out float h),"missing road height at "+p.x+","+p.z); Near(h,-.05f,.0001f,"road height");
                 }
                 Require(!RoadNetwork.TryHeight(new Vector3(0,0,-1000),out _),"false desert road");
                 Require(!RoadNetwork.TryHeight(new Vector3(0,0,-22.7f),out _),"authored street ownership");
-                Require(GameObject.All.Count(x=>x.name=="Road collision"&&x.GetComponent<BoxCollider>()!=null)>0,"no physical boxes");
-                Require(surfaces.Any(x=>x.GetComponent<MeshCollider>()!=null),"no physical road mesh");
+                Require(!GameObject.All.Any(x=>x.name=="Road collision"&&x.GetComponent<BoxCollider>()!=null),"duplicate road collision boxes");
+                Require(!surfaces.Any(x=>x.GetComponent<MeshCollider>()!=null),"duplicate road mesh collider");
             },ref failures);
             Test("paved surface classification matches visual shoulders and not distant desert",()=>{
                 var method=typeof(RoadNetwork).GetMethod("IsPaved",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
@@ -236,6 +258,8 @@ namespace ABQ
                 Require(!L(156.2f,-1772.9f)&&!L(420,356f)&&!L(420,325f),"landmark geometry bounds exceeded");
             },ref failures);
             Test("Street dust classifier uses generated roads and actual landmark surfaces",()=>{
+                Require(!Street.IsDustSurface(new Vector3(267,0,338),true),"dust at Sol Mesa pump");
+                Require(!Street.IsDustSurface(new Vector3(Street.LaunchStart+2,0,Street.LaunchZ-2),true),"dust on launch ramp");
                 foreach(var p in new[]{new Vector3(330,0,0),new Vector3(322.2f,0,0),
                     new Vector3(0,0,-22.7f),new Vector3(118.1f,0,-1772.9f),new Vector3(420,0,344),
                     new Vector3(-10620,0,-3875.1f),new Vector3(-12260,0,-11128),

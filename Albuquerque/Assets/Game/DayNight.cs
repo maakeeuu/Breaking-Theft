@@ -68,6 +68,7 @@ namespace ABQ
                 glass.Add((surface,props,day,night));
             }
             // Existing porch lantern, patio sconce and four lights along the path.
+            Fixture("Piermont streetlight",new Vector3(14.095f,7.12f,-18.58f),230,15,true);
             Fixture("Porch lamp",new Vector3(3.43f,1.88f,-4.42f),19,3.8f);
             Fixture("Patio lamp",new Vector3(11.22f,2.01f,7.48f),24,4.2f);
             Fixture("Garage downlight",new Vector3(7.33f,2.45f,-8.04f),40,5.8f,true);
@@ -128,6 +129,8 @@ namespace ABQ
             key.color=day?Color.Lerp(new Color(1,.46f,.19f),new Color(1,.935f,.843f),Ramp(0,.82f,s)):Cool;
             key.intensity=day?Ramp(.0f,.12f,s)*(255+1180*Mathf.Max(0,s)):
                 moonLight*(4+6*Mathf.Max(0,-s));
+
+            PiermontDistrict.SetCanopySun(day?key.intensity:0,key.color);
 
             // Window fill lights and the remaining luminous fixtures fade with the
             // sky. Tungsten fixtures in occupied rooms stay independently lit.

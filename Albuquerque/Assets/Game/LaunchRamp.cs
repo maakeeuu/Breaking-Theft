@@ -144,7 +144,7 @@ namespace ABQ
             Vector3 At(float x,float z,float lift=0)
             {
                 var p=new Vector3(x,0,z);
-                if(!Surface(p,out float y,out _))y=z>=-27.8f?-.043f:-.05f;
+                if(!Surface(p,out float y,out _))y=Street.Height(p);
                 p.y=y+lift;
                 return p;
             }
@@ -192,9 +192,10 @@ namespace ABQ
             }
             // Guide the right-hand lane onto the shoulder. Each chevron sits
             // on a flat span or a constant grade, never through the entry arc.
-            foreach(float x in new[]{82f,102f,122f,137f,148f,156f,161f,175f,178f,181f})
+            foreach(float offset in new[]{-83f,-63f,-43f,-28f,-17f,-9f,-4f,10f,13f,16f})
             {
-                float z=Mathf.Lerp(-25,Z,Mathf.InverseLerp(82,148,x));
+                float x=Start+offset;
+                float z=Mathf.Lerp(Z+2.1f,Z,Mathf.InverseLerp(-83,-17,offset));
                 Vector3 V(float dx,float dz)=>At(x+dx,z+dz,.023f);
                 yellow.Quad(V(0,-1.55f),V(1.3f,0),V(1.83f,0),V(.53f,-1.55f));
                 yellow.Quad(V(1.3f,0),V(0,1.55f),V(.53f,1.55f),V(1.83f,0));

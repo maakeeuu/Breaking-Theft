@@ -237,7 +237,8 @@ namespace ABQ
             var menu=walker.menu;
             Pose home=new Pose(transform.position,transform.rotation);
             menu.SetPaused(false);
-            yield return Place(190,-22.7f,90,RoadNetwork.TryHeight(new Vector3(190,0,-22.7f),out float roadY)?roadY:-.05f);
+            // Start at the end of the local survey, just before the legacy connector.
+            yield return Place(284,-34.506f,90,Street.Height(new Vector3(284,0,-34.506f)));
             menu.SetPaused(true);
             Check(menu.MapProbeCity,"road opens the city map");
             menu.MapProbeCommand(zoomDelta:-6);
@@ -245,7 +246,7 @@ namespace ABQ
             Check(Vector2.Distance(menu.MapProbeCentre(),new Vector2(330,0))<.25f,"mouse drag preserves the fixed crosshair world coordinates");
             menu.MapProbeCommand(submit:true);
             Check(menu.MapProbeHasTarget&&Vector2.Distance(menu.MapProbeRawTarget,new Vector2(330,0))<.25f,"first real cross-road UI submit places raw waypoint");
-            Check(Mathf.Abs(menu.MapProbeLength-162.7f)<1f,"first GPS route uses the short turn, no U-turn");
+            Check(Mathf.Abs(menu.MapProbeLength-80.506f)<1f,"first GPS route uses the short turn, no U-turn");
             yield return Snap("MapFirstRoute");
 
             Vector2 before=menu.MapProbeCentre();

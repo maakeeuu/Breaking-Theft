@@ -50,8 +50,15 @@ class RoadLandmarkModel(unittest.TestCase):
         # Extract the exact pure methods from Street.cs, omitting Unity-only physics.
         street = (ASSETS / "Street.cs").read_text(encoding="utf-8")
         constants = street[street.index("        internal const float Limit") : street.index("        const float TerrainTileSize")]
-        helpers = street[street.index("        static bool In(") : street.index("        internal static float Height(")]
+        helpers = "\n".join(line for line in street.splitlines()
+                            if line.strip().startswith(("static bool In(", "internal static bool IsRamp(")))
+        district = ASSETS.parent / "World/Piermont"
+        code = (district / "PiermontDistrict.cs").read_text(encoding="utf-8")
+        sample = code[code.index("        internal static bool Sample(") : code.index("        void Initialize()")]
         dust = street[street.index("        internal static bool IsDustSurface(") : street.index("        // Supplemental ground")]
+        fuel = (ASSETS / "FuelStations.cs").read_text(encoding="utf-8")
+        lots = fuel[fuel.index("        static readonly Vector3[] sites") : fuel.index("        readonly Market[] shops")]
+        onlot = fuel[fuel.index("        internal static bool OnLot(") : fuel.index("        internal static bool InShop(")]
         content = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -69,7 +76,9 @@ class RoadLandmarkModel(unittest.TestCase):
             project.write_text(content, encoding="utf-8")
             (Path(tmp) / "StreetSurface.cs").write_text(
                 "using UnityEngine; namespace ABQ { internal static class Street {\n"
-                + constants + helpers + dust + "} }", encoding="utf-8")
+                + constants + helpers + "\n" + dust + "} partial class PiermontDistrict {"
+                + sample + "} partial class FuelStations {" + lots + onlot + "} }", encoding="utf-8")
+            shutil.copyfile(district / "Resources/Piermont.bytes", Path(tmp) / "Piermont.bytes")
             p = subprocess.run([DOTNET, "run", "--project", str(project), "--nologo"],
                                cwd=tmp, capture_output=True, text=True, timeout=90)
             print(p.stdout, end="")

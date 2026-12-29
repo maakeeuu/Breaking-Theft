@@ -2,6 +2,44 @@
 
 **Рабочая ветка друга — [astra/dev](https://github.com/maakeeuu/Breaking-Theft/tree/astra/dev).** Ветка `main` принадлежит владельцу и его основной команде. Все изменения друга, включая изменения от Unity и агента, должны оставаться в отдельной ветке. Решение о слиянии принимает владелец.
 
+## Пирмонт · кровля, ограды, растительность и материалы · 29.12.2026, 20:24
+
+Локальная `astra/dev` от `a94142b732097946f6bc14e25cc61f4e41b1c155`. Слияний и отправки на GitHub не было. Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `33491b94c2284e8a992c0f606b266fcc`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [16 пар снимков](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Compare.html>) · [60 ракурсов и производительность](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/index.html>).
+
+Устранены отдельные скаты трёх гаражей. Высота навесов учитывает свес дома. 4 793 окна на каждом уровне, троек близких проёмов одного размера и высоты по геометрии стекла стало 9 вместо 633. Ограды с боковыми стенками достигли 8 939,8 м. В 229 дворах 6 069 растений, помимо растительности по съёмке. У листвы обновлены ветви и рассеивание света. Пять комплектов карт Poly Haven подключены через PiermontFinishes. Непрозрачные сетки теней объединены для совместимых материалов без изменения глобальных настроек.
+
+30 декабря пройдены 46 автономных тестов и 103 проверки Player с записью, сверены 726 секций. В скрытом окне на RX 580 в 1080p при работающей Dying Light среднее в движении 50,44 FPS, p95 31,28 мс. По пяти наружным точкам за две серии прежний билд дал 52,30 FPS, новый 52,97. Цель 60 FPS остаётся открытой. У 14 концов оград нет очевидного продолжения, вблизи в листве видны плоскости. Внешность большинства соседних домов и дворов в 2009 году известна частично.
+
+При переносе сохранить все карты с метаданными, атлас PiermontBoughs, ресурсы PiermontFinishes, пакет района, скрипты Unity, редакторские инструменты и исходники SourceArt/Albuquerque. [Изменённые файлы](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/ChangedFiles.txt>) · [Контрольные суммы](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Build.json>) · [Исходники района](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Sources.zip>) · [Отчёты](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Reports.zip>) · [Запись](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Videos.zip>).
+
+## Пирмонт · локальная astra/dev · 29.12.2026, 14:38
+
+Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `a180674bc2604bfe93f770571e36742d`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [Сравнение с 8bfaec0b](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Материалы](SourceArt/Albuquerque/Reports/CaptureGuide.md). Каталог `outputs/Piermont/Canopy/Release`.
+
+405 деревьев получили группы листьев с четырьмя вариантами ветвей из Blender. Уточнены развилки, добавлены стебли кустарников и продольные посадки в 144 местах у оград. На 229 дворах 5 050 растений в 989 группах. На 24 фасадах уточнено место входа, изменены 92 гаражных проёма без переноса въездов. Восемь вариантов окон. Крупные сетки ближних деталей разделены для отсечения. Две лампы сохраняют тени в пустой комнате. Новая геометрия, материалы, поведение при сборке и проверки входят в ветку.
+
+Пройдены 34 автономных теста и 97 проверок в игре с записью. Проверены 726 секций и 4 791 окно на каждом уровне. На RX 580 в 1080p в движении 49,98 FPS. По двум сериям снаружи 50,28 FPS у старой сборки и 46,97 у новой при работающей Dying Light. Требование 60 FPS не выполнено. Остались тёмные плоскости внутри крон, редкие посадки у части стен и повторы окон. Для неподтверждённых дворов использована оценка по местным ориентирам и замерам.
+
+[Передача ветки](Astra-Handoff.md). Исторические записи ниже описывают предыдущие сборки.
+
+## Дворы на Piermont · локальная astra/dev · 28.12.2026, 20:39
+
+Windows `8bfaec0be5b64bf5b0849bebde7f4b4e`. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) и [результаты замеров](SourceArt/Albuquerque/Reports/PerformanceReport.md). При переносе использовать согласованные Piermont.bytes, PiermontFinishes, PiermontDistrict и исходные материалы листьев JesseHouse. Версия ABQ1 сохранена. Данные и журнал съёмки находятся в `outputs/Piermont/Gardens/Release`. Порядок запуска в [Testing.md](Testing.md).
+
+На 229 дворах размещены 1 000 групп посадок, 619 бордюров и 87 дополнительных патио. 382 линии оград шести видов с боковыми стенками образуют 7,49 км. 121 калитка открыта и неподвижна. Фасады 253 оболочек используют шесть вариантов оформления окон, разные ворота, решётки и козырьки. В четырёх случаях сверены отдельные признаки по фотографиям. Оценочные участки не подтверждены на июнь 2009 года.
+
+27 автономных тестов и 94 игровые проверки прошли, журнал движения содержит 5 265 отрисованных кадров. На RX 580 в 1080p в движении среднее 43,72 FPS. В пяти уличных видах в последовательном замере 31,20 → 31,96 FPS. Параллельно работала Dying Light. Стабильных 60 FPS нет. Местами повторяются фасады, видны резкие края грунта, пустые зоны, угловатые кроны и открытые края застройки.
+
+## Piermont Drive NE · локальная astra/dev · 28.12.2026
+
+Сборка Windows `a5b8daa600434111b7b79c8c501e3200` использует проёмы с откосами, обновлённые покрытия, ограды, растительность и новую раскладку неподвижных групп у ламп. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) и [порядок экспорта](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md). При переносе использовать согласованные версии Piermont.bytes, PiermontFinishes и WorldCells. Контрольные материалы `Courts/Matched` и `Courts/Paired`. Проверены 83 пункта маршрута. Точность всех дворов на 2009 год и стабильные 60 FPS остаются открытыми.
+
+## Piermont Drive NE · локальная astra/dev · 27.12.2026
+
+Сборка с уточнёнными крышами, окнами и дворами имеет GUID `acc2946f643449d6afa9a3ea4901bfc7`. [Отчёт по Пирмонту](SourceArt/Albuquerque/Reports/FinalReport.ru.md) содержит данные контрольного запуска. Хранить ресурсы PiermontFinishes вместе с .meta и обновлять реестр после bake.py. Новые покрытия и расчётные границы не указывают на подтверждённый облик каждого двора 2009 года. В Windows разбиение растительности и кэш ламп применяются к копии сцены на этапе сборки.
+
+Окружение загружается в WhiteResidence через Street. Не дублировать дом Уайтов и его навес при повторном экспорте. Исходники и конфигурация в [SourceArt/Albuquerque](SourceArt/Albuquerque). Перед изменением исходных данных сверить [систему координат](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md), [профили](SourceArt/Albuquerque/Reports/BuildingRegistry.md), [условия передачи](SourceArt/Albuquerque/Reports/DataLicenses.md) и [границы проверки](SourceArt/Albuquerque/Reports/KnownLimitations.md). Инструмент редактора доступен через ABQ → Geography → District inspector. В игре управление и пять пунктов F6 сохранены.
+
 ## Cernado Mesa
 
 У машины своя [сцена Blender](SourceArt/Mesa.blend). Для повторной генерации запустите из корня репозитория в PowerShell
