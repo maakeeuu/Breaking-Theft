@@ -9,13 +9,13 @@ namespace ABQ
         {
             if(!Probe.Active)return false;
             Vector3 start=new(-7500,0,-3855);
-            float Run(float pedal,int fps,out float pitch)
+            float Run(float pedal,int fps,out float pitch,float service=0)
             {
-                ImpactFixture(start,pedal>0?0:20);
+                ImpactFixture(start,pedal>0 && service==0?0:20);
                 state=State.Driving;Running=true;unattended=false;direction=gear=1;
                 tilt=lean=bounce=tiltRate=leanRate=bounceRate=0;
                 brake=gas=shiftWait=directionWait=0;
-                for(int i=0;i<fps;i++)Dynamics(new Vector2(0,pedal),false,1f/fps);
+                for(int i=0;i<fps;i++)Dynamics(new Vector2(0,pedal),false,1f/fps,0,service);
                 pitch=tilt;
                 return Speed;
             }
@@ -23,9 +23,13 @@ namespace ABQ
             float full=Run(-1,60,out float hard);
             float low=Run(-.5f,30,out _),high=Run(-.5f,144,out _);
             float gentle=Run(.5f,60,out _),floor=Run(1,60,out float squat);
+            float pedal=DrivePad.Pedal(.5f,1,false,out float service);
+            float overlap=Run(pedal,60,out _,service);
+            bool mixed=direction==1 && Mathf.Abs(gas-.5f)<.001f && brake>.99f && overlap>full && overlap<20;
+            Debug.Log($"ABQ PEDALS {DisplayName} overlap gas={gas:F2} brake={brake:F2} speed={overlap:F3} gear={direction}");
             Debug.Log($"ABQ PEDALS {DisplayName} 20m/s brake25/50/100={quarter:F3}/{half:F3}/{full:F3} pitch={soft:F2}/{mid:F2}/{hard:F2} gas50/100={gentle:F3}/{floor:F3} squat={squat:F2} delta30-144={Mathf.Abs(low-high):F4}");
             ImpactFixture(start,0);
-            return quarter>half+1 && half>full+2 && soft>0 && mid>soft && hard>mid &&
+            return mixed && quarter>half+1 && half>full+2 && soft>0 && mid>soft && hard>mid &&
                    gentle>0 && floor>gentle && squat<0 && Mathf.Abs(low-high)<.04f;
         }
 
@@ -294,6 +298,9 @@ namespace ABQ
             if(scope=="reference")
             {
                 DrivePad.Read(out _,out _,out _,out _,out _);
+                float rx=0,ry=0;
+                DrivePad.Look(1f/60,1,ref rx,ref ry);
+                Check(float.IsFinite(rx) && float.IsFinite(ry),"registered right stick axes yield finite values");
                 var cam=walker.view;
                 CapturingHead=true;
                 walker.Sky.Advance(850,new Vector3(80,0,-22.7f),1);

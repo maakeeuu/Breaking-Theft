@@ -18,11 +18,12 @@ namespace ABQ
         sealed class Hull : ICrashBody
         {
             public float Mass {get;set;}
-            public bool PairLocked {get;private set;}
+            ContactHistory contacts;
+            public ref ContactHistory Contacts=>ref contacts;
             public Vector3 VelocityAt(Vector3 point)=>Vector3.forward*3;
             internal CrashContact Last;
             internal int hits;
-            public void Strike(in CrashContact hit){hits++;Last=hit;PairLocked=true;}
+            public void Strike(in CrashContact hit){hits++;Last=hit;}
         }
 
         static void Contacts()
@@ -37,10 +38,20 @@ namespace ABQ
             var a=new Hull{Mass=VehicleMass.Mesa.Kg};
             var b=new Hull{Mass=VehicleMass.Coach.Kg};
             var to=Vector3.forward*.18f;
-            for(int i=0;i<2;i++)CrashContact.Sweep(a,b,Vector3.zero,q,to,q,to+q*corner,n,.01f);
+            for(int i=0;i<2;i++)CrashContact.Sweep(a,b,Vector3.zero,q,to,q,to+q*corner,n,.01f,i*.03);
             Need(a.hits==1 && b.hits==1 && a.Last.Primary && !b.Last.Primary &&
                 (a.Last.Point-q*corner).magnitude<.001f && (a.Last.Inward+b.Last.Inward).magnitude<.001f &&
                 Mathf.Abs(a.Last.Closing-15)<.01f && a.Last.Dose>15 && b.Last.Dose<8,"one mass-weighted pair");
+            var c=new Hull{Mass=VehicleMass.Camino.Kg};
+            CrashContact.Sweep(a,c,Vector3.zero,q,to,q,to+q*corner,n,.01f,.35);
+            CrashContact.Sweep(a,b,Vector3.zero,q,to,q,to+q*corner,n,.01f,.40);
+            Need(a.hits==2 && b.hits==1 && c.hits==1,"third car can strike at 350ms without re-damaging the first pair");
+            CrashContact.Sweep(a,b,Vector3.zero,q,to,q,to+q*corner,n,.01f,.43);
+            Need(a.hits==3 && b.hits==2,"pair re-engages after separation");
+            Need(Car.ThroughWindshield(Vector3.forward,n,16,16) &&
+                !Car.ThroughWindshield(Vector3.back,Vector3.forward,29,-18) &&
+                !Car.ThroughWindshield(Vector3.forward,Vector3.left,29,18) &&
+                !Car.ThroughWindshield(Vector3.forward,n,29,0),"front-only windscreen release");
             Need(!new CrashContact(default,n,Vector3.forward*2,1775).Visible,"parking");
             var rub=new CrashContact(default,n,new Vector3(19,0,1.1f),1775);
             Need(rub.Visible && rub.Rub && CrashDebris.Strength(rub.Closing,rub.Scrape).x>.6f &&
@@ -71,6 +82,17 @@ namespace ABQ
 
         static void Camera()
         {
+            DriveCamera struck=default;
+            struck.Hit(Vector3.left,17,0);
+            float course=0,early=0;
+            for(int i=0;i<120;i++)
+            {
+                struck.Step(19,80,0,false,false,1f/60);
+                course=struck.Follow(course,135,false,1f/60);
+                if(i==11)early=course;
+            }
+            Need(early<8 && Mathf.Abs(Mathf.DeltaAngle(course,135))<1,"camera retains course at impact and recovers");
+            Need(struck.ChangeRear(true) && !struck.ChangeRear(true) && struck.ChangeRear(false),"rear view cuts only on edges");
             DriveCamera camera=default;
             float yaw=355;
             for(int i=0;i<120;i++)
@@ -92,6 +114,33 @@ namespace ABQ
             for(int i=0;i<60;i++)camera.Step(56,30,0,true,false,1f/60);
             Need(Mathf.Abs(camera.Yaw)+Mathf.Abs(camera.Roll)+Mathf.Abs(camera.Chase)<.01f,"flight settle");
             Debug.Log($"ABQ CRASH camera speedFov={fov:F2} drift={drift:F2} hitYaw={kick:F2} residual={camera.Yaw:F5}");
+        }
+
+        // Same warmed strokes on imported panels. Timings are diagnostic only.
+        // The triangle checksum must stay identical between implementations.
+        static void MeasurePaint(MesaDents dents,Vector3 front,string model)
+        {
+            const int count=96;
+            var ticks=new long[count];
+            long allocated=0;
+            int checksum=17;
+            for(int i=-24;i<count;i++)
+            {
+                var p=front+Vector3.right*((i&7)-4)*.06f;
+                long before=GC.GetAllocatedBytesForCurrentThread();
+                long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                dents.Stamp(p,Vector3.back,.64f,Vector3.right*.75f,true);
+                long elapsed=System.Diagnostics.Stopwatch.GetTimestamp()-start;
+                if(i<0)continue;
+                allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
+                ticks[i]=elapsed;
+                int triangles=dents.ScratchTriangles;
+                Need(triangles>0,"scratches lost");
+                checksum=unchecked(checksum*31+triangles);
+            }
+            Array.Sort(ticks);
+            double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
+            Debug.Log($"ABQ PAINT {model} n={count} p50={ticks[count/2]*ms:F4}ms p95={ticks[count*95/100]*ms:F4}ms managed={allocated/count}B checksum={checksum}");
         }
 
         static void Body(bool pickup)
@@ -134,6 +183,8 @@ namespace ABQ
                 dents.Stamp(front,Vector3.back,.94f,Vector3.right*.42f,false);
                 dents.Stamp(front+Vector3.left*.08f,Vector3.back,.62f,Vector3.right*.75f,true);
                 Need(dents.ScratchTriangles>0,"actual paint scrape overlay");
+                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-abqPaintBench")>=0)
+                    MeasurePaint(dents,front,model);
                 float Depth(string name)
                 {
                     var (filter,original)=panels[name];

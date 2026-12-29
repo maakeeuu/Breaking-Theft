@@ -58,9 +58,20 @@ public static class Production
     public static void Build()
     {
         EnsureSkyDefault();
-        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqCleanProduction")>=0)
-            Run(MainScene,"../Windows/Breaking Theft.exe",BuildOptions.CleanBuildCache);
-        else Run(MainScene,"../Windows/Breaking Theft.exe");
+        var args=System.Environment.GetCommandLineArgs();
+        int i=System.Array.IndexOf(args,"-abqReleaseDirectory");
+        string target="../Windows/Breaking Theft.exe";
+        if(i>=0)
+        {
+            if(i+1>=args.Length || !Path.IsPathFullyQualified(args[i+1]))
+                throw new System.ArgumentException("Provide a new absolute release directory.");
+            var folder=Path.GetFullPath(args[i+1]);
+            if(Directory.Exists(folder))throw new IOException("Release directory already exists: "+folder);
+            Directory.CreateDirectory(folder);
+            target=Path.Combine(folder,"Breaking Theft.exe");
+        }
+        Run(MainScene,target,System.Array.IndexOf(args,"-abqCleanProduction")>=0?
+            BuildOptions.CleanBuildCache:BuildOptions.None);
     }
 
     // New release target, never mutate an accepted player. Keep normal product

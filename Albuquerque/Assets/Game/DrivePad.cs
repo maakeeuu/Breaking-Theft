@@ -66,22 +66,53 @@ namespace ABQ
             }
         }
 
-        // The opposite pedal is the service brake until the wheels stop.
-        // Keep its travel if both triggers are held through a braking zone.
-        internal static float Pedal(float throttle,float reverse,float speed)
+        // A single trigger still selects the other gear after a full stop.
+        // With both held, retain the engaged gear and both analogue values.
+        internal static float Pedal(float throttle,float reverse,bool backwards,out float service)
         {
-            if(speed>0 && reverse>0)return -reverse;
-            if(speed<0 && throttle>0)return throttle;
+            service=0;
+            if(throttle>0 && reverse>0)
+            {
+                service=backwards?throttle:reverse;
+                return backwards?-reverse:throttle;
+            }
             return throttle-reverse;
         }
 
-        internal static void Merge(ref Vector2 axes,ref bool hand,ref float pitch,float speed)
+        internal static float Merge(ref Vector2 axes,ref bool hand,ref float pitch,bool backwards)
         {
             Read(out float stick,out float nose,out float throttle,out float reverse,out bool lockRear);
+            float service=0;
             if(axes.x==0)axes.x=stick;
-            if(axes.y==0)axes.y=Pedal(throttle,reverse,speed);
+            if(axes.y==0)axes.y=Pedal(throttle,reverse,backwards,out service);
             if(pitch==0)pitch=nose;
             hand|=lockRear;
+            return service;
+        }
+
+        internal static KeyCode MenuKey(bool directSony)=>directSony?KeyCode.JoystickButton9:KeyCode.JoystickButton7;
+        internal static KeyCode RearKey(bool directSony)=>directSony?KeyCode.JoystickButton11:KeyCode.JoystickButton9;
+        internal static KeyCode PauseKey=>MenuKey(!Probe.Active && SonyLayout());
+        internal static KeyCode LookButton=>RearKey(!Probe.Active && SonyLayout());
+
+        internal static Vector2 LookRate(Vector2 raw)
+        {
+            float radius=raw.magnitude;
+            if(radius<=.16f)return Vector2.zero;
+            float amount=Mathf.InverseLerp(.16f,1,radius);
+            var input=raw*(amount*(.4f+.6f*amount)/radius);
+            return new Vector2(input.x*185f,input.y*104f);
+        }
+
+        internal static bool Look(float dt,float sensitivity,ref float x,ref float y)
+        {
+            bool direct=SonyLayout();
+            var rate=LookRate(new Vector2(Input.GetAxisRaw(direct?"DriveSonyLookX":"DriveLookX"),
+                Input.GetAxisRaw(direct?"DriveSonyLookY":"DriveLookY")));
+            float step=Mathf.Min(dt,.1f)*sensitivity;
+            x+=rate.x*step;
+            y+=rate.y*step;
+            return Input.GetKey(RearKey(direct));
         }
     }
 }

@@ -284,14 +284,14 @@ namespace ABQ
                 }
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.F))
                 {
-                    if(Drive.FuelLitres<=.001)Warn(Drive.RequestFuel()?"Топливо доставлено":"Остановитесь для заправки");
+                    if(Drive.FuelLitres<=0)Warn(Drive.RequestFuel()?"Топливо доставлено":"Остановитесь для заправки");
                     else Drive.ToggleEngine();
                 }
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.L))Drive.ToggleLights();
                 bool hand=!Probe.Active && Input.GetKey(KeyCode.Space);
                 float pitch=AirControls.ReadPitch();
-                if(!Probe.Active)DrivePad.Merge(ref axes,ref hand,ref pitch,Drive.Speed);
-                Drive.Tick(dt,axes,hand,!Probe.Active && Input.GetKey(KeyCode.B),pitch);
+                float service=Probe.Active?0:DrivePad.Merge(ref axes,ref hand,ref pitch,Drive.Reversing);
+                Drive.Tick(dt,axes,hand,!Probe.Active && Input.GetKey(KeyCode.B),pitch,service);
                 DriverPose(axes.y,dt);
                 return true;
             }

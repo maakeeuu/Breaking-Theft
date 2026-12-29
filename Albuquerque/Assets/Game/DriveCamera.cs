@@ -7,6 +7,8 @@ namespace ABQ
     internal struct DriveCamera
     {
         float speed,side,drift,heave,angleRate;
+        float impactHold;
+        bool rear;
         Vector3 kick,velocity;
         internal float Pace {get;private set;}
         internal float Chase=>drift;
@@ -17,11 +19,21 @@ namespace ABQ
         internal float Pullback=>Pace*.96f+Mathf.Abs(drift)*.021f;
         internal float Fov=>57+8.5f*Pace;
 
+        internal bool ChangeRear(bool held)
+        {
+            if(rear==held)return false;
+            rear=held;
+            return true;
+        }
+
         internal void Hit(Vector3 localNormal,float closing,float scrape)
         {
             float force=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.4f,15,closing));
             float rub=Mathf.InverseLerp(6,23,scrape);
             float strength=Mathf.Min(1,force+rub*.14f);
+            // A hard contact turns the shell much faster than the line of
+            // travel. Let the road remain readable while it swings around.
+            if(closing>5)impactHold=Mathf.Max(impactHold,.55f*force);
             // An angular impulse peaks after contact and dies out in under half
             // a second. No random transform noise, including during wall rubs.
             velocity+=new Vector3(74*localNormal.z-28*localNormal.y,
@@ -44,6 +56,7 @@ namespace ABQ
         {
             if(dt<=0)return;
             dt=Mathf.Min(dt,.12f);
+            impactHold=manual || flying?0:Mathf.Max(0,impactHold-dt);
             float magnitude=Mathf.Abs(roadSpeed);
             speed=Mathf.Lerp(speed,magnitude,1-Mathf.Exp(-3.7f*dt));
             // Squeeze near parking speed, then continue changing into highway speeds.
@@ -67,7 +80,9 @@ namespace ABQ
         {
             if(dt<=0)return current;
             float delay=(coach?.166f:.132f)+.036f*Pace;
-            return Mathf.SmoothDampAngle(current,target,ref angleRate,delay,coach?145:190,Mathf.Min(.12f,dt));
+            float hold=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.35f,impactHold));
+            float rate=Mathf.Lerp(coach?145:190,22,hold);
+            return Mathf.SmoothDampAngle(current,target,ref angleRate,delay+.16f*hold,rate,Mathf.Min(.12f,dt));
         }
     }
 }

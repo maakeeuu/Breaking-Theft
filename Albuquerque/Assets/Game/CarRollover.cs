@@ -252,7 +252,7 @@ namespace ABQ
                     model.Wheelbase*(i<2?.5f:-.5f)),support,i);
             }
             model.SetAirWheels(wheelTravel);
-            if(n>0 && !rocking && impactCooldown<=0)
+            if(n>0 && !rocking)
             {
                 int struck=-1;
                 // A nose or bumper can hit first with the roof still facing

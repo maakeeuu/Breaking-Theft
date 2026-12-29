@@ -521,7 +521,7 @@ namespace ABQ
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
                 bool hand=Probe.Active?TestBrake:Input.GetKey(KeyCode.Space);
                 float pitch=AirControls.ReadPitch();
-                if(!Probe.Active)DrivePad.Merge(ref input,ref hand,ref pitch,Speed);
+                float service=Probe.Active?0:DrivePad.Merge(ref input,ref hand,ref pitch,direction<0);
                 bool usingPhone=walk.menu.Phone.Open || walk.menu.Phone.Visible;
                 if((OnSide || Airborne) && usingPhone)input=Vector2.zero;
                 FuelService(elapsed,OnSide || changeKey || input!=Vector2.zero);
@@ -555,7 +555,7 @@ namespace ABQ
                     followYaw=freeBody?flightHeading:Heading;
                     flightView=default;driveCamera=default;
                 }
-                Dynamics(input,hand,dt,usingPhone?0:pitch);
+                Dynamics(input,hand,dt,usingPhone?0:pitch,service);
                 if(crashClosing>0)
                 {
                     Eject(crashVelocity,crashClosing);
@@ -586,7 +586,6 @@ namespace ABQ
             if(dt<=0)return;
             TickTrunk(dt);
             crashDebris?.Advance(dt);
-            pairCooldown=Mathf.Max(0,pairCooldown-dt);
             if(!Occupied && !unattended && Rpm>0)
                 Rpm=Mathf.MoveTowards(Rpm,0,dt*3200);
             hoodSteam?.TickHood(dt,model.Root.forward*speed);
@@ -619,11 +618,15 @@ namespace ABQ
         {
             var camera=walk.view;
             float mx=0,my=0;
+            bool rear=false;
             if(!Probe.Active && Seated)
             {
                 mx=Input.GetAxisRaw("Mouse X")*2.35f*walk.menu.Sensitivity;
                 my=Input.GetAxisRaw("Mouse Y")*1.93f*walk.menu.Sensitivity;
+                if(!walk.menu.Phone.Visible && !walk.menu.Phone.Open)
+                    rear=DrivePad.Look(dt,walk.menu.Sensitivity,ref mx,ref my);
             }
+            if(driveCamera.ChangeRear(rear))HDCamera.GetOrCreate(camera).Reset();
             if(Mathf.Abs(mx)+Mathf.Abs(my)>.01f)lookDelay=1.25f;
             else lookDelay-=dt;
             orbit=Mathf.DeltaAngle(0,orbit+mx);
@@ -637,12 +640,12 @@ namespace ABQ
             // Keep Mesa's established clip. El Camino needs the smaller cabin
             // plane; its driver's separately masked head will not obstruct it.
             camera.cullingMask=~0;
-            camera.nearClipPlane=Inside?(IsJesse?.05f:.225f):walkNear;
+            camera.nearClipPlane=Inside && !rear?(IsJesse?.05f:.225f):walkNear;
             float velocity=Airborne?airVelocity.magnitude:Speed;
             driveCamera.TrackSlide(Slide,model.Root,ref velocity,out float drift,tyres.SlideAngle);
             driveCamera.Step(velocity,drift,tyres.LateralLoad,Airborne || OnSide,
-                lookDelay>0 || !Seated || Inside,dt);
-            if(Inside)
+                lookDelay>0 || !Seated || Inside || rear,dt);
+            if(Inside && !rear)
             {
                 orbit=Mathf.Clamp(orbit,-117,117);
                 camera.fieldOfView=70;
@@ -661,8 +664,8 @@ namespace ABQ
             var pivot=model.Body.position+model.Body.up*MassHeight+Vector3.up*(.92f-MassHeight);
             pivot.y+=flightView.Height;
             pivot+=Quaternion.Euler(0,followYaw,0)*Vector3.right*driveCamera.Side;
-            float yaw=followYaw+orbit+side+driveCamera.Yaw;
-            float basePitch=17+lookPitch+flightView.Pitch+driveCamera.Pitch;
+            float yaw=followYaw+(rear?180:orbit)+side+driveCamera.Yaw;
+            float basePitch=17+(rear?0:lookPitch)+flightView.Pitch+driveCamera.Pitch;
             var rotation=Quaternion.Euler(basePitch,yaw,driveCamera.Roll);
             Vector3 back=rotation*Vector3.back;
             float range=ClearBoom(pivot,back,6.55f+driveCamera.Pullback+flightView.Pullback);

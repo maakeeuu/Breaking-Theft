@@ -39,8 +39,9 @@ namespace ABQ
         LaunchRamp.Edge edge;
         internal bool Airborne {get; private set;}
         internal float LandingSpeed {get; private set;}
-        float spinUp,shiftWait,directionWait,contactTime,impactCooldown;
-        float pairCooldown;
+        float spinUp,shiftWait,directionWait,contactTime,groundCooldown;
+        Vector3 lastGroundStrike;
+        ContactHistory contacts;
         internal float Condition {get; private set;}=1;
         internal int DentedParts=>model.DentedParts;
         internal int PunctureMask=>model.Tires.Mask;
@@ -72,7 +73,7 @@ namespace ABQ
 
         ScrapeTrail scrapeTrail;
         float ICrashBody.Mass=>RoadMass.Kg;
-        bool ICrashBody.PairLocked=>pairCooldown>0;
+        ref ContactHistory ICrashBody.Contacts=>ref contacts;
         Vector3 ICrashBody.VelocityAt(Vector3 point)=>Airborne?
             FlightVelocity+Vector3.Cross(spin,point-Position-Root.up*MassHeight):
             RoadVelocity+Vector3.Cross(Vector3.up*RoadYaw,point-Position);
@@ -81,11 +82,14 @@ namespace ABQ
             Vector3 point,Vector3 normal,float h,Transform target,out Car other)
         {
             var body=walk.CrashTarget(target,out other);
-            if(impactCooldown>0)return Vector3.zero;
             return CrashContact.Sweep(this,body,from,rotation,to,next,point,normal,h);
         }
 
         void ICrashBody.Strike(in CrashContact hit)=>ApplyContact(hit,false);
+
+        internal static bool ThroughWindshield(Vector3 localPoint,Vector3 inward,float closing,float forwardSpeed)
+            =>localPoint.z>.25f && inward.z<-.55f && closing*-inward.z>=EjectClosing &&
+              forwardSpeed>=EjectClosing*.75f;
 
         void ApplyContact(in CrashContact hit,bool ground)
         {
@@ -100,12 +104,17 @@ namespace ABQ
             }
             else
             {
-                if(hit.Pair)pairCooldown=.42f;
                 if(hit.Primary)
                 {
-                    impactCooldown=.42f;
+                    if(ground)
+                    {
+                        if(groundCooldown>0 && (local-lastGroundStrike).sqrMagnitude<1.44f)return;
+                        lastGroundStrike=local;
+                        groundCooldown=.42f;
+                    }
                     if(!ground)audio.Impact(hit.Dose);
-                    if(!ground && !Slide.Active && (Seated || ExitingAtSpeed) && hit.Closing>=EjectClosing)
+                    if(!ground && !Slide.Active && (Seated || ExitingAtSpeed) &&
+                        ThroughWindshield(local,axis,hit.Closing,Vector3.Dot(carry,Root.forward)))
                     {
                         crashClosing=hit.Closing;
                         crashVelocity=carry;
@@ -170,7 +179,7 @@ namespace ABQ
 
         // Integrate in short steps so counter-steering, wheel grip and damping
         // stay consistent even if HDRP drops a frame.
-        void Dynamics(Vector2 input,bool hand,float dt,float pitchCommand=0)
+        void Dynamics(Vector2 input,bool hand,float dt,float pitchCommand=0,float service=0)
         {
             LandingSpeed=0;
             if(Slide.Active)return;
@@ -186,7 +195,7 @@ namespace ABQ
                 float rpmBlend=1-Mathf.Exp(-11*h);
                 for(int i=0;i<steps;i++)
                 {
-                    Integrate(input,h,i==steps-1,rpmBlend,pitchCommand);
+                    Integrate(input,h,i==steps-1,rpmBlend,pitchCommand,service);
                     // An ejection transfers the driver to the physics rig at the
                     // first qualifying contact. A long render frame must not let
                     // the stopped car accelerate again before that transfer.
@@ -206,13 +215,13 @@ namespace ABQ
             if(spinUp==0)Running=true;
         }
 
-        void Integrate(Vector2 input,float h,bool finalStep,float rpmBlend,float pitchCommand)
+        void Integrate(Vector2 input,float h,bool finalStep,float rpmBlend,float pitchCommand,float service)
         {
             float coastBrake=!Running && OutOfFuel && speed*input.y<0?Mathf.Abs(input.y):0;
             if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
-            if(impactCooldown>0)impactCooldown=Mathf.Max(0,impactCooldown-h);
+            if(groundCooldown>0)groundCooldown=Mathf.Max(0,groundCooldown-h);
             if(rolledOver)
             {
                 RockFromRest(input.x,h);
@@ -238,7 +247,7 @@ namespace ABQ
             else directionWait=0;
             float pedal=Running && spinUp<=0 && !Handbrake && !reversing?Mathf.Abs(input.y):0;
             gas=Mathf.MoveTowards(gas,pedal,h*(pedal>gas?3.2f:8));
-            brake=Mathf.MoveTowards(brake,reversing?Mathf.Abs(input.y):coastBrake,h*7.5f);
+            brake=Mathf.MoveTowards(brake,Mathf.Max(service,reversing?Mathf.Abs(input.y):coastBrake),h*7.5f);
             float before=speed;
             float v=Mathf.Abs(speed);
             var rotation=model.Root.rotation;

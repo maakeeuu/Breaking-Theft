@@ -49,7 +49,8 @@ namespace ABQ
                         float energy=.5f*(a.Kg*va*va+b.Kg*vb*vb+a.YawMoment*wa*wa+b.YawMoment*wb*wb);
                         Need(Math.Abs(a.Kg*inV-(a.Kg*va+b.Kg*vb))<.02f,"linear momentum balance");
                         Need(energy<=.5f*a.Kg*inV*inV+1,"contact cannot create kinetic energy");
-                        Need(Math.Abs(va-vb-wa*arm-wb*arm+.07f*inV)<.001f,"post-contact relative speed");
+                        // The normal velocity of a plastic contact is shared, with no rebound.
+                        Need(Math.Abs(va-vb-wa*arm-wb*arm)<.001f,"post-contact relative speed");
                     }
             Console.WriteLine("CORNERS/CONTACT PASS");
         }

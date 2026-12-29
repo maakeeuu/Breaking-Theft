@@ -207,6 +207,8 @@ namespace ABQ
             // Real airborne state and phone exclusion cannot replace a saved
             // checkpoint or teleport the player.
             Jump=true;yield return null;Jump=false;
+            // The takeoff follows the physical preparation of the legs.
+            for(float t=0;t<.30f && !walker.Jumping;t+=Step)yield return null;
             Check(walker.Jumping && Denied(false),"normal jump blocks both selector and direct switch");
             yield return Hold(Vector2.zero,1.4f);
             menu.Phone.Toggle();yield return Hold(Vector2.zero,.65f);

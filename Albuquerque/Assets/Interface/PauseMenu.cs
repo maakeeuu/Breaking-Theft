@@ -481,7 +481,7 @@ namespace ABQ
         {
             if(!walker || !walker.SwitchInputLocked)return false;
             if(Health.Dead)walker.AbortSwitchFlight();
-            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && (Hit(KeyCode.Escape)||Hit(KeyCode.JoystickButton7))))SetPaused(true);
+            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && (Hit(KeyCode.Escape)||Hit(DrivePad.PauseKey))))SetPaused(true);
             else if(!Paused && (probeKey==KeyCode.Space || !Probe.Active && (Hit(KeyCode.Space)||Hit(KeyCode.JoystickButton0))))walker.SkipSwitchFlight();
             return true;
         }
@@ -514,7 +514,7 @@ namespace ABQ
             bool FrameKey(KeyCode key)=>Probe.Active ? probeKey==key : Hit(key);
             if(!Paused && FilmPlaying && AdvanceScene(Time.deltaTime,
                 FrameKey(KeyCode.Space)||FrameKey(KeyCode.JoystickButton0),
-                FrameKey(KeyCode.Escape)||FrameKey(KeyCode.JoystickButton7)))return;
+                FrameKey(KeyCode.Escape)||FrameKey(DrivePad.PauseKey)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -553,7 +553,7 @@ namespace ABQ
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
-            if (FrameKey(KeyCode.Escape) || FrameKey(KeyCode.JoystickButton7) || Paused && FrameKey(KeyCode.JoystickButton1))
+            if (FrameKey(KeyCode.Escape) || FrameKey(DrivePad.PauseKey) || Paused && FrameKey(KeyCode.JoystickButton1))
             {
                 Back();
                 return;
@@ -610,7 +610,7 @@ namespace ABQ
                 if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp)||Hit(KeyCode.JoystickButton3))zoomDelta+=1f;
                 if(Hit(KeyCode.Minus)||Hit(KeyCode.KeypadMinus)||Hit(KeyCode.PageDown)||Hit(KeyCode.JoystickButton2))zoomDelta-=1f;
                 ApplyMapInput(mapRect,new MapInput(mapAxis,mouse,zoomDelta,Time.unscaledDeltaTime,submit,
-                    Hit(KeyCode.Backspace)||Hit(KeyCode.Delete)||Hit(KeyCode.JoystickButton9),
+                    Hit(KeyCode.Backspace)||Hit(KeyCode.Delete)||Hit(DrivePad.LookButton),
                     Hit(KeyCode.C)||Hit(KeyCode.JoystickButton8),
                     Hit(KeyCode.F)||Hit(KeyCode.JoystickButton6),click,Input.GetMouseButton(0)));
                 return;

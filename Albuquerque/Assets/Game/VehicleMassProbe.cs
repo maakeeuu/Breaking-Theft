@@ -47,7 +47,7 @@ namespace ABQ
         {
             if(!Probe.Active)return;
             state=State.Parked;Running=Airborne=rolledOver=freeBody=false;
-            contactTime=impactCooldown=pairCooldown=0;Slide=default;
+            contactTime=groundCooldown=0;contacts=default;Slide=default;
             ProbeApproach(position,v);
             unattended=v!=0;
         }
@@ -62,7 +62,7 @@ namespace ABQ
                 ProbeApproach(start,v);
                 unattended=Airborne=rolledOver=freeBody=false;
                 state=State.Driving;Running=true;direction=gear=1;
-                gas=brake=shiftWait=directionWait=contactTime=impactCooldown=0;
+                gas=brake=shiftWait=directionWait=contactTime=groundCooldown=0;contacts=default;
                 tilt=lean=bounce=tiltRate=leanRate=bounceRate=0;
             }
             return MassRun.Measure(Reset,(u,dt)=>Dynamics(u,false,dt),()=>Speed,()=>Position,()=>Heading,()=>lean);
@@ -112,7 +112,7 @@ namespace ABQ
             if(!Probe.Active)return;
             position.y=Street.Height(position);
             root.SetPositionAndRotation(position,Quaternion.Euler(0,90,0));
-            Slide=default;
+            Slide=default;contacts=default;
             Running=Airborne=false;Speed=v;gear=1;gas=brake=change=reverseDelay=contact=0;
             pitch=roll=bounce=pitchRate=rollRate=bounceRate=0;
             tyres=default;tyres.TouchDown(Vector3.forward*v);

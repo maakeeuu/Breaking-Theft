@@ -497,7 +497,7 @@ namespace ABQ
                 yield return null;
             }
             Check(car.Position.z< -18.46f,"driveway to asphalt");
-            for(float t=0;t<3.6f && car.Heading>102;t+=Step)
+            for(float t=0;t<3.6f && Mathf.DeltaAngle(90,car.Heading)>12;t+=Step)
             {
                 InputVector=new Vector2(-1,car.Speed<3.9f?1:0);
                 yield return null;
@@ -508,7 +508,7 @@ namespace ABQ
             yield return Tap(KeyCode.C);
             yield return Hold(Vector2.up,.84f);
             Debug.Log($"ABQ CAR corner {car.Position} yaw {car.Heading} speed {car.Speed}");
-            Check(Mathf.Abs(car.Heading-90)<15 && car.Position.x>12 && car.Speed>4,"turn and unwind on street");
+            Check(Mathf.Abs(Mathf.DeltaAngle(90,car.Heading))<15 && car.Position.x>12 && car.Speed>4,"turn and unwind on street");
             Check(!car.LeftBlink,"indicator cancelled");
             InputVector=Vector2.zero;
             yield return Shot("MesaRoad");

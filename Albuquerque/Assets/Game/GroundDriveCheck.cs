@@ -25,9 +25,17 @@ namespace ABQ
             {
                 float travel=.1f*i;
                 float right=DrivePad.Trigger(travel,false),left=DrivePad.Trigger(2*travel-1,true);
-                Need(Mathf.Abs(left-right)<.0001f && DrivePad.Pedal(1,left,15)==-left &&
-                    DrivePad.Pedal(right,1,-2)==right,"trigger travel "+i);
+                Need(Mathf.Abs(left-right)<.0001f && DrivePad.Pedal(1,left,false,out float brake)==1 &&
+                    brake==left && DrivePad.Pedal(right,1,true,out float stop)==-1 && stop==right,"independent pedals "+i);
             }
+            Need(DrivePad.Pedal(0,1,false,out float service)==-1 && service==0 &&
+                DrivePad.Pedal(1,0,true,out service)==1 && service==0,"single pedal direction changes");
+            Need(DrivePad.MenuKey(true)!=KeyCode.JoystickButton7 &&
+                DrivePad.MenuKey(true)!=DrivePad.RearKey(true) && DrivePad.MenuKey(false)!=DrivePad.RearKey(false),
+                "pause, rear and direct Sony R2 are distinct");
+            Need(DrivePad.LookRate(new Vector2(.1f,.1f))==Vector2.zero &&
+                DrivePad.LookRate(Vector2.right).x>170 && DrivePad.LookRate(Vector2.left).x< -170 &&
+                DrivePad.LookRate(Vector2.up).y>90,"radial right stick and look directions");
             var glance=ChassisSlide.AlongSurface(new Vector3(16,-4,3),Vector3.back);
             Need(glance==new Vector3(16,-4,0) &&
                 ChassisSlide.AlongSurface(glance+Vector3.back,Vector3.back)==glance+Vector3.back,"parallel velocity");

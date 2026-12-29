@@ -299,10 +299,10 @@ namespace ABQ
                 yield return Hold(Vector2.up,1.25f);
                 for(float t=0;t<4 && car.Position.z> -18.54f && car.Seated;t+=Step)
                 {InputVector=new Vector2(0,car.Speed<4.2f?1:0);yield return null;}
-                for(float t=0;t<4.5f && car.Heading>102 && car.Seated;t+=Step)
+                for(float t=0;t<4.5f && Mathf.DeltaAngle(90,car.Heading)>12 && car.Seated;t+=Step)
                 {InputVector=new Vector2(-1,car.Speed<3.9f?1:0);yield return null;}
                 yield return Hold(Vector2.up,.84f);
-                Check(car.Seated && Mathf.Abs(car.Heading-90)<15 && car.Position.x>12 &&
+                Check(car.Seated && Mathf.Abs(Mathf.DeltaAngle(90,car.Heading))<15 && car.Position.x>12 &&
                       car.Condition==1,"ejection route reaches the street without a collision");
                 if(failed)yield break;
                 for(float t=0;t<45 && car.Position.x<125 && car.Seated;t+=Step)

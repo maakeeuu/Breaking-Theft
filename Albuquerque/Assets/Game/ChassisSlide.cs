@@ -108,7 +108,12 @@ namespace ABQ
                 // The original partner is already separating. A different car
                 // or a wall can still catch the moving body during its skid.
                 if(hit && (!blocked || blocked!=partner))
+                {
                     CrashContact.Sweep(owner,walk.CrashTarget(blocked,out _),from,rotation,to,next,point,normal,h);
+                    // A second impact starts a new slide on both bodies. Do
+                    // not clear the new post-impact velocity below.
+                    if(blocked && walk.RoadImpact(root,blocked,point,normal,V))return;
+                }
                 if(!hit)root.SetPositionAndRotation(to,next);
                 else if(!blocked && normal.sqrMagnitude>.25f && Mathf.Abs(normal.y)<.68f)
                 {

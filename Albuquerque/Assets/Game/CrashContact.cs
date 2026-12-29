@@ -8,8 +8,36 @@ namespace ABQ
     {
         float Mass {get;}
         Vector3 VelocityAt(Vector3 point);
-        bool PairLocked {get;}
+        ref ContactHistory Contacts {get;}
         void Strike(in CrashContact hit);
+    }
+
+    // Each car can be touching both other chassis and a wall at once. A
+    // continuing contact must not silence an impact on another panel or car.
+    internal struct ContactHistory
+    {
+        struct Touch
+        {
+            internal ICrashBody other;
+            internal Vector3 point,normal;
+            internal double until;
+            internal bool Continues(ICrashBody body,Vector3 p,Vector3 n,double now) =>
+                until>now && ReferenceEquals(body,other) && Vector3.Dot(normal,n)>.78f &&
+                (point-p).sqrMagnitude<1.44f;
+        }
+
+        Touch first,second,wall;
+        internal bool Repeats(ICrashBody body,Vector3 point,Vector3 normal,double now) =>
+            body==null ? wall.Continues(null,point,normal,now) :
+            first.Continues(body,point,normal,now) || second.Continues(body,point,normal,now);
+
+        internal void Remember(ICrashBody body,Vector3 point,Vector3 normal,double now)
+        {
+            var touch=new Touch{other=body,point=point,normal=normal,until=now+.42};
+            if(body==null){wall=touch;return;}
+            if(!ReferenceEquals(body,first.other))second=first;
+            first=touch;
+        }
     }
 
     internal readonly struct CrashContact
@@ -32,12 +60,11 @@ namespace ABQ
         }
 
         internal static Vector3 Sweep(ICrashBody mover,ICrashBody target,Vector3 from,Quaternion rotation,
-            Vector3 to,Quaternion next,Vector3 point,Vector3 normal,float h)
+            Vector3 to,Quaternion next,Vector3 point,Vector3 normal,float h,double now=-1)
         {
             // A world boundary has no normal. A climbed kerb and a normal tyre
             // landing must never generate body damage.
             if(normal.sqrMagnitude<.25f || Mathf.Abs(normal.y)>.68f || h<=0)return Vector3.zero;
-            if(target!=null && (mover.PairLocked || target.PairLocked))return Vector3.zero;
             normal.Normalize();
             // The blocked trial pose was never shown. Map the contact back to
             // the paint at the accepted pose, including the rotation of a corner.
@@ -46,6 +73,14 @@ namespace ABQ
             var relative=(point-prior)/h;
             if(target!=null)relative-=target.VelocityAt(point);
             var hit=new CrashContact(prior,back*normal,back*relative,mover.Mass,target?.Mass??0);
+            if(hit.Visible && !hit.Rub)
+            {
+                if(now<0)now=Time.timeAsDouble;
+                if(mover.Contacts.Repeats(target,point,normal,now) ||
+                    target!=null && target.Contacts.Repeats(mover,point,-normal,now))return Vector3.zero;
+                mover.Contacts.Remember(target,point,normal,now);
+                if(target!=null)target.Contacts.Remember(mover,point,-normal,now);
+            }
             if(hit.Visible)mover.Strike(hit);
             if(target!=null)
             {
