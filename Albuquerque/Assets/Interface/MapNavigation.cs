@@ -200,6 +200,7 @@ namespace ABQ
             if(input.clear){ClearMapNavigation();cues.Back();return;}
             if(input.overview){ToggleMapOverview(mapRect);return;}
             if(input.recenter){RecenterMap(mapRect);return;}
+            if(input.dragStart && SelectMissionPin(mapRect,input.mouse,false))return;
             bool street=StreetMapFor(true);
             lastMapSize=MapViewSize(mapRect,street);
             if(input.submit && street)

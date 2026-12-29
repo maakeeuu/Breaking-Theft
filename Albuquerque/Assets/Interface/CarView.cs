@@ -322,6 +322,12 @@ namespace ABQ
                 mapLabelMeasureScale=scale;
             }
             System.Array.Clear(mapLabelRects,0,mapLabelRects.Length);
+            Rect missionArea=default;
+            if(TryMissionPin(out var pin) && !pin.Call)
+            {
+                var at=MissionAnchor(viewport,true,size,pin,out _);
+                missionArea=new Rect(at.x-30,at.y-30,60,60);
+            }
             for(int buildingIndex=0;buildingIndex<MapBuildings.Length;buildingIndex++)
             {
                 var building=MapBuildings[buildingIndex];
@@ -334,7 +340,7 @@ namespace ABQ
                 {
                     // Look above as well as below, especially near the bottom edge.
                     if(attempt>0)label.y=Mathf.Clamp(initialY+((attempt%2==1)?1:-1)*((attempt+1)/2)*(label.height+3),4,viewport.height-label.height-4);
-                    bool overlap=false;
+                    bool overlap=missionArea.width>0 && missionArea.Overlaps(label);
                     for(int i=0;i<buildingIndex;i++)if(mapLabelRects[i].width>0 && mapLabelRects[i].Overlaps(label)){overlap=true;break;}
                     if(!overlap)
                     {

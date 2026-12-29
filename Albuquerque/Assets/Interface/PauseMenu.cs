@@ -606,6 +606,7 @@ namespace ABQ
             if(tab==0)
             {
                 Rect mapRect=MapViewportRect();
+                if(Hit(KeyCode.R) && SelectMissionPin(mapRect,mouse,true))return;
                 float zoomDelta=mapRect.Contains(mouse)?Input.mouseScrollDelta.y:0f;
                 if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp)||Hit(KeyCode.JoystickButton3))zoomDelta+=1f;
                 if(Hit(KeyCode.Minus)||Hit(KeyCode.KeypadMinus)||Hit(KeyCode.PageDown)||Hit(KeyCode.JoystickButton2))zoomDelta-=1f;
@@ -864,11 +865,14 @@ namespace ABQ
                 for(int i=1;i<10;i++)Box(x,y+i*65,region.width,1.3f,Opacity(Muted,.125f));
                 DrawPlan(region,true);
                 Box(x,y+651,span-5,66,Black);
-                bool distant=player && BeyondNeighborhood(player.position);
-                string landmark=player?MapBuildingAt(player.position):null;
-                Text(x+23,y+651,330,66,landmark??(distant?"ПУСТЫНЯ":"ДОМ УАЙТОВ"),29,Ivory,true);
-                Text(x+365,y+653,Mathf.Max(80,span-795),64,distant?"Окрестности Альбукерке":"308 Negra Arroyo Lane",21,Muted);
-                Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",23,Lime,true,TextAnchor.MiddleRight);
+                if(!DrawMissionLegend(region))
+                {
+                    bool distant=player && BeyondNeighborhood(player.position);
+                    string landmark=player?MapBuildingAt(player.position):null;
+                    Text(x+23,y+651,330,66,landmark??(distant?"ПУСТЫНЯ":"ДОМ УАЙТОВ"),29,Ivory,true);
+                    Text(x+365,y+653,Mathf.Max(80,span-795),64,distant?"Окрестности Альбукерке":"308 Negra Arroyo Lane",21,Muted);
+                    Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",23,Lime,true,TextAnchor.MiddleRight);
+                }
             }
             else
             {
@@ -1036,6 +1040,7 @@ namespace ABQ
             lastMapSize=size;
             lastMapLarge=large;
             DrawNavigationOverlay(r,large,size);
+            DrawMissionPin(r,large,size);
             float s=large?57:37;
             float heading=car.Occupied?car.Heading:player.eulerAngles.y;
             if(TryMapMarkerAnchor(r,point,s,heading,scale,out Vector2 anchor))
