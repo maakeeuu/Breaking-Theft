@@ -314,7 +314,8 @@ namespace ABQ
             if(Rv.Driving)
             {
                 if(!Rv.Drive.CanExit || Rv.Drive.Cranking)return;
-                if(Rv.Drive.FuelLitres<=.001)FieldHint("Бак пуст. Для доставки топлива","F");
+                if(Rv.Drive.FuelLitres<=49.99 && Rv.Drive.AtPump)FieldHint("Чтобы встать и выйти к колонке,","E");
+                else if(Rv.Drive.FuelLitres<=.001)FieldHint("Бак пуст. Для доставки топлива","F");
                 else if(!Rv.Drive.Running)FieldHint("Чтобы запустить двигатель,","F");
                 else FieldHint("Чтобы встать с кресла,","E");
                 return;

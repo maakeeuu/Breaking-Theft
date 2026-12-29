@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 namespace ABQ
 {
     // Rev2 origin is the centre of its bumpers, not the midpoint of the wheelbase.
-    internal sealed partial class RvDrive : System.IDisposable, ICrashBody
+    internal sealed partial class RvDrive : System.IDisposable, ICrashBody, IFuelReceiver
     {
         internal const float MaximumSpeed=132f/3.6f;
         const float Front=3.390f, Rear=-1.131f, Track=1f, Radius=.475f;
@@ -15,6 +15,7 @@ namespace ABQ
         static readonly string[] Gears={"R","1","2","3","4"};
         static readonly float[] Ratios={352f,327f,208f,142f,95f};
         readonly Walk walk;
+        readonly Cast driver;
         readonly Transform root;
         readonly RvArt art;
         readonly Street street;
@@ -54,7 +55,15 @@ namespace ABQ
         internal bool Airborne { get; private set; }
         internal bool Cranking=>start>0;
         internal bool Reversing=>gear==0;
-        internal double FuelLitres=>tank.Litres;
+        public double FuelLitres=>tank.Litres;
+        Transform IFuelReceiver.Root=>root;
+        public Vector3 FuelPort=>art.Body.TransformPoint(new Vector3(-1.232f,1.08f,-2.62f));
+        public bool PumpReady=>root.gameObject.activeInHierarchy && !occupied && walk.Rv?.Inside==false &&
+            !Running && !Cranking && CanExit && Mathf.Abs(Speed)<.08f;
+        internal bool AtPump=>CanExit && street.Stations.CanReach(this);
+        public FuelTank.Offer PumpQuote()=>tank.Quote(walk.menu.Ledger.For(driver.IsJesse),true);
+        public bool PumpPurchase(FuelTank.Offer offer,FuelStations.Outlet hose)=>!offer.Delivery &&
+            hose!=null && hose.Accepts(this) && tank.Purchase(walk.menu.Ledger,driver.IsJesse,offer);
         internal float Steering=>tyres.Steer;
         internal float Rpm { get; private set; }
         internal bool CanExit=>!Slide.Active && !Airborne && Mathf.Abs(Speed)<.15f;
@@ -64,6 +73,7 @@ namespace ABQ
         internal RvDrive(Walk walk,Transform root,RvArt art)
         {
             this.walk=walk;
+            driver=walk.GetComponent<Cast>();
             this.root=root;
             this.art=art;
             street=walk.MesaCar.World;
@@ -100,9 +110,9 @@ namespace ABQ
 
         internal bool RequestFuel()
         {
-            if(!occupied || !CanExit || !tank.Empty)return false;
+            if(!occupied || !CanExit || !tank.Empty || AtPump)return false;
             var ledger=walk.menu.Ledger;
-            bool jesse=walk.GetComponent<Cast>().IsJesse;
+            bool jesse=driver.IsJesse;
             return tank.Purchase(ledger,jesse,tank.Quote(ledger.For(jesse),false));
         }
 

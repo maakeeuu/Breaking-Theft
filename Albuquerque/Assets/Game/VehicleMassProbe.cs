@@ -213,6 +213,92 @@ namespace ABQ
             }
         }
 
+        IEnumerator StationRoute()
+        {
+            var origin=FuelStations.CentreAt(0);
+            var station=walker.MesaCar.World.Stations;
+            var actor=walker.GetComponent<Cast>();
+            var cap=walker.GetComponent<CharacterController>();
+            var fuel=walker.Fuel;
+            var coach=walker.Rv.Drive;
+            var start=origin+new Vector3(5.24f,.025f,-7.214f);
+            var hose=station.AtHand(start);
+            Check(hose!=null,"live eastbound dispenser");
+            if(hose==null)yield break;
+            void Stand(Vector3 feet)
+            {
+                cap.enabled=false;
+                walker.transform.position=feet;
+                cap.enabled=true;
+                Physics.SyncTransforms();
+            }
+            void Tick(int frames,bool use=false)
+            {
+                for(int i=0;i<frames;i++)fuel.Tick(1f/60,true,i==0 && use,true);
+            }
+            foreach(IFuelReceiver vehicle in new IFuelReceiver[]{walker.MesaCar,coach,walker.JesseCar})
+            {
+                bool jesse=vehicle is Car c && c.IsJesse;
+                if(actor.IsJesse!=jesse)Check(actor.SwitchTo(jesse),"switch to the correct pump customer");
+                var buyer=walker.menu.Ledger.For(jesse);
+                int money=buyer.Cash+buyer.Bank;
+                var parked=origin+new Vector3(8.65f,0,-4.59f);
+                if(vehicle is Car car)
+                {
+                    car.ImpactFixture(parked,0);
+                    var state=car.CaptureCar();
+                    state.fuel=30;
+                    car.RestoreCar(state);
+                }
+                else {coach.ImpactFixture(parked,0);coach.RestoreTank(30);}
+                var root=vehicle.Root;
+                root.rotation=Quaternion.identity;
+                Physics.SyncTransforms();
+                Stand(start);
+                string label=vehicle is Car auto?auto.DisplayName:"RV";
+                Check(!FuelStations.NearPump(parked) && station.CanReach(vehicle) && hose.Accepts(vehicle),
+                    label+" filler reachable even with the centre outside the old box");
+                var offer=vehicle.PumpQuote();
+                Tick(50,true);
+                Check(fuel.Carrying && !hose.loop.gameObject.activeSelf,label+" lifts handle");
+                root.position+=Vector3.right*6;
+                Tick(2);
+                Check(!fuel.Active && !vehicle.PumpPurchase(offer,hose) && vehicle.FuelLitres==30 &&
+                    buyer.Cash+buyer.Bank==money && hose.loop.gameObject.activeSelf,label+" moving car cancels without payment");
+                root.position=parked;
+                root.rotation=Quaternion.Euler(0,180,0);
+                Check(!hose.Accepts(vehicle),label+" wrong side blocked");
+                root.rotation=Quaternion.identity;
+                Stand(start);
+                Tick(54,true);
+                var port=vehicle.FuelPort;
+                Stand(new Vector3(port.x-.66f,start.y,port.z-.17f));
+                Tick(80,true);
+                Check(fuel.Active && !fuel.Carrying && fuel.Fraction>0 && fuel.Fraction<1 &&
+                    vehicle.FuelLitres==30 && buyer.Cash+buyer.Bank==money,label+" inserts and starts before payment");
+                if(!Application.isEditor && !AuditLogicOnly)
+                {
+                    var cam=walker.view;
+                    var eye=port+new Vector3(-1.58f,.67f,1.8f);
+                    cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(port-eye));
+                    cam.fieldOfView=46;
+                    walker.Sky.Advance(855,eye,1);
+                    walker.MesaCar.World.UpdateDistricts(cam,eye,false,false);
+                    UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                    yield return Snap(jesse?"CaminoFuel":vehicle is RvDrive?"RvFuel":"MesaFuel");
+                }
+                Tick(420);
+                Check(fuel.Carrying && vehicle.FuelLitres==50 && money-buyer.Cash-buyer.Bank==13 &&
+                    !vehicle.PumpPurchase(offer,hose),label+" fills 20 litres exactly once");
+                Stand(start);
+                Tick(54,true);
+                Check(!fuel.Active && !walker.menu.HandsBusy && hose.loop.gameObject.activeSelf &&
+                    (hose.grip.position-hose.dock).sqrMagnitude<.00001f,label+" returns nozzle and releases movement");
+                root.position+=Vector3.right*40;
+                yield return null;
+            }
+        }
+
         // Same live collision queries as free driving. No fabricated Strike()
         // callbacks, body rotations after contact or artificial recovery input.
         IEnumerator MultiImpact()
@@ -278,6 +364,11 @@ namespace ABQ
                 yield break;
             }
             var args=System.Environment.GetCommandLineArgs();
+            if(System.Array.IndexOf(args,"-abqStationRoute")>=0)
+            {
+                yield return StationRoute();
+                yield break;
+            }
             if(System.Array.IndexOf(args,"-abqMultiImpact")>=0)
             {
                 yield return MultiImpact();

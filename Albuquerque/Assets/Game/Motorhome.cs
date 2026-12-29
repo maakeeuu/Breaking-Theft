@@ -284,7 +284,8 @@ namespace ABQ
                 }
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.F))
                 {
-                    if(Drive.FuelLitres<=0)Warn(Drive.RequestFuel()?"Топливо доставлено":"Остановитесь для заправки");
+                    if(Drive.FuelLitres<=0)Warn(Drive.AtPump?"Выйдите к колонке":
+                        Drive.RequestFuel()?"Топливо доставлено":"Остановитесь для заправки");
                     else Drive.ToggleEngine();
                 }
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.L))Drive.ToggleLights();

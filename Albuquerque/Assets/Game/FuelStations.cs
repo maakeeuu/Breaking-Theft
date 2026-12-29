@@ -67,13 +67,14 @@ namespace ABQ
             foreach(var shop in shops)shop?.Advance(p,sun,dt);
         }
 
-        internal bool CanReach(Car vehicle)
+        internal bool CanReach(IFuelReceiver vehicle)
         {
+            var port=vehicle.FuelPort;
             foreach(var shop in shops)
             {
-                if(shop==null || (vehicle.Position-shop.root.position).sqrMagnitude>225)continue;
+                if(shop==null || (port-shop.root.position).sqrMagnitude>225)continue;
                 foreach(var outlet in shop.outlets)
-                    if(outlet.CanServe(vehicle.FuelPort,vehicle.Root.right))return true;
+                    if(outlet.CanServe(port,vehicle.Root.right))return true;
             }
             return false;
         }
@@ -135,6 +136,9 @@ namespace ABQ
                     Vector3.Dot(delta,normal)>.85f && Vector3.Dot(delta,carRight)>.62f &&
                     Vector3.Dot(normal,carRight)>.48f;
             }
+
+            internal bool Accepts(IFuelReceiver vehicle)=>vehicle!=null && vehicle.Root &&
+                vehicle.PumpReady && CanServe(vehicle.FuelPort,vehicle.Root.right);
 
             internal bool InReach(Vector3 feet)
             {
