@@ -46,11 +46,51 @@ namespace ABQ
         internal void ImpactFixture(Vector3 position,float v)
         {
             if(!Probe.Active)return;
-            state=State.Parked;Running=Airborne=rolledOver=freeBody=false;
+            state=State.Parked;Running=Airborne=rolledOver=freeBody=rocking=false;
+            ride=default;
+            tilt=lean=bounce=tiltRate=leanRate=bounceRate=airPitch=airRoll=airYaw=verticalSpeed=0;
+            spin=airVelocity=Vector3.zero;
+            gas=brake=shiftWait=directionWait=crashClosing=0;direction=gear=1;
             contactTime=groundCooldown=0;contacts=default;Slide=default;
             ProbeApproach(position,v);
             unattended=v!=0;
         }
+        internal bool DropFromPlates(Vector3 start)
+        {
+            if(!Probe.Active)return false;
+            const float dt=1f/120,step=.20f;
+            ImpactFixture(start,5);
+            float road=Position.y;
+            var support=new GameObject("QA axle supports");
+            try
+            {
+                support.transform.position=Position;
+                for(int i=-1;i<=1;i+=2)
+                {
+                    var box=support.AddComponent<BoxCollider>();
+                    box.size=new Vector3(.80f,step,3.2f);
+                    box.center=new Vector3(i*model.Wheelbase*.5f,step*.5f,0);
+                }
+                Physics.SyncTransforms();
+                Root.position+=Vector3.up*step;
+                float drop=0,flight=0,last=Position.y;
+                bool loaded=false;
+                for(int i=0;i<60;i++)
+                {
+                    Coast(dt);
+                    float y=Position.y+bounce;
+                    if(i==2)loaded=!Airborne && Mathf.Abs(y-road-step)<.015f;
+                    drop=Mathf.Max(drop,last-y);
+                    last=y;
+                    if(Airborne)flight+=dt;
+                    else if(flight>0)break;
+                }
+                Debug.Log($"ABQ DROP {DisplayName} loaded={loaded} air={flight:F3}s maxYStep={drop:F4}m remaining={last-road:F3}m");
+                return loaded && flight>.04f && flight<.35f && drop<.038f && !Airborne && !OnSide && Mathf.Abs(last-road)<.08f;
+            }
+            finally{support.SetActive(false);Object.Destroy(support);}
+        }
+
         internal MassRun MassRoadTest()
         {
             if(!Probe.Active)return default;
@@ -173,6 +213,61 @@ namespace ABQ
             }
         }
 
+        // Same live collision queries as free driving. No fabricated Strike()
+        // callbacks, body rotations after contact or artificial recovery input.
+        IEnumerator MultiImpact()
+        {
+            var cars=walker.Vehicles;
+            var rv=walker.Rv.Drive;
+            var origin=new Vector3(-1500,0,-1600);
+            const float dt=1f/120;
+            foreach(var car in cars)
+            {
+                Check(car.DropFromPlates(origin),car.DisplayName+" leaves both supports and lands without snapping");
+                car.ImpactFixture(origin+Vector3.forward*(car.IsJesse?30:60),0);
+            }
+            yield return null;
+            foreach(var target in cars)
+            {
+                var mover=cars[0]==target?cars[1]:cars[0];
+                rv.ImpactFixture(origin+Vector3.right*8.15f,0);
+                target.ImpactFixture(origin,0);
+                mover.ImpactFixture(origin-Vector3.right*7,16);
+                int first=-1,second=-1;
+                for(int i=0;i<160;i++)
+                {
+                    if(first<0)mover.Coast(dt);
+                    else {mover.AdvanceSlide(dt);target.AdvanceSlide(dt);}
+                    if(first<0 && target.Slide.Active)first=i;
+                    if(rv.Slide.Active){second=i;break;}
+                }
+                Debug.Log($"ABQ CHAIN {target.DisplayName} first={first} second={second} gap={(second-first)*dt:F3}s rv={rv.Slide.V.x:F2}m/s");
+                Check(first>0 && second>first && (second-first)*dt<.42f && rv.Slide.V.x>.2f,
+                    target.DisplayName+" carries a second impact into the coach");
+                rv.ImpactFixture(origin+Vector3.forward*40,0);
+                mover.ImpactFixture(origin-Vector3.right*12,0);
+                target.ImpactFixture(origin,0);
+                bool roof=target.ProbeRoof(origin);
+                var rest=target.Position;
+                mover.ImpactFixture(rest-Vector3.right*8,11);
+                bool woke=false;
+                float delta=0;
+                for(int i=0;i<900;i++)
+                {
+                    if(!woke)mover.Coast(dt);
+                    else mover.AdvanceSlide(dt);
+                    woke|=target.Airborne;
+                    target.Coast(dt);
+                    delta=Mathf.Max(delta,target.Position.x-rest.x);
+                    if(woke && !target.Airborne && !mover.Slide.Active)break;
+                }
+                Debug.Log($"ABQ ROOF HIT {target.DisplayName} roof={roof} woke={woke} dx={delta:F3}m up={target.Root.up.y:F3}");
+                Check(roof && woke && delta>.12f && delta<10 && !target.Airborne && target.OnSide && target.Root.up.y<-.7f,
+                    target.DisplayName+" hit on roof moves, stops and stays inverted");
+                yield return null;
+            }
+        }
+
         IEnumerator VehicleMassOnly()
         {
             walker.enabled=false;
@@ -183,6 +278,11 @@ namespace ABQ
                 yield break;
             }
             var args=System.Environment.GetCommandLineArgs();
+            if(System.Array.IndexOf(args,"-abqMultiImpact")>=0)
+            {
+                yield return MultiImpact();
+                yield break;
+            }
             int drive=System.Array.IndexOf(args,"-abqDriveControls");
             if(drive>=0)
             {

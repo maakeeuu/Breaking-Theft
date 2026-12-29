@@ -9,6 +9,50 @@ using System.IO;
 public static class Production
 {
     public const string MainScene="Assets/WhiteResidence.unity";
+
+    // Explicit, isolated command-line test only. Batch mode does not dispatch
+    // WaitForEndOfFrame, so only accept non-visual vehicle routes here.
+    const string AuditDeadline="ABQ.IsolatedVehicleDeadline";
+    public static void CheckPlayerVehicles()
+    {
+        var args=System.Environment.GetCommandLineArgs();
+        bool Has(string name)=>System.Array.IndexOf(args,name)>=0;
+        if(!Application.isBatchMode || !Has("-abqTest") || !Has("-abqVehicleMass") || !Has("-abqOutput") ||
+           Has("-quit") || Has("-abqDriveControls") || Has("-abqAuditCapture"))
+            throw new System.InvalidOperationException("Requires an isolated, non-visual vehicle test.");
+        // Let startup callbacks (including the editor search index) finish
+        // before opening a large scene. This project disables domain reload.
+        EditorApplication.delayCall+=()=>
+        {
+            EditorSceneManager.OpenScene(MainScene,OpenSceneMode.Single);
+            SessionState.SetFloat(AuditDeadline,(float)EditorApplication.timeSinceStartup+180);
+            CheckVehicleResult();
+            EditorApplication.isPlaying=true;
+        };
+    }
+
+    [InitializeOnLoadMethod]
+    static void CheckVehicleResult()
+    {
+        if(!Application.isBatchMode || SessionState.GetFloat(AuditDeadline,0)<=0)return;
+        int code=-1;
+        Application.logMessageReceived+=Result;
+        EditorApplication.update+=Await;
+        void Result(string msg,string stack,LogType kind)
+        {
+            if(msg.StartsWith("ABQ VEHICLE MASS complete.",System.StringComparison.Ordinal))
+                code=msg.EndsWith("True",System.StringComparison.Ordinal)?0:1;
+            if(kind==LogType.Exception && stack.Contains("ABQ."))code=1;
+        }
+        void Await()
+        {
+            if(code<0 && EditorApplication.timeSinceStartup<SessionState.GetFloat(AuditDeadline,0))return;
+            SessionState.EraseFloat(AuditDeadline);
+            Application.logMessageReceived-=Result;
+            EditorApplication.update-=Await;
+            EditorApplication.Exit(code<0?2:code);
+        }
+    }
     public static void Setup()
     {
         PlayerSettings.companyName="ABQ";

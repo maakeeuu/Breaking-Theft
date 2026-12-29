@@ -93,6 +93,7 @@ namespace ABQ
         internal struct Targets
         {
             internal float Height,Pitch,Roll,Heave;
+            internal bool Unsupported;
         }
 
         internal Targets Sample(Vector3 centre,Quaternion yaw,float wheelbase,float track,float radius,
@@ -117,6 +118,7 @@ namespace ABQ
             Vector4 force=default;
             float stroke=coach?.16f:.115f;
             float response=1-Mathf.Exp(-32*h);
+            bool unsupported=true;
             for(int i=0;i<4;i++)
             {
                 // Wheel inertia matters when a kerb ends. Extend into the gap
@@ -125,6 +127,7 @@ namespace ABQ
                 float down=vertical[i]+(spring-32-vertical[i]*9)*h;
                 float free=Mathf.Max(mounts[i]-stroke,hub[i]+Mathf.Min(0,down)*h);
                 bool touching=free<=ground[i]+.001f;
+                if(touching || mounts[i]-ground[i]<=stroke+.008f)unsupported=false;
                 hub[i]=touching?ground[i]:free;
                 vertical[i]=touching?0:Mathf.Max(-3.8f,down);
                 float compression=hub[i]-mounts[i];
@@ -138,7 +141,7 @@ namespace ABQ
             // Project the four strut reactions into heave, pitch and roll.
             // Opposite corners may move independently even on the same axle.
             return new Targets {
-                Height=baseY,Heave=bodyY-baseY+Mean(force),
+                Height=baseY,Heave=bodyY-baseY+Mean(force),Unsupported=unsupported,
                 Pitch=pitch+Mathf.Atan((force.z+force.w-force.x-force.y)/(2*wheelbase))*Mathf.Rad2Deg,
                 Roll=roll+Mathf.Atan((force.y+force.w-force.x-force.z)/(4*track))*Mathf.Rad2Deg
             };

@@ -40,10 +40,12 @@ namespace ABQ
                 bucket.Add(c);
             }
         }
+        internal static bool NearGrade(Vector3 p)=>active && p.x>=Centre.x-38.2f && p.x<=Centre.x+45.2f &&
+            p.z>=Centre.z-64f && p.z<=Centre.z+35.02f;
         internal static bool TryGrade(Vector3 p,out float h)
         {
             h=float.NegativeInfinity;
-            if(!active || p.x<Centre.x-38.2f || p.x>Centre.x+45.2f || p.z<Centre.z-64f || p.z>Centre.z+35.02f || !grade.TryGetValue(Bin(p.x,p.z),out var cells))return false;
+            if(!NearGrade(p) || !grade.TryGetValue(Bin(p.x,p.z),out var cells))return false;
             p.y=Centre.y+3f;var ray=new Ray(p,Vector3.down);
             // Raycast directly against local tagged pavement, not roofs, loose furniture or cars.
             foreach(var c in cells)

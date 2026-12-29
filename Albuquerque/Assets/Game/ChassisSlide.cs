@@ -193,8 +193,8 @@ namespace ABQ
             foreach(var c in Vehicles){if(c.Root==mover)ca=c;else if(c.Root==target)cb=c;}
             bool ar=Rv!=null && Rv.Root==mover,br=Rv!=null && Rv.Root==target;
             if((ca==null && !ar) || (cb==null && !br) ||
-                (ar || br) && Rv.Drive.Airborne || ca!=null && (ca.Airborne || ca.OnSide) ||
-                cb!=null && (cb.Airborne || cb.OnSide))return false;
+                (ar || br) && Rv.Drive.Airborne || ca!=null && ca.Airborne && !ca.FreeContact ||
+                cb!=null && cb.Airborne && !cb.FreeContact)return false;
             var a=ar?VehicleMass.Coach:ca.RoadMass;
             var b=br?VehicleMass.Coach:cb.RoadMass;
             var existing=br?Rv.Drive.RoadVelocity:cb.RoadVelocity;
@@ -207,13 +207,25 @@ namespace ABQ
             var bc=br?Rv.Drive.AxleCentre:target.position;
             float wa=ar?Rv.Drive.RoadYaw:ca.RoadYaw,wb=br?Rv.Drive.RoadYaw:cb.RoadYaw;
             float armA=Vector3.Cross(point-ac,n).y,armB=Vector3.Cross(point-bc,n).y;
-            float closing=-Vector3.Dot(va-vb,n)-wa*armA+wb*armB;
+            bool freeA=ca!=null && ca.FreeContact,freeB=cb!=null && cb.FreeContact;
+            float contactA=freeA?Vector3.Dot(((ICrashBody)ca).VelocityAt(point),n):Vector3.Dot(va,n)+wa*armA;
+            float contactB=freeB?Vector3.Dot(((ICrashBody)cb).VelocityAt(point),n):Vector3.Dot(vb,n)+wb*armB;
+            float closing=contactB-contactA;
             if(closing<=.8f)return false;
-            float j=VehicleMass.ContactImpulse(a,b,armA,armB,closing);
+            float j;
+            if(freeA || freeB)
+            {
+                float invA=freeA?ca.NormalResponse(point,n):1/a.Kg+armA*armA/a.YawMoment;
+                float invB=freeB?cb.NormalResponse(point,n):1/b.Kg+armB*armB/b.YawMoment;
+                j=closing/(invA+invB);
+            }
+            else j=VehicleMass.ContactImpulse(a,b,armA,armB,closing);
             var afterA=va+n*(j/a.Kg);var afterB=vb-n*(j/b.Kg);
-            if(ar)Rv.Drive.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
+            if(freeA)ca.PushBody(point,n*j);
+            else if(ar)Rv.Drive.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
             else ca.Slide.Start(afterA,wa+j*armA/a.YawMoment,target);
-            if(br)Rv.Drive.Slide.Start(afterB,wb-j*armB/b.YawMoment,mover);
+            if(freeB)cb.PushBody(point,-n*j);
+            else if(br)Rv.Drive.Slide.Start(afterB,wb-j*armB/b.YawMoment,mover);
             else {cb.StopAfterVehicleContact();cb.Slide.Start(afterB,wb-j*armB/b.YawMoment,mover);}
             return true;
         }

@@ -98,10 +98,40 @@ namespace ABQ
         internal bool Rocking=>rocking;
         internal bool ReleaseSteering=>rolledOver && releaseSteering;
         Vector3 FlightVelocity=>airVelocity+Vector3.up*verticalSpeed;
+        internal bool FreeContact=>freeBody || rolledOver;
+
+        // A sleeping roof or door remains a movable body. Its centre of mass
+        // lies above the road pivot when upright and below it on the roof.
+        Vector3 ContactArm(Vector3 point)=>point-Position-Root.up*MassHeight;
+        internal float NormalResponse(Vector3 point,Vector3 normal)
+        {
+            var axis=Vector3.Cross(ContactArm(point),normal);
+            return (1+Vector3.Dot(axis,InverseInertia(Root.rotation,axis)))/RoadMass.Kg;
+        }
+
+        internal void PushBody(Vector3 point,Vector3 impulse)
+        {
+            if(!FreeContact)return;
+            if(rolledOver)
+            {
+                rolledOver=false;
+                Airborne=freeBody=true;
+                flightHeading=Heading;
+                airControls=new AirControls(RoadMass,model.Wheelbase,model.HalfTrack);
+                freeWheelSpeed=tyreImpact=extension=unsupportedTime=0;
+                spin=airVelocity=Vector3.zero;verticalSpeed=0;
+            }
+            rocking=false;quietTime=rockHold=0;
+            if(!Occupied)unattended=true;
+            var delta=impulse/RoadMass.Kg;
+            spin+=InverseInertia(Root.rotation,Vector3.Cross(ContactArm(point),delta));
+            airVelocity+=new Vector3(delta.x,0,delta.z);
+            verticalSpeed+=delta.y;
+        }
 
         struct Contact
         {
-            internal Vector3 arm;
+            internal Vector3 arm,normal;
             internal bool tyre;
             internal float bounce,load;
         }
@@ -198,16 +228,15 @@ namespace ABQ
             {
                 var offset=q*local;
                 var bottom=pivot+offset-Vector3.up*radius;
-                if(bottom.y>.28f && !Street.IsRamp(bottom))return;
-                float floor=Street.BodyHeight(bottom,radius);
+                if(!Street.BodySurface(bottom,radius,out float floor,out var normal))return;
                 float depth=floor-bottom.y;
                 // Reuse the contact query. Each unloaded hub can extend only
                 // as far as the road allows, even on a one-corner landing.
                 if(wheel>=0 && droop>0)wheelTravel[wheel]=Mathf.Clamp(-depth/upright,0,droop);
                 if(depth<-.004f)return;
                 deepest=Mathf.Max(deepest,depth);
-                Vector3 arm=offset-centre-Vector3.up*radius;
-                float down=-incoming.y-Vector3.Cross(spin,arm).y;
+                Vector3 arm=offset-centre-normal*radius;
+                float down=-Vector3.Dot(incoming+Vector3.Cross(spin,arm),normal);
                 closing=Mathf.Max(closing,down);
                 if(wheel>=0)
                 {
@@ -219,7 +248,7 @@ namespace ABQ
                         pressure+=new Vector2(local.z/(.5f*model.Wheelbase),-local.x/model.HalfTrack)*down;
                     }
                 }
-                patches[n++]=new Contact {arm=arm,tyre=wheel>=0,bounce=down>1.3f?down*(wheel>=0?.08f:.035f):0};
+                patches[n++]=new Contact {arm=arm,normal=normal,tyre=wheel>=0,bounce=down>1.3f?down*(wheel>=0?.08f:.035f):0};
             }
             foreach(var hull in model.Hulls)
             {
@@ -261,7 +290,7 @@ namespace ABQ
                 for(int i=0;i<n;i++)
                 {
                     if(patches[i].tyre)continue;
-                    float down=-incoming.y-Vector3.Cross(spin,patches[i].arm).y;
+                    float down=-Vector3.Dot(incoming+Vector3.Cross(spin,patches[i].arm),patches[i].normal);
                     if(down<fastest)continue;
                     struck=i;fastest=down;
                 }
@@ -269,7 +298,7 @@ namespace ABQ
                 {
                     var arm=patches[struck].arm;
                     var back=Root.rotation*Quaternion.Inverse(q);
-                    var touch=new CrashContact(Position+back*(centre+arm),back*Vector3.up,
+                    var touch=new CrashContact(Position+back*(centre+arm),back*patches[struck].normal,
                         back*(incoming+Vector3.Cross(spin,arm)),RoadMass.Kg);
                     if(touch.Visible)ApplyContact(touch,true);
                 }
@@ -300,18 +329,21 @@ namespace ABQ
             {
                 ref var patch=ref patches[(pass&1)==0?j:n-1-j];
                 Vector3 arm=patch.arm;
-                float down=patch.bounce-velocity.y-Vector3.Cross(spin,arm).y;
+                float down=patch.bounce-Vector3.Dot(velocity+Vector3.Cross(spin,arm),patch.normal);
                 if(!axleLanding && down<=0)continue;
-                float load=Impulse(q,arm,Vector3.up,down,ref velocity,minimum:-patch.load);
+                float load=Impulse(q,arm,patch.normal,down,ref velocity,minimum:-patch.load);
                 if(axleLanding)
                 {
                     patch.load+=load;
                     if(pass<5)continue;
                     load=patch.load;
                 }
-                var skid=velocity+Vector3.Cross(spin,arm);
-                skid.y=0;
-                if(patch.tyre)skid-=forward*(tread*Vector3.Dot(skid,forward));
+                var skid=Vector3.ProjectOnPlane(velocity+Vector3.Cross(spin,arm),patch.normal);
+                if(patch.tyre)
+                {
+                    var along=patch.normal.y>.99999f?forward:Vector3.ProjectOnPlane(q*Vector3.forward,patch.normal).normalized;
+                    skid-=along*(tread*Vector3.Dot(skid,along));
+                }
                 float v=skid.magnitude;
                 if(v<=.0001f)continue;
                 // A door, roof or sidewall sliding on asphalt resists motion
@@ -366,9 +398,10 @@ namespace ABQ
             if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,
                 out var hit,out var normal,out var vehicle))
             {
-                Impact(Position,rotation,point,next,hit,normal,h,vehicle,out var other);
-                other?.StopAfterVehicleContact();
-                if(normal.sqrMagnitude>.25f)
+                Impact(Position,rotation,point,next,hit,normal,h,vehicle,out _);
+                if(vehicle && walk.RoadImpact(Root,vehicle,hit,normal,velocity))
+                    velocity=FlightVelocity-Vector3.up*(Gravity*h);
+                else if(normal.sqrMagnitude>.25f)
                 {
                     Vector3 arm=hit-centre;
                     float closing=-Vector3.Dot(velocity+Vector3.Cross(spin,arm),normal);
@@ -416,7 +449,9 @@ namespace ABQ
             // Hand the last few degrees to the suspension without changing
             // the visible pose. A roof or door contact cannot trigger this.
             bool settled=velocity.sqrMagnitude<=.035f && spin.sqrMagnitude<=.04f;
-            if(wheels>=2 && (up.y>.997f || (settled && up.y>.90f)) && Mathf.Abs(velocity.y)<1.5f &&
+            var supportUp=Street.RampSurface(point,out _,out var deckGrade)?(Vector3.up-deckGrade).normalized:Vector3.up;
+            float alignment=Vector3.Dot(up,supportUp);
+            if(wheels>=2 && (alignment>.997f || (settled && alignment>.90f)) && Mathf.Abs(Vector3.Dot(velocity,supportUp))<1.5f &&
                 spin.x*spin.x+spin.z*spin.z<2.25f)
             {
                 var heading=Quaternion.Euler(0,Heading,0);

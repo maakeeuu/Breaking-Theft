@@ -184,6 +184,24 @@ namespace ABQ
             return ContactHeight(p,radius);
         }
 
+        // The airborne solver works in the contact plane, not in a fixed
+        // horizontal plane. Only the ramp and raised school lot can exceed
+        // the street-wide upper bound, so skip casts high over the desert.
+        internal static bool BodySurface(Vector3 p,float radius,out float height,out Vector3 normal)
+        {
+            if(RampSurface(p,out float deck,out var grade) && p.y>=deck-.40f)
+            {
+                normal=(Vector3.up-grade).normalized;
+                height=deck+radius*(1/normal.y-1);
+                return true;
+            }
+            normal=Vector3.up;
+            height=0;
+            if(p.y>.28f && (!SchoolGround.NearGrade(p) || p.y>RoadHeight(p)+StepLimit+.025f))return false;
+            height=ContactHeight(p,radius);
+            return true;
+        }
+
         static float ContactHeight(Vector3 p,float radius)
         {
             // Cast down from above the highest permitted step, even if a

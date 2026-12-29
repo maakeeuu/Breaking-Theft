@@ -174,6 +174,7 @@ namespace ABQ
                 {
                     var p=origin+Vector3.right*(-4+5*i*H);
                     var t=ride.Sample(p,East,length,track,radius,y,pitch,roll,H,1,coach);
+                    Need(!t.Unsupported,"one kerb cannot detach the whole car");
                     var v=ride.Offsets+Vector4.one*(t.Height-origin.y);
                     fl=Mathf.Max(fl,v.x);bl=Mathf.Max(bl,v.z);
                     right=Mathf.Max(right,Mathf.Max(Mathf.Abs(v.y),Mathf.Abs(v.w)));
@@ -193,6 +194,13 @@ namespace ABQ
                     Mathf.Abs(fl-.18f)<.005f && Mathf.Abs(bl-.18f)<.005f && right<.005f,"independent wheel heights "+id);
                 Need(afterEdge>.005f && maxDelta<.012f && peakRoll>.45f && peakRoll<8 &&
                     Mathf.Abs(y-origin.y)<.003f && Mathf.Abs(roll)<.08f,"damped suspension "+id);
+                var clear=origin+Vector3.right*14;
+                var free=ride.Sample(clear,East,length,track,radius,origin.y+.2f,0,0,H,1,coach);
+                Need(free.Unsupported,"all tyres at rebound stop over a drop");
+                var deck=new Vector3(Street.LaunchEnd-1,0,Street.LaunchZ);
+                Need(Street.RampSurface(deck,out deck.y,out var grade),"deck height");
+                Need(Street.BodySurface(deck,radius,out float floor,out var normal) && floor>=deck.y &&
+                     Mathf.Abs(Vector3.Dot(normal,Vector3.right+grade.x*Vector3.up))<.0001f,"contact normal follows the deck");
             }
             finally{UnityEngine.Object.DestroyImmediate(box.gameObject);}
         }

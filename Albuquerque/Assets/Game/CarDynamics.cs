@@ -74,7 +74,7 @@ namespace ABQ
         ScrapeTrail scrapeTrail;
         float ICrashBody.Mass=>RoadMass.Kg;
         ref ContactHistory ICrashBody.Contacts=>ref contacts;
-        Vector3 ICrashBody.VelocityAt(Vector3 point)=>Airborne?
+        Vector3 ICrashBody.VelocityAt(Vector3 point)=>rolledOver?Vector3.zero:Airborne?
             FlightVelocity+Vector3.Cross(spin,point-Position-Root.up*MassHeight):
             RoadVelocity+Vector3.Cross(Vector3.up*RoadYaw,point-Position);
 
@@ -290,7 +290,7 @@ namespace ABQ
             if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle))
             {
                 var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,hitVehicle,out var other);
-                if(Trip(Position,rotation,travel/h,hitNormal,contact))
+                if((other==null || !other.FreeContact) && Trip(Position,rotation,travel/h,hitNormal,contact))
                 {other?.StopAfterVehicleContact();return;}
                 if(!hitVehicle && !onRamp && ChassisSlide.GuideAlongWall(street,model.Hulls,model.Wheelbase,
                     model.HalfTrack,0,Position,rotation,ref point,next,hitNormal,speed,h,ref tyres,out var guided))
@@ -430,6 +430,16 @@ namespace ABQ
                 airPitch=airRoll=0;
                 var suspension=ride.Sample(centre,rot,wheelbase,halfTrack,model.WheelRadius,
                     Position.y+bounce,tilt,lean,h,SuspensionStiffness);
+                // Let the actual sprung mass leave a step. The four tyres must
+                // all be beyond suspension droop, not merely unloaded in a turn.
+                if(suspension.Unsupported && !Slide.Active && Mathf.Abs(speed)>.5f)
+                {
+                    centre.y=Position.y+bounce;
+                    airYaw=turnRate;
+                    var carry=rot*tyres.Velocity+Vector3.up*bounceRate;
+                    StartFlight(centre,rot,carry,tiltRate*Mathf.Deg2Rad,leanRate*Mathf.Deg2Rad);
+                    return;
+                }
                 centre.y=suspension.Height;
                 bounce+=Position.y-centre.y;
                 pitch=suspension.Pitch;roll=suspension.Roll;heave=suspension.Heave;
