@@ -133,7 +133,7 @@ namespace ABQ
                 GUI.Label(Pixels(rect),JobTitle,style);
                 if(suspended || job==Job.Done)
                 {
-                    string detail=suspended?(interruption??"Продолжить можно на кухне"):"Следующая глава   /   Школа";
+                    string detail=suspended?(interruption??"Продолжить можно на кухне"):"Открыто задание   S   /   Школа   ·   "+SchoolHours;
                     Strong(0,rect.yMax+3,sw,42,detail,23,Opacity(Ivory,alpha),Centre);
                 }
             }

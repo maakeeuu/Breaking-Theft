@@ -50,8 +50,9 @@ sealed class Host {
         for(int minute=0;minute<1440;minute++){
             var start=day.AddMinutes(minute);
             var end=EndOfClass(start);
-            var expected=minute>=480 && minute<=855?day.AddHours(15):start.AddMinutes(45);
-            if(end!=expected || end<=start || (end-start).TotalHours>7)return 10;
+            var expected=minute>=360 && minute<=855?day.AddHours(15):start.AddMinutes(45);
+            if(end!=expected || end<=start || (end-start).TotalHours>9)return 10;
+            if(SchoolOpen(start)!=(minute>=360 && minute<=510))return 20;
         }
         var late=new Host();
         late.Phone.Alarm.Open();late.Phone.Alarm.Save(late.Clock.Now);
@@ -80,7 +81,7 @@ sealed class Host {
         afternoon.FinishSchoolShift();
         if(afternoon.Clock.Now!=day.AddDays(1).AddHours(15).AddMinutes(46) ||
            afternoon.Ledger.For(false).Bank!=bank)return 14;
-        Console.WriteLine("All 1440 start times, 15:01 regression, late debit, same-frame snapshot and single payout OK");
+        Console.WriteLine("All 1440 admission minutes (06:00 to 08:30 inclusive), bell time, 15:01 regression, late debit, same-frame snapshot and single payout OK");
         var m=new Host();
         m.Phone.Alarm.Open();m.Phone.Alarm.Save(m.Clock.Now);
         // Keep the cross-day accounting test: arrive at school the next morning.
@@ -116,7 +117,8 @@ class SchoolShiftSnapshot(unittest.TestCase):
         end = src.index("internal bool DrawSchoolObjective()", start)
         with tempfile.TemporaryDirectory(prefix="abq-shift-") as tmp:
             temp = Path(tmp)
-            (temp/"Host.cs").write_text(HOST.replace("/*FINISH*/", src[start:end]), encoding="utf-8")
+            gate = src[src.index("static bool SchoolOpen("):src.index("void StartSchool()")]
+            (temp/"Host.cs").write_text(HOST.replace("/*FINISH*/", gate + src[start:end]), encoding="utf-8")
             files = [ASSETS/f for f in ("Game/GameClock.cs", "Game/Finances.cs", "Game/FuelTank.cs",
                      "Game/PhoneBook.cs", "Interface/Mobile.cs", "Interface/PhoneAlarm.cs")]
             includes = "".join(f'<Compile Include="{escape(str(f))}"/>' for f in files)

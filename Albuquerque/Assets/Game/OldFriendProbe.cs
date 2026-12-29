@@ -308,27 +308,40 @@ namespace ABQ
             Require(job==Job.Done && !OnJob && !PressF() && Ledger.For(false).Cash==balance+600 &&
                 !parkedTruck && !HasCase && !Phone.AwaitJesseCall,"free roam, no duplicate reward");
             if(failed || Array.IndexOf(Environment.GetCommandLineArgs(),"-abqQuickLesson")<0)yield break;
-            Require(SchoolActive && schoolPhase==SchoolPhase.GoToSchool && schoolProps.Ready,
-                "first chapter opens the school");
+            Require(!SchoolActive && SchoolAvailable && schoolProps.Ready && !jobRoute.HasValue &&
+                navigationRawTarget==previous && !showSchoolHours,
+                "first chapter leaves the player in free roam with the original waypoint");
             if(failed)yield break;
+            var morning=Clock.Now.Date.AddDays(1).AddHours(6);
+            Clock.SkipTo(morning.AddMinutes(-1));
+            Ledger.Advance();Phone.Comms.SleepThrough();
+            yield return At(schoolProps.Exterior.position);
+            Require(SchoolAvailable && !SchoolActive && showSchoolHours && !AdvanceSchool(0,true),
+                "05:59 shows opening hours at the school and leaves F free");
+            Clock.SkipTo(morning);
+            yield return Until(()=>SchoolActive,3,"06:00 walk-up begins the shift at the entrance");
+            if(failed)yield break;
+            Clock.SkipTo(morning.AddMinutes(151));
+            Ledger.Advance();Phone.Comms.SleepThrough();
             yield return At(schoolProps.PrepStand.position);
-            yield return Until(()=>schoolPhase==SchoolPhase.AtDesk,3,"arrival allows lesson preparation");
+            Require(schoolPhase==SchoolPhase.AtDesk && !showSchoolHours,"08:31 keeps the accepted shift active");
             if(failed)yield break;
             TestPhoneKey=KeyCode.F;yield return null;yield return null;
             Require(schoolPhase==SchoolPhase.TeachLesson,"F prepares notes");
             yield return At(schoolProps.BoardStand.position);
             if(failed)yield break;
-            var lessonStart=Clock.Now.Date.AddDays(1).AddHours(15).AddMinutes(1);
-            Clock.SkipTo(lessonStart);Ledger.Advance();Phone.Comms.SleepThrough();
+            var bell=morning.Date.AddHours(15);
+            Ledger.Advance();Phone.Comms.SleepThrough();
             int before=Ledger.For(false).Cash,bank=Ledger.For(false).Bank;
             TestPhoneKey=KeyCode.F;yield return null;yield return null;
-            Require(schoolWorking && lessonEnd==lessonStart.AddMinutes(45),"15:01 lesson targets 15:46");
+            Require(schoolWorking && lessonEnd==bell,"morning lesson targets today's 15:00 bell");
             if(failed)yield break;
             yield return Until(()=>schoolPhase==SchoolPhase.Completed,12,"school shift completes");
             var after=CaptureSchool();
-            Require(after.Valid() && after.payReceived && after.lastShiftClockTicks==lessonStart.AddMinutes(45).Ticks &&
-                Ledger.For(false).Cash==before+SchoolPay && Ledger.For(false).Bank==bank,
-                "late shift pays once without overnight bills");
+            int scheduled=(morning.DayOfWeek==DayOfWeek.Wednesday?180:0)+(morning.Day==1?940:0);
+            Require(after.Valid() && after.payReceived && after.lastShiftClockTicks==bell.Ticks &&
+                Ledger.For(false).Cash==before+SchoolPay && Ledger.For(false).Bank==Math.Max(0,bank-scheduled),
+                "morning shift pays once and ends on the same day");
             RestoreSchool(JsonUtility.FromJson<SchoolState>(JsonUtility.ToJson(after)));
             TestPhoneKey=KeyCode.F;yield return null;yield return null;
             Require(!SchoolActive && !SchoolWorking && Ledger.For(false).Cash==before+SchoolPay,

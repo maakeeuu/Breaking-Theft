@@ -18,7 +18,7 @@ namespace ABQ
             PrepStand = T("SchoolPrepStand"); BoardStand = T("SchoolBoardStand"); BoardFocus = T("SchoolBoardFocus");
         }
 
-        internal bool Ready => Site && FoyerZone && ClassZone && PrepStand && BoardStand && BoardFocus && Desk && Exterior;
+        internal bool Ready => Site && FoyerZone && ClassZone && PrepStand && BoardStand && BoardFocus && Desk && Exterior && Entrance;
         internal bool Inside(Vector3 feet) => Contains(FoyerZone, feet) || Contains(ClassZone, feet);
         internal bool CanReach(Transform stand, Vector3 feet) => Contains(ClassZone, feet) && AtStand(stand, feet);
 

@@ -8,33 +8,44 @@ namespace ABQ
         const float LessonSeconds = 3.25f;
         SchoolProps schoolProps;
         SchoolPhase schoolPhase = SchoolPhase.Locked;
-        bool schoolPayReceived, schoolWorking, schoolCheckedRoute;
+        const string SchoolTitle = "Короткая смена";
+        const string SchoolHours = "06:00–08:30";
+        bool schoolPayReceived, schoolWorking, schoolWaitForExit;
+        bool showSchoolHours;
         float schoolWorkTime, nextSchoolBind;
         long schoolLastShiftTicks;
         System.DateTime lessonEnd,displayEnd;
         string lessonHint;
 
         internal bool SchoolWorking => schoolWorking;
-        internal bool SchoolActive => schoolPhase is SchoolPhase.GoToSchool or SchoolPhase.AtDesk or SchoolPhase.TeachLesson;
+        // GoToSchool was saved as 1 in the first public builds. It now means an
+        // invitation on the map. Only entering the school starts the chapter.
+        bool SchoolAvailable => job == Job.Done && schoolPhase == SchoolPhase.GoToSchool;
+        internal bool SchoolActive => schoolPhase is SchoolPhase.AtDesk or SchoolPhase.TeachLesson;
+        static bool SchoolOpen(System.DateTime time)
+        {
+            int minute = time.Hour * 60 + time.Minute;
+            return minute >= 6 * 60 && minute <= 8 * 60 + 30;
+        }
 
         void StartSchool()
         {
             schoolProps = new SchoolProps();
             schoolPhase = SchoolPhase.Locked;
-            schoolPayReceived = schoolWorking = schoolCheckedRoute = false;
+            schoolPayReceived = schoolWorking = schoolWaitForExit = showSchoolHours = false;
             schoolWorkTime = nextSchoolBind = 0;
             schoolLastShiftTicks = 0;
         }
 
         void DisposeSchool() => schoolProps = null;
 
-        void UnlockSchool()
+        void UnlockSchool(bool announce = true)
         {
             if (schoolPhase != SchoolPhase.Locked) return;
             schoolPhase = SchoolPhase.GoToSchool;
-            schoolPayReceived = schoolCheckedRoute = false;
-            Phone?.JesseMessage("Мистер Уайт, у вас же урок. Я потом напишу.");
-            StoryNotice("ШКОЛА · короткая смена");
+            schoolPayReceived = schoolWaitForExit = false;
+            if (!announce) return;
+            Phone?.JesseMessage("Мистер Уайт, вам же с утра в школу. Ладно, потом наберу.");
             RequestAutosave();
         }
 
@@ -44,9 +55,19 @@ namespace ABQ
             !SleepBusy && !WalletOpen && !CabinActive && !Phone.Open && !Phone.Visible &&
             walker && !Health.Dead && Standing;
 
+        void BeginSchoolShift()
+        {
+            schoolPhase = SchoolPhase.AtDesk;
+            schoolWorking = showSchoolHours = false;
+            schoolWorkTime = awayTime = 0;
+            StoryNotice("Смена началась. Подготовьте конспект в кабинете химии.");
+            RequestAutosave();
+        }
+
         internal bool AdvanceSchool(float dt, bool use)
         {
-            if (!SchoolActive) return false;
+            showSchoolHours = false;
+            if (!SchoolAvailable && !SchoolActive) return false;
             if (schoolProps == null || !schoolProps.Ready)
             {
                 if (Time.unscaledTime < nextSchoolBind) return false;
@@ -54,34 +75,31 @@ namespace ABQ
                 schoolProps = new SchoolProps();
                 if (!schoolProps.Ready) return false;
             }
-            // Give Walter a route like the previous chapter, without replacing
-            // a custom waypoint or re-adding a marker the player removed.
-            if (schoolPhase == SchoolPhase.GoToSchool && !schoolCheckedRoute && cast && !cast.IsJesse)
+            var feet = player.position;
+            if (SchoolAvailable)
             {
-                schoolCheckedRoute = true;
-                if (!manualRoute && !jobRoute.HasValue && !navigationHasTarget && !navigationNoPath)
-                    RouteTo(schoolProps.Exterior.position);
+                bool entrance = Near(schoolProps.Exterior.position, 2.15f) ||
+                    SchoolProps.Contains(schoolProps.FoyerZone, feet) || Near(schoolProps.Entrance.position, 1.6f);
+                if (schoolWaitForExit)
+                {
+                    if (!entrance && !Near(schoolProps.Exterior.position, 5)) schoolWaitForExit = false;
+                    return false;
+                }
+                if (!cast || cast.IsJesse || CabinActive || Phone.Visible || SleepBusy) return false;
+                if (!SchoolOpen(Clock.Now))
+                {
+                    showSchoolHours = entrance || schoolProps.Inside(feet) ||
+                        (feet - schoolProps.Exterior.position).sqrMagnitude < 14 * 14;
+                    return false;
+                }
+                if (entrance && CanTeachHere) BeginSchoolShift();
+                return false;
             }
             if (!CanTeachHere)
             {
                 // Never leave hands/input owned by this mission. An interrupted
                 // demonstration resumes at the saved "teach" checkpoint.
                 schoolWorking = false;
-                return false;
-            }
-
-            var feet = player.position;
-            if (schoolPhase == SchoolPhase.GoToSchool)
-            {
-                if (schoolProps.Inside(feet))
-                {
-                    schoolPhase = SchoolPhase.AtDesk;
-                    Vector3 pin = schoolProps.Exterior.position;
-                    if (jobRoute.HasValue && (jobRoute.Value - new Vector2(pin.x, pin.z)).sqrMagnitude < .01f)
-                        RouteTo(null);
-                    StoryNotice("Смена началась · подготовьте конспект в кабинете химии");
-                    RequestAutosave();
-                }
                 return false;
             }
 
@@ -109,13 +127,13 @@ namespace ABQ
             return true;
         }
 
-        // A regular shift ends at three. Arriving after the bell or outside
-        // school hours gives one lesson without skipping to the following shift.
+        // Admission is checked once at the entrance. A player already teaching
+        // after the bell (including older saves) never skips to the next day.
         static System.DateTime EndOfClass(System.DateTime start)
         {
             var bell = start.Date.AddHours(15);
             var lesson = start.AddMinutes(45);
-            return start.Hour >= 8 && lesson <= bell ? bell : lesson;
+            return start.Hour >= 6 && lesson <= bell ? bell : lesson;
         }
 
         void FinishSchoolShift()
@@ -147,15 +165,16 @@ namespace ABQ
 
         internal bool DrawSchoolObjective()
         {
-            if (!HudVisible || !cast || cast.IsJesse || !SchoolActive || schoolProps == null || !schoolProps.Ready) return false;
+            if (!HudVisible || !cast || cast.IsJesse || schoolProps == null || !schoolProps.Ready) return false;
+            if (showSchoolHours && SchoolAvailable)
+            {
+                FieldHint("Приходите к главному входу школы с 06:00 до 08:30.");
+                return true;
+            }
+            if (!SchoolActive) return false;
             if (schoolWorking)
             {
                 FieldHint("Уолтер объясняет тему и отвечает на вопросы класса.");
-                return true;
-            }
-            if (schoolPhase == SchoolPhase.GoToSchool)
-            {
-                Objective("Придите в школу и пройдите в вестибюль.", "вестибюль", Sage);
                 return true;
             }
             if (schoolPhase == SchoolPhase.AtDesk)

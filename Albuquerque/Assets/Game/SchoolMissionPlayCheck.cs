@@ -88,9 +88,13 @@ namespace ABQ
             Assert(!AdvanceSchool(0,true) && schoolPhase == SchoolPhase.GoToSchool, "F outside school remains unconsumed");
             yield return Tap(KeyCode.E);
             Assert(schoolPhase == SchoolPhase.GoToSchool, "E outside does not simulate entry");
+            Assert(!SchoolActive && showSchoolHours && !jobRoute.HasValue, "outside hours shows help without taking a route");
             if (failed) yield break;
 
             // Both walks cross the actual exterior/interior leaves with no E/F.
+            Clock.SkipTo(Clock.Now.Date.AddDays(1).AddHours(7));
+            Ledger.Advance();
+            Phone.Comms.SleepThrough();
             yield return WalkTo(p.FoyerZone.position + along * .74f - Vector3.up*.12f, "through front door");
             Assert(schoolPhase == SchoolPhase.AtDesk, "physical arrival advanced to preparation without key press");
             if (failed) yield break;

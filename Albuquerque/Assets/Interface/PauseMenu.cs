@@ -549,7 +549,7 @@ namespace ABQ
             }
             if (!probe && !Paused && !CabinActive && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && Selector.HandleKeys())) return;
+                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && !SchoolActive && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }

@@ -10,7 +10,8 @@ namespace ABQ
     {
         public SchoolPhase phase;
         public bool payReceived;
-        public bool guideConsidered;
+        public bool guideConsidered; // Old saves may still own the automatic route to school.
+        public bool waitForExit;
         public long lastShiftClockTicks;
 
         internal bool Valid()
@@ -26,7 +27,7 @@ namespace ABQ
         {
             phase = schoolPhase,
             payReceived = schoolPayReceived,
-            guideConsidered = schoolCheckedRoute,
+            waitForExit = schoolWaitForExit,
             lastShiftClockTicks = schoolLastShiftTicks
         };
 
@@ -38,16 +39,26 @@ namespace ABQ
             schoolPhase = data.phase;
             schoolPayReceived = data.payReceived;
             schoolLastShiftTicks = data.lastShiftClockTicks;
-            schoolCheckedRoute = data.phase == SchoolPhase.GoToSchool && data.guideConsidered;
-            schoolWorking = false;
+            schoolWaitForExit = data.phase == SchoolPhase.GoToSchool && data.waitForExit;
+            schoolWorking = showSchoolHours = false;
             schoolWorkTime = 0;
             if (schoolPhase == SchoolPhase.Locked && job == Job.Done)
-                UnlockSchool();
+                UnlockSchool(false);
+            // Migrate only the automatic school GPS from older saves. Keep a
+            // waypoint chosen by the player, even if it is close to the school.
+            if (SchoolAvailable && data.guideConsidered && jobRoute.HasValue && !manualRoute &&
+                schoolProps != null && schoolProps.Ready)
+            {
+                var pin = schoolProps.Exterior.position;
+                if ((jobRoute.Value - new UnityEngine.Vector2(pin.x, pin.z)).sqrMagnitude < .01f)
+                    RouteTo(null);
+            }
         }
 
         internal string SchoolObjectiveOrNull() => schoolPhase switch
         {
-            SchoolPhase.GoToSchool => "Школа · войти",
+            SchoolPhase.GoToSchool => "Свободная игра",
+            SchoolPhase.Completed => "Глава 02 пройдена",
             SchoolPhase.AtDesk => "Школа · кабинет химии",
             SchoolPhase.TeachLesson => "Школа · провести урок",
             _ => null
