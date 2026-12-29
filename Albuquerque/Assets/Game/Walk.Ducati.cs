@@ -1,0 +1,245 @@
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace ABQ
+{
+    public sealed partial class Walk
+    {
+        enum DucatiRideState { Outside, Boarding, Riding, Leaving }
+        DucatiRideState ducatiRideState;
+        internal Ducati848Vehicle Ducati {get;private set;}
+        internal bool DucatiOccupied=>ducatiRideState!=DucatiRideState.Outside;
+        internal bool DucatiRiding=>ducatiRideState==DucatiRideState.Riding;
+        internal Ducati848Vehicle.Controls DucatiProbeControl;
+        internal bool DucatiProbeManual;
+        internal string DucatiProbeView;
+        internal static bool DucatiProbeRequested=>Probe.Active && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqDucati")>=0;
+        Pose ducatiTransferStart,ducatiExit;
+        float ducatiPhase,ducatiYaw,ducatiPitch,ducatiBoom,ducatiFov,ducatiNear,ducatiNotice;
+        bool ducatiManual,ducatiCloseView;
+        VehicleCameraSpring ducatiSpeedCamera;
+        internal VehicleCameraSpring DucatiSpeedCameraState=>ducatiSpeedCamera;
+        internal FuelTank.Offer DucatiFuelOffer{get;private set;}
+        internal float DucatiFuelProgress{get;private set;}
+        int ducatiSide=-1;
+        string ducatiText;
+        readonly RaycastHit[] ducatiCameraHits=new RaycastHit[12];
+        internal static readonly Vector3 DucatiParking=new(12.1f,0,-27.55f);
+        void SpawnDucati()
+        {
+            if(Probe.Active&&!DucatiProbeRequested)return;
+            var prefab=Resources.Load<GameObject>("Vehicles/Ducati848");
+            if(!prefab)return; // Existing builds without new art retain their exact behavior.
+            var go=Instantiate(prefab);go.name="Ducati 848 • 2008";
+            Ducati=go.GetComponent<Ducati848Vehicle>();
+            if(!Ducati){Debug.LogError("Ducati prefab missing vehicle controller");Destroy(go);return;}
+            var p=DucatiParking;p.y=Street.Height(p)+.015f;
+            Ducati.Park(p,90);
+            MesaCar.World.RegisterVehicle(Ducati.transform);
+        }
+        void DisposeDucati(){if(Ducati)Destroy(Ducati.gameObject);Ducati=null;}
+        bool FindDucatiFooting(int side,out Pose landing)
+        {
+            landing=default;
+            var dir=Ducati.FlatForward;var right=Vector3.Cross(Vector3.up,dir);
+            for(int i=0;i<6;i++)
+            {
+                float offset=i==0?0:((i&1)==0?1:-1)*.23f*((i+1)/2);
+                var p=Ducati.transform.position+right*side*(.83f+(i==5?.27f:0))+dir*(-.23f+offset);
+                if(!Physics.Raycast(p+Vector3.up*1.35f,Vector3.down,out var h,2.1f,1,QueryTriggerInteraction.Ignore)||
+                    h.normal.y<.8f)continue;
+                p.y=h.point.y+.021f;
+                if(Physics.CheckCapsule(p+Vector3.up*(body.radius+.01f),p+Vector3.up*(body.height-body.radius-.015f),
+                    body.radius-.018f,World,QueryTriggerInteraction.Ignore))continue;
+                landing=new Pose(p,Quaternion.LookRotation(dir,Vector3.up));return true;
+            }
+            return false;
+        }
+        bool ApproachDucati(bool use)
+        {
+            if(!Ducati||DucatiOccupied||Ducati.Autonomous||menu.OnDucatiBlocked())return false;
+            var d=Ducati.transform.InverseTransformPoint(transform.position);
+            if(Mathf.Abs(d.x)>1.65f||Mathf.Abs(d.z+.22f)>1.10f||Mathf.Abs(d.y)>.65f)return false;
+            if(DucatiDown(KeyCode.U))Ducati.ToggleLock();
+            menu.MovementHint=Ducati.Fallen?"E — поднять Ducati 848":Ducati.Locked?"U — разблокировать Ducati 848":"E — сесть на Ducati 848";
+            if(!use||Ducati.Locked)return false;
+            if(Ducati.Fallen){Ducati.Recover();return false;}
+            int side=d.x<0?-1:1;
+            if(!FindDucatiFooting(side,out var landing))return false;
+            // Do not jump the player across unrelated props; only short approach.
+            if(Vector3.Distance(transform.position,landing.position)>1.32f)return false;
+            Keys.Pocket();Cash.Pocket();Weapon.Show(false);ClearGroundMotion();velocity=Vector3.zero;vertical=turnRate=0;
+            quiet=false;menu.Quiet=false;motion.Crouch=motion.Sneak=motion.Land=motion.Bump=0;
+            motion.Air=-1;menu.HandsBusy=true;menu.MovementHint=null;
+            ducatiSide=side;ducatiTransferStart=new Pose(transform.position,transform.rotation);
+            ducatiExit=landing;ducatiRideState=DucatiRideState.Boarding;ducatiPhase=0;
+            ducatiFov=view.fieldOfView;ducatiNear=view.nearClipPlane;
+            ducatiSpeedCamera.Reset();
+            ducatiYaw=0;ducatiPitch=13;ducatiBoom=3.45f;ducatiCloseView=false;DucatiFuelProgress=0;DucatiFuelOffer=default;
+            body.enabled=false;
+            return true;
+        }
+        bool ReadDucatiExit()=>Probe.Active?Probe.UseHatch:Input.GetKeyDown(KeyCode.E);
+        bool DucatiHeld(KeyCode key)=>!Probe.Active&&Input.GetKey(key);
+        bool DucatiDown(KeyCode key)=>!Probe.Active&&Input.GetKeyDown(key);
+        Ducati848Vehicle.Controls ReadDucatiControl()
+        {
+            if(Probe.Active)
+            {
+                var c=DucatiProbeControl;c.Manual=DucatiProbeManual;
+                DucatiProbeControl.ShiftUp=DucatiProbeControl.ShiftDown=DucatiProbeControl.Neutral=DucatiProbeControl.Ignition=
+                    DucatiProbeControl.SignalLeft=DucatiProbeControl.SignalRight=DucatiProbeControl.Hazards=DucatiProbeControl.HighBeam=false;
+                return c;
+            }
+            bool up=DucatiDown(KeyCode.PageUp),down=DucatiDown(KeyCode.PageDown),neutral=DucatiDown(KeyCode.N);
+            if(up||down||neutral||DucatiHeld(KeyCode.LeftShift))ducatiManual=true;
+            if(DucatiDown(KeyCode.RightShift))ducatiManual=!ducatiManual;
+            return new Ducati848Vehicle.Controls
+            {
+                Throttle=DucatiHeld(KeyCode.W)?1:0,Brake=DucatiHeld(KeyCode.S)?1:0,RearBrake=DucatiHeld(KeyCode.Space)?1:0,
+                Steer=(DucatiHeld(KeyCode.D)?1:0)-(DucatiHeld(KeyCode.A)?1:0),
+                Manual=ducatiManual,Clutch=DucatiHeld(KeyCode.LeftShift),
+                ShiftUp=up,ShiftDown=down,Neutral=neutral,Ignition=DucatiDown(KeyCode.F),
+                SignalLeft=DucatiDown(KeyCode.Q),SignalRight=DucatiDown(KeyCode.R),Hazards=DucatiDown(KeyCode.X),
+                HighBeam=DucatiDown(KeyCode.L),Horn=DucatiHeld(KeyCode.B)
+            };
+        }
+        bool AdvanceDucati(float dt)
+        {
+            if(!DucatiOccupied||!Ducati)return false;
+            if(menu.Paused||menu.Choosing||dt<=0)return true;
+            Health.Advance(dt,false);ducatiNotice=Mathf.Max(0,ducatiNotice-dt);
+            if(Ducati.Fallen)
+            {
+                float crash=Ducati.TakeCrash(out Vector3 launch);
+                if(crash<=0){AbortDucati();return true;}
+                ducatiRideState=DucatiRideState.Outside;if(menu)menu.HandsBusy=false;
+                view.fieldOfView=ducatiFov;view.nearClipPlane=ducatiNear;
+                motion.DucatiRider(Ducati,1,ducatiSide,ducatiExit.position,dt);
+                if(crash>0)
+                {
+                    Health.VehicleTraumaDose(Mathf.Clamp(crash*.78f,2,38));
+                    body.enabled=false;
+                    Fall.StartGround(launch+Vector3.up*.35f,Ducati.Body.angularVelocity,null);
+                }
+                return true;
+            }
+            if(ducatiRideState==DucatiRideState.Boarding)
+            {
+                ducatiPhase+=dt/1.05f;float p=Mathf.Clamp01(ducatiPhase);
+                Ducati.SetTransferParkBlend(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.91f,p)));
+                var b=Ducati.transform;
+                float alignment=Mathf.SmoothStep(0,1,Mathf.Clamp01(p/.34f));
+                var aligned=Vector3.Lerp(ducatiTransferStart.position,ducatiExit.position,alignment);
+                float settle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.21f,.91f,p));
+                transform.SetPositionAndRotation(Vector3.Lerp(aligned,b.position,settle),Quaternion.Slerp(ducatiTransferStart.rotation,b.rotation,Mathf.SmoothStep(0,1,p/.53f)));
+                motion.DucatiRider(Ducati,Mathf.SmoothStep(0,1,p),ducatiSide,ducatiExit.position,dt);
+                if(p>=1)
+                {
+                    Ducati.StartRide(actorCast.IsJesse?68.4f:74.5f);
+                    ducatiRideState=DucatiRideState.Riding;ducatiManual=false;
+                }
+                return true;
+            }
+            if(ducatiRideState==DucatiRideState.Leaving)
+            {
+                ducatiPhase+=dt/.87f;float p=Mathf.Clamp01(ducatiPhase);
+                Ducati.SetTransferParkBlend(Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.82f,p)));
+                var b=Ducati.transform;float step=Mathf.SmoothStep(0,1,p);
+                transform.SetPositionAndRotation(Vector3.Lerp(b.position,ducatiExit.position,step),Quaternion.Slerp(b.rotation,ducatiExit.rotation,step));
+                motion.DucatiRider(Ducati,1-step,ducatiSide,ducatiExit.position,dt);
+                if(p>=1)
+                {
+                    transform.SetPositionAndRotation(ducatiExit.position,ducatiExit.rotation);
+                    body.enabled=true;Physics.SyncTransforms();ClearGroundMotion();motion.Drive(0,dt);
+                    view.fieldOfView=ducatiFov;view.nearClipPlane=ducatiNear;SetOrbit(transform.eulerAngles.y,10,2.1f);
+                    ducatiRideState=DucatiRideState.Outside;if(menu)menu.HandsBusy=false;
+                }
+                return true;
+            }
+            var control=ReadDucatiControl();Ducati.SetControl(control);Ducati.ConsumeEdges();
+            if(DucatiDown(KeyCode.C)){ducatiCloseView=!ducatiCloseView;HDCamera.GetOrCreate(view).Reset();}
+            AdvanceDucatiFuel(dt,control.Throttle>.01f);
+            Ducati.RefreshVisual(0); // anchor steering transforms reflect current physics before the IK sample
+            transform.SetPositionAndRotation(Ducati.transform.position,Ducati.transform.rotation);
+            motion.DucatiRider(Ducati,1,ducatiSide,ducatiExit.position,dt);
+            if(ReadDucatiExit())
+            {
+                if(Ducati.PlanarSpeed>1.25f){ducatiText="Останови мотоцикл перед выходом";ducatiNotice=2;}
+                else if(!FindDucatiFooting(ducatiSide,out ducatiExit)&&!FindDucatiFooting(-ducatiSide,out ducatiExit))
+                {ducatiText="Нет места для выхода";ducatiNotice=2;}
+                else if(Ducati.StopRide())
+                {Ducati.SetTransferParkBlend(0);ducatiRideState=DucatiRideState.Leaving;ducatiPhase=0;}
+            }
+            return true;
+        }
+        void AbortDucati()
+        {
+            if(!DucatiOccupied)return;
+            ducatiRideState=DucatiRideState.Outside;if(menu)menu.HandsBusy=false;
+            if(Ducati){Ducati.AbortRide();if(FindDucatiFooting(ducatiSide,out Pose p))transform.SetPositionAndRotation(p.position,p.rotation);}
+            if(body)body.enabled=true;if(view){view.fieldOfView=ducatiFov;view.nearClipPlane=ducatiNear;}
+            ClearGroundMotion();
+        }
+        void AdvanceDucatiFuel(float dt,bool throttle)
+        {
+            var prior=DucatiFuelOffer;DucatiFuelOffer=default;
+            if(Probe.Active||throttle||Mathf.Abs(Ducati.Speed)>.09f||Ducati.Running||Ducati.Cranking){DucatiFuelProgress=0;return;}
+            bool pump=FuelStations.NearPump(Ducati.transform.position);
+            var offer=Ducati.QuoteFuel(menu.Ledger.For(actorCast.IsJesse),pump);
+            DucatiFuelOffer=offer;
+            if(offer.Volume<=0||Mathf.Abs((float)(prior.Volume-offer.Volume))>.00001f||prior.Total!=offer.Total||!DucatiHeld(KeyCode.Y))
+            {DucatiFuelProgress=0;return;}
+            DucatiFuelProgress=Mathf.Min(1,DucatiFuelProgress+dt/3f);
+            if(DucatiFuelProgress>=1){DucatiFuelProgress=0;DucatiFuelOffer=default;if(Ducati.PurchaseFuel(menu.Ledger,actorCast.IsJesse,offer)){ducatiText=$"+{offer.Volume:0.00} л     ${offer.Total}";ducatiNotice=2.3f;}}
+        }
+        internal string DucatiNotice=>ducatiNotice>0?ducatiText:null;
+        internal bool DucatiManual=>ducatiManual;
+        void ViewDucati(float dt)
+        {
+            if(!Ducati)return;
+            var b=Ducati.transform;float speed=Mathf.Abs(Ducati.Speed);
+            if(DucatiProbeRequested && !string.IsNullOrEmpty(DucatiProbeView))
+            {
+                ducatiSpeedCamera.Reset();
+                var f=Ducati.FlatForward;var r=Vector3.Cross(Vector3.up,f);Vector3 focus=b.position+Vector3.up*.92f;
+                Vector3 offset=DucatiProbeView switch {"FRONT"=>f*2.7f+r*1.72f+Vector3.up*.62f,"REAR"=>-f*2.55f+r*1.75f+Vector3.up*.62f,"OVERHEAD"=>r*1.8f+Vector3.up*2.6f-f*.35f,"DETAIL"=>r*1.42f+Vector3.up*.39f+f*.23f,_=>-r*3.1f+Vector3.up*.40f};
+                view.transform.SetPositionAndRotation(focus+offset,Quaternion.LookRotation(-offset));
+                view.fieldOfView=DucatiProbeView=="DETAIL"?44:42;view.nearClipPlane=ducatiNear;return;
+            }
+            if(!Probe.Active)
+            {
+                float mx=Input.GetAxisRaw("Mouse X"),my=Input.GetAxisRaw("Mouse Y");
+                if(Mathf.Abs(mx)>.06f)ducatiYaw+=mx*2.35f*menu.Sensitivity;
+                else ducatiYaw=Mathf.MoveTowardsAngle(ducatiYaw,0,dt*(speed>3?19:5));
+                ducatiPitch=Mathf.Clamp(ducatiPitch-my*1.75f*menu.Sensitivity,-6,39);
+                ducatiYaw=Mathf.Clamp(Mathf.DeltaAngle(0,ducatiYaw),-150,150);
+            }
+            float heading=Quaternion.LookRotation(Ducati.FlatForward).eulerAngles.y;
+            if(DucatiRiding&&!ducatiCloseView)
+                ducatiSpeedCamera.Step(dt,b.position,speed,Ducati.FrontSuspension*.68f+Ducati.RearSuspension*.32f,Ducati.Rpm,
+                    Ducati.FrontGround||Ducati.RearGround,Ducati.Running,68f);
+            else ducatiSpeedCamera.Reset();
+            Quaternion rot=Quaternion.Euler(ducatiPitch+ducatiSpeedCamera.Pitch,heading+ducatiYaw,0);
+            Vector3 pivot=b.position+Vector3.up*(1.13f+ducatiSpeedCamera.Vertical);
+            float target=ducatiCloseView?1.38f:Mathf.Lerp(3.35f,4.35f,Mathf.InverseLerp(6,47,speed))
+                +.65f*ducatiSpeedCamera.Pace+.73f*ducatiSpeedCamera.Lag;
+            if(ducatiCloseView)pivot+=Vector3.up*.29f;
+            Vector3 ray=-(rot*Vector3.forward);
+            int hits=Physics.SphereCastNonAlloc(pivot,.13f,ray,ducatiCameraHits,target,World,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<hits;i++)if(ducatiCameraHits[i].collider.attachedRigidbody!=Ducati.Body)
+                target=Mathf.Min(target,Mathf.Max(.34f,ducatiCameraHits[i].distance-.06f));
+            // A wall/kerb must shorten the cast immediately; the outward recovery remains damped.
+            ducatiBoom=Mathf.Min(target,Mathf.Lerp(ducatiBoom,target,1-Mathf.Exp(-dt*5)));
+            view.transform.SetPositionAndRotation(pivot+ray*ducatiBoom,rot);
+            view.fieldOfView=Mathf.Lerp(view.fieldOfView,ducatiFov+Mathf.InverseLerp(8,68,speed)*9+2.25f*ducatiSpeedCamera.Pace,1-Mathf.Exp(-dt*4));
+            view.nearClipPlane=ducatiNear;
+        }
+        internal void DucatiTestRelocate(Vector3 position,Quaternion rotation)
+        {
+            if(!DucatiProbeRequested)return;
+            body.enabled=false;transform.SetPositionAndRotation(position,rotation);body.enabled=true;Physics.SyncTransforms();
+            ClearGroundMotion();motion.Drive(0,.01f);
+        }
+    }
+}

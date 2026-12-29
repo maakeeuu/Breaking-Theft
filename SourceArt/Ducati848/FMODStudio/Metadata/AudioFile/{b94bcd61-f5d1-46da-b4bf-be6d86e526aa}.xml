@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.04.00">
+	<object class="AudioFile" id="{b94bcd61-f5d1-46da-b4bf-be6d86e526aa}">
+		<property name="assetPath">
+			<value>Ducati_05000RPM_WOT.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>3.6480000000000001</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{850d35a9-da70-4c18-bf88-5bd146332cc3}</destination>
+		</relationship>
+	</object>
+</objects>

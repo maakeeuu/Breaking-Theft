@@ -22,3 +22,11 @@ Windows/
 /SourceArt/Rocker.blend
 /SourceArt/Dining.blend
 /SourceArt/WhiteResidence.blend
+
+# Licensed FMOD Unity package: download locally (see Albuquerque/LocalPackages/README.md).
+/Albuquerque/LocalPackages/fmodstudio20400.tgz
+# FMOD Studio per-user caches and audition outputs.
+/SourceArt/Ducati848/FMODStudio/.cache/
+/SourceArt/Ducati848/FMODStudio/.user/
+/SourceArt/Ducati848/FMODStudio/Build/
+/SourceArt/Ducati848/FMODStudio/AuditionParameterTrace.json

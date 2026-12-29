@@ -14,7 +14,7 @@ namespace ABQ
         internal string MovementHint;
         internal bool HandsBusy;
         internal KeyCode TestPhoneKey; // Single frame of UI input in the optional playtest.
-        bool CanUsePhone => !AppearanceControlLocked && !CabinActive && !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
+        bool CanUsePhone => !walker.DucatiOccupied && !AppearanceControlLocked && !CabinActive && !HasCase && !Paused && !UsingHatch && !Choosing && !Keys.Busy && !Cash.Busy &&
                             (car.Seated || (!car.Occupied && (!HandsBusy || FurniturePhoneAllowed)));
         internal bool Quiet;
         internal bool UsingHatch;
@@ -76,11 +76,11 @@ namespace ABQ
         static readonly Color Muted = new Color32(189, 202, 189, 255);
         static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
-        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, Play, Quit }
+        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, SpeedBlur, Play, Quit }
         static readonly string[] Labels = {
             "Громкость звука", "Чувствительность мыши", "Качество графики", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
-            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "Продолжить", "Выйти из игры"
+            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "\u0420\u0430\u0437\u043c\u044b\u0442\u0438\u0435 \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u0438", "Продолжить", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
             "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение",
@@ -88,7 +88,7 @@ namespace ABQ
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
             "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Меньше мелких деталей вдали",
             "Тени солнца и луны", "Отражения и непрямой свет",
-            "Сглаживание краёв объектов", "Чёткость текстур под углом"
+            "Сглаживание краёв объектов", "Чёткость текстур под углом","\u041c\u044f\u0433\u043a\u043e\u0435 \u0440\u0430\u0437\u043c\u044b\u0442\u0438\u0435 \u043f\u043e \u043a\u0440\u0430\u044f\u043c \u043a\u0430\u0434\u0440\u0430 \u043d\u0430 \u0432\u044b\u0441\u043e\u043a\u043e\u0439 \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u0438 \u0442\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442\u0430"
         };
         static readonly Row[] ActionRows = { Row.Play, Row.Quit };
         readonly List<Vector2Int> modes = new List<Vector2Int>();
@@ -98,6 +98,13 @@ namespace ABQ
         bool vsync, full, rayTracing, exitPrompt, confirm, dirty, fpsVisible, highFps, upscalerUnavailable, upscalerRecovery;
         UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData samplingCamera;
         int volume, sensitivity, resolution;
+        int speedBlurPercent;
+        SpeedBlurController speedBlurController;
+        internal int SpeedBlurPercent=>speedBlurPercent;
+        internal float SpeedBlurStrength=>speedBlurController?speedBlurController.Strength:0;
+        internal int SpeedBlurRenderedFrames=>speedBlurController?speedBlurController.RenderedFrames:0;
+        internal bool SpeedBlurReady=>speedBlurController&&speedBlurController.Ready;
+        internal void ProbeSetSpeedBlur(int value){if(Probe.Active)speedBlurPercent=Mathf.Clamp(value,0,100);}
         UpscalerBackend upscalerPreference;
         const string UpscalerBootAttemptKey = "upscalerBootAttempt";
         float scale, left, top, sw, sh, timeInRoom, nextRepeat;
@@ -129,6 +136,7 @@ namespace ABQ
             Phone = new Handset(player.GetComponent<WalterMotion>(), cues, Clock);
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
+            speedBlurPercent = Get("speedBlur",45,0,100);
             GraphicsLevel = Get("quality", useHigh ? 1 : 2, 0, 2);
             vsync = Get("sync", Probe.Active ? 0 : 1, 0, 1) != 0;
             rayTracing = Get("rt", 0, 0, 1) != 0;
@@ -155,6 +163,11 @@ namespace ABQ
             cast = player.GetComponent<Cast>();
             Selector = new CastSelector(this, cast, cues);
             walker = player.GetComponent<Walk>();
+            if(walker&&walker.view)
+            {
+                speedBlurController=walker.view.gameObject.AddComponent<SpeedBlurController>();
+                speedBlurController.Initialize(walker,this);
+            }
             Health = walker.Health;
             Keys = walker.Keys;
             Cash = walker.Cash;
@@ -253,6 +266,7 @@ namespace ABQ
             GraphicsSampling.Save(Prefix);
             PlayerPrefs.SetInt(Prefix + "volume", volume);
             PlayerPrefs.SetInt(Prefix + "sensitivity", sensitivity);
+            PlayerPrefs.SetInt(Prefix + "speedBlur", speedBlurPercent);
             PlayerPrefs.SetInt(Prefix + "quality", GraphicsLevel);
             PlayerPrefs.SetInt(Prefix + "sync", vsync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "rt", rayTracing ? 1 : 0);
@@ -271,7 +285,7 @@ namespace ABQ
 
         public void SetPaused(bool value)
         {
-            if(!value){workshopOpen=false;workshopVehicle=null;EndBatch();}
+            if(!value){workshopOpen=false;workshopVehicle=null;workshopBike=null;EndBatch();}
             if (value) { CloseAppearanceMenu(); if(walker)walker.ExitNpcSandbox(); Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
@@ -330,6 +344,7 @@ namespace ABQ
             HousePlan.Release();
             Destroy(shade);
             if (navigationLineMaterial) Destroy(navigationLineMaterial);
+            if(speedBlurController)Destroy(speedBlurController);
             Upscaler.Dispose();
         }
 
@@ -377,6 +392,7 @@ namespace ABQ
                 case Row.Play: SetPaused(false); return;
                 case Row.Quit: exitPrompt = true; confirm = false; return;
                 case Row.Look: sensitivity = Mathf.Clamp(sensitivity + dir * 5, 25, 200); break;
+                case Row.SpeedBlur: speedBlurPercent=Mathf.Clamp(speedBlurPercent+dir*5,0,100); break;
                 case Row.Sound:
                     volume = Mathf.Clamp(volume + dir * 5, 0, 100);
                     AudioListener.volume = volume * .01f; break;
@@ -620,7 +636,7 @@ namespace ABQ
                 if(focus!=item)cues.Tick();focus = item;
                 if (click)
                 {
-                    if ((item == Row.Sound || item == Row.Look) && mouse.x >= r.xMax - 335 && mouse.x < r.xMax - 107)
+                    if ((item == Row.Sound || item == Row.Look || item == Row.SpeedBlur) && mouse.x >= r.xMax - 335 && mouse.x < r.xMax - 107)
                     {
                         drag = i;
                         DragSlider(item);
@@ -640,6 +656,7 @@ namespace ABQ
                 volume = Mathf.RoundToInt(t * 100);
                 AudioListener.volume = volume * .01f;
             }
+            else if(row==Row.SpeedBlur)speedBlurPercent=Mathf.RoundToInt(t*100);
             else sensitivity = 25 + Mathf.RoundToInt(175f * t);
             dirty = true;
         }
@@ -870,7 +887,8 @@ namespace ABQ
                     foreach(Row row in ActionRows)ActionButton(Slot(row),Labels[(int)row],focus==row);
                 float rx=x+W+16,rw=span-W-21;
                 Car helpVehicle=tab==2?(car.Occupied?car:walker.NearbyVehicle(5f)):null;
-                if(helpVehicle!=null)DrawCarControls(rx,y,rw,helpVehicle);
+                if(tab==2 && (walker.DucatiOccupied || walker.Ducati && Vector3.Distance(walker.Ducati.transform.position,player.position)<3.5f))DrawDucatiControls(rx,y,rw);
+                else if(helpVehicle!=null)DrawCarControls(rx,y,rw,helpVehicle);
                 else
                 {
                     Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
@@ -940,6 +958,7 @@ namespace ABQ
                     if (shownLook != sensitivity) { shownLook=sensitivity; lookLabel=sensitivity+"%"; }
                     return lookLabel;
                 case Row.Quality: return Quality[GraphicsLevel];
+                case Row.SpeedBlur: return speedBlurPercent+"%";
                 case Row.Upscaler:
                 {
                     string active = Upscaler.StatusText;
@@ -987,9 +1006,9 @@ namespace ABQ
                 Label(new Rect(end - 385, r.y - 2, 48, r.height), "‹", 38, key, TextAnchor.MiddleCenter);
                 Label(new Rect(end - 51, r.y - 2, 48, r.height), "›", 38, key, TextAnchor.MiddleCenter);
             }
-            if (row == Row.Sound || row == Row.Look)
+            if (row == Row.Sound || row == Row.Look || row == Row.SpeedBlur)
             {
-                float t = row == Row.Sound ? volume / 100f : (sensitivity - 25) / 175f;
+                float t = row == Row.Sound ? volume / 100f : row==Row.SpeedBlur ? speedBlurPercent*.01f : (sensitivity - 25) / 175f;
                 float x = end - 326, y = r.center.y;
                 Box(x, y - 3, 210, 6, Opacity(key, .29f));
                 Box(x, y - 3, 210 * t, 6, active ? Ink : Lime);
@@ -1074,6 +1093,11 @@ namespace ABQ
                 Box(middle-175,y-61,350,55,Opacity(Color.black,.76f));
                 Box(middle-175,y-61,4,55,Lime);
                 Text(middle-175,y-61,350,55,prompt,22,Ivory,true,TextAnchor.MiddleCenter);
+            }
+            if(walker.DucatiOccupied)
+            {
+                if(walker.DucatiRiding)DrawDucatiDashboard();
+                return;
             }
             if(car.Occupied)
             {

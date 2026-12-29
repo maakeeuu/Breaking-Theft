@@ -27,6 +27,8 @@ namespace ABQ
         State state;
         Pose start,viewStart;
         float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach,crashOrbit;
+        VehicleCameraSpring speedCamera;
+        internal VehicleCameraSpring SpeedCameraState=>speedCamera;
         string message;
         int signal;
         bool cancelArmed,hazards,shut,locked=true;
@@ -257,6 +259,7 @@ namespace ABQ
             walk.view.transform.GetPositionAndRotation(out viewStart.position,out viewStart.rotation);
             state=State.Entering;
             phase=notice=lookDelay=orbit=lookPitch=crashOrbit=0;
+            speedCamera.Reset();
             reach=5.8f;
             followYaw=Heading;
             shut=false;
@@ -590,6 +593,7 @@ namespace ABQ
             camera.nearClipPlane=Inside?(IsJesse?.05f:.225f):walkNear;
             if(Inside)
             {
+                speedCamera.Reset();
                 orbit=Mathf.Clamp(orbit,-117,117);
                 camera.fieldOfView=70;
                 camera.transform.SetPositionAndRotation(model.Body.TransformPoint(IsJesse?model.SeatRig.Eye:new Vector3(-.39f,1.425f,.155f)),
@@ -599,6 +603,8 @@ namespace ABQ
             float blend=state==State.Entering?Ease(.04f,.92f,phase):
                 ExitingAtSpeed?Ease(0,.92f,phase):1;
             float pace=Mathf.InverseLerp(2,19,Mathf.Abs(speed));
+            if(Seated)speedCamera.Step(dt,Position,speed,bounce+tilt*.003f,Rpm,!Airborne,Running,50f);
+            else speedCamera.Reset();
             float chase=Seated && !Airborne && speed>5 ? tyres.ChaseOffset : 0;
             followYaw=Mathf.LerpAngle(followYaw,Heading+chase,1-Mathf.Exp(-6.8f*dt));
             // Look over the open door during the transfer, then settle behind the axle.
@@ -607,14 +613,15 @@ namespace ABQ
             // Keep the horizon level and give the driver a view of the landing.
             float descent=Airborne?Mathf.Clamp(-verticalSpeed*.64f,-5,9):0;
             landingBlend=Mathf.Lerp(landingBlend,descent,1-Mathf.Exp(-6*dt));
-            var pivot=model.Body.position+Vector3.up*.92f;
+            var pivot=model.Body.position+Vector3.up*(.92f+speedCamera.Vertical);
             float yaw=followYaw+orbit+side;
-            var rotation=Quaternion.Euler(17+lookPitch+landingBlend,yaw,0);
+            var rotation=Quaternion.Euler(17+lookPitch+landingBlend+speedCamera.Pitch,yaw,0);
             Vector3 back=rotation*Vector3.back;
-            float range=ClearBoom(pivot,back,6.55f+.76f*pace);
+            float desiredReach=6.55f+.76f*pace+.85f*speedCamera.Pace+speedCamera.Lag;
+            float range=ClearBoom(pivot,back,desiredReach);
             reach=Mathf.Min(range,Mathf.MoveTowards(reach,range,dt*4.8f));
             float close=Ease(6.3f,3.8f,reach);
-            float pitch=17+lookPitch+landingBlend+close*9;
+            float pitch=17+lookPitch+landingBlend+close*9+speedCamera.Pitch;
             // Keep the eye above the roof when backed up to a wall. The steep
             // ray can also encounter a garage lintel, so constrain the final ray.
             float tight=Ease(3.55f,1.05f,reach);
@@ -622,7 +629,7 @@ namespace ABQ
             rotation=Quaternion.Euler(pitch,yaw,0);
             back=rotation*Vector3.back;
             float eyeDistance=close>0 ? ClearBoom(pivot,back,Mathf.Lerp(reach,3.55f,tight)) : reach;
-            camera.fieldOfView=Mathf.Lerp(ExitingAtSpeed?exitFov:walkFov,57+6*pace+close*13,blend);
+            camera.fieldOfView=Mathf.Lerp(ExitingAtSpeed?exitFov:walkFov,57+6*pace+4.5f*speedCamera.Pace+close*13,blend);
             if(ExitingAtSpeed)camera.nearClipPlane=Mathf.Lerp(exitNear,walkNear,blend);
             var eye=ExitingAtSpeed?viewStart.position+Position-exitViewCar:viewStart.position;
             var point=Vector3.Lerp(eye,pivot+back*eyeDistance,blend);

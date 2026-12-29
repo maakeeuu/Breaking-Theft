@@ -34,6 +34,8 @@ namespace ABQ
         int gear=1;
         float follow,orbit,look,lookDelay,reach,drop,savedFov,savedNear;
         int savedMask;
+        VehicleCameraSpring speedCamera;
+        internal VehicleCameraSpring SpeedCameraState=>speedCamera;
 
         internal float Speed { get; private set; }
         internal bool Running { get; private set; }
@@ -101,6 +103,7 @@ namespace ABQ
             savedMask=cam.cullingMask;
             follow=root.eulerAngles.y;
             orbit=look=lookDelay=drop=0;
+            speedCamera.Reset();
             reach=11;
             HDCamera.GetOrCreate(cam).Reset();
             ToggleEngine();
@@ -370,10 +373,11 @@ namespace ABQ
             follow=Mathf.LerpAngle(follow,root.eulerAngles.y+chase,1-Mathf.Exp(-6.3f*dt));
             drop=Mathf.Lerp(drop,Airborne?Mathf.Clamp(-vertical*.6f,-6,9):0,1-Mathf.Exp(-6*dt));
             float pace=Mathf.InverseLerp(2,27,Mathf.Abs(Speed));
-            var pivot=root.position+Vector3.up*2.06f;
-            float pitch=19+look+drop;
+            speedCamera.Step(dt,root.position,Speed,bounce+this.pitch*.003f,Rpm,!Airborne,Running,32f);
+            var pivot=root.position+Vector3.up*(2.06f+speedCamera.Vertical);
+            float pitch=19+look+drop+speedCamera.Pitch;
             var rotation=Quaternion.Euler(pitch,follow+orbit,0);
-            float max=10.6f+1.35f*pace;
+            float max=10.6f+1.35f*pace+.65f*speedCamera.Pace+1.08f*speedCamera.Lag;
             float length=Car.ClearBoom(pivot,rotation*Vector3.back,max);
             reach=Mathf.Min(length,Mathf.MoveTowards(reach,length,dt*6.6f));
             // Rise over the roof if the rear is parked against a wall.
@@ -387,7 +391,7 @@ namespace ABQ
             else length=reach;
             cam.cullingMask=~0;
             cam.nearClipPlane=.09f;
-            cam.fieldOfView=57+6*pace+12*tight;
+            cam.fieldOfView=57+6*pace+3.5f*speedCamera.Pace+12*tight;
             cam.transform.SetPositionAndRotation(pivot+rotation*Vector3.back*length,rotation);
         }
 

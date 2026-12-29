@@ -23,7 +23,7 @@ namespace ABQ
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
         static bool BeyondNeighborhood(Vector3 p)=>!PiermontBounds.Contains(new Vector2(p.x,p.z));
         static bool UsesStreetMap(Vector3 p,bool occupied)=>occupied || BeyondPlot(p) || p.y>-.5f && p.z< -7.5f;
-        bool StreetMap=>UsesStreetMap(player.position,car!=null && car.Occupied);
+        bool StreetMap=>UsesStreetMap(player.position,walker.DucatiOccupied || car!=null && car.Occupied);
 
         readonly struct MapRoad
         {
@@ -188,7 +188,7 @@ namespace ABQ
             long started=measure?System.Diagnostics.Stopwatch.GetTimestamp():0;
             int dashCalls=0;
             Vector3 p=car.Occupied ? car.Position : player.position;
-            size=large?Mathf.Min(r.width/101,r.height/52)*zoom:r.height/StreetHudHeight(car.Occupied,car.Speed);
+            size=large?Mathf.Min(r.width/101,r.height/52)*zoom:r.height/StreetHudHeight(walker.DucatiOccupied||car.Occupied,walker.DucatiOccupied?walker.Ducati.Speed:car.Speed);
             // The local atlas stays in world space. Keep the tracking arrow centered
             // outside the old test strip as well, even at the 12.5 km map edges.
             Vector2 point=r.size*.5f;

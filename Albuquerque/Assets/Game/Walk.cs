@@ -50,7 +50,7 @@ namespace ABQ
         internal DrinkVending Vending {get; private set;}
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
-        internal bool CanSwitchHero => !NpcSandbox && !menu.AppearanceMenuOpen && !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
+        internal bool CanSwitchHero => !DucatiOccupied && !NpcSandbox && !menu.AppearanceMenuOpen && !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
             Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
             !menu.Paused && !menu.SleepBusy && !WorldTraversalActive && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
             !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
@@ -158,6 +158,7 @@ namespace ABQ
             JesseCar=new Car(this,motion,body,MesaCar.World,VehicleWorldPolicy.JesseParking,
                 Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
             vehicles=new[]{MesaCar,JesseCar};
+            SpawnDucati();
             Fuel=new FuelInteraction(this,motion);
             Vending=new DrinkVending(this,motion,MesaCar.World.VendingMachines);
             Dynamics=new BodyDynamics(this,body);
@@ -173,6 +174,7 @@ namespace ABQ
 
         void OnDisable()
         {
+            AbortDucati();
             AbortSwitchFlight();
             if(WorldTraversalActive)CancelWorldTraversal();
             ambience?.Reset();
@@ -194,6 +196,7 @@ namespace ABQ
                 dust.Dispose();
             }
             Vending?.Dispose();
+            DisposeDucati();
             Rv?.Dispose();
             JesseCar?.Dispose();
             MesaCar?.Dispose();
@@ -349,6 +352,7 @@ namespace ABQ
 
         void Revive()
         {
+            AbortDucati();
             Rv?.Abort();
             Fall?.Clear();
             if(driver!=null){driver.AbortForRespawn();driver=null;}
@@ -385,7 +389,7 @@ namespace ABQ
         {
             get
             {
-                if(Car.Occupied || Rv?.Inside==true)return "Сначала выйдите из автомобиля.";
+                if(DucatiOccupied || Car.Occupied || Rv?.Inside==true)return "Сначала выйдите из автомобиля.";
                 if(Vending.HandBusy || Fuel.Active || Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
                     !body.enabled || !body.isGrounded || menu.SleepBusy || menu.Choosing ||
                     Keys.Busy || Cash.Busy || Weapon.Reloading || Weapon.Aiming)
@@ -541,6 +545,7 @@ namespace ABQ
                 else motion.Drive(0,elapsed);
                 return;
             }
+            if(AdvanceDucati(elapsed))return;
             if(Car.Occupied)
             {
                 if(menu.Paused || menu.Choosing || elapsed<=0)return;
@@ -577,7 +582,7 @@ namespace ABQ
             float dt=elapsed/steps;
             for(int i=0;i<steps;i++)
             {
-                if(Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active || windowActive)break;
+                if(DucatiOccupied || Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active || windowActive)break;
                 StepWalking(dt,i==0,elapsed);
             }
         }
@@ -658,6 +663,7 @@ namespace ABQ
             if(Vending.OwnsInput)canEnter=false;
             if(Vending.HandBusy)toggle=jump=false;
             if(canEnter && edges && TryWindowVault(jump))return;
+            if(canEnter && !WorldSeatActive && !WorldTraversalActive && ApproachDucati(use))return;
             int approach=canEnter?VehicleWorldPolicy.PickApproach(MesaCar.ApproachPriority(position),
                 JesseCar.ApproachPriority(position),actorCast.IsJesse):-1;
             if(approach>=0 && vehicles[approach].Approach(canEnter,dt,edges))
@@ -896,6 +902,7 @@ namespace ABQ
             dust?.Tick(Time.deltaTime);
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
             if(Health.Dead)return;
+            if(DucatiOccupied){ViewDucati(Time.deltaTime);return;}
             if(Car.Occupied)
             {
                 Car.View(Time.deltaTime);

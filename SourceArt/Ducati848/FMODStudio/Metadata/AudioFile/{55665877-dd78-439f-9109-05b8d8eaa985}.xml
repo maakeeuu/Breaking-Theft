@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.04.00">
+	<object class="AudioFile" id="{55665877-dd78-439f-9109-05b8d8eaa985}">
+		<property name="assetPath">
+			<value>Shift3to4.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>0.84999999999999998</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{850d35a9-da70-4c18-bf88-5bd146332cc3}</destination>
+		</relationship>
+	</object>
+</objects>

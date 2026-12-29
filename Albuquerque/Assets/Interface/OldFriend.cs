@@ -35,7 +35,7 @@ namespace ABQ
         internal bool FilmPlaying => scene.HasValue;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
         bool StoryVisible => props!=null && !cast.IsJesse && (OnJob || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12));
-        bool Standing => !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
+        bool Standing => !walker.DucatiOccupied && !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
             !walker.WorldTraversalActive && !walker.WorldSeatActive &&
             !walker.Jumping && !walker.Pool.Wet && !walker.Fall.Active && !walker.Fuel.Active &&
             !UsingHatch && !HandsBusy && !Cash.Busy && !Keys.Busy && !gun.Reloading && !gun.Aiming;
