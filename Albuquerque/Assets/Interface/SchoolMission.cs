@@ -11,6 +11,8 @@ namespace ABQ
         bool schoolPayReceived, schoolWorking, schoolCheckedRoute;
         float schoolWorkTime, nextSchoolBind;
         long schoolLastShiftTicks;
+        System.DateTime lessonEnd,displayEnd;
+        string lessonHint;
 
         internal bool SchoolWorking => schoolWorking;
         internal bool SchoolActive => schoolPhase is SchoolPhase.GoToSchool or SchoolPhase.AtDesk or SchoolPhase.TeachLesson;
@@ -31,7 +33,7 @@ namespace ABQ
             if (schoolPhase != SchoolPhase.Locked) return;
             schoolPhase = SchoolPhase.GoToSchool;
             schoolPayReceived = schoolCheckedRoute = false;
-            Phone?.JesseMessage("Завтра школа. Не забудь про урок.");
+            Phone?.JesseMessage("Мистер Уайт, у вас же урок. Я потом напишу.");
             StoryNotice("ШКОЛА · короткая смена");
             RequestAutosave();
         }
@@ -102,8 +104,18 @@ namespace ABQ
             }
             if (!use) return false;
             schoolWorking = true;
+            lessonEnd = EndOfClass(Clock.Now);
             schoolWorkTime = LessonSeconds;
             return true;
+        }
+
+        // A regular shift ends at three. Arriving after the bell or outside
+        // school hours gives one lesson without skipping to the following shift.
+        static System.DateTime EndOfClass(System.DateTime start)
+        {
+            var bell = start.Date.AddHours(15);
+            var lesson = start.AddMinutes(45);
+            return start.Hour >= 8 && lesson <= bell ? bell : lesson;
         }
 
         void FinishSchoolShift()
@@ -114,16 +126,13 @@ namespace ABQ
             {
                 if (!Ledger.AddCash(false, SchoolPay, "Школьная смена"))
                 {
-                    // Do not advance to tomorrow over and over while the wallet
-                    // is full. Walter can free capacity and explicitly retry.
+                    // A rejected payout must not advance the clock.
                     StoryNotice("В бумажнике нет места для оплаты смены");
                     return;
                 }
                 schoolPayReceived = true;
             }
-            var date = Clock.Now.Date.AddHours(15);
-            if (Clock.Now > date) date = date.AddDays(1);
-            Clock.SkipTo(date);
+            Clock.SkipTo(lessonEnd);
             // LateUpdate can write the checkpoint this frame. Save the wallet
             // and handsets at the same time as the clock, not one update behind.
             Ledger.Advance();
@@ -131,7 +140,7 @@ namespace ABQ
             Phone.CheckAlarm();
             schoolLastShiftTicks = Clock.Now.Ticks;
             schoolPhase = SchoolPhase.Completed;
-            Phone.JesseMessage("Уроки закончены. Можно ехать домой.");
+            Phone.JesseMessage("Ну как, мистер Уайт, отмучились?");
             StoryNotice("Смена завершена   +$" + SchoolPay);
             RequestAutosave();
         }
@@ -157,7 +166,15 @@ namespace ABQ
                 return true;
             }
             if (CanTeachHere && schoolProps.CanReach(schoolProps.BoardStand, player.position))
-                FieldHint("Чтобы провести урок у классной доски,", "F");
+            {
+                var end = EndOfClass(Clock.Now);
+                if (lessonHint == null || displayEnd != end)
+                {
+                    displayEnd = end;
+                    lessonHint = $"Чтобы провести урок до {end:HH:mm},";
+                }
+                FieldHint(lessonHint, "F");
+            }
             else Objective("Подойдите к классной доске и проведите урок.", "доске", Sage);
             return true;
         }

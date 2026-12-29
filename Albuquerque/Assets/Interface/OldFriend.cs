@@ -181,7 +181,6 @@ namespace ABQ
                 case Job.Done:
                     RouteTo(null);
                     bannerTime=6.2f;
-                    Phone.JesseMessage("Есть ещё один заказ. Намного больше.");
                     UnlockSchool();
                     break;
             }

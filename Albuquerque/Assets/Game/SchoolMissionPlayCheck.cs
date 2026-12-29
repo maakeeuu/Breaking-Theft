@@ -138,7 +138,7 @@ namespace ABQ
             look=p.BoardFocus.position-player.position;
             walker.SetOrbit(Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg,8,1.85f);
             // Stage a known in-game Friday without touching a player's profile.
-            // The shift then crosses exactly one family debit and two scheduled texts.
+            // The late lesson crosses the 19:00 family debit but no overnight events.
             var friday=Clock.Now.Date.AddDays(1);
             while(friday.DayOfWeek!=DayOfWeek.Friday) friday=friday.AddDays(1);
             Clock.SkipTo(friday.AddHours(18).AddMinutes(30));
@@ -146,19 +146,21 @@ namespace ABQ
             Phone.Comms.SleepThrough();
             int bankBefore=Ledger.For(false).Bank;
             int messagesBefore=Phone.Comms.Book.Threads[2].Count+Phone.Comms.Book.Threads[7].Count;
+            var expectedEnd=Clock.Now.AddMinutes(45);
             yield return Tap(KeyCode.F);
             Assert(schoolWorking,"F begins teaching at chalkboard");
             float timeout=Time.realtimeSinceStartup+30f;
             while(schoolPhase!=SchoolPhase.Completed && Time.realtimeSinceStartup<timeout)yield return null;
             Assert(schoolPhase==SchoolPhase.Completed && schoolPayReceived && Ledger.For(false).Cash==balance+SchoolPay &&
-                new DateTime(schoolLastShiftTicks).Hour==15, "shift ends at 15:00, one $180 payout");
+                Math.Abs((new DateTime(schoolLastShiftTicks)-expectedEnd).TotalMinutes)<=1,
+                "late lesson lasts 45 minutes, one $180 payout");
             // Coroutine resumes immediately after Update, exactly where the
             // auto slot is eligible for LateUpdate on the completion frame.
             scratch.Write(4,CaptureGame());
             var firstSnapshot=new SaveBook(isolated).entries[4].data;
             Assert(firstSnapshot!=null && firstSnapshot.walterMoney.bank==bankBefore-24 &&
-                Array.FindAll(firstSnapshot.phones[0].messages, m=>m.person==2 || m.person==7).Length==messagesBefore+2 &&
-                firstSnapshot.phones[0].inbox[0]==0, "first eligible save already includes skipped debit, both scheduled texts and latest lesson SMS");
+                Array.FindAll(firstSnapshot.phones[0].messages, m=>m.person==2 || m.person==7).Length==messagesBefore &&
+                firstSnapshot.phones[0].inbox[0]==0, "first save includes the family debit and lesson SMS, no overnight texts");
             if (failed) yield break;
             if (snapshot != null) yield return snapshot("05_School_Shift_Complete");
             // Normal autosave would wait out an unrelated incoming call.

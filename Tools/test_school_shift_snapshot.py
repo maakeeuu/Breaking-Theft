@@ -38,6 +38,7 @@ sealed class Host {
     readonly Finances Ledger;
     readonly TestPhone Phone;
     long schoolLastShiftTicks;
+    DateTime lessonEnd;
     bool schoolPayReceived, schoolWorking=true, snapshot;
     SchoolPhase schoolPhase=SchoolPhase.TeachLesson;
     Host(){Ledger=new Finances(Clock);Phone=new TestPhone(Clock);}
@@ -45,8 +46,46 @@ sealed class Host {
     void RequestAutosave(){snapshot=true;}
     /*FINISH*/
     static int Main(){
+        var day=new DateTime(2009,6,9);
+        for(int minute=0;minute<1440;minute++){
+            var start=day.AddMinutes(minute);
+            var end=EndOfClass(start);
+            var expected=minute>=480 && minute<=855?day.AddHours(15):start.AddMinutes(45);
+            if(end!=expected || end<=start || (end-start).TotalHours>7)return 10;
+        }
+        var late=new Host();
+        late.Phone.Alarm.Open();late.Phone.Alarm.Save(late.Clock.Now);
+        late.lessonEnd=EndOfClass(late.Clock.Now);
+        late.FinishSchoolShift();
+        var profile=late.Ledger.For(false);var inbox=late.Phone.Comms.Book;
+        // 17:04 to 17:49. The scheduled text and missed call arrive before
+        // the first save, but neither a late debit nor the next alarm can fire.
+        if(late.Clock.Now!=day.AddHours(17).AddMinutes(49) || !late.snapshot ||
+           profile.Cash!=227 || profile.Bank!=1842 || inbox.Threads.Sum(t=>t.Count)!=3 ||
+           inbox.Missed!=1 || !late.Phone.Alarm.Due.HasValue)return 11;
+        late.FinishSchoolShift();
+        if(profile.Cash!=227 || inbox.Threads.Sum(t=>t.Count)!=3)return 12;
+        var evening=new Host();
+        evening.Clock.SkipTo(day.AddHours(18).AddMinutes(30));
+        evening.Ledger.Advance();evening.Phone.Comms.SleepThrough();
+        evening.lessonEnd=EndOfClass(evening.Clock.Now);
+        evening.FinishSchoolShift();
+        if(evening.Clock.Now!=day.AddHours(19).AddMinutes(15) ||
+           evening.Ledger.For(false).Bank!=1818 || evening.Ledger.For(false).Cash!=227)return 13;
+        var afternoon=new Host();
+        afternoon.Clock.SkipTo(day.AddDays(1).AddHours(15).AddMinutes(1));
+        afternoon.Ledger.Advance();afternoon.Phone.Comms.SleepThrough();
+        int bank=afternoon.Ledger.For(false).Bank;
+        afternoon.lessonEnd=EndOfClass(afternoon.Clock.Now);
+        afternoon.FinishSchoolShift();
+        if(afternoon.Clock.Now!=day.AddDays(1).AddHours(15).AddMinutes(46) ||
+           afternoon.Ledger.For(false).Bank!=bank)return 14;
+        Console.WriteLine("All 1440 start times, 15:01 regression, late debit, same-frame snapshot and single payout OK");
         var m=new Host();
         m.Phone.Alarm.Open();m.Phone.Alarm.Save(m.Clock.Now);
+        // Keep the cross-day accounting test: arrive at school the next morning.
+        m.Clock.SkipTo(day.AddDays(1).AddHours(8));
+        m.lessonEnd=EndOfClass(m.Clock.Now);
         m.FinishSchoolShift();
         var a=m.Ledger.For(false);var box=m.Phone.Comms.Book;
         // Tuesday 17:04 -> Wednesday 15:00: household $24 and medical $180.
@@ -73,7 +112,7 @@ class SchoolShiftSnapshot(unittest.TestCase):
         sdks = subprocess.check_output([dotnet, "--list-sdks"], text=True)
         major = max(map(int, re.findall(r"^(\d+)\.", sdks, re.M)))
         src = (ASSETS/"Interface/SchoolMission.cs").read_text(encoding="utf-8-sig")
-        start = src.index("void FinishSchoolShift()")
+        start = src.index("static System.DateTime EndOfClass(")
         end = src.index("internal bool DrawSchoolObjective()", start)
         with tempfile.TemporaryDirectory(prefix="abq-shift-") as tmp:
             temp = Path(tmp)

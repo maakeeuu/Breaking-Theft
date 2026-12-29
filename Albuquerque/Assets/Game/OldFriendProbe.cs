@@ -307,6 +307,32 @@ namespace ABQ
             Require(navigationRawTarget==previous,"waypoint restored after final scene");
             Require(job==Job.Done && !OnJob && !PressF() && Ledger.For(false).Cash==balance+600 &&
                 !parkedTruck && !HasCase && !Phone.AwaitJesseCall,"free roam, no duplicate reward");
+            if(failed || Array.IndexOf(Environment.GetCommandLineArgs(),"-abqQuickLesson")<0)yield break;
+            Require(SchoolActive && schoolPhase==SchoolPhase.GoToSchool && schoolProps.Ready,
+                "first chapter opens the school");
+            if(failed)yield break;
+            yield return At(schoolProps.PrepStand.position);
+            yield return Until(()=>schoolPhase==SchoolPhase.AtDesk,3,"arrival allows lesson preparation");
+            if(failed)yield break;
+            TestPhoneKey=KeyCode.F;yield return null;yield return null;
+            Require(schoolPhase==SchoolPhase.TeachLesson,"F prepares notes");
+            yield return At(schoolProps.BoardStand.position);
+            if(failed)yield break;
+            var lessonStart=Clock.Now.Date.AddDays(1).AddHours(15).AddMinutes(1);
+            Clock.SkipTo(lessonStart);Ledger.Advance();Phone.Comms.SleepThrough();
+            int before=Ledger.For(false).Cash,bank=Ledger.For(false).Bank;
+            TestPhoneKey=KeyCode.F;yield return null;yield return null;
+            Require(schoolWorking && lessonEnd==lessonStart.AddMinutes(45),"15:01 lesson targets 15:46");
+            if(failed)yield break;
+            yield return Until(()=>schoolPhase==SchoolPhase.Completed,12,"school shift completes");
+            var after=CaptureSchool();
+            Require(after.Valid() && after.payReceived && after.lastShiftClockTicks==lessonStart.AddMinutes(45).Ticks &&
+                Ledger.For(false).Cash==before+SchoolPay && Ledger.For(false).Bank==bank,
+                "late shift pays once without overnight bills");
+            RestoreSchool(JsonUtility.FromJson<SchoolState>(JsonUtility.ToJson(after)));
+            TestPhoneKey=KeyCode.F;yield return null;yield return null;
+            Require(!SchoolActive && !SchoolWorking && Ledger.For(false).Cash==before+SchoolPay,
+                "restored lesson cannot be paid twice");
         }
 
         // Exercise the real session with keyboard inputs, without waiting between ticks.
