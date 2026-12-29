@@ -206,9 +206,13 @@ namespace ABQ
             for(int i=0;i<count;i++)
             {
                 ref readonly var hit=ref supportHits[i];
-                float foot=road+lift-hit.distance;
-                if(foot<=height+.0001f || hit.distance<=0 || hit.normal.y<.15f)continue;
-                if(CanClimb(hit.collider.bounds,road))height=foot;
+                if(hit.distance<=0 || hit.normal.y<.15f)continue;
+                var bounds=hit.collider.bounds;
+                // PhysX sweeps near the edge of a kilometre-wide slab can
+                // report support above its top. A rolling tyre's bottom
+                // cannot rest above the highest point of the supporting shape.
+                float foot=Mathf.Min(road+lift-hit.distance,bounds.max.y);
+                if(foot>height+.0001f && CanClimb(bounds,road))height=foot;
             }
             return height;
         }
@@ -429,6 +433,9 @@ namespace ABQ
             anchor.localPosition=new Vector3(0,Desert,0);
             int totalVertices=0,totalTriangles=0;
             var fingerprint=VerifyTerrainGeometry?new TerrainStreamFingerprint():null;
+            // MeshCollider adopts a sibling MeshFilter at creation time.
+            // Create the curb collider before releasing any desert mesh data.
+            var driveway=ground.AddComponent<MeshCollider>();
             foreach(var entry in chunks)
             {
                 var chunk=entry.Value;
@@ -460,7 +467,7 @@ namespace ABQ
             rampMesh.vertices=new[]{new Vector3(4.09f,-.08f,Curb),new Vector3(4.09f,0,-17.28f),
                 new Vector3(10.57f,0,-17.28f),new Vector3(10.57f,-.08f,Curb)};
             rampMesh.triangles=new[]{0,1,2,0,2,3};
-            ground.AddComponent<MeshCollider>().sharedMesh=rampMesh;
+            driveway.sharedMesh=rampMesh;
             Slab(West,East,-17.28f,WalkFront,0);
             Slab(West,LotW,WalkFront,27,-.036f);Slab(LotE,East,WalkFront,27,-.036f);
             void Solid(Vector3 centre,Vector3 size)

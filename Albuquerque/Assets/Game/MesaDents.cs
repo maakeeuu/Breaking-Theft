@@ -8,7 +8,9 @@ namespace ABQ
     // chassis colliders or the cabin. The driver's door keeps its own pivot.
     internal sealed class MesaDents : System.IDisposable
     {
-        const int MaxParts=40, MaxPartVertices=24576, MaxTotalVertices=65536;
+        // The pickup splits its trim into dozens of small meshes. Budget vertices,
+        // not renderer order, so the hood stripes and tailgate are not discarded.
+        const int MaxPartVertices=24576, MaxTotalVertices=65536;
         readonly List<Panel> panels=new();
         int registeredVertices;
         internal int AlteredParts { get; private set; }
@@ -26,16 +28,20 @@ namespace ABQ
             internal Vector4[] BaseTangents, Tangents;
         }
 
+        internal static bool Exterior(string section,string finish)=>
+            (section=="Body" || section=="Door") &&
+            finish is ("Pearl" or "Edge" or "Pale" or "Sill" or "Trim" or "Seal" or
+                "Black" or "Gap" or "Alloy" or "Chrome" or "Steel" or "Plate" or "Print" or
+                "Logo" or "RoadPaint" or "Red" or "Stop" or "SignalL" or "SignalR" or "Reverse" or
+                "Beam" or "GlassRib" or "Reflect");
+
         internal void Register(MeshRenderer renderer,string section,string finish)
         {
-            if(section!="Body" && section!="Door")return;
-            if(finish is not ("Pearl" or "Edge" or "Pale" or "Sill" or "Trim" or "Seal" or
-                "Black" or "Gap" or "Alloy" or "Chrome" or "Steel" or "Plate" or "Print" or
-                "Logo" or "RoadPaint" or "Red" or "Stop" or "SignalL" or "SignalR" or "Reverse" or "Beam"))return;
+            if(!Exterior(section,finish))return;
             var filter=renderer.GetComponent<MeshFilter>();
             var mesh=filter.sharedMesh;
             if(!mesh || !mesh.isReadable || mesh.vertexCount>MaxPartVertices ||
-                panels.Count>=MaxParts || registeredVertices+mesh.vertexCount>MaxTotalVertices)return;
+                registeredVertices+mesh.vertexCount>MaxTotalVertices)return;
             registeredVertices+=mesh.vertexCount;
             panels.Add(new Panel{Filter=filter,Original=mesh,Painted=finish is "Pearl" or "Edge" or "RoadPaint" or "Red" or "Sill" or "Trim" or "Pale" or "Steel" or "Chrome"});
         }

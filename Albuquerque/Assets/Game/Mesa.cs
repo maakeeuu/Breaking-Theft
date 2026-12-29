@@ -251,11 +251,12 @@ namespace ABQ
             return hub;
         }
 
-        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked=false,float wheelSpin=0)
+        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked=false,
+            float wheelSpin=0,float? roadSpeed=null)
         {
-            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt,rearLocked,wheelSpin);return;}
+            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt,rearLocked,wheelSpin,roadSpeed??speed);return;}
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
-            speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
+            speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(roadSpeed??speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
             float tanAngle=Mathf.Tan(angle);
             for(int i=0;i<4;i++)

@@ -34,7 +34,7 @@ namespace ABQ
         // Ground speed is measured along the slope. In flight the horizontal
         // and vertical velocities evolve independently until tire contact.
         const float Gravity=9.81f;
-        float verticalSpeed,airPitch,airRoll,airYaw;
+        float verticalSpeed,airPitch,airRoll,airYaw,lipPitchRate,lipBankRate;
         Vector3 airVelocity;
         LaunchRamp.Edge edge;
         internal bool Airborne {get; private set;}
@@ -142,10 +142,10 @@ namespace ABQ
 
         internal void StopAfterVehicleContact()
         {
+            if(Airborne)return;
             if(Mathf.Abs(speed)>.001f)tiltRate+=Mathf.Clamp(speed*3,-36,36);
             contactTime=.18f;speed=gas=0;tyres.ClearMotion();
-            if(Airborne)airVelocity=Vector3.zero;
-            if(!Occupied && unattended && !Airborne){unattended=false;Power(false);}
+            if(!Occupied && unattended){unattended=false;Power(false);}
         }
 
         void Power(bool on)
@@ -193,8 +193,8 @@ namespace ABQ
                     if(crashClosing>0 || Slide.Active)break;
                 }
             }
-            model.Axles(steer,wheelAngle,freeBody?freeWheelSpeed:speed,turnRate,Rpm,dt,Handbrake && !Airborne,
-                Airborne?0:tyres.WheelSpin);
+            model.Axles(steer,wheelAngle,freeBody?freeWheelSpeed:tyres.Velocity.z,freeBody?0:turnRate,
+                Rpm,dt,Handbrake && !Airborne,Airborne?0:tyres.WheelSpin,Speed);
             if(!Airborne)model.Grime.Travel(startPosition,model);
         }
 
@@ -208,7 +208,7 @@ namespace ABQ
 
         void Integrate(Vector2 input,float h,bool finalStep,float rpmBlend,float pitchCommand)
         {
-            bool coastBrake=!Running && OutOfFuel && speed*input.y<0;
+            float coastBrake=!Running && OutOfFuel && speed*input.y<0?Mathf.Abs(input.y):0;
             if(!Running)input.y=0; // No drive or reverse selection without the key or during crank.
             shiftWait=Mathf.Max(0,shiftWait-h);
             contactTime=Mathf.Max(0,contactTime-h);
@@ -238,7 +238,7 @@ namespace ABQ
             else directionWait=0;
             float pedal=Running && spinUp<=0 && !Handbrake && !reversing?Mathf.Abs(input.y):0;
             gas=Mathf.MoveTowards(gas,pedal,h*(pedal>gas?3.2f:8));
-            brake=Mathf.MoveTowards(brake,reversing || coastBrake?1:0,h*7.5f);
+            brake=Mathf.MoveTowards(brake,reversing?Mathf.Abs(input.y):coastBrake,h*7.5f);
             float before=speed;
             float v=Mathf.Abs(speed);
             var rotation=model.Root.rotation;
@@ -322,6 +322,7 @@ namespace ABQ
                 airYaw=turnRate;
                 speed*=cosine;
                 lipRoll=DepartureRoll(point,next);
+                lipPitchRate=lipBankRate=0;
                 model.Root.SetPositionAndRotation(point,next);
                 if(finalStep)PublishSuspension();
             }
@@ -344,7 +345,8 @@ namespace ABQ
         // Throttle can spin the unloaded engine but cannot bend the trajectory.
         void Fly(Vector2 input,float h,bool finalStep,float rpmBlend,float pitchCommand)
         {
-            gas=Mathf.MoveTowards(gas,Running?Mathf.Abs(input.y):0,6*h);
+            gas=Mathf.MoveTowards(gas,Running?Mathf.Max(0,input.y*direction):0,6*h);
+            brake=Mathf.MoveTowards(brake,Mathf.Max(0,-input.y*direction),7.5f*h);
             float freeRev=Running?760+gas*4910:0;
             Rpm=Mathf.Lerp(Rpm,freeRev,freeRev>Rpm?rpmBlend:1-Mathf.Exp(-2.2f*h));
             if(freeBody){StepBody(h,input.x,pitchCommand);return;}
@@ -360,20 +362,32 @@ namespace ABQ
             {
                 var contact=Impact(Position,rotation,point,next,hit,normal,h,vehicle,out var other);
                 other?.StopAfterVehicleContact();
-                if(!Trip(Position,rotation,airVelocity,normal,contact))
-                    StartFlight(Position,rotation,Vector3.up*verticalSpeed,0,lipRoll);
+                if(!Trip(Position,rotation,FlightVelocity,normal,contact))
+                {
+                    LeaveEdge(Position,rotation,ChassisSlide.AlongSurface(FlightVelocity,normal));
+                }
                 return;
             }
             if(supported)
             {
+                float pitch=airPitch,bank=airRoll;
                 FollowPlane(next,plane);
+                // Carry the actual pivot rate off the last support. A slow
+                // tip and a clean, fast jump can have the same deck angle.
+                lipPitchRate=Mathf.Clamp(Mathf.DeltaAngle(pitch,airPitch)*Mathf.Deg2Rad/h,-1.7f,1.7f);
+                lipBankRate=Mathf.Clamp(Mathf.DeltaAngle(bank,airRoll)*Mathf.Deg2Rad/h,-1.7f,1.7f);
                 Root.SetPositionAndRotation(point,next);
                 if(finalStep)PublishSuspension();
                 return;
             }
             // Once the last axle clears the lip, rotation follows inertia.
-            float pitch=Mathf.Clamp(-airPitch*.009f+tiltRate*Mathf.Deg2Rad,-.32f,.32f);
-            StartFlight(point,next,FlightVelocity,pitch,lipRoll+leanRate*Mathf.Deg2Rad);
+            LeaveEdge(point,next,FlightVelocity);
+        }
+
+        void LeaveEdge(Vector3 point,Quaternion heading,Vector3 carry)
+        {
+            StartFlight(point,heading,carry,lipPitchRate+tiltRate*Mathf.Deg2Rad,
+                lipRoll+lipBankRate+leanRate*Mathf.Deg2Rad);
         }
 
         void PublishSuspension()

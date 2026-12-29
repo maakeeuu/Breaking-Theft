@@ -103,7 +103,7 @@ namespace ABQ
         {
             internal Vector3 arm;
             internal bool tyre;
-            internal float bounce;
+            internal float bounce,load;
         }
         // Two boxes, four sill ends and four tyres.
         readonly Contact[] patches=new Contact[24];
@@ -117,7 +117,7 @@ namespace ABQ
             flightHeading=heading.eulerAngles.y;
             ride.Lift();
             tyres.Lift();
-            freeWheelSpeed=speed;
+            freeWheelSpeed=tyres.Velocity.z;
             var rotation=heading*Quaternion.Euler(airPitch+tilt,0,airRoll+lean);
             spin=heading*new Vector3(pitchRate,airYaw,rollRate);
             airVelocity=new Vector3(velocity.x,0,velocity.z);
@@ -147,8 +147,8 @@ namespace ABQ
             if(roll==0)return false;
             float closing=Mathf.Max(0,-Vector3.Dot(velocity,normal));
             airYaw=turnRate*.75f;
-            Vector3 deflected=velocity+normal*(closing*1.08f);
-            deflected.y=Mathf.Min(3.2f,.64f*Mathf.Abs(roll));
+            Vector3 deflected=velocity+normal*closing;
+            if(!Airborne)deflected.y=Mathf.Min(3.2f,.64f*Mathf.Abs(roll));
             StartFlight(p,heading,deflected,0,roll);
             return true;
         }
@@ -171,11 +171,12 @@ namespace ABQ
             return rotation*new Vector3(local.x*(IsJesse?.42f:.49f),local.y*.40f,local.z*(IsJesse?2.36f:1.98f));
         }
 
-        float Impulse(Quaternion q,Vector3 arm,Vector3 normal,float delta,ref Vector3 velocity,float cap=float.PositiveInfinity)
+        float Impulse(Quaternion q,Vector3 arm,Vector3 normal,float delta,ref Vector3 velocity,
+            float cap=float.PositiveInfinity,float minimum=0)
         {
             var axis=Vector3.Cross(arm,normal);
             var change=InverseInertia(q,axis);
-            float amount=Mathf.Min(cap,delta/(1+Vector3.Dot(axis,change)));
+            float amount=Mathf.Clamp(delta/(1+Vector3.Dot(axis,change)),minimum,cap);
             velocity+=normal*amount;
             spin+=change*amount;
             return amount;
@@ -218,7 +219,7 @@ namespace ABQ
                         pressure+=new Vector2(local.z/(.5f*model.Wheelbase),-local.x/model.HalfTrack)*down;
                     }
                 }
-                patches[n++]=new Contact {arm=arm,tyre=radius>0,bounce=down>1.3f?down*(radius>0?.08f:.16f):0};
+                patches[n++]=new Contact {arm=arm,tyre=wheel>=0,bounce=down>1.3f?down*(wheel>=0?.08f:.035f):0};
             }
             foreach(var hull in model.Hulls)
             {
@@ -251,10 +252,12 @@ namespace ABQ
                     model.Wheelbase*(i<2?.5f:-.5f)),support,i);
             }
             model.SetAirWheels(wheelTravel);
-            if(n>0 && upright<.60f && !rocking && impactCooldown<=0)
+            if(n>0 && !rocking && impactCooldown<=0)
             {
                 int struck=-1;
-                float fastest=-.05f;
+                // A nose or bumper can hit first with the roof still facing
+                // up. Require a hard strike there so ordinary kerbs stay clean.
+                float fastest=upright<.60f?-.05f:2.4f;
                 for(int i=0;i<n;i++)
                 {
                     if(patches[i].tyre)continue;
@@ -287,14 +290,25 @@ namespace ABQ
             // Alternate the order to avoid a left/right bias on flat landings.
             // Bodywork scrapes along the road. Free-spinning tyres roll forward.
             var forward=Vector3.ProjectOnPlane(q*Vector3.forward,Vector3.up).normalized;
+            // A simultaneous axle landing must not apply lateral tyre friction
+            // to the temporary roll created by solving the first wheel alone.
+            // Converge normal loads first, allowing each contact to give back
+            // excess impulse without ever pulling the tyre through the road.
+            bool axleLanding=n==wheels && wheels>=2 && upright>.8f;
             for(int pass=0;pass<6;pass++)
             for(int j=0;j<n;j++)
             {
                 ref var patch=ref patches[(pass&1)==0?j:n-1-j];
                 Vector3 arm=patch.arm;
                 float down=patch.bounce-velocity.y-Vector3.Cross(spin,arm).y;
-                if(down<=0)continue;
-                float load=Impulse(q,arm,Vector3.up,down,ref velocity);
+                if(!axleLanding && down<=0)continue;
+                float load=Impulse(q,arm,Vector3.up,down,ref velocity,minimum:-patch.load);
+                if(axleLanding)
+                {
+                    patch.load+=load;
+                    if(pass<5)continue;
+                    load=patch.load;
+                }
                 var skid=velocity+Vector3.Cross(spin,arm);
                 skid.y=0;
                 if(patch.tyre)skid-=forward*(tread*Vector3.Dot(skid,forward));
@@ -358,7 +372,7 @@ namespace ABQ
                 {
                     Vector3 arm=hit-centre;
                     float closing=-Vector3.Dot(velocity+Vector3.Cross(spin,arm),normal);
-                    if(closing>0)Impulse(rotation,arm,normal,1.12f*closing,ref velocity);
+                    if(closing>0)Impulse(rotation,arm,normal,closing,ref velocity);
                     float inward=Vector3.Dot(velocity,normal);
                     if(inward<0)velocity-=normal*inward;
                     spin*=.83f;
@@ -421,6 +435,12 @@ namespace ABQ
                 tyres.TouchDown(Quaternion.Inverse(heading)*airVelocity);
                 tyres.Yaw=Mathf.Clamp(spin.y,-1.7f,1.7f);
                 speed=Mathf.Sign(tyres.Velocity.z)*tyres.Velocity.magnitude;
+                if(speed*direction<0)
+                {
+                    direction=-direction;
+                    gear=1;
+                    gas=brake=directionWait=shiftWait=0;
+                }
                 Airborne=freeBody=rocking=false;
                 verticalSpeed=airYaw=0;spin=Vector3.zero;
                 Suspend(point,heading,0,0,h,true);

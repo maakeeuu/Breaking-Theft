@@ -101,47 +101,77 @@ namespace ABQ
             try
             {
                 using var dents=new MesaDents();
-                var filters=new Dictionary<MeshFilter,Mesh>();
+                var panels=new Dictionary<string,(MeshFilter filter,Mesh original)>();
                 foreach(var r in root.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     if(!r.enabled)continue;
                     if(pickup)
                     {
-                        if(!Mesa.ElCaminoPanel(r.transform))continue;
+                        if(!Mesa.ElCaminoPanel(r.transform) && !Mesa.ElCaminoTrim(r.transform))continue;
                         dents.Register(r,"Body","Pearl");
                     }
                     else
                     {
                         var id=r.name.Split("__");
-                        if(id.Length<2 || id[0]!="Body")continue;
-                        dents.Register(r,id[0],id[1]);
+                        if(id.Length<2)continue;
+                        // Mesa's archive stores moving panels relative to their hinges.
+                        string section=id[0] is "Liftglass" or "Tailgate"?"Door":id[0];
+                        if(!MesaDents.Exterior(section,id[1]))continue;
+                        r.transform.localPosition=id[0] switch
+                        {
+                            "Door"=>new Vector3(-.865f,0,.926f),
+                            "Liftglass"=>new Vector3(0,1.583f,-1.32f),
+                            "Tailgate"=>new Vector3(0,.638f,-2.148f),
+                            _=>r.transform.localPosition
+                        };
+                        dents.Register(r,section,id[1]);
                     }
                     var filter=r.GetComponent<MeshFilter>();
-                    if(filter)filters[filter]=filter.sharedMesh;
+                    panels.Add(r.name,(filter,filter.sharedMesh));
+                    Need(dents.RegisteredParts==panels.Count,"panel skipped on "+model+" "+r.name);
                 }
                 var front=new Vector3(.34f,.54f,pickup?2.475f:2.26f);
                 dents.Stamp(front,Vector3.back,.94f,Vector3.right*.42f,false);
                 dents.Stamp(front+Vector3.left*.08f,Vector3.back,.62f,Vector3.right*.75f,true);
                 Need(dents.ScratchTriangles>0,"actual paint scrape overlay");
-                float deepest=0;
-                int stripeParts=0,stripeChanged=0;
-                foreach(var entry in filters)
+                float Depth(string name)
                 {
-                    var live=entry.Key.sharedMesh;
-                    if(entry.Key.name.Contains("RoadPaint",StringComparison.Ordinal))
-                    {
-                        stripeParts++;
-                        if(live!=entry.Value)stripeChanged++;
-                    }
-                    if(live==entry.Value)continue;
-                    var orig=entry.Value.vertices;var pos=live.vertices;
-                    for(int i=0;i<pos.Length;i++)deepest=Mathf.Max(deepest,(pos[i]-orig[i]).magnitude);
+                    var (filter,original)=panels[name];
+                    if(filter.sharedMesh==original)return 0;
+                    var orig=original.vertices;var pos=filter.sharedMesh.vertices;
+                    float peak=0;
+                    for(int i=0;i<pos.Length;i++)peak=Mathf.Max(peak,(pos[i]-orig[i]).magnitude);
+                    return peak;
                 }
+                float deepest=0;
+                foreach(string name in panels.Keys)deepest=Mathf.Max(deepest,Depth(name));
                 Need(dents.AlteredParts>0 && deepest>.02f && deepest<.3f,"contact on "+model);
-                Need(stripeParts==0 || stripeChanged==stripeParts,"all RoadPaint panels deform on "+model);
-                Debug.Log($"ABQ CRASH {model} dentedGroups={dents.AlteredParts} depth={deepest:F3}m RoadPaint={stripeChanged}/{stripeParts} registered={dents.RegisteredParts}/{dents.RegisteredVertices}");
+                Need(Depth(pickup?"SM_EC_Tailgate":"Tailgate__Pearl")==0,"front strike reached rear panel");
+                void Moved(params string[] names)
+                {
+                    foreach(string name in names)Need(Depth(name)>.001f,"no deformation on "+name);
+                }
+                if(pickup)
+                {
+                    Moved("SM_EC_Hood","SM_EC_HoodStripe_L","SM_EC_HoodStripe_R","SM_EC_GrilleSlats");
+                    dents.Stamp(new Vector3(0,.7f,-2.54f),Vector3.forward,.94f,default,false);
+                    Moved("SM_EC_Tailgate","SM_EC_Plate","SM_EC_Quarter_L","SM_EC_Quarter_R");
+                    dents.Stamp(new Vector3(0,1.41f,-.2f),Vector3.down,.85f,default,false);
+                    Moved("SM_EC_Roof");
+                    dents.Stamp(new Vector3(-.91f,.92f,-.5f),Vector3.right,.85f,default,false);
+                    Moved("SM_EC_Door_L","SM_EC_Handle_L");
+                }
+                else
+                {
+                    Moved("Body__Pearl","Body__GlassRib");
+                    dents.Stamp(new Vector3(.33f,.92f,-2.23f),Vector3.forward,.94f,default,false);
+                    Moved("Body__Red","Tailgate__Pearl","Tailgate__Plate","Liftglass__Pearl");
+                    dents.Stamp(new Vector3(-.94f,.91f,.1f),Vector3.right,.85f,default,false);
+                    Moved("Door__Pearl","Door__Chrome");
+                }
+                Debug.Log($"ABQ CRASH {model} dentedGroups={dents.AlteredParts} frontDepth={deepest:F3}m registered={dents.RegisteredParts}/{dents.RegisteredVertices}");
                 dents.Restore();
-                foreach(var entry in filters)Need(entry.Key.sharedMesh==entry.Value,"repair "+model);
+                foreach(var (filter,original) in panels.Values)Need(filter.sharedMesh==original,"repair "+model);
             }
             finally{Object.DestroyImmediate(root);}
         }

@@ -27,7 +27,7 @@ namespace ABQ
         internal float ServiceBrake=>BrakeForce/Kg;
         internal float MaxYawAcceleration=>TurnTorque/YawMoment;
         internal static float ContactImpulse(VehicleMass a,VehicleMass b,float armA,float armB,float closing)
-            =>1.07f*Mathf.Max(0,closing)/(1/a.Kg+1/b.Kg+armA*armA/a.YawMoment+armB*armB/b.YawMoment);
+            =>Mathf.Max(0,closing)/(1/a.Kg+1/b.Kg+armA*armA/a.YawMoment+armB*armB/b.YawMoment);
         internal void Spring(ref float angle,ref float rate,float target,float scale,float h)
         {
             float omega=6.2831853f*RideHz*Mathf.Sqrt(scale);

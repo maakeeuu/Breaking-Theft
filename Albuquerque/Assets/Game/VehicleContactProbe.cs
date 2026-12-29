@@ -78,7 +78,13 @@ namespace ABQ
             tilt=lean=airPitch=airYaw=0;
             airRoll=roll;
             float startX=Position.x;
-            StartFlight(Position+Vector3.up*(Mathf.Abs(roll)>150?1.7f:.95f),Root.rotation,Vector3.right*12,0,0);
+            // Begin the slide just above the actual panel. A fixed roof start
+            // height gives the shorter pickup a separate, damaging free fall.
+            float support=0;
+            foreach(var hull in model.Hulls)
+                support=Mathf.Max(support,Mathf.Abs(roll)>150?hull.center.y+hull.size.y*.5f:
+                    hull.size.x*.5f-hull.center.x*Mathf.Sign(roll));
+            StartFlight(Position+Vector3.up*(support+.025f),Root.rotation,Vector3.right*12,0,0);
             const float dt=1f/120;
             var input=new Vector2(steer,0);
             for(int i=0;i<720 && !rolledOver;i++)Dynamics(input,false,dt);
@@ -96,7 +102,7 @@ namespace ABQ
                 elapsed+=dt;
                 angle=Mathf.Max(angle,Quaternion.Angle(previous,Root.rotation));
             }
-            Debug.Log($"ABQ ROCK {DisplayName} roll={roll} steer={steer} slide={slide:F2} stayed={stayed} time={elapsed:F2} maxStep={angle:F1} up={Root.up.y:F3} {ProbeMotion}");
+            Debug.Log($"ABQ ROCK {DisplayName} roll={roll} steer={steer} slide={slide:F2} stayed={stayed} time={elapsed:F2} maxStep={angle:F1} up={Root.up.y:F3} health={Condition:F4} {ProbeMotion}");
             state=State.Parked;
             return stayed && slide>3 && slide<13 && !OnSide && !Airborne && !Running &&
                 Root.up.y>.99f && elapsed>.4f && angle<7 && Condition==1;

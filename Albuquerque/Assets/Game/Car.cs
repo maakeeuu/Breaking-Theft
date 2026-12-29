@@ -519,6 +519,9 @@ namespace ABQ
                 var input=Probe.Active?Probe.InputVector:new Vector2(
                     (Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+                bool hand=Probe.Active?TestBrake:Input.GetKey(KeyCode.Space);
+                float pitch=AirControls.ReadPitch();
+                if(!Probe.Active)DrivePad.Merge(ref input,ref hand,ref pitch,Speed);
                 bool usingPhone=walk.menu.Phone.Open || walk.menu.Phone.Visible;
                 if((OnSide || Airborne) && usingPhone)input=Vector2.zero;
                 FuelService(elapsed,OnSide || changeKey || input!=Vector2.zero);
@@ -552,8 +555,7 @@ namespace ABQ
                     followYaw=freeBody?flightHeading:Heading;
                     flightView=default;driveCamera=default;
                 }
-                Dynamics(input,Probe.Active?TestBrake:Input.GetKey(KeyCode.Space),dt,
-                    usingPhone?0:AirControls.ReadPitch());
+                Dynamics(input,hand,dt,usingPhone?0:pitch);
                 if(crashClosing>0)
                 {
                     Eject(crashVelocity,crashClosing);
@@ -654,7 +656,9 @@ namespace ABQ
                 verticalSpeed,freeBody && !rocking,dt);
             followYaw=driveCamera.Follow(followYaw,facing,false,dt);
             float side=Seated?0:state==State.Leaving || ExitingAtSpeed?90*Ease(0,.78f,phase):Mathf.Sin(Mathf.PI*phase)*57;
-            var pivot=freeBody || OnSide ? Position+model.Root.up*MassHeight+Vector3.up*(.92f-MassHeight) : model.Body.position+Vector3.up*.92f;
+            // Follow the same point on the sprung shell before and after the
+            // wheels leave the deck. The root changes frames at that boundary.
+            var pivot=model.Body.position+model.Body.up*MassHeight+Vector3.up*(.92f-MassHeight);
             pivot.y+=flightView.Height;
             pivot+=Quaternion.Euler(0,followYaw,0)*Vector3.right*driveCamera.Side;
             float yaw=followYaw+orbit+side+driveCamera.Yaw;

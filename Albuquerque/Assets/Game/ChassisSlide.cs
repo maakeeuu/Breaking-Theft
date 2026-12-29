@@ -16,6 +16,12 @@ namespace ABQ
             V=Vector3.ProjectOnPlane(velocity,Vector3.up);
             omega=yawRate;partner=other;age=0;
         }
+        internal static Vector3 AlongSurface(Vector3 velocity,Vector3 normal)
+        {
+            if(normal.sqrMagnitude<.25f)return Vector3.up*velocity.y;
+            var n=normal.normalized;
+            return velocity-n*Mathf.Min(0,Vector3.Dot(velocity,n));
+        }
         // A tail can swing into a wall while the centre is moving away.
         // Keep the intended yaw and find the smallest outward motion that
         // covers the sweep of every box corner about the axle midpoint.
@@ -39,7 +45,7 @@ namespace ABQ
                 float corner=Vector3.Dot(delta,box.center-Vector3.forward*middle)+.5f*Vector3.Dot(extent,box.size);
                 sweep=Mathf.Max(sweep,corner);
             }
-            float outward=Mathf.Max(-into,(sweep+.0015f)/h);
+            float outward=Mathf.Max(-into,sweep/h+.025f);
             float remaining=Mathf.Abs(speed)-.24f*Mathf.Max(0,into);
             if(outward>=remaining)return false;
             var velocity=tangent.normalized*Mathf.Sqrt(remaining*remaining-outward*outward)+n*outward;
@@ -65,7 +71,7 @@ namespace ABQ
             if(tangent.sqrMagnitude<=1f)return;
             // Small separating velocity keeps tyre recovery from immediately
             // wedging the same corner back into the wall.
-            float separation=Mathf.Min(.025f*into,.08f);
+            float separation=Mathf.Min(.01f*into,.025f);
             float lever=Vector3.Cross(arm,n).y;
             float rotation=lever*mass.Kg*into/(mass.YawMoment+mass.Kg*lever*lever);
             Start(tangent+n*separation,yaw+Mathf.Clamp(rotation,-.85f,.85f),null);
@@ -144,8 +150,9 @@ namespace ABQ
                 return;
             }
             Slide.Advance(Root,street,model.Hulls,model.Wheelbase,model.HalfTrack,0,RoadMass,drive,dt,walk,this);
-            Suspend(Position,Root.rotation,0,0,Mathf.Min(.0167f,dt),true);
-            model.Axles(steer,wheelAngle,Speed,RoadYaw,Rpm,dt,Handbrake);
+            int steps=Mathf.CeilToInt(dt*120);
+            for(int i=0;i<steps;i++)Suspend(Position,Root.rotation,0,0,dt/steps,i==steps-1);
+            model.Axles(steer,wheelAngle,Speed,RoadYaw,Rpm,dt,Handbrake,0,Slide.V.magnitude);
         }
     }
 

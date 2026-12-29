@@ -15,8 +15,57 @@ namespace ABQ
             if(!ok)throw new InvalidOperationException("ABQ GROUND failure: "+detail);
         }
 
+        static void DriveResponse()
+        {
+            Need(DrivePad.Stick(.1f)==0 && DrivePad.Stick(-.1f)==0 &&
+                DrivePad.Stick(.6f)==-DrivePad.Stick(-.6f) && DrivePad.Stick(1)==1,"stick dead zone");
+            Need(DrivePad.Trigger(-1,true)==0 && DrivePad.Trigger(0,false)==0 &&
+                DrivePad.Trigger(1,true)==1 && DrivePad.Trigger(1,false)==1,"trigger endpoints");
+            for(int i=1;i<=10;i++)
+            {
+                float travel=.1f*i;
+                float right=DrivePad.Trigger(travel,false),left=DrivePad.Trigger(2*travel-1,true);
+                Need(Mathf.Abs(left-right)<.0001f && DrivePad.Pedal(1,left,15)==-left &&
+                    DrivePad.Pedal(right,1,-2)==right,"trigger travel "+i);
+            }
+            var glance=ChassisSlide.AlongSurface(new Vector3(16,-4,3),Vector3.back);
+            Need(glance==new Vector3(16,-4,0) &&
+                ChassisSlide.AlongSurface(glance+Vector3.back,Vector3.back)==glance+Vector3.back,"parallel velocity");
+            var a=VehicleMass.Mesa;var b=VehicleMass.Coach;
+            float impulse=VehicleMass.ContactImpulse(a,b,0,0,14);
+            float v=14-impulse/a.Kg;
+            Need(Mathf.Abs(v-impulse/b.Kg)<.0001f && v>0,"impact rebound");
+            float turn=0;
+            foreach(int fps in new[]{30,60,144})
+            {
+                var controls=new AirControls(a,2.75f,.794f);
+                var q=Quaternion.identity;Vector3 spin=default;
+                int subs=Mathf.CeilToInt(120f/fps);
+                for(int i=0;i<fps*subs;i++)
+                    q=controls.Integrate(q,ref spin,i<fps*subs/2?.65f:0,0,false,1f/(fps*subs));
+                float angle=-Mathf.DeltaAngle(0,q.eulerAngles.z);
+                Need(angle>10 && spin.z<0 && (turn==0 || Mathf.Abs(turn-angle)<.4f),"air inertia "+fps);
+                turn=angle;
+            }
+            Debug.Log($"ABQ GROUND input, air inertia 30/60/144={turn:F2}deg, glancing exit={glance}, pair={v:F2}m/s");
+        }
+
         static void Surfaces()
         {
+            var slab=new GameObject("QA long desert seam").AddComponent<BoxCollider>();
+            try
+            {
+                slab.size=new Vector3(12435,.5f,50.35f);
+                slab.center=new Vector3(6282.5f,-.30f,-54.825f);
+                Physics.SyncTransforms();
+                for(int i=0;i<80;i++)
+                {
+                    var p=new Vector3(267.4f+i*.12f,0,-29.06f-i*.013f);
+                    Need(Street.WheelHeight(p,.355f)<=-.0499f && Street.WheelHeight(p,.335f)<=-.0499f,
+                        "raised tyre on flat desert seam "+p);
+                }
+            }
+            finally{UnityEngine.Object.DestroyImmediate(slab.gameObject);}
             Need(Street.TyreSurface(Start(-3855))==RoadCompound.Pavement,"asphalt");
             Need(Street.TyreSurface(Start(-3845.9f))==RoadCompound.Gravel,"gravel");
             Need(Street.TyreSurface(Start(-3825))==RoadCompound.Sand,"sand");
@@ -149,11 +198,18 @@ namespace ABQ
             if(scope=="all" || scope=="surface")Surfaces();
             if(scope=="all" || scope=="road")
             {
+                DriveResponse();
                 CarTractionCheck.Run();
                 for(int id=0;id<3;id++)Road(id);
             }
             if(scope=="all" || scope=="kerb")for(int id=0;id<3;id++)Kerb(id);
             Debug.Log("ABQ GROUND PASS "+scope);
+        }
+
+        public static void CheckVehicles()
+        {
+            Run();
+            CrashDriveCheck.Run();
         }
     }
 }

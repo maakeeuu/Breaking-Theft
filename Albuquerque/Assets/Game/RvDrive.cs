@@ -168,7 +168,7 @@ namespace ABQ
             art.Lights(heads,stop,Running && gear==0);
         }
 
-        internal void Tick(float dt,Vector2 input,bool handbrake,bool horn)
+        internal void Tick(float dt,Vector2 input,bool handbrake,bool horn,float pitchCommand)
         {
             if(!occupied || dt<=0)return;
             float powered=Running?dt:Cranking?Mathf.Max(0,dt-start):0;
@@ -185,7 +185,6 @@ namespace ABQ
             // Sample even a narrow kerb at highway speed, as on the Mesa.
             int steps=Mathf.CeilToInt(dt*Mathf.Max(120,Mathf.Abs(Speed)/.28f));
             float h=dt/steps;
-            float pitchCommand=AirControls.ReadPitch();
             for(int i=0;i<steps;i++)Step(input,handbrake,h,pitchCommand);
             art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg,travel,rearOffset);
             art.Suspension(pitch,roll,bounce+Middle*Mathf.Sin(pitch*Mathf.Deg2Rad));
@@ -202,7 +201,7 @@ namespace ABQ
         {
             change=Mathf.Max(0,change-h);
             int direction=gear==0?-1:1;
-            bool slowing=pedal*direction<0;
+            bool slowing=pedal*(Speed==0?direction:Speed)<0;
             if(slowing && Running && !hand && Speed==0)
             {
                 reverseDelay+=h;
@@ -216,7 +215,7 @@ namespace ABQ
             else reverseDelay=0;
             float target=Running && !slowing && !hand && contact<=0?Mathf.Abs(pedal):0;
             gas=Mathf.MoveTowards(gas,target,h*(target>gas?2.55f:8));
-            brake=Mathf.MoveTowards(brake,slowing?1:0,h*7.7f);
+            brake=Mathf.MoveTowards(brake,slowing?Mathf.Abs(pedal):0,h*7.7f);
             float revs=Mathf.Abs(Speed+tyres.WheelSpin)*Ratios[gear];
             if(Running && gear>0 && change<=0)
             {
@@ -276,7 +275,7 @@ namespace ABQ
                 float drag=mass.Drag(v)+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
                 float drive=gear==0?-mass.WheelForce*.59f/mass.Kg:mass.Push(v);
                 float clutch=1-.52f*Mathf.Sin(Mathf.PI*change/.28f);
-                float thrust=!hand && Running && contact<=0 && brake<.1f?drive*gas*clutch:0;
+                float thrust=!hand && Running && contact<=0 && input.y*Speed>=0 && brake<.1f?drive*gas*clutch:0;
                 if(Running && !hand)
                     drag+=(1-gas)*(1-brake)*clutch*Mathf.InverseLerp(2,15,v)*.21f;
                 if(ramp && Speed!=0)Speed-=Gravity*slope*cosine*h;
@@ -333,7 +332,7 @@ namespace ABQ
                     if(!Airborne && !walk.RoadImpact(root,vehicle,point,normal,axleVelocity) && !vehicle)
                         Slide.Scrape(axleVelocity,normal,tyres.Yaw,point-AxleCentre,VehicleMass.Coach);
                     contact=.19f;
-                    launch=Vector3.zero;
+                    launch=Airborne?Vector3.ProjectOnPlane(ChassisSlide.AlongSurface(launch,normal),Vector3.up):Vector3.zero;
                     airYaw=Speed=gas=0;
                     tyres.ClearMotion();
                     to=from;
@@ -344,8 +343,9 @@ namespace ABQ
             if(!Airborne && !deckSupported)ground=Settle(ref to,ref next,h);
             else {ride.Lift();travel=Vector4.zero;}
             if(to!=from || next!=rotation || Airborne)root.SetPositionAndRotation(to,next);
-            spin=Mathf.Repeat(spin+Speed/Radius*Mathf.Rad2Deg*h,360);
-            if(!Airborne)rearOffset=Mathf.Repeat(rearOffset+(hand?-Speed:tyres.WheelSpin)*Mathf.Rad2Deg*h/Radius,360);
+            float rolling=Airborne?Speed:tyres.Velocity.z;
+            spin=Mathf.Repeat(spin+rolling/Radius*Mathf.Rad2Deg*h,360);
+            if(!Airborne)rearOffset=Mathf.Repeat(rearOffset+(hand?-rolling:tyres.WheelSpin)*Mathf.Rad2Deg*h/Radius,360);
             float accel=Mathf.Clamp((Speed-before)/h,-10,8);
             var body=VehicleMass.Coach;
             float lean=Airborne?0:Mathf.Clamp(tyres.LateralLoad*body.RollPerG/Gravity,-5.7f,5.7f);
@@ -416,6 +416,7 @@ namespace ABQ
                 tyres.TouchDown(local);
                 tyres.Yaw=airYaw+airRates.y;
                 Speed=Mathf.Sign(local.z)*tyres.Velocity.magnitude;
+                if(Speed*(gear==0?-1:1)<0)gear=Speed<0?0:1;
                 Airborne=false;
                 vertical=0;
                 to.y=ground;

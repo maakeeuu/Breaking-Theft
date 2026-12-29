@@ -5,6 +5,42 @@ namespace ABQ
 {
     internal sealed partial class Car
     {
+        internal bool MeasurePedals()
+        {
+            if(!Probe.Active)return false;
+            Vector3 start=new(-7500,0,-3855);
+            float Run(float pedal,int fps,out float pitch)
+            {
+                ImpactFixture(start,pedal>0?0:20);
+                state=State.Driving;Running=true;unattended=false;direction=gear=1;
+                tilt=lean=bounce=tiltRate=leanRate=bounceRate=0;
+                brake=gas=shiftWait=directionWait=0;
+                for(int i=0;i<fps;i++)Dynamics(new Vector2(0,pedal),false,1f/fps);
+                pitch=tilt;
+                return Speed;
+            }
+            float quarter=Run(-.25f,60,out float soft),half=Run(-.5f,60,out float mid);
+            float full=Run(-1,60,out float hard);
+            float low=Run(-.5f,30,out _),high=Run(-.5f,144,out _);
+            float gentle=Run(.5f,60,out _),floor=Run(1,60,out float squat);
+            Debug.Log($"ABQ PEDALS {DisplayName} 20m/s brake25/50/100={quarter:F3}/{half:F3}/{full:F3} pitch={soft:F2}/{mid:F2}/{hard:F2} gas50/100={gentle:F3}/{floor:F3} squat={squat:F2} delta30-144={Mathf.Abs(low-high):F4}");
+            ImpactFixture(start,0);
+            return quarter>half+1 && half>full+2 && soft>0 && mid>soft && hard>mid &&
+                   gentle>0 && floor>gentle && squat<0 && Mathf.Abs(low-high)<.04f;
+        }
+
+        internal bool MeasureNoseDrop()
+        {
+            if(!Probe.Active)return false;
+            ImpactFixture(new Vector3(80,0,-22.7f),4);
+            airPitch=33;
+            airRoll=airYaw=tilt=lean=bounce=tiltRate=leanRate=bounceRate=0;
+            StartFlight(Position+Vector3.up*5,Root.rotation,Vector3.right*4+Vector3.down*2,0,0);
+            for(int i=0;i<360 && Airborne && DentedParts==0;i++)Coast(1f/120);
+            Debug.Log($"ABQ DROP {DisplayName} up={Root.up.y:F3} groups={DentedParts} hit={LandingSpeed:F2} condition={Condition:F3}");
+            return Root.up.y>.6f && DentedParts>0 && Condition<1 && LandingSpeed>3;
+        }
+
         internal bool MeasureEngine()
         {
             if(!Probe.Active)return false;
@@ -162,7 +198,9 @@ namespace ABQ
                     rebound=Mathf.Max(rebound,bounce);
                 }
                 ok&=compressed<-.012f && compressed>=-.096f && Mathf.Abs(bounce)<.003f;
-                Debug.Log($"ABQ DRIVE LAND {DisplayName} droop={travel:F3}m compression={-compressed:F3}m rebound={rebound:F4}m settled={bounce:F4}m");
+                float deviation=Mathf.Abs(Position.z-approach.z);
+                ok&=deviation<.15f;
+                Debug.Log($"ABQ DRIVE LAND {DisplayName} droop={travel:F3}m compression={-compressed:F3}m rebound={rebound:F4}m settled={bounce:F4}m lateral={deviation:F4}m");
             }
             Debug.Log($"ABQ DRIVE AIR {DisplayName} mode={mode} roll={roll:F2} pitch={nose:F2} yaw={yaw:F2} velocityError={drift:F5} maxStep={peak:F2} ok={ok}");
             return ok;
@@ -172,9 +210,11 @@ namespace ABQ
         {
             if(!Probe.Active)return false;
             const float h=1f/120;
-            ImpactFixture(new Vector3(160,0,Street.LaunchZ),0);
+            var approach=new Vector3(160,0,Street.LaunchZ);
+            ImpactFixture(approach,0);
             if(!Tune(ServicePart.Handling,0))return false;
-            state=State.Driving;Running=true;unattended=false;speed=20;
+            ImpactFixture(approach,20);
+            state=State.Driving;Running=true;unattended=false;
             airYaw=airPitch=airRoll=lean=tilt=0;
             followYaw=Heading;reach=7;flightView=default;driveCamera=default;
             StartFlight(Position+Vector3.up*85,Root.rotation,Vector3.right*20,0,0);
@@ -251,6 +291,28 @@ namespace ABQ
     {
         IEnumerator DriveControlsOnly(string scope)
         {
+            if(scope=="reference")
+            {
+                DrivePad.Read(out _,out _,out _,out _,out _);
+                var cam=walker.view;
+                CapturingHead=true;
+                walker.Sky.Advance(850,new Vector3(80,0,-22.7f),1);
+                foreach(var car in walker.Vehicles)
+                {
+                    Check(car.MeasurePedals(),car.DisplayName+" proportional braking, pitch and frame rate");
+                    Check(car.MeasureNoseDrop(),car.DisplayName+" actual nose impact before tyre contact");
+                    var target=car.Root.TransformPoint(new Vector3(0,.64f,1.35f));
+                    var eye=target+new Vector3(4,1.75f,3.8f);
+                    cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
+                    cam.fieldOfView=45;
+                    UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                    car.World.UpdateDistricts(cam,eye,false,false);
+                    yield return CaptureActualCamera(car.IsJesse?"CaminoNose":"MesaNose");
+                    car.ImpactFixture(new Vector3(-3600,0,-4200),0);
+                    Check(car.Repair(ServicePart.All) && car.DentedParts==0,car.DisplayName+" restores panels");
+                }
+                yield break;
+            }
             bool steering=scope=="all" || scope=="steer";
             bool engine=scope=="all" || scope=="engine";
             bool handling=scope=="all" || scope=="flightHandling" || scope=="handling";
