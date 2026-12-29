@@ -161,6 +161,7 @@ namespace ABQ
             Tires=new MesaTires(Root,wheels,.335f,authoredWheelbase,true,authoredHalfTrack);
             Windows=new MesaWindows(Root,true);
             detach=MesaDetach.Bind(Root,dents,Windows,true);
+            underside=BindUnderside();
         }
 
         internal static bool ElCaminoPanel(Transform t)

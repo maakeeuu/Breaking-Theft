@@ -256,7 +256,18 @@ namespace ABQ
                 Object.Destroy(step);
 
                 Check(car.ProbeRoof(new Vector3(95,0,-22.7f)),label+" settles on roof");
+                var under=car.CabinFrame.Find("Lower chassis").GetComponent<MeshRenderer>();
+                Check(!under.forceRenderingOff && under.sharedMaterial && under.sharedMaterial.GetTexture("_BaseColorMap") &&
+                    under.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)<12000,label+" finished underside when exposed");
+                var focus=car.Position-car.Root.up*.18f;
+                var below=focus-car.Root.up*3.35f+car.Root.right*1.35f+car.Root.forward*1.28f;
+                cam.transform.SetPositionAndRotation(below,Quaternion.LookRotation(focus-below,car.Root.right));
+                cam.fieldOfView=53;
+                HDCamera.GetOrCreate(cam).Reset();
+                car.World.UpdateDistricts(cam,below,false,false);
+                yield return Snap(label+"Chassis");
                 Check(car.Repair(ServicePart.All) && !car.OnSide,label+" roof recovery");
+                Check(under.forceRenderingOff,label+" flat-road chassis detail disabled");
                 foreach(float offset in new[]{0f,2.4f,2.62f})
                 {
                     car.ProbeApproach(new Vector3(160,0,Street.LaunchZ+offset),23);

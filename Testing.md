@@ -4,7 +4,7 @@
 
 ## Проверка изменённой части
 
-Маршрут `-abqTest -abqVehicleMass -abqMultiImpact` проверяет обе машины на сходе с двух 20-сантиметровых опор, два удара подряд с участием автодома и толчок перевёрнутого автомобиля. Должны пройти все шесть проверок. В Player используйте 1920×1080. Для проверки только расчётов на сцене редактора есть команда `-batchmode -nographics -projectPath ... -executeMethod Production.CheckPlayerVehicles -abqTest -abqVehicleMass -abqMultiImpact -abqOutput ...` с пустой папкой вывода. Она сама завершает Unity. Ключ `-quit` для неё не нужен. Редактор с Null Device не годится для проверки картинки или FPS.
+Маршрут `-abqTest -abqVehicleMass -abqMultiImpact` проверяет обе машины на сходе с двух 20-сантиметровых опор, два удара подряд с участием автодома, детали днища и толчок перевёрнутого автомобиля. Должны пройти все восемь проверок. Кадры MesaChassis и CaminoChassis создаёт `-abqTest -abqVehicleContact`. В Player используйте 1920×1080. Для проверки только расчётов на сцене редактора есть команда `-batchmode -nographics -projectPath ... -executeMethod Production.CheckPlayerVehicles -abqTest -abqVehicleMass -abqMultiImpact -abqOutput ...` с пустой папкой вывода. Она сама завершает Unity. Ключ `-quit` для неё не нужен. Редактор с Null Device не годится для проверки картинки или FPS.
 
 Если общий прогон уже выполнен, проверяйте только изменённую часть в 1920×1080.
 

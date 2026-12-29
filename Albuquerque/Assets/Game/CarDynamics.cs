@@ -204,6 +204,7 @@ namespace ABQ
             }
             model.Axles(steer,wheelAngle,freeBody?freeWheelSpeed:tyres.Velocity.z,freeBody?0:turnRate,
                 Rpm,dt,Handbrake && !Airborne,Airborne?0:tyres.WheelSpin,Speed);
+            model.ExposeFloor();
             if(!Airborne)model.Grime.Travel(startPosition,model);
         }
 

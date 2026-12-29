@@ -334,6 +334,9 @@ namespace ABQ
                 mover.ImpactFixture(origin-Vector3.right*12,0);
                 target.ImpactFixture(origin,0);
                 bool roof=target.ProbeRoof(origin);
+                var floor=target.CabinFrame.Find("Lower chassis").GetComponent<MeshRenderer>();
+                Check(!floor.forceRenderingOff && floor.sharedMaterial.GetTexture("_BaseColorMap") &&
+                    floor.GetComponent<MeshFilter>().sharedMesh.subMeshCount==1,target.DisplayName+" exposes one finished underbody mesh");
                 var rest=target.Position;
                 mover.ImpactFixture(rest-Vector3.right*8,11);
                 bool woke=false;

@@ -77,6 +77,7 @@ namespace ABQ
         internal void RestoreCar(SavedCar data)
         {
             data.pose.Apply(Root);
+            model.ExposeFloor();
             tank.RestoreLitres(data.fuel);
             EngineLevel=data.engine;
             BrakeLevel=data.brakes;

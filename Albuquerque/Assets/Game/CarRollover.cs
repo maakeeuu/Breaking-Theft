@@ -516,6 +516,7 @@ namespace ABQ
                 if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,
                     Position,Root.rotation,p,upright,out _,out _,out _))continue;
                 Root.SetPositionAndRotation(p,upright);
+                model.ExposeFloor();
                 rolledOver=unattended=false;
                 airPitch=airRoll=tilt=lean=bounce=0;
                 flightView=default;driveCamera=default;

@@ -31,6 +31,37 @@ namespace ABQ
         internal float WheelRadius=>elCamino?.335f:.355f;
         float sprungY,sprungPitch,sprungRoll;
         readonly MesaDetach detach;
+        readonly MeshRenderer underside;
+        bool exposed;
+
+        MeshRenderer BindUnderside()
+        {
+            var mesh=Resources.Load<Mesh>(elCamino?"NM/CaminoUnderside":"NM/MesaUnderside");
+            var finish=Resources.Load<Material>("NM/Underbody");
+            if(!mesh || !finish)throw new System.InvalidOperationException("Run UnderbodyBake.Build before packaging");
+            var obj=Part("Lower chassis",Body).gameObject;
+            obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var surface=obj.AddComponent<MeshRenderer>();
+            surface.sharedMaterial=finish;
+            surface.shadowCastingMode=ShadowCastingMode.Off;
+            surface.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
+            surface.forceRenderingOff=true;
+            var group=obj.AddComponent<LODGroup>();
+            group.SetLODs(new[]{new LOD(.047f,new Renderer[]{surface})});
+            group.size=mesh.bounds.size.z;
+            group.localReferencePoint=mesh.bounds.center;
+            return surface;
+        }
+
+        // The floor hides the extra chassis batch on ordinary roads. Use
+        // hysteresis at take-off and on a bank to prevent toggling on bumps.
+        internal void ExposeFloor()
+        {
+            bool show=Root.up.y<(exposed?.95f:.89f) || Root.position.y>(exposed?.31f:.51f);
+            if(exposed==show)return;
+            exposed=show;
+            underside.forceRenderingOff=!show;
+        }
         internal int DetachedParts=>detach.Count;
         internal string LastDetachedPart=>detach.Last;
         internal Rigidbody LatestDebris=>detach.Latest;
@@ -154,6 +185,7 @@ namespace ABQ
             Tires=new MesaTires(Root,wheels);
             Windows=new MesaWindows(Root);
             detach=MesaDetach.Bind(Root,dents,Windows);
+            underside=BindUnderside();
         }
 
         // Centres from the authored exterior pull (aztek.py) and interior trim.
