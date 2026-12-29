@@ -43,6 +43,7 @@ sealed class Host {
     SchoolPhase schoolPhase=SchoolPhase.TeachLesson;
     Host(){Ledger=new Finances(Clock);Phone=new TestPhone(Clock);}
     void StoryNotice(string s) {}
+    void ClearMissionHistory() {}
     void RequestAutosave(){snapshot=true;}
     /*FINISH*/
     static int Main(){

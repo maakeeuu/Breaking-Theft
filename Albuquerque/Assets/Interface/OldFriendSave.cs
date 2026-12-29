@@ -9,6 +9,7 @@ namespace ABQ
     {
         public Job phase, resume;
         public bool suspended, sealedOrder, rewardPaid, sentText, parkedTruck, cashOnTable;
+        public bool paidBeforeStart;
         public SavedPose truckOrigin;
         public int roadLine;
         public float roadTime;
@@ -67,6 +68,7 @@ namespace ABQ
             {
                 phase=job, resume=checkpoint, suspended=suspended, sealedOrder=sealedOrder,
                 rewardPaid=rewardPaid, sentText=sentText, parkedTruck=parkedTruck,
+                paidBeforeStart=paidBeforeStart,
                 cashOnTable=props?.CashVisible==true, roadLine=roadLine, roadTime=roadTime,
                 truckOrigin=new SavedPose{position=parkedAt.position,rotation=parkedAt.rotation},
                 manual=manualRoute, hasPrior=priorRoute.HasValue, prior=priorRoute.GetValueOrDefault(),
@@ -83,6 +85,7 @@ namespace ABQ
             suspended=data.suspended;
             sealedOrder=data.sealedOrder;
             rewardPaid=data.rewardPaid;
+            paidBeforeStart=data.paidBeforeStart;
             sentText=data.sentText;
             parkedTruck=data.parkedTruck;
             parkedAt=new Pose(data.truckOrigin.position,data.truckOrigin.rotation);

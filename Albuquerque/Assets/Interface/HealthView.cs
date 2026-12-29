@@ -54,15 +54,21 @@ namespace ABQ
         void DrawDeath()
         {
             float t=Health.Elapsed;
+            DefeatBanner(t,"ПОГИБ",null);
+            Box(0,0,sw,sh,Opacity(Color.black,Mathf.SmoothStep(0,1,(t-3.27f)/.78f)));
+        }
+
+        void DefeatBanner(float t,string title,string detail)
+        {
             float a=Mathf.SmoothStep(0,1,(t-.24f)/.51f);
             float mid=sh*.5f;
-            Box(0,0,sw,sh,Opacity(Color.black,a*.23f));
-            Box(0,mid-110,sw,218,Opacity(Color.black,a*.61f));
-            Text(0,mid-125,sw,169,"ПОГИБ",114,Opacity(new Color32(226,60,48,255),a),true,Centre);
-            string reason=Health.Drowned?"Утопление":"Падение с высоты";
-            if(Health.Fee>0)reason+="     −"+Dollars(Health.Fee);
-            Text(0,mid+43,sw,41,reason,25,Opacity(Ivory,a),false,Centre);
-            Box(0,0,sw,sh,Opacity(Color.black,Mathf.SmoothStep(0,1,(t-3.27f)/.78f)));
+            float height=(detail==null?174:211)*(.88f+.12f*a);
+            Box(0,0,sw,sh,Opacity(Color.black,a*.19f));
+            Box(0,mid-height*.5f,sw,height,Opacity(Color.black,a*.66f));
+            float y=mid-(detail==null?87:113)+9*(1-a);
+            Strong(0,y,sw,170,title,detail==null?114:91,Opacity(new Color32(231,60,47,255),a),Centre);
+            if(detail!=null)
+                Text(0,mid+36,sw,44,detail,27,Opacity(Ivory,a),false,Centre);
         }
 
         string Treatment(bool pills)

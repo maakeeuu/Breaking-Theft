@@ -57,7 +57,7 @@ namespace ABQ
         bool Near(Vector3 point,float radius) => Within(player.position,point,radius);
         bool Parked(Vector3 point) => !Mesa.Occupied && !Mesa.OnSide && Mesa.CanService && Within(Mesa.Position,point,29);
         bool NeedKeys => !Keys.Owned && !Keys.InIgnition;
-        bool CanStartBatch => !cast.IsJesse && Rv?.ByTable==true && (!OnJob || job==Job.Trailer && !sealedOrder);
+        bool CanStartBatch => !cast.IsJesse && !SchoolActive && Rv?.ByTable==true && (!OnJob || job==Job.Trailer && !sealedOrder);
         bool ByCaseSlot
         {
             get
@@ -179,12 +179,14 @@ namespace ABQ
                     RouteTo(OutsideHome);
                     break;
                 case Job.Done:
+                    ClearMissionHistory();
                     RouteTo(null);
                     bannerTime=6.2f;
                     UnlockSchool();
                     break;
             }
             PlaceStoryObjects();
+            checkpointRequested=OnJob;
         }
 
         void FreeHands()
@@ -228,7 +230,7 @@ namespace ABQ
                 case Shot.Meet: SetJob(Job.Inspect); break;
                 case Shot.Inspect: SetJob(Job.CloseTruck); break;
                 case Shot.Deal:
-                    if(!rewardPaid)rewardPaid=Ledger.AddCash(false,600,JobTitle);
+                    if(!rewardPaid)rewardPaid=paidBeforeStart || Ledger.AddCash(false,600,JobTitle);
                     if(rewardPaid)SetJob(Job.Home);
                     else
                     {
@@ -294,6 +296,7 @@ namespace ABQ
             };
             interruption=reason;
             suspended=true;
+            checkpointRequested=false;
             Phone.EndJesseCall();
             if(reason!=null)Phone.JesseMessage("Сегодня сорвалось. Наберите, когда будете готовы.");
             film.End();
@@ -321,9 +324,7 @@ namespace ABQ
             {
                 if(job==Job.Load && ByCaseSlot)
                 {
-                    job=Job.Trailer;
-                    leaveTime=awayTime=0;
-                    PlaceStoryObjects();
+                    SetJob(Job.Trailer);
                 }
                 else if(job==Job.Trailer && ByCaseSlot){FreeHands();SetJob(Job.Load);}
                 else if(CanStartBatch)
@@ -347,7 +348,7 @@ namespace ABQ
                     if(suspended && checkpoint==Job.Deliver && Mesa.Condition<=0)
                     {StoryNotice("Сначала почините Mesa  ·  F1");return true;}
                     if(suspended)ResumeStory();
-                    else BeginScene(Shot.Bill,props.Bill,props.BillStand);
+                    else if(BeginMissionHistory())BeginScene(Shot.Bill,props.Bill,props.BillStand);
                     break;
                 case Job.Inspect when Camino.AtTrunk && Camino.TrunkOpen:
                     BeginScene(Shot.Inspect,props.Box,Tailgate,29);
@@ -379,7 +380,7 @@ namespace ABQ
         {
             bool finished=storyTable && sealedOrder && job==Job.Trailer;
             storyTable=false;
-            if(finished){PlaceStoryObjects();RequestAutosave();}
+            if(finished){PlaceStoryObjects();checkpointRequested=true;RequestAutosave();}
         }
 
         // Dialogue is triggered by walking up to the other person. Do not start it
@@ -448,12 +449,12 @@ namespace ABQ
                 }
                 if(job is Job.Parking or Job.Inspect or Job.CloseTruck && (!Within(Camino.Position,Stall,5) || Camino.OnSide || Camino.Condition<=0))
                 {
-                    SuspendStory("El Camino недоступна");
+                    FailMission("Джесси лишился El Camino.");
                     return true;
                 }
                 if(job is Job.Secure or Job.Deliver && Mesa.Condition<=0)
                 {
-                    SuspendStory("Груз повреждён. Почините Mesa в мастерской");
+                    FailMission("Машина с грузом разбита.");
                     return true;
                 }
                 if(job==Job.CloseTruck && Camino.TrunkClosed)
@@ -478,7 +479,7 @@ namespace ABQ
                 awayTime=away?awayTime+dt:0;
                 if(awayTime>=20)
                 {
-                    SuspendStory("Вы покинули место встречи");
+                    FailMission(job is Job.Secure or Job.Load?"Вы оставили машину с грузом.":"Вы покинули место встречи.");
                     return true;
                 }
                 if(job==Job.Parking && Mesa.Seated && !sentText && Mathf.Abs(Mesa.Speed)>3)

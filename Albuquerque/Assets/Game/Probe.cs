@@ -1069,7 +1069,9 @@ namespace ABQ
             }
             if(Array.IndexOf(args,"-abqTitle")>=0 || Array.IndexOf(args,"-abqState")>=0 || Array.IndexOf(args,"-abqCargo")>=0)
             {
-                if(Array.IndexOf(args,"-abqTitle")>=0)yield return TitleOnly();
+                if(Array.IndexOf(args,"-abqTitle")>=0 && Array.IndexOf(args,"-abqMissionFlow")>=0)
+                    yield return menu.CheckMissionFlow(titleStage,Check,Snap,()=>failed,next=>titleStage=next);
+                else if(Array.IndexOf(args,"-abqTitle")>=0)yield return TitleOnly();
                 else if(Array.IndexOf(args,"-abqState")>=0)TestStateRoundTrip();
                 else yield return CargoOnly();
                 Debug.Log($"ABQ FRONTEND complete. Passed = {!failed}");

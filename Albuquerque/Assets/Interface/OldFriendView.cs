@@ -120,7 +120,7 @@ namespace ABQ
                 float duration=suspended?4.5f:job==Job.Done?6.2f:3.8f;
                 float alpha=Mathf.Clamp01(Mathf.Min(bannerTime/.5f,(duration-bannerTime)/.4f));
                 string header=suspended?(interruption==null?"ЗАДАНИЕ ОТЛОЖЕНО":"ЗАДАНИЕ СОРВАНО"):
-                    job==Job.Done?"ЗАДАНИЕ ВЫПОЛНЕНО    +$600":"ГЛАВА  01";
+                    job==Job.Done?(paidBeforeStart?"ЗАДАНИЕ ВЫПОЛНЕНО":"ЗАДАНИЕ ВЫПОЛНЕНО    +$600"):"ГЛАВА  01";
                 Strong(0,sh*.16f,sw,39,header,24,Opacity(Ivory,alpha),Centre);
                 var rect=new Rect(0,sh*.16f+32,sw,92);
                 style.font=script;

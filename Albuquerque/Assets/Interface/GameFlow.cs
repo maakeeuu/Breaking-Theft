@@ -72,12 +72,14 @@ namespace ABQ
             front=Front.Hidden;
             DisposeTitle();
             SetPaused(false);
+            FinishMissionTransition();
         }
 
-        void ReloadScene(GameState data)
+        void ReloadScene(GameState data,MissionReturn transition=MissionReturn.None)
         {
             Save();
             pendingLoad=data;
+            pendingMission=transition;
             backToTitle=data==null;
             var previous=front;
             front=Front.Loading;
@@ -89,8 +91,10 @@ namespace ABQ
             catch(Exception e)
             {
                 pendingLoad=null;
+                pendingMission=MissionReturn.None;
                 backToTitle=false;
                 front=previous;
+                if(MissionFailed)FailureLoadError();
                 NotifySave("Не удалось открыть игровой мир");
                 Debug.LogException(e);
             }
@@ -109,7 +113,9 @@ namespace ABQ
 
         void LateUpdate()
         {
-            if(!playing || Paused || front!=Front.Hidden || Choosing || Health.Dead)return;
+            if(Paused || front!=Front.Hidden || Choosing || Health.Dead)return;
+            if(checkpointRequested)RecordMissionStep();
+            if(!playing)return;
             autoElapsed+=Time.unscaledDeltaTime;
             if(autoElapsed>=300)autoPending=true;
             if(!autoPending || Time.unscaledTime<retryAt)return;

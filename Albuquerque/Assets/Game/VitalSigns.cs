@@ -141,13 +141,18 @@ namespace ABQ
             sound.Death();
         }
 
+        internal void DefeatGrade(float seconds)
+        {
+            float fade=Mathf.SmoothStep(0,1,seconds/.65f);
+            color.saturation.value=Mathf.Lerp(saturation,-100,fade);
+            vignette.intensity.value=Mathf.Lerp(darkness,.54f,fade);
+        }
+
         internal bool DeathFrame(float dt)
         {
             Time.timeScale=.16f;
             Elapsed+=dt;
-            float fade=Mathf.SmoothStep(0,1,Elapsed/.65f);
-            color.saturation.value=Mathf.Lerp(saturation,-100,fade);
-            vignette.intensity.value=Mathf.Lerp(darkness,.54f,fade);
+            DefeatGrade(Elapsed);
             if(Elapsed<4.1f)return false;
             color.saturation.value=saturation;
             vignette.intensity.value=darkness;

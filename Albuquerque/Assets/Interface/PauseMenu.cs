@@ -492,6 +492,13 @@ namespace ABQ
             if(UpdateFrontEnd())return;
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
+            if(MissionFailed){AdvanceFailure(Time.unscaledDeltaTime,probeKey);return;}
+            if(Health.Dead && !Paused)
+            {
+                if((OnJob || SchoolActive) && !cast.IsJesse)FailMission(null);
+                else Phone.Advance(Time.unscaledDeltaTime);
+                return;
+            }
             if(batch!=null){UpdateBatch();return;}
             if(HandleSwitchInput(probeKey))return;
             if(AdvanceDevelopmentTeleport(probeKey))return;
@@ -499,12 +506,6 @@ namespace ABQ
             {
                 string next=Location;
                 if(next!=room){enteredAt=timeInRoom;room=next;}
-            }
-            if(Health.Dead && !Paused)
-            {
-                if(OnJob)SuspendStory("Уолтер попал в больницу");
-                Phone.Advance(Time.unscaledDeltaTime);
-                return;
             }
             if(!Paused && SleepBusy)
             {
@@ -676,6 +677,7 @@ namespace ABQ
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
             if (front!=Front.Hidden) DrawFrontEnd();
+            else if (MissionFailed) DrawMissionFailure();
             else if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
             else if (batch!=null) DrawBatch();
             else if (Paused && workshopOpen) DrawWorkshop();
@@ -700,9 +702,12 @@ namespace ABQ
                 if (Phone.Visible) Phone.Draw();
                 if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
-            if(front==Front.Hidden && exitPrompt)DrawDecision();
-            if(front==Front.Hidden)DrawSaveNotice();
-            if (fpsVisible && front==Front.Hidden) DrawFps();
+            if(front==Front.Hidden && !MissionFailed && !Health.Dead)
+            {
+                if(exitPrompt)DrawDecision();
+                DrawSaveNotice();
+                if(fpsVisible)DrawFps();
+            }
             GUI.color = saved;
         }
 

@@ -22,6 +22,8 @@ namespace ABQ
         public SavedPhone[] phones;
         public StoryState story;
         public SchoolState school;
+        // Optional in version-one saves. Neither snapshot contains further history.
+        public string missionOrigin,missionStep;
 
         internal bool Valid()
         {
@@ -131,7 +133,7 @@ namespace ABQ
             }
         }
 
-        internal GameState CaptureGame()
+        internal GameState CaptureGame(bool includeMission=true)
         {
             string reason=SaveBlockedReason;
             if(reason!=null)throw new InvalidOperationException(reason);
@@ -147,6 +149,11 @@ namespace ABQ
                 coach=walker.Rv.CaptureCoach(),story=CaptureStory(),school=CaptureSchool()
             };
             walker.RememberHeroes(data);
+            if(includeMission && (OnJob || SchoolActive || suspended))
+            {
+                data.missionOrigin=missionOrigin;
+                data.missionStep=missionStep;
+            }
             return data;
         }
 
@@ -171,6 +178,7 @@ namespace ABQ
             walker.JesseCar.RestoreTrunk(data.camino.trunk);
             RestoreStory(data.story);
             RestoreSchool(data.school);
+            RestoreMissionHistory(data);
             Physics.SyncTransforms();
         }
     }

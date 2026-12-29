@@ -60,6 +60,7 @@ namespace ABQ
             schoolPhase = SchoolPhase.AtDesk;
             schoolWorking = showSchoolHours = false;
             schoolWorkTime = awayTime = 0;
+            checkpointRequested = true;
             StoryNotice("Смена началась. Подготовьте конспект в кабинете химии.");
             RequestAutosave();
         }
@@ -92,8 +93,16 @@ namespace ABQ
                         (feet - schoolProps.Exterior.position).sqrMagnitude < 14 * 14;
                     return false;
                 }
-                if (entrance && CanTeachHere) BeginSchoolShift();
+                if (entrance && CanTeachHere && BeginMissionHistory()) BeginSchoolShift();
                 return false;
+            }
+            bool away = !SchoolGround.OnLot(feet) &&
+                (feet - schoolProps.Exterior.position).sqrMagnitude > 70 * 70;
+            awayTime = away ? awayTime + dt : 0;
+            if (awayTime >= 20)
+            {
+                FailMission("Вы покинули школу до конца смены.");
+                return true;
             }
             if (!CanTeachHere)
             {
@@ -107,6 +116,7 @@ namespace ABQ
             {
                 if (!use || !schoolProps.CanReach(schoolProps.PrepStand, feet)) return false;
                 schoolPhase = SchoolPhase.TeachLesson;
+                checkpointRequested = true;
                 StoryNotice("Конспект готов · проведите урок у доски");
                 RequestAutosave();
                 return true;
@@ -158,6 +168,7 @@ namespace ABQ
             Phone.CheckAlarm();
             schoolLastShiftTicks = Clock.Now.Ticks;
             schoolPhase = SchoolPhase.Completed;
+            ClearMissionHistory();
             Phone.JesseMessage("Ну как, мистер Уайт, отмучились?");
             StoryNotice("Смена завершена   +$" + SchoolPay);
             RequestAutosave();
@@ -172,6 +183,11 @@ namespace ABQ
                 return true;
             }
             if (!SchoolActive) return false;
+            if (awayTime > 0)
+            {
+                Objective("Вернитесь в школу. Осталось " + Mathf.CeilToInt(20-awayTime) + " с", "школу", Coral);
+                return true;
+            }
             if (schoolWorking)
             {
                 FieldHint("Уолтер объясняет тему и отвечает на вопросы класса.");
