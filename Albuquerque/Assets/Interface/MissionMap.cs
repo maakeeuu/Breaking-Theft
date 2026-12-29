@@ -67,6 +67,36 @@ namespace ABQ
 
         static Rect MissionRouteButton(Rect r)=>new(r.xMax-250,r.yMax+10,230,46);
         static Color PinColor(MissionPin pin)=>pin.Closed?new Color32(222,221,202,255):Gold;
+        bool viewingMissionRoute;
+        int shownMissionMetres=-1;
+        string missionDistance;
+
+        bool MissionRouted(MissionPin pin)=>navigationHasTarget && !navigationArrived &&
+            (navigationRawTarget-pin.Point).sqrMagnitude<.01f;
+
+        // Fit the untravelled polyline as well as both endpoints. The school
+        // entrance lies well beyond the nearest road in the navigation graph.
+        void FrameMissionRoute(Rect r,Vector2 from,Vector2 to)
+        {
+            var min=Vector2.Min(from,to);
+            var max=Vector2.Max(from,to);
+            if(navigationRoute!=null)
+            {
+                for(int i=navigationProgressSegment+1;i<navigationRoute.Count;i++)
+                {
+                    min=Vector2.Min(min,navigationRoute[i]);
+                    max=Vector2.Max(max,navigationRoute[i]);
+                }
+            }
+            var pad=new Vector2(188,108);
+            var extent=max-min;
+            float fit=Mathf.Min((r.width-2*pad.x)/Mathf.Max(1,extent.x),
+                (r.height-2*pad.y)/Mathf.Max(1,extent.y));
+            zoom=Mathf.Min(.33f,fit/StreetBaseSize(r));
+            var centre=(min+max)*.5f;
+            mapPan=new Vector2(from.x-centre.x,centre.y-from.y);
+            viewingMissionRoute=true;
+        }
 
         // Local floor plans and the world atlas use different origins. Keep
         // the pin in the safe inset and leave room for the actor arrow when
@@ -118,15 +148,19 @@ namespace ABQ
             bool house=!StreetMap && HousePlan.MapBounds(player.position).Contains(pin.Point);
             mapCityOverride=!house && !StreetMap;
             mapOverview=false;
-            zoom=house?1.45f:1;
-            float size=MapViewSize(r,!house);
-            var centre=MapBaseCentre(r,size,!house);
-            mapPan=ClampMapPan(r,size,new Vector2(centre.x-pin.Point.x,pin.Point.y-centre.y));
-            if(!house)
+            bool wasRouted=MissionRouted(pin);
+            var source=new Vector2(MapPlayerPosition.x,MapPlayerPosition.z);
+            bool distant=!house && (source-pin.Point).sqrMagnitude>12*12;
+            if(distant && !wasRouted)SetNavigationDestination(source,pin.Point);
+            if(distant && (!wasRouted || !viewingMissionRoute))
+                FrameMissionRoute(r,source,pin.Point);
+            else
             {
-                Vector3 p=MapPlayerPosition;
-                var source=new Vector2(p.x,p.z);
-                if((source-pin.Point).sqrMagnitude>12*12)SetNavigationDestination(source,pin.Point);
+                viewingMissionRoute=false;
+                zoom=house?1.45f:.32f;
+                float size=MapViewSize(r,!house);
+                var centre=MapBaseCentre(r,size,!house);
+                mapPan=ClampMapPan(r,size,new Vector2(centre.x-pin.Point.x,pin.Point.y-centre.y));
             }
             cues.Tick();
             return true;
@@ -172,9 +206,25 @@ namespace ABQ
                     Box(tip.x-10,tip.y-1.5f,11,3,PinColor(pin));
                     GUI.matrix=old;
                 }
+                if(!large && !StreetMap)DrawOffsiteDistance(r,pin,at);
             }
             bool hot=large && ((mouse-at).sqrMagnitude<26*26 || MissionRouteButton(r).Contains(mouse));
             PinBadge(pin,at,large,hot);
+        }
+
+        void DrawOffsiteDistance(Rect r,MissionPin pin,Vector2 at)
+        {
+            float metres=(new Vector2(player.position.x,player.position.z)-pin.Point).magnitude;
+            if(metres<40)return;
+            int value=metres<1000?Mathf.RoundToInt(metres):Mathf.RoundToInt(metres/100)*100;
+            if(value!=shownMissionMetres)
+            {
+                shownMissionMetres=value;
+                missionDistance=value<1000?value+" м":value/1000+","+(value/100)%10+" км";
+            }
+            float x=at.x+91<r.xMax?at.x+21:at.x-87;
+            Box(x,at.y-12,66,24,Black);
+            Text(x,at.y-13,66,24,missionDistance,16,Ivory,true,Centre);
         }
 
         bool DrawMissionLegend(Rect r)
@@ -189,9 +239,11 @@ namespace ABQ
             if(!pin.Call)
             {
                 Box(button,hot?Ivory:Opacity(Ivory,.12f));
-                Text(button.x,button.y,button.width,button.height,
-                    (new Vector2(MapPlayerPosition.x,MapPlayerPosition.z)-pin.Point).sqrMagnitude<=144?
-                    "R   Показать":"R   Проложить путь",20,hot?Ink:Gold,true,Centre);
+                bool close=(new Vector2(MapPlayerPosition.x,MapPlayerPosition.z)-pin.Point).sqrMagnitude<=144 ||
+                    !StreetMap && HousePlan.MapBounds(player.position).Contains(pin.Point);
+                string text=close?"R   Показать":!MissionRouted(pin)?"R   Проложить путь":
+                    viewingMissionRoute?"R   К месту задания":"R   Весь маршрут";
+                Text(button.x,button.y,button.width,button.height,text,20,hot?Ink:Gold,true,Centre);
             }
             return true;
         }

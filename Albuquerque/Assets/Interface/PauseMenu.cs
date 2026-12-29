@@ -495,6 +495,7 @@ namespace ABQ
             if(MissionFailed){AdvanceFailure(Time.unscaledDeltaTime,probeKey);return;}
             if(Health.Dead && !Paused)
             {
+                if(walker.SwitchInputLocked)walker.AbortSwitchFlight();
                 if((OnJob || SchoolActive) && !cast.IsJesse)FailMission(null);
                 else Phone.Advance(Time.unscaledDeltaTime);
                 return;
@@ -550,7 +551,7 @@ namespace ABQ
             }
             if (!probe && !Paused && !CabinActive && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && !SchoolActive && Selector.HandleKeys())) return;
+                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && (!SchoolActive || cast.IsJesse) && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }

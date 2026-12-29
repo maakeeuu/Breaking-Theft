@@ -34,7 +34,8 @@ namespace ABQ
         internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
-        bool StoryVisible => props!=null && !cast.IsJesse && (OnJob || SchoolActive || showSchoolHours || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12));
+        bool StoryVisible => props!=null && (showSchoolHours || !cast.IsJesse &&
+            (OnJob || SchoolActive || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12)));
         bool Standing => !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
             !walker.WorldTraversalActive && !walker.WorldSeatActive &&
             !walker.Jumping && !walker.Pool.Wet && !walker.Fall.Active && !walker.Fuel.Active &&
@@ -449,7 +450,7 @@ namespace ABQ
                 }
                 if(job is Job.Parking or Job.Inspect or Job.CloseTruck && (!Within(Camino.Position,Stall,5) || Camino.OnSide || Camino.Condition<=0))
                 {
-                    FailMission("Джесси лишился El Camino.");
+                    FailMission("El Camino больше недоступна.");
                     return true;
                 }
                 if(job is Job.Secure or Job.Deliver && Mesa.Condition<=0)

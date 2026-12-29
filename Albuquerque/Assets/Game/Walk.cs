@@ -481,11 +481,14 @@ namespace ABQ
             if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
             if(Health.Dead)
             {
-                if(menu.Paused)return;
-                if(Health.DeathFrame(Time.unscaledDeltaTime))Revive();
+                // The defeat screen owns its clock. Let the body finish its
+                // initial reaction without advancing the free-roam respawn.
+                if(menu.Paused && (!menu.MissionFailed || elapsed<=0))return;
+                if(!menu.MissionFailed && Health.DeathFrame(Time.unscaledDeltaTime))Revive();
                 else if(!Fall.Active)
                 {
-                    if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
+                    float age=menu.MissionFailed?menu.FailureElapsed:Health.Elapsed;
+                    if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,age/.92f);
                     motion.Drive(0,elapsed);
                 }
                 return;
@@ -865,6 +868,11 @@ namespace ABQ
             {
                 flight.Advance(Time.unscaledDeltaTime);
                 if(!flight.Running)flightReleaseFrame=Time.frameCount;
+                return;
+            }
+            if(menu.MissionFailed && Health.Dead && Fall.Active && Time.deltaTime>0)
+            {
+                Fall.Display(Time.deltaTime);
                 return;
             }
             if(menu.Paused || menu.Choosing)return;

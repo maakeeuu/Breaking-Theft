@@ -197,10 +197,17 @@ namespace ABQ
         {
             if(saveNoticeUntil<=Time.unscaledTime || exitPrompt)return;
             float a=Reveal(saveNoticeUntil-Time.unscaledTime,0,.36f);
-            var r=new Rect(sw-766,sh-104,690,49);
+            bool inGame=front==Front.Hidden;
+            float bottom=car!=null && car.Occupied?303:226;
+            var r=new Rect(sw-766,inGame?sh-bottom:sh-104,690,49);
             style.font=sans;
             style.fontSize=Mathf.RoundToInt(21*scale);
             float width=Mathf.Min(r.width,style.CalcSize(saveNotice).x/scale+48);
+            if(inGame && Paused)
+            {
+                r.y=top+18;
+                r.x=sw*.5f+width*.5f-r.width;
+            }
             Box(r.xMax-width,r.y,width,r.height,Opacity(Black,a));
             Box(r.xMax-4,r.y,4,r.height,Opacity(Lime,a));
             r.x-=22;

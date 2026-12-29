@@ -135,11 +135,13 @@ namespace ABQ
         }
         void ResetMapViewport()
         {
+            viewingMissionRoute=false;
             zoom=1f;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false;
             mapCityOverride=false;mapOverview=false;
         }
         void ToggleMapOverview(Rect r)
         {
+            viewingMissionRoute=false;
             // A paused indoor player may switch from their floor plan to the
             // complete city atlas without leaving the house. The HUD is local.
             if(!StreetMap)
@@ -152,12 +154,14 @@ namespace ABQ
         }
         void RecenterMap(Rect r)
         {
+            viewingMissionRoute=false;
             if(mapOverview)zoom=1f;
             mapOverview=false;mapPan=ClampMapPan(r,MapViewSize(r,StreetMapFor(true)),Vector2.zero);
         }
 
         void ZoomMapAt(Rect mapRect,float delta)
         {
+            viewingMissionRoute=false;
             bool street=StreetMapFor(true);
             float oldSize=MapViewSize(mapRect,street);
             Vector2 oldCentre=MapBaseCentre(mapRect,oldSize,street);
@@ -430,6 +434,7 @@ namespace ABQ
 
         void SetNavigationDestination(Vector2 current,Vector2 rawTarget)
         {
+            viewingMissionRoute=false;
             navigationRawTarget=rawTarget;
             navigationTarget=NearestRoadPoint(rawTarget).point;
             navigationArrived=false;

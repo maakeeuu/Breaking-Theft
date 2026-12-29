@@ -81,21 +81,20 @@ namespace ABQ
             {
                 bool entrance = Near(schoolProps.Exterior.position, 2.15f) ||
                     SchoolProps.Contains(schoolProps.FoyerZone, feet) || Near(schoolProps.Entrance.position, 1.6f);
-                if (schoolWaitForExit)
-                {
-                    if (!entrance && !Near(schoolProps.Exterior.position, 5)) schoolWaitForExit = false;
-                    return false;
-                }
-                if (!cast || cast.IsJesse || CabinActive || Phone.Visible || SleepBusy) return false;
-                if (!SchoolOpen(Clock.Now))
+                if (schoolWaitForExit && !entrance && !Near(schoolProps.Exterior.position, 5)) schoolWaitForExit = false;
+                if (!cast || CabinActive || Phone.Visible || SleepBusy) return false;
+                if (cast.IsJesse || !SchoolOpen(Clock.Now))
                 {
                     showSchoolHours = entrance || schoolProps.Inside(feet) ||
                         (feet - schoolProps.Exterior.position).sqrMagnitude < 14 * 14;
                     return false;
                 }
-                if (entrance && CanTeachHere && BeginMissionHistory()) BeginSchoolShift();
+                if (!schoolWaitForExit && entrance && CanTeachHere && BeginMissionHistory()) BeginSchoolShift();
                 return false;
             }
+            // Older versions allowed switching away mid-shift. Let the player
+            // return to Walter before resuming the objective or its countdown.
+            if (cast.IsJesse) return false;
             bool away = !SchoolGround.OnLot(feet) &&
                 (feet - schoolProps.Exterior.position).sqrMagnitude > 70 * 70;
             awayTime = away ? awayTime + dt : 0;
@@ -176,13 +175,14 @@ namespace ABQ
 
         internal bool DrawSchoolObjective()
         {
-            if (!HudVisible || !cast || cast.IsJesse || schoolProps == null || !schoolProps.Ready) return false;
+            if (!HudVisible || !cast || schoolProps == null || !schoolProps.Ready) return false;
             if (showSchoolHours && SchoolAvailable)
             {
-                FieldHint("Приходите к главному входу школы с 06:00 до 08:30.");
+                FieldHint(cast.IsJesse ? "Смена доступна Уолтеру\nс 06:00 до 08:30." :
+                    "Приходите к главному входу школы\nс 06:00 до 08:30.");
                 return true;
             }
-            if (!SchoolActive) return false;
+            if (cast.IsJesse || !SchoolActive) return false;
             if (awayTime > 0)
             {
                 Objective("Вернитесь в школу. Осталось " + Mathf.CeilToInt(20-awayTime) + " с", "школу", Coral);

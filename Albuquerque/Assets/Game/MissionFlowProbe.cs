@@ -121,7 +121,10 @@ namespace ABQ
                         "retry returns to marker without overwriting or using the manual slot");
                     if(failed())yield break;
                     Health.Land(20);
-                    yield return new WaitForSecondsRealtime(4.3f);
+                    yield return new WaitForSecondsRealtime(.29f);
+                    check(MissionFailed && Time.timeScale>0 && Time.timeScale<.16f && walker.view.fieldOfView<failureFov,
+                        "death eases down before the menu freezes the world");
+                    yield return new WaitForSecondsRealtime(4.15f);
                     check(Health.Dead && MissionFailed && failureDetail==JobTitle,
                         "death in a mission never auto-respawns or names the cause");
                     yield return snap("MissionDeath");
@@ -134,7 +137,24 @@ namespace ABQ
                     if(failed())yield break;
                     EndScene();
                     Phone.AwaitJesseCall=false;
-                    sealedOrder=rewardPaid=true;
+                    sealedOrder=true;
+                    SetJob(Job.Carry);
+                    BeginScene(Shot.Deal,props.Box);
+                    EndScene();
+                    yield return WaitForPoint();
+                    var paid=CaptureGame(false);
+                    var legacy=ReadMissionPoint(LegacyMissionOrigin(paid,false),false,true);
+                    check(paid.story.phase==Job.Home && paid.story.rewardPaid && paid.cash==checkpointCash+600 &&
+                        legacy!=null && legacy.cash==paid.cash && legacy.story.paidBeforeStart,
+                        "legacy saves past the handoff remember the first payment when restarting");
+                    paidBeforeStart=legacy!=null && legacy.story.paidBeforeStart;
+                    rewardPaid=false;
+                    SetJob(Job.Carry);
+                    BeginScene(Shot.Deal,props.Box);
+                    EndScene();
+                    check(rewardPaid && Ledger.For(false).Cash==paid.cash,"replaying an already paid legacy deal grants no second reward");
+                    paidBeforeStart=false;
+                    if(failed())yield break;
                     SetJob(Job.Done);
                     bannerTime=0;
                     var late=Clock.Now.Date.AddDays(1).AddHours(8).AddMinutes(31);
@@ -151,7 +171,11 @@ namespace ABQ
                     check(SelectMissionPin(rect,Vector2.zero,true) && StreetMapFor(true) &&
                         navigationHasTarget && navigationRawTarget==new Vector2(schoolProps.Exterior.position.x,schoolProps.Exterior.position.z),
                         "R focuses school entrance from the house and builds a real route");
+                    check(viewingMissionRoute && zoom<.33f,"the entire road trip fits on the map");
                     yield return snap("SchoolMap");
+                    check(SelectMissionPin(rect,Vector2.zero,true) && !viewingMissionRoute && Mathf.Approximately(zoom,.32f),
+                        "second R frames the school and approach roads");
+                    yield return snap("SchoolEntranceMap");
                     ClearMapNavigation();
                     check(TryMissionPin(out var mark) && SelectMissionPin(rect,
                         MissionAnchor(rect,true,MapViewSize(rect,true),mark,out _),false) && navigationHasTarget,
@@ -161,6 +185,7 @@ namespace ABQ
                     yield return snap("SchoolDirection");
                     yield return At(schoolProps.Exterior.position);
                     check(!SchoolActive && showSchoolHours && !AdvanceSchool(0,true),"08:31 is outside admission hours");
+                    yield return new WaitForSecondsRealtime(2.4f);
                     yield return snap("SchoolClosed");
                     yield return At(props.BillStand);
                     check(!showSchoolHours,"school hint disappears away from entrance");

@@ -7,9 +7,10 @@ namespace ABQ
         static readonly string[] FailureOptions={
             "Продолжить с контрольной точки","Начать заново","Выйти из миссии"
         };
-        bool MissionFailed=>failureDetail!=null;
+        internal bool MissionFailed=>failureDetail!=null;
+        internal float FailureElapsed=>failureElapsed;
         string failureDetail;
-        float failureElapsed,failureFade;
+        float failureElapsed,failureFade,failureFov;
         int failureChoice,failureAxis;
         bool failurePad;
 
@@ -19,6 +20,7 @@ namespace ABQ
             string title=SchoolActive?SchoolTitle:JobTitle;
             failureDetail=string.IsNullOrEmpty(reason)?title:title+"   /   "+reason;
             failureElapsed=failureFade=0;
+            failureFov=walker.view.fieldOfView;
             failureChoice=failureAxis=0;
             failurePad=false;
             schoolWorking=false;
@@ -56,6 +58,8 @@ namespace ABQ
             failureElapsed+=dt;
             Time.timeScale=(Health.Dead?.16f:.32f)*(1-Mathf.SmoothStep(0,1,failureElapsed/.82f));
             Health.DefeatGrade(failureElapsed);
+            if(failureElapsed-dt<.82f)
+                walker.view.fieldOfView=failureFov*(1-.045f*Mathf.SmoothStep(0,1,failureElapsed/.82f));
             if(failureElapsed<.82f)return;
             AudioListener.pause=true;
             if(failureFade>0)
