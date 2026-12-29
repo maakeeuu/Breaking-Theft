@@ -373,6 +373,22 @@ namespace ABQ
             return yaw*Quaternion.Euler(pitch,0,roll);
         }
 
+        // The coach root sits on the mean axle plane. During a jump, use the
+        // four actual wheel contact points to decide when the body has landed.
+        // A centre-height test can settle one end early on a kerb or an uneven
+        // road and makes the cabin appear to snap level.
+        float WheelClearance(Vector3 centre,Quaternion orientation)
+        {
+            float clearance=float.PositiveInfinity;
+            foreach(float axle in new[]{Front,Rear})
+                foreach(float side in new[]{-Track,Track})
+                {
+                    var point=centre+orientation*(Vector3.forward*axle+Vector3.right*side);
+                    clearance=Mathf.Min(clearance,point.y-Street.WheelHeight(point,Radius));
+                }
+            return clearance;
+        }
+
         GroundRide.Targets Settle(ref Vector3 to,ref Quaternion next,float h)
         {
             // Keep the walkable cabin and door on the wheel plane. The sprung
@@ -405,7 +421,6 @@ namespace ABQ
             to.y+=(vertical-.5f*Gravity*h)*h;
             vertical-=Gravity*h;
             bool onLip=lip.Support(ref to,ref launch,ref vertical,next,Length,Width,h,Gravity,out var plane);
-            float ground=Street.Height(to);
             if(!onLip && occupied)
             {
                 // A long coach can trim a jump, with less authority and less
@@ -420,7 +435,8 @@ namespace ABQ
             }
             var local=Quaternion.Inverse(next)*launch;
             Speed=local.z;
-            if(!onLip && vertical<0 && to.y<=ground)
+            float wheelClearance=WheelClearance(to,next);
+            if(!onLip && vertical<0 && wheelClearance<=0)
             {
                 audio.Land(-vertical);
                 bounceRate=-Mathf.Min(1.7f,-vertical*.35f);
@@ -430,7 +446,7 @@ namespace ABQ
                 if(Speed*(gear==0?-1:1)<0)gear=Speed<0?0:1;
                 Airborne=false;
                 vertical=0;
-                to.y=ground;
+                to.y-=wheelClearance;
                 return;
             }
             if(onLip)next=SurfaceRotation(next,plane);
@@ -439,7 +455,7 @@ namespace ABQ
                 float desired=-Mathf.Atan2(vertical,Mathf.Max(6,launch.magnitude))*Mathf.Rad2Deg;
                 float airPitch=Mathf.MoveTowardsAngle(root.eulerAngles.x,Mathf.Clamp(desired+airTilt,-27,24),38*h);
                 float bank=Mathf.MoveTowardsAngle(root.eulerAngles.z,airBank,65*h);
-                float clearance=Mathf.Max(0,to.y-ground);
+                float clearance=Mathf.Max(0,wheelClearance);
                 float reach=Length*Mathf.Abs(Mathf.Sin(airPitch*Mathf.Deg2Rad))+
                     Width*Mathf.Abs(Mathf.Sin(bank*Mathf.Deg2Rad));
                 float support=Mathf.Min(1,clearance/Mathf.Max(.01f,reach));
