@@ -19,6 +19,34 @@ namespace ABQ
             }
             return heading;
         }
+        // A short highway correction should move the front wheels immediately
+        // without continuing to rotate the car after the keys are released.
+        static void KeyboardTurn(bool pickup)
+        {
+            const float dt=1f/120;
+            float wheelbase=pickup?2.974f:2.75f;
+            foreach(int speed in new[]{90,120,160})
+            {
+                float Tap(int ticks,int side)
+                {
+                    CarTraction t=default;
+                    float heading=0,lockAtRelease=0;
+                    for(int i=0;i<72;i++)
+                    {
+                        t.Step(i<ticks?side:0,speed/3.6f,1,0,false,false,pickup,wheelbase,1,0,0,dt);
+                        heading+=t.Yaw*dt*Mathf.Rad2Deg;
+                        if(i==ticks-1)lockAtRelease=t.WheelAngle*side*Mathf.Rad2Deg;
+                    }
+                    if(ticks==12)
+                        Need(lockAtRelease>(speed==90?8:speed==120?4:2),"wheel travel on 100 ms tap");
+                    Need(Math.Abs(t.Yaw)<.002f && Math.Abs(t.WheelAngle)<.0001f,"release settles");
+                    return heading;
+                }
+                float micro=Tap(6,1),normal=Tap(12,1),left=Tap(12,-1);
+                Need(micro>.8f && micro<normal*.75f && normal<5.6f,"50 ms trim vs 100 ms correction");
+                Need(Math.Abs(normal+left)<.01f,"A and D mirror each other");
+            }
+        }
         static void Corner()
         {
             CarTractionCheck.Run();
@@ -27,8 +55,9 @@ namespace ABQ
                 bool p=id==1,rv=id==2;
                 var m=rv?VehicleMass.Coach:VehicleMass.ForCar(p);
                 float mid=Heading(m,p,rv,0,1,120,out float lateral);
-                Need(mid>(rv?40:76) && mid<(rv?52:92),"mass-specific 60 km/h steering range");
-                Need(lateral<=m.Grip+.001f && lateral>m.Grip*.94f,"physically bounded lateral load");
+                Need(mid>(rv?49:93) && mid<(rv?55:103),"mass-specific 60 km/h steering range");
+                Need(lateral<=m.CornerGrip+.001f && lateral>m.CornerGrip*.94f,"physically bounded lateral load");
+                if(!rv)KeyboardTurn(p);
                 foreach(int hz in new[]{60,120,240})
                     Need(Math.Abs(mid+Heading(m,p,rv,0,-1,hz,out _))<.5f,"mirrored steering/frequency stability");
                 float damaged=Heading(m,p,rv,4,1,120,out float flat);

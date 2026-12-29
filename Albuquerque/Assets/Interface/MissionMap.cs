@@ -19,10 +19,11 @@ namespace ABQ
             }
         }
 
-        bool TryMissionPin(out MissionPin pin)
+        // The atlas offers chapters. The HUD only guides an accepted mission.
+        bool TryMissionPin(out MissionPin pin,bool large=true)
         {
             pin=default;
-            if(props==null || !cast || FilmPlaying)return false;
+            if(props==null || !cast || FilmPlaying || !large && (!OnJob && !SchoolActive || cast.IsJesse))return false;
             if(job==Job.Done)
             {
                 if(!SchoolAvailable && !SchoolActive || schoolProps==null || !schoolProps.Ready)return false;
@@ -101,7 +102,7 @@ namespace ABQ
         // Local floor plans and the world atlas use different origins. Keep
         // the pin in the safe inset and leave room for the actor arrow when
         // the two coincide (particularly at city scale).
-        Vector2 MissionAnchor(Rect r,bool large,float size,MissionPin pin,out Vector2 direction)
+        Vector2 MissionAnchor(Rect r,bool large,float size,MissionPin pin,out bool outside)
         {
             bool street=StreetMapFor(large);
             Vector2 origin=MapBaseCentre(r,size,street);
@@ -114,8 +115,8 @@ namespace ABQ
             var half=r.size*.5f-Vector2.one*inset;
             var diff=target-r.center;
             float ratio=Mathf.Max(Mathf.Abs(diff.x)/half.x,Mathf.Abs(diff.y)/half.y);
-            direction=ratio>1?diff.normalized:Vector2.zero;
-            if(ratio>1)target=r.center+diff/ratio;
+            outside=ratio>1;
+            if(outside)target=r.center+diff/ratio;
             float spacing=large?58:36;
             if((target-actor).sqrMagnitude<spacing*spacing)
             {
@@ -192,22 +193,9 @@ namespace ABQ
 
         void DrawMissionPin(Rect r,bool large,float size)
         {
-            if(!TryMissionPin(out var pin) || pin.Call)return;
-            var at=MissionAnchor(r,large,size,pin,out var dir);
-            if(dir!=Vector2.zero)
-            {
-                float radius=large?22:14;
-                var tip=at+dir*(radius+(large?9:8));
-                var old=GUI.matrix;
-                for(int sign=-1;sign<=1;sign+=2)
-                {
-                    GUIUtility.RotateAroundPivot(Mathf.Atan2(dir.y,dir.x)*Mathf.Rad2Deg+sign*42,tip*scale);
-                    Box(tip.x-11,tip.y-3,13,6,Ink);
-                    Box(tip.x-10,tip.y-1.5f,11,3,PinColor(pin));
-                    GUI.matrix=old;
-                }
-                if(!large && !StreetMap)DrawOffsiteDistance(r,pin,at);
-            }
+            if(!TryMissionPin(out var pin,large) || pin.Call)return;
+            var at=MissionAnchor(r,large,size,pin,out bool outside);
+            if(outside && !large && !StreetMap)DrawOffsiteDistance(r,pin,at);
             bool hot=large && ((mouse-at).sqrMagnitude<26*26 || MissionRouteButton(r).Contains(mouse));
             PinBadge(pin,at,large,hot);
         }

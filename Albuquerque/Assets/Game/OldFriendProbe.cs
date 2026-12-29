@@ -73,19 +73,19 @@ namespace ABQ
                 if (expected==Shot.Bill && scene.HasValue)
                 {
                     float held=filmTime;
-                    TestPhoneKey=KeyCode.JoystickButton7;
+                    TestPhoneKey=KeyCode.Escape;
                     yield return null;
                     Require(Paused && Time.timeScale==0 && filmTime==held && scene==expected,
-                        "Start pauses the actual chapter without advancing a line");
+                        "Escape pauses the actual chapter without advancing a line");
                     if(failed)yield break;
                     yield return null;
-                    TestPhoneKey=KeyCode.JoystickButton7;
+                    TestPhoneKey=KeyCode.Escape;
                     yield return null;
-                    Require(!Paused && Time.timeScale>0 && scene==expected,"Start resumes the same chapter shot");
+                    Require(!Paused && Time.timeScale>0 && scene==expected,"Escape resumes the same chapter shot");
                     if(failed)yield break;
-                    TestPhoneKey=KeyCode.JoystickButton0;
+                    TestPhoneKey=KeyCode.Space;
                     yield return null;
-                    Require(sceneOut>0 && scene==expected,"controller select starts the skip fade");
+                    Require(sceneOut>0 && scene==expected,"Space starts the skip fade");
                 }
                 else if(scene.HasValue)AdvanceScene(.01f,true);
                 yield return Until(()=>!scene.HasValue,4,"exited "+expected);

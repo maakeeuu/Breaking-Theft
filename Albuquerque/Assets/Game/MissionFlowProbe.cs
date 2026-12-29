@@ -10,6 +10,57 @@ namespace ABQ
         // Opt-in with -abqTest -abqTitle -abqMissionFlow. The title test has
         // its own save directory. Every retry below loads a fresh player scene.
         static int checkpointCash;
+        // Short HUD-only route. The marker must be absent in free roam even
+        // at the entrance, then appear at the first accepted world objective.
+        internal IEnumerator CheckMissionPins(Action<bool,string> check,Func<string,IEnumerator> snap)
+        {
+            if(!Probe.Active || book==null)yield break;
+            TitlePick(1);
+            yield return new WaitForSecondsRealtime(1.05f);
+            bool OnlyAtlas(string letter)=>TryMissionPin(out var a) && a.Letter==letter &&
+                !TryMissionPin(out _,false);
+            bool Both(string letter)=>TryMissionPin(out var a) && a.Letter==letter &&
+                TryMissionPin(out var b,false) && b.Letter==letter && !b.Call;
+            check(OnlyAtlas("J"),"J invitation only on atlas");
+            yield return snap("BeforeJ");
+            SetPaused(true);
+            yield return snap("AtlasJ");
+            SetPaused(false);
+            walker.StageActor(new Vector3(1,0,-13),0);
+            Physics.SyncTransforms();
+            SetJob(Job.Parking);
+            check(Both("J"),"active meeting on atlas and HUD");
+            yield return snap("ActiveJ");
+            SuspendStory(null);
+            check(OnlyAtlas("J"),"suspended meeting removed from HUD");
+            ResumeStory();
+            check(Both("J"),"resumed meeting on HUD");
+            ReturnCamino();
+            sealedOrder=rewardPaid=true;
+            SetJob(Job.Done);
+            bannerTime=0;
+            Clock.SkipTo(Clock.Now.Date.AddDays(1).AddHours(7));
+            Ledger.Advance();Phone.Comms.SleepThrough();
+            walker.StageActor(props.BillStand,0);
+            Physics.SyncTransforms();
+            yield return null;
+            check(OnlyAtlas("S") && SchoolAvailable,"school during admission only on atlas from home");
+            yield return snap("BeforeS");
+            SetPaused(true);
+            Measure();
+            check(SelectMissionPin(MapViewportRect(),Vector2.zero,true),"S is selectable on atlas");
+            yield return snap("AtlasS");
+            SetPaused(false);
+            ClearMapNavigation();
+            walker.StageActor(schoolProps.Exterior.position,180);
+            Physics.SyncTransforms();
+            for(int i=0;i<5;i++)yield return null;
+            check(SchoolActive && Both("S"),"walking into the shift enables S on HUD");
+            yield return snap("ActiveS");
+            schoolPhase=SchoolPhase.Completed;
+            check(!TryMissionPin(out _) && !TryMissionPin(out _,false),"completed shift clears both maps");
+        }
+
         internal IEnumerator CheckMissionFlow(int stage,Action<bool,string> check,
             Func<string,IEnumerator> snap,Func<bool> failed,Action<int> next)
         {

@@ -1069,7 +1069,9 @@ namespace ABQ
             }
             if(Array.IndexOf(args,"-abqTitle")>=0 || Array.IndexOf(args,"-abqState")>=0 || Array.IndexOf(args,"-abqCargo")>=0)
             {
-                if(Array.IndexOf(args,"-abqTitle")>=0 && Array.IndexOf(args,"-abqMissionFlow")>=0)
+                if(Array.IndexOf(args,"-abqTitle")>=0 && Array.IndexOf(args,"-abqMissionPins")>=0)
+                    yield return menu.CheckMissionPins(Check,Snap);
+                else if(Array.IndexOf(args,"-abqTitle")>=0 && Array.IndexOf(args,"-abqMissionFlow")>=0)
                     yield return menu.CheckMissionFlow(titleStage,Check,Snap,()=>failed,next=>titleStage=next);
                 else if(Array.IndexOf(args,"-abqTitle")>=0)yield return TitleOnly();
                 else if(Array.IndexOf(args,"-abqState")>=0)TestStateRoundTrip();

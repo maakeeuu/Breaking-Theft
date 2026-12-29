@@ -32,14 +32,14 @@ namespace ABQ
             if(Probe.Active)return true;
 
             bool click=Input.GetMouseButtonDown(0);
-            bool back=Hit(KeyCode.Escape)||Hit(KeyCode.JoystickButton1)||Input.GetMouseButtonDown(1);
-            bool submit=Hit(KeyCode.Return)||Hit(KeyCode.KeypadEnter)||Hit(KeyCode.Space)||Hit(KeyCode.JoystickButton0);
+            bool back=Hit(KeyCode.Escape)||Input.GetMouseButtonDown(1);
+            bool submit=Hit(KeyCode.Return)||Hit(KeyCode.KeypadEnter)||Hit(KeyCode.Space);
             if(front==Front.Main && introTime<2.64f)
             {
                 if(click || back || submit)introTime=3.5f;
                 return true;
             }
-            var axis=new Vector2(Input.GetAxisRaw("Horizontal"),-Input.GetAxisRaw("Vertical"));
+            var axis=MenuKeys();
             if(axis.sqrMagnitude<.35f)axis=Vector2.zero;
             else if(Mathf.Abs(axis.x)>Mathf.Abs(axis.y))axis=new Vector2(Mathf.Sign(axis.x),0);
             else axis=new Vector2(0,Mathf.Sign(axis.y));

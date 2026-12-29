@@ -54,7 +54,6 @@ namespace ABQ
         internal bool Running { get; private set; }
         internal bool Airborne { get; private set; }
         internal bool Cranking=>start>0;
-        internal bool Reversing=>gear==0;
         public double FuelLitres=>tank.Litres;
         Transform IFuelReceiver.Root=>root;
         public Vector3 FuelPort=>art.Body.TransformPoint(new Vector3(-1.232f,1.08f,-2.62f));
@@ -469,7 +468,7 @@ namespace ABQ
             var cam=walk.view;
             float mx=Probe.Active?0:Input.GetAxisRaw("Mouse X")*2.35f*walk.menu.Sensitivity;
             float my=Probe.Active?0:Input.GetAxisRaw("Mouse Y")*1.93f*walk.menu.Sensitivity;
-            bool rear=!Probe.Active && DrivePad.Look(dt,walk.menu.Sensitivity,ref mx,ref my);
+            bool rear=!Probe.Active && !walk.menu.Phone.Visible && !walk.menu.Phone.Open && Input.GetMouseButton(2);
             if(driveCamera.ChangeRear(rear))HDCamera.GetOrCreate(cam).Reset();
             orbit=Mathf.DeltaAngle(0,orbit+mx);
             look=Mathf.Clamp(look-my,-18,36);

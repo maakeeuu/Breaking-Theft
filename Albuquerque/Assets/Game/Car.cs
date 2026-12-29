@@ -521,7 +521,6 @@ namespace ABQ
                     (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
                 bool hand=Probe.Active?TestBrake:Input.GetKey(KeyCode.Space);
                 float pitch=AirControls.ReadPitch();
-                float service=Probe.Active?0:DrivePad.Merge(ref input,ref hand,ref pitch,direction<0);
                 bool usingPhone=walk.menu.Phone.Open || walk.menu.Phone.Visible;
                 if((OnSide || Airborne) && usingPhone)input=Vector2.zero;
                 FuelService(elapsed,OnSide || changeKey || input!=Vector2.zero);
@@ -555,7 +554,7 @@ namespace ABQ
                     followYaw=freeBody?flightHeading:Heading;
                     flightView=default;driveCamera=default;
                 }
-                Dynamics(input,hand,dt,usingPhone?0:pitch,service);
+                Dynamics(input,hand,dt,usingPhone?0:pitch);
                 if(crashClosing>0)
                 {
                     Eject(crashVelocity,crashClosing);
@@ -626,7 +625,7 @@ namespace ABQ
                 mx=Input.GetAxisRaw("Mouse X")*2.35f*walk.menu.Sensitivity;
                 my=Input.GetAxisRaw("Mouse Y")*1.93f*walk.menu.Sensitivity;
                 if(!walk.menu.Phone.Visible && !walk.menu.Phone.Open)
-                    rear=DrivePad.Look(dt,walk.menu.Sensitivity,ref mx,ref my);
+                    rear=Input.GetMouseButton(2);
             }
             if(driveCamera.ChangeRear(rear))HDCamera.GetOrCreate(camera).Reset();
             if(Mathf.Abs(mx)+Mathf.Abs(my)>.01f)lookDelay=1.25f;

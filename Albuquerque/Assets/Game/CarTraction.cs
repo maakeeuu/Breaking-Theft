@@ -53,7 +53,7 @@ namespace ABQ
             float front=Mathf.Clamp(mass.StaticFront+frontTransfer,.20f,.83f);
             float grip=Mathf.Lerp(road.Rear,road.Front,front);
             float peak=Mathf.Max(mass.Grip,mass.ServiceBrake*brakePower)*footprint*grip;
-            float turn=Mathf.Clamp01(speed*speed*Mathf.Abs(Mathf.Tan(WheelAngle))/(mass.Grip*grip*wheelbase));
+            float turn=Mathf.Clamp01(speed*speed*Mathf.Abs(Mathf.Tan(WheelAngle))/(mass.CornerGrip*grip*wheelbase));
             float reserve=.54f*turn;
             float available=peak*Mathf.Sqrt(1-reserve*reserve);
             float braking=Mathf.Min(available,mass.ServiceBrake*brakePower*brakeDemand*Mathf.Min(1,grip));
@@ -61,7 +61,7 @@ namespace ABQ
             // Only the driven axle can put engine torque on the ground.
             // At the grip limit, extra torque spins the tyres, not the car.
             float drivenShare=mass.FrontDrive?front:1-front;
-            float lateral=Mathf.Clamp01(Mathf.Abs(LateralLoad)/(mass.Grip*grip));
+            float lateral=Mathf.Clamp01(Mathf.Abs(LateralLoad)/(mass.CornerGrip*grip));
             float driveLimit=mass.Grip*footprint*(drivenShare+.035f)*road.DriveGrip*
                 Mathf.Sqrt(1-.52f*lateral*lateral);
             float traction=Mathf.Min(available,driveLimit);
@@ -90,14 +90,19 @@ namespace ABQ
             float road=unattended || speed<0 ? 0 : Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,15.2f,v));
             bool correcting=angle*input>0 && Mathf.Abs(angle)>.065f;
             float highway=Mathf.SmoothStep(0,1,Mathf.InverseLerp(15,46,v));
-            float frequency=Mathf.Lerp(pickup?25:24,15,highway);
-            if(input==0)frequency+=5;
-            else if(correcting || input*Steer<0)frequency+=9;
-            SteerTowards(input,frequency*(coach?.76f:handling),h);
+            float frequency=Mathf.Lerp(pickup?33:32,21,highway);
+            if(input==0)frequency+=9;
+            else if(correcting || input*Steer<0)frequency+=14;
+            SteerTowards(input,frequency*(coach?.70f:handling),h);
+            // The rack feeds the tyre forces AND the Ackermann wheel meshes.
+            // Keep parking lock and useful travel at road speed. The softer
+            // centre lets a short A/D tap trim the heading on the highway.
             float lockDegrees=coach?35:pickup?40:39;
-            float range=lockDegrees*steeringTravel*Mathf.Deg2Rad/(1+(pickup?.0048f:.0052f)*v*v);
-            float progression=Mathf.Lerp(.72f,.55f,highway);
-            WheelAngle=range*(Steer*Mathf.Lerp(progression,1,Mathf.Abs(Steer))+Mathf.Clamp(pull,-.042f,.042f));
+            float reduction=coach?.00365f:pickup?.00272f:.00290f;
+            float range=lockDegrees*steeringTravel*Mathf.Deg2Rad/(1+reduction*v*v);
+            float centre=Mathf.Lerp(.74f,.40f,highway);
+            float rack=Steer*Mathf.Lerp(centre,1,Steer*Steer);
+            WheelAngle=range*(rack+Mathf.Clamp(pull,-.042f,.042f));
             if(speed==0)
             {
                 ClearMotion();
@@ -116,7 +121,7 @@ namespace ABQ
             float combined=Mathf.Lerp(pavement.Rear,pavement.Front,front);
             float loose=Mathf.Clamp01((1-combined)*1.9f);
             float spinning=Mathf.Clamp01(Mathf.Abs(spinSpeed)/7);
-            float grip=mass.Grip*cornering*combined;
+            float grip=mass.CornerGrip*cornering*combined;
             grip*=1-.14f*highway;
             grip*=1-.045f*flat;
             float freeYaw=grip/Mathf.Max(1,v);
@@ -155,7 +160,7 @@ namespace ABQ
             float shoulder=Mathf.Max(0,ratio-.78f);
             float saturation=ratio<=.78f?ratio:1-.22f*Mathf.Exp(-shoulder/.22f);
             float yaw=Mathf.Sign(requested)*saturation*bodyYawLimit*(1+.29f*kick);
-            float response=(correcting?17:Mathf.Lerp(12.6f,7.4f,breakaway))*(coach?.72f:1);
+            float response=(correcting?20:Mathf.Lerp(16.2f,8.2f,breakaway))*(coach?.68f:1);
             // Rearward load under power softens turn-in. Braking loads the steering axle.
             response*=1+frontTransfer*.78f;
             float change=mass.MaxYawAcceleration*cornering*(1+frontTransfer)*(correcting?1.65f:1);

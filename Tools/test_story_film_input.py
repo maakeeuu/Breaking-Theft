@@ -14,7 +14,7 @@ ASSETS=Path(__file__).resolve().parents[1]/"Albuquerque/Assets/Interface"
 HOST = r'''
 using System;
 class Host {
-    enum KeyCode {None,Escape,Space,JoystickButton7,JoystickButton0,JoystickButton1}
+    enum KeyCode {None,Escape,Space}
     enum Shot {Bill,Call}
     static class Probe {public static bool Active;}
     static class Time {public const float deltaTime=.02f,unscaledDeltaTime=.02f;}
@@ -46,15 +46,13 @@ class Host {
         int failures=0;
         foreach(bool simulated in new[]{false,true}){
             Probe.Active=simulated;
-            foreach(var pair in new[]{(KeyCode.JoystickButton7,KeyCode.JoystickButton0),(KeyCode.Escape,KeyCode.Space)}){
-                var h=new Host();float initial=h.filmTime;
-                h.Tick(pair.Item1);bool stopped=h.Paused && h.filmTime==initial;
-                h.Tick(KeyCode.None);stopped &= h.Paused && h.filmTime==initial;
-                h.Tick(pair.Item1);bool resume=!h.Paused && h.scene==Shot.Bill;
-                h.Tick(pair.Item2);bool skip=h.sceneOut>0 && h.scene==Shot.Bill;
-                Console.WriteLine($"probe={simulated} {pair} paused={stopped} resumed={resume} skip={skip}");
-                if(!stopped || !resume || !skip)failures++;
-            }
+            var h=new Host();float initial=h.filmTime;
+            h.Tick(KeyCode.Escape);bool stopped=h.Paused && h.filmTime==initial;
+            h.Tick(KeyCode.None);stopped &= h.Paused && h.filmTime==initial;
+            h.Tick(KeyCode.Escape);bool resume=!h.Paused && h.scene==Shot.Bill;
+            h.Tick(KeyCode.Space);bool skip=h.sceneOut>0 && h.scene==Shot.Bill;
+            Console.WriteLine($"probe={simulated} paused={stopped} resumed={resume} skip={skip}");
+            if(!stopped || !resume || !skip)failures++;
         }
         return failures;
     }
@@ -62,7 +60,7 @@ class Host {
 '''
 
 class StoryFilmInput(unittest.TestCase):
-    def test_controller_and_keyboard(self):
+    def test_keyboard(self):
         dotnet=shutil.which("dotnet")
         if not dotnet:self.skipTest("requires .NET SDK")
         major=max(map(int,re.findall(r"^(\d+)\.",subprocess.check_output([dotnet,"--list-sdks"],text=True),re.M)))

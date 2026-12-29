@@ -7,6 +7,9 @@ namespace ABQ
     internal struct MassRun
     {
         internal float thirty,sixty,stop,stopSeconds,coast,turn,yawEarly,lean;
+        internal bool TurnIn(bool coach)=>coach
+            ? turn>40 && turn<62 && yawEarly>1.3f && yawEarly<5
+            : turn>100 && turn<116 && yawEarly>7.5f && yawEarly<9.5f;
         internal string Summary=>$"0-30={thirty:F2}s 0-60={sixty:F2}s 60-0={stop:F2}m/{stopSeconds:F2}s coast5s={coast:F1}km/h turn2s={turn:F2}deg yaw250ms={yawEarly:F2}deg peakRoll={lean:F2}deg";
         internal static MassRun Measure(System.Action<float> reset,System.Action<Vector2,float> advance,
             System.Func<float> speed,System.Func<Vector3> pos,System.Func<float> yaw,System.Func<float> roll)
@@ -196,7 +199,7 @@ namespace ABQ
                 t.Step(1,v,0,brake,false,false,pickup,wheelbase,1,0,0,h,coach);
                 if(brake==0)continue;
                 float x=(before-v)/(h*Mathf.Max(mass.ServiceBrake,mass.Grip));
-                float y=t.LateralLoad/mass.Grip;
+                float y=t.LateralLoad/mass.CornerGrip;
                 maxUse=Mathf.Max(maxUse,x*x+y*y);
                 lateral=Mathf.Max(lateral,Mathf.Abs(y));
             }
@@ -399,9 +402,9 @@ namespace ABQ
             Debug.Log("ABQ MASS Mesa "+a.Summary);
             Debug.Log("ABQ MASS ElCamino "+b.Summary);
             Debug.Log("ABQ MASS RV "+c.Summary);
-            foreach(var m in new[]{a,b,c})
+            foreach(var (m,isCoach) in new[]{(a,false),(b,false),(c,true)})
                 Check(m.sixty>m.thirty && m.thirty>0 && m.stop>13 && m.stop<45 && m.stopSeconds>1.3f &&
-                    m.coast>35 && m.coast<60 && m.turn>37 && m.turn<104 && m.yawEarly<9 && m.lean>.5f,
+                    m.coast>35 && m.coast<60 && m.TurnIn(isCoach) && m.lean>.5f,
                     "60 km/h launch/coast/service brake/corner measured on real chassis: "+m.Summary);
             Check(c.sixty>a.sixty*1.6f && a.sixty>b.sixty*1.06f,"stock drive mass and engine separate all three launches");
             Check(c.stop>a.stop*1.19f && c.stop>b.stop*1.19f,"coach braking distance differs from passenger cars");

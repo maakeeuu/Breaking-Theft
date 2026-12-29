@@ -291,8 +291,7 @@ namespace ABQ
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.L))Drive.ToggleLights();
                 bool hand=!Probe.Active && Input.GetKey(KeyCode.Space);
                 float pitch=AirControls.ReadPitch();
-                float service=Probe.Active?0:DrivePad.Merge(ref axes,ref hand,ref pitch,Drive.Reversing);
-                Drive.Tick(dt,axes,hand,!Probe.Active && Input.GetKey(KeyCode.B),pitch,service);
+                Drive.Tick(dt,axes,hand,!Probe.Active && Input.GetKey(KeyCode.B),pitch);
                 DriverPose(axes.y,dt);
                 return true;
             }

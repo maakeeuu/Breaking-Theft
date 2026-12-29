@@ -444,6 +444,15 @@ namespace ABQ
 
         static bool Hit(KeyCode key) => Input.GetKeyDown(key);
 
+        static Vector2 MenuKeys()
+        {
+            bool left=Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
+            bool right=Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            bool up=Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            bool down=Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            return new Vector2((right?1:0)-(left?1:0),(down?1:0)-(up?1:0));
+        }
+
         void AdvanceFps(float dt)
         {
             if (!fpsVisible) { fpsSampleTime = 0f; fpsSampleCount = 0; return; }
@@ -481,8 +490,8 @@ namespace ABQ
         {
             if(!walker || !walker.SwitchInputLocked)return false;
             if(Health.Dead)walker.AbortSwitchFlight();
-            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && (Hit(KeyCode.Escape)||Hit(DrivePad.PauseKey))))SetPaused(true);
-            else if(!Paused && (probeKey==KeyCode.Space || !Probe.Active && (Hit(KeyCode.Space)||Hit(KeyCode.JoystickButton0))))walker.SkipSwitchFlight();
+            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && Hit(KeyCode.Escape)))SetPaused(true);
+            else if(!Paused && (probeKey==KeyCode.Space || !Probe.Active && Hit(KeyCode.Space)))walker.SkipSwitchFlight();
             return true;
         }
 
@@ -514,9 +523,7 @@ namespace ABQ
                 return;
             }
             bool FrameKey(KeyCode key)=>Probe.Active ? probeKey==key : Hit(key);
-            if(!Paused && FilmPlaying && AdvanceScene(Time.deltaTime,
-                FrameKey(KeyCode.Space)||FrameKey(KeyCode.JoystickButton0),
-                FrameKey(KeyCode.Escape)||FrameKey(DrivePad.PauseKey)))return;
+            if(!Paused && FilmPlaying && AdvanceScene(Time.deltaTime,FrameKey(KeyCode.Space),FrameKey(KeyCode.Escape)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -555,7 +562,7 @@ namespace ABQ
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
-            if (FrameKey(KeyCode.Escape) || FrameKey(DrivePad.PauseKey) || Paused && FrameKey(KeyCode.JoystickButton1))
+            if (FrameKey(KeyCode.Escape))
             {
                 Back();
                 return;
@@ -585,7 +592,7 @@ namespace ABQ
                 DragSlider((Row)drag);
                 return;
             }
-            var mapAxis=new Vector2(Input.GetAxisRaw("Horizontal"),-Input.GetAxisRaw("Vertical"));
+            var mapAxis=MenuKeys();
             var axis=mapAxis;
             if (Mathf.Abs(axis.x) > Mathf.Abs(axis.y)) axis.y = 0;
             else axis.x = 0;
@@ -600,8 +607,8 @@ namespace ABQ
             }
             heldAxis = axis;
             if (Hit(KeyCode.Tab)) v = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? -1 : 1;
-            bool submit = Hit(KeyCode.Return) || Hit(KeyCode.KeypadEnter) || Hit(KeyCode.Space) || Hit(KeyCode.JoystickButton0);
-            int change=Hit(KeyCode.Q)||Hit(KeyCode.JoystickButton4)?-1:Hit(KeyCode.E)||Hit(KeyCode.JoystickButton5)?1:0;
+            bool submit = Hit(KeyCode.Return) || Hit(KeyCode.KeypadEnter) || Hit(KeyCode.Space);
+            int change=Hit(KeyCode.Q)?-1:Hit(KeyCode.E)?1:0;
             if(Hit(KeyCode.Tab))change=v;
             if(change!=0){Page(tab+change);return;}
             if(click)for(int i=0;i<4;i++)if(TabRect(i).Contains(mouse)){Page(i);return;}
@@ -610,12 +617,11 @@ namespace ABQ
                 Rect mapRect=MapViewportRect();
                 if(Hit(KeyCode.R) && SelectMissionPin(mapRect,mouse,true))return;
                 float zoomDelta=mapRect.Contains(mouse)?Input.mouseScrollDelta.y:0f;
-                if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp)||Hit(KeyCode.JoystickButton3))zoomDelta+=1f;
-                if(Hit(KeyCode.Minus)||Hit(KeyCode.KeypadMinus)||Hit(KeyCode.PageDown)||Hit(KeyCode.JoystickButton2))zoomDelta-=1f;
+                if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp))zoomDelta+=1f;
+                if(Hit(KeyCode.Minus)||Hit(KeyCode.KeypadMinus)||Hit(KeyCode.PageDown))zoomDelta-=1f;
                 ApplyMapInput(mapRect,new MapInput(mapAxis,mouse,zoomDelta,Time.unscaledDeltaTime,submit,
-                    Hit(KeyCode.Backspace)||Hit(KeyCode.Delete)||Hit(DrivePad.LookButton),
-                    Hit(KeyCode.C)||Hit(KeyCode.JoystickButton8),
-                    Hit(KeyCode.F)||Hit(KeyCode.JoystickButton6),click,Input.GetMouseButton(0)));
+                    Hit(KeyCode.Backspace)||Hit(KeyCode.Delete),Hit(KeyCode.C),
+                    Hit(KeyCode.F),click,Input.GetMouseButton(0)));
                 return;
             }
             if(tab==2)
@@ -937,9 +943,9 @@ namespace ABQ
             if(tab==0)
             {
                 Box(left,by,span-5,48,Black);
-                Text(left+14,by,span-210,24,"WASD / стик / мышь — сдвиг     Колесо / +− / X/Y — масштаб     Enter / A — метка",17,Ivory);
-                Text(left+14,by+24,span-210,24,"F / Select — город/план     C / L3 — игрок     Del / R3 — убрать     Q/E / LB/RB — вкладки",16,Muted);
-                Text(right-185,by,170,48,"Esc / B   В игру",20,Lime,false,TextAnchor.MiddleRight);
+                Text(left+14,by,span-210,24,"WASD или мышь — сдвиг     Колесо или +/− — масштаб     Enter — метка     Del — убрать",17,Ivory);
+                Text(left+14,by+24,span-210,24,"F — город / план дома     C — к игроку     Q / E — вкладки",16,Muted);
+                Text(right-185,by,170,48,"Esc   В игру",20,Lime,false,TextAnchor.MiddleRight);
             }
             else
             {

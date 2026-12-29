@@ -3,6 +3,19 @@ using UnityEngine;
 
 namespace ABQ
 {
+    internal sealed partial class Mesa
+    {
+        // Read actual mesh transforms. Removing the rest pose and taking
+        // the axle axis cancels rolling even when the tread is upside down.
+        internal float MountedWheelAngle(int index)
+        {
+            var rest=elCamino?wheelRest[index]:index%2==1?RightWheelFlip:Quaternion.identity;
+            var local=Quaternion.Inverse(axlePlane)*wheels[index].localRotation*Quaternion.Inverse(rest);
+            var axis=local*Vector3.right;
+            return Mathf.Atan2(-axis.z,axis.x)*Mathf.Rad2Deg;
+        }
+    }
+
     internal sealed partial class Car
     {
         internal bool MeasurePedals()
@@ -23,8 +36,7 @@ namespace ABQ
             float full=Run(-1,60,out float hard);
             float low=Run(-.5f,30,out _),high=Run(-.5f,144,out _);
             float gentle=Run(.5f,60,out _),floor=Run(1,60,out float squat);
-            float pedal=DrivePad.Pedal(.5f,1,false,out float service);
-            float overlap=Run(pedal,60,out _,service);
+            float overlap=Run(.5f,60,out _,1);
             bool mixed=direction==1 && Mathf.Abs(gas-.5f)<.001f && brake>.99f && overlap>full && overlap<20;
             Debug.Log($"ABQ PEDALS {DisplayName} overlap gas={gas:F2} brake={brake:F2} speed={overlap:F3} gear={direction}");
             Debug.Log($"ABQ PEDALS {DisplayName} 20m/s brake25/50/100={quarter:F3}/{half:F3}/{full:F3} pitch={soft:F2}/{mid:F2}/{hard:F2} gas50/100={gentle:F3}/{floor:F3} squat={squat:F2} delta30-144={Mathf.Abs(low-high):F4}");
@@ -92,8 +104,41 @@ namespace ABQ
             float left=Swerve(-1,60),right=Swerve(1,120);
             for(int i=0;i<120;i++)Dynamics(Vector2.zero,false,h);
             Debug.Log($"ABQ DRIVE STEER {DisplayName} initial={run.yawEarly:F2}deg 2s={run.turn:F2}deg roll={run.lean:F2}deg peakYaw90={peak*Mathf.Rad2Deg:F2}deg/s residual={turnRate:F4} symmetry={left+right:F3}");
-            return run.yawEarly>4 && run.yawEarly<9 && run.turn>74 && run.turn<104 &&
-                Mathf.Abs(turnRate)<.01f && Mathf.Abs(left+right)<.8f && peak>.40f && peak<.56f && !OnSide;
+            return run.TurnIn(false) && Mathf.Abs(turnRate)<.01f && Mathf.Abs(left+right)<.8f &&
+                peak>.54f && peak<.62f && !OnSide;
+        }
+
+        internal bool MeasureKeyWheels()
+        {
+            if(!Probe.Active)return false;
+            const float h=1f/120;
+            void Begin(float kmh)
+            {
+                ImpactFixture(new Vector3(-7500,0,-3855),kmh/3.6f);
+                state=State.Driving;Running=true;unattended=false;
+            }
+            void Hold(int side,int ticks)
+            {
+                for(int i=0;i<ticks;i++)Dynamics(new Vector2(side,1),false,h);
+            }
+            Begin(90);
+            float start=Heading;
+            Hold(-1,12);
+            float tap=model.MountedWheelAngle(0);
+            Hold(0,60);
+            float trim=Mathf.DeltaAngle(start,Heading);
+            bool settled=Mathf.Abs(model.MountedWheelAngle(0))<.1f && Mathf.Abs(turnRate)<.01f;
+            Begin(60);
+            Hold(-1,54);
+            float left=model.MountedWheelAngle(0);
+            Hold(1,18);
+            bool reversed=turnRate>0 && model.MountedWheelAngle(1)>0;
+            Hold(1,18);
+            float frontL=model.MountedWheelAngle(0),frontR=model.MountedWheelAngle(1);
+            float rear=Mathf.Max(Mathf.Abs(model.MountedWheelAngle(2)),Mathf.Abs(model.MountedWheelAngle(3)));
+            Debug.Log($"ABQ KEY WHEELS {DisplayName} 90kmh tap100ms={tap:F2} heading600ms={trim:F2} settled={settled} 60kmh left={left:F2} reversed150ms={reversed} frontL={frontL:F2} frontR={frontR:F2} rear={rear:F3}");
+            return tap< -8 && trim< -2 && trim> -6 && settled && left< -20 && reversed &&
+                frontL>16 && frontR>frontL+2 && frontR<30 && rear<.05f && !OnSide;
         }
 
         internal bool MeasureHandling(Car other)
@@ -297,10 +342,6 @@ namespace ABQ
         {
             if(scope=="reference")
             {
-                DrivePad.Read(out _,out _,out _,out _,out _);
-                float rx=0,ry=0;
-                DrivePad.Look(1f/60,1,ref rx,ref ry);
-                Check(float.IsFinite(rx) && float.IsFinite(ry),"registered right stick axes yield finite values");
                 var cam=walker.view;
                 CapturingHead=true;
                 walker.Sky.Advance(850,new Vector3(80,0,-22.7f),1);
@@ -322,13 +363,27 @@ namespace ABQ
             }
             bool steering=scope=="all" || scope=="steer";
             bool engine=scope=="all" || scope=="engine";
-            bool handling=scope=="all" || scope=="flightHandling" || scope=="handling";
+            bool handling=scope=="all" || scope=="flightHandling" || scope=="handling" || scope=="steer";
             bool air=scope=="all" || scope=="flightHandling" || scope=="air";
-            bool panel=scope=="panel" || handling;
+            bool panel=scope=="panel" || (handling && scope!="steer");
             Check(steering || engine || air || handling || panel,"known drive control scope");
             foreach(var car in walker.Vehicles)
             {
                 if(steering)Check(car.MeasureSteering(),car.DisplayName+" responsive turn, release and reversal");
+                if(scope=="steer")
+                {
+                    Check(car.MeasureKeyWheels(),car.DisplayName+" A/D tap, wheel mesh reversal and rear alignment");
+                    CapturingHead=true;
+                    walker.Sky.Advance(850,car.Root.position,1);
+                    var target=car.Root.TransformPoint(new Vector3(.28f,.61f,1.30f));
+                    var eye=target+car.Root.TransformDirection(new Vector3(3.35f,1.05f,3.8f));
+                    var cam=walker.view;
+                    cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
+                    cam.fieldOfView=44;
+                    UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                    car.World.UpdateDistricts(cam,eye,false,false);
+                    yield return CaptureActualCamera(car.IsJesse?"CaminoTurn":"MesaTurn");
+                }
                 if(engine)Check(car.MeasureEngine(),car.DisplayName+" engine upgrades and road limit");
                 if(handling)
                     Check(car.MeasureHandling(car.IsJesse?walker.MesaCar:walker.JesseCar),car.DisplayName+" steering stages and save roundtrip");
@@ -347,7 +402,8 @@ namespace ABQ
             {
                 var rv=coach.MassRoadTest();
                 Debug.Log("ABQ DRIVE STEER RV "+rv.Summary);
-                Check(rv.turn>40 && rv.turn<62 && rv.yawEarly>1.3f && rv.yawEarly<5,"coach turns sooner but remains heavier");
+                Check(rv.TurnIn(true),"coach turns sooner but remains heavier");
+                for(int i=0;i<3;i++)Check(CombinedBraking(i),"braking and cornering share tyre capacity "+i);
             }
             if(air)Check(coach.MeasureCoachFlight(),"coach responds to roll and pitch and lands");
             if(panel)

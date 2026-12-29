@@ -11,8 +11,7 @@ namespace ABQ
         internal float FailureElapsed=>failureElapsed;
         string failureDetail;
         float failureElapsed,failureFade,failureFov;
-        int failureChoice,failureAxis;
-        bool failurePad;
+        int failureChoice;
 
         void FailMission(string reason)
         {
@@ -21,8 +20,7 @@ namespace ABQ
             failureDetail=string.IsNullOrEmpty(reason)?title:title+"   /   "+reason;
             failureElapsed=failureFade=0;
             failureFov=walker.view.fieldOfView;
-            failureChoice=failureAxis=0;
-            failurePad=false;
+            failureChoice=0;
             schoolWorking=false;
             Wheel.Cancel();
             Selector.Cancel();
@@ -79,7 +77,6 @@ namespace ABQ
             bool picked=false;
             if(hover)
             {
-                failurePad=false;
                 mouse=new Vector2(raw.x,Screen.height-raw.y)/scale;
                 for(int i=0;i<FailureOptions.Length;i++)
                 {
@@ -90,23 +87,16 @@ namespace ABQ
                 }
             }
 
-            float stick=Probe.Active?0:Input.GetAxisRaw("DriveSteer");
-            int axis=Mathf.Abs(stick)>.56f?(int)Mathf.Sign(stick):0;
-            int edge=axis==failureAxis?0:axis;
-            failureAxis=axis;
-            bool back=Key(KeyCode.Escape) || Key(KeyCode.JoystickButton1);
+            bool back=Key(KeyCode.Escape);
             bool left=Key(KeyCode.LeftArrow) || Key(KeyCode.A) || Key(KeyCode.UpArrow);
             bool right=Key(KeyCode.RightArrow) || Key(KeyCode.D) || Key(KeyCode.DownArrow);
             bool submit=Key(KeyCode.Return) || Key(KeyCode.KeypadEnter) || Key(KeyCode.Space);
-            bool accept=Key(KeyCode.JoystickButton0);
-            if(left || right || submit || Key(KeyCode.Escape))failurePad=false;
-            if(edge!=0 || accept || Key(KeyCode.JoystickButton1))failurePad=true;
             // Back only highlights the exit. A stray Escape cannot discard progress.
             if(back)next=2;
-            else if(left || edge<0)next=(failureChoice+2)%3;
-            else if(right || edge>0)next=(failureChoice+1)%3;
+            else if(left)next=(failureChoice+2)%3;
+            else if(right)next=(failureChoice+1)%3;
             if(next!=failureChoice){failureChoice=next;cues.Tick();}
-            if(!back && (submit || accept || picked))
+            if(!back && (submit || picked))
             {
                 cues.Accept();
                 failureFade=.001f;
@@ -128,8 +118,7 @@ namespace ABQ
                 if(selected)Box(r.x,r.yMax-4,r.width,4,Opacity(Gold,a));
                 Text(r.x,r.y-1,r.width,r.height,FailureOptions[i],24,Opacity(selected?Ink:Ivory,a),true,Centre);
             }
-            Strong(0,sh-85,sw,36,failurePad?"Левый стик   Выбор         A   Подтвердить":
-                "A / D   Выбор         Enter   Подтвердить",19,Opacity(Ivory,a),Centre);
+            Strong(0,sh-85,sw,36,"A / D   Выбор         Enter   Подтвердить",19,Opacity(Ivory,a),Centre);
             if(failureFade>0)Box(0,0,sw,sh,Opacity(Color.black,Mathf.SmoothStep(0,1,failureFade/.24f)));
         }
     }
