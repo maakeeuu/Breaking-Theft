@@ -417,7 +417,7 @@ namespace ABQ
                 Check(car.LeftBlink && car.RightBlink && !mesa.LeftBlink && !mesa.RightBlink,"Jesse hazard lights independent");
                 yield return Key(car,KeyCode.X);
                 car.TestHorn=true;yield return Hold(Vector2.zero,.2f);
-                var horn=Array.Find(car.Root.GetComponents<AudioSource>(),s=>s.clip && s.clip.name=="Twin horn");
+                var horn=Array.Find(car.Root.GetComponents<AudioSource>(),s=>s.clip && s.clip.name=="el_horn");
                 Check(horn && horn.isPlaying,"normal horn loop plays on Jesse car source");
                 car.TestHorn=false;yield return Hold(Vector2.zero,.2f);
                 Check(horn && !horn.isPlaying,"horn stops on released control");

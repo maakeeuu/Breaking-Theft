@@ -136,7 +136,14 @@ class GameplayStateRegressions(unittest.TestCase):
 
     def test_dust_counts_follow_requested_rate_not_render_frequency(self):
         late = body(source("Walk"), "void LateUpdate()")
-        self.assertIn("dust?.Tick(Time.deltaTime)", late)
+        # LateUpdate ages the pedestrian pool. Vehicle emission instead uses
+        # the full frame duration through WorldFeedback, including at 10 fps.
+        self.assertIn("dust?.Tick(Mathf.Min(.05f,Time.deltaTime))", late)
+        self.assertIn("vehicle.WorldFeedback(elapsed)", body(source("Walk"), "void Update()"))
+        car = source("Car")
+        self.assertIn("Feedback(dt);", body(car, "internal void WorldFeedback("))
+        self.assertIn("dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);",
+                      body(car, "void Feedback("))
         self.assertIn("Car.View(Time.deltaTime)", late)
         vehicle = body(source("DesertDust"), "internal void Vehicle(")
         self.assertIn("wheelBudget[i] += dt * target;", vehicle)
@@ -177,12 +184,14 @@ class GameplayStateRegressions(unittest.TestCase):
                 budget %= 1 # A full pool discards only whole unserved puffs
                 self.assertLess(budget, 1)
 
-    def test_vehicle_audio_destroys_owned_runtime_clips_even_if_source_is_destroyed(self):
+    def test_vehicle_audio_releases_sources_but_keeps_shared_pcm(self):
         audio = source("CarAudio")
-        self.assertIn("ownedClips.Add(loop)", audio)
-        self.assertIn("ownedClips.AddRange", audio)
+        self.assertIn("Resources.Load<AudioClip>", audio)
+        self.assertNotIn("AudioClip.Create(", audio)
         dispose = body(audio, "public void Dispose()")
-        self.assertIn("foreach (var clip in ownedClips)", dispose)
+        self.assertIn("Object.Destroy(s)", dispose)
+        self.assertIn("Object.Destroy(cabinFilter)", dispose)
+        self.assertNotIn("Object.Destroy(clip)", dispose)
         self.assertNotIn("Object.Destroy(s.clip)", dispose)
         self.assertIn("if (disposed) return", dispose)
 

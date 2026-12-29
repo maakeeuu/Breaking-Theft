@@ -9,6 +9,7 @@ namespace ABQ
     internal sealed class CityBuildings : System.IDisposable
     {
         readonly GameObject root = new("Albuquerque landmarks");
+        internal Transform Root => root.transform;
         readonly List<GameObject> generated = new();
         readonly List<Material> materials = new();
         readonly Material wall, roof, glass, asphalt, pavement, accent;
@@ -34,6 +35,7 @@ namespace ABQ
         // These are the existing landmark pavement bounds, not building
         // trigger volumes. Shared with the surface/dust classification.
         internal static bool IsPavedLandmark(Vector3 point) =>
+            FuelStations.OnLot(point) ||
             LosPollosParking(point) ||
             CarWashLot(point) ||
             Within(point, SaulOfficeCentre, -20.9f, 20.9f, -18.9f, 11.8f);
@@ -60,6 +62,7 @@ namespace ABQ
             // Jesse's original south parcel; the entrance faces its existing frontage road.
             JesseHouse(JesseHouseSite.Centre);
             LosPollos(LosPollosCentre);
+            FuelStations.Install(root.transform);
         }
 
         static Material Find(string name)

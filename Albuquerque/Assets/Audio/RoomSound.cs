@@ -7,7 +7,10 @@ namespace ABQ
     {
         public Transform player;
         public float StepVolume { get; set; } = 1f;
-        readonly AudioClip[] steps = new AudioClip[8];
+        readonly AudioClip[] legacySteps = new AudioClip[8];
+        readonly Footsteps steps = new();
+        WalterMotion gait;
+        bool pendingStep;
         readonly AudioClip[] ticks = new AudioClip[2];
         readonly AudioClip[] passes = new AudioClip[2];
         readonly AudioClip[] birds = new AudioClip[3];
@@ -67,7 +70,9 @@ namespace ABQ
         void Awake()
         {
             emitters = new GameObject("Living room | Audio");
-            LoadGroup(steps, "Rug");
+            LoadGroup(legacySteps, "Rug");
+            steps.Load();
+            if (player) gait = player.GetComponent<WalterMotion>();
             LoadGroup(ticks, "Clock");
             LoadGroup(passes, "Pass");
             LoadGroup(birds, "Finch");
@@ -91,11 +96,32 @@ namespace ABQ
 
         public void Step()
         {
-            if (!isActiveAndEnabled || AudioListener.pause || !player || !shoes[0] || StepVolume <= 0f) return;
+            // OnStep is raised just before the gait solver places this frame's feet.
+            // Consume its finished contact later in the same frame.
+            pendingStep = isActiveAndEnabled && !AudioListener.pause && StepVolume > 0;
+        }
+
+        void LateUpdate()
+        {
+            if (!pendingStep) return;
+            pendingStep = false;
+            if (AudioListener.pause || !player || !shoes[0] || StepVolume <= 0f) return;
+            if (gait) nextFoot = gait.GaitPhase < .5f ? 0 : 1;
             var source = shoes[nextFoot];
-            source.transform.position = player.TransformPoint(nextFoot == 0 ? -.103f : .103f, .035f, .22f);
+            var support = gait ? gait.FootSupport : default;
+            var contact = nextFoot == 0 ? support.Left : support.Right;
+            if (!support.Active || !contact.Supported || !contact.Collider)
+            {
+                var at = player.TransformPoint(nextFoot == 0 ? -.103f : .103f, .4f, .22f);
+                if (!Physics.Raycast(at, Vector3.down, out var hit, .9f, (1 << 0) | (1 << 9),
+                    QueryTriggerInteraction.Ignore) || hit.normal.y < .59f) return;
+                contact = new FootContactReadout { Collider = hit.collider, SolePoint = hit.point };
+            }
+            source.transform.position = contact.SolePoint + Vector3.up * .035f;
+            var clip = steps.Pick(contact, random, out float gain);
+            if (!clip) clip = legacySteps[Draw(legacySteps.Length, ref lastStep)];
             source.pitch = Range(.94f, 1.055f) * Mathf.Lerp(.89f, 1f, StepVolume);
-            source.PlayOneShot(steps[Draw(steps.Length, ref lastStep)], Range(.81f, 1f) * Mathf.Clamp01(StepVolume));
+            if (clip) source.PlayOneShot(clip, gain * Range(.81f, 1f) * Mathf.Clamp01(StepVolume));
             nextFoot ^= 1;
         }
 
@@ -222,6 +248,7 @@ namespace ABQ
 
         internal void HeroRelocated()
         {
+            pendingStep=false;
             StepVolume=1f;
             foreach(var shoe in shoes)if(shoe)shoe.Stop();
             if(water)water.Stop();
@@ -273,6 +300,7 @@ namespace ABQ
 
         void OnDisable()
         {
+            pendingStep = false;
             if (emitters) emitters.SetActive(false);
         }
         void OnEnable()

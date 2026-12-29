@@ -206,14 +206,14 @@ namespace ABQ
             // The aftermarket tach face actually goes to 10000 rpm.
             if(speedNeedle)speedNeedle.localRotation=speedRest*Quaternion.AngleAxis(-260*Mathf.Clamp01(Mathf.Abs(speed)/37.9984f),Vector3.forward);
             if(tachNeedle)tachNeedle.localRotation=tachRest*Quaternion.AngleAxis(-260*Mathf.Clamp01(rpm/10000),Vector3.forward);
-            float tanAngle=Mathf.Tan(angle),rootY=Root.position.y;
+            float tanAngle=Mathf.Tan(angle);
             for(int i=0;i<4;i++)
             {
                 var hub=wheelHubs[i];float radius=WheelRadius-MesaTires.RadiusLoss*Tires.Loss(i);
-                hub.y=radius+Street.Height(Root.TransformPoint(hub))-rootY;
+                hub=WheelCentre(hub,radius);
                 float toe=i<2?Mathf.Atan2(Wheelbase*tanAngle,Wheelbase-hub.x*tanAngle):0;
                 turn[i]=(turn[i]+(speed-hub.x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
-                var rotation=Quaternion.Euler(0,toe*Mathf.Rad2Deg,0)*Quaternion.AngleAxis(turn[i],Vector3.right)*wheelRest[i];
+                var rotation=axlePlane*Quaternion.Euler(0,toe*Mathf.Rad2Deg,0)*Quaternion.AngleAxis(turn[i],Vector3.right)*wheelRest[i];
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);Tires.Place(i,hub,toe,rotation);
             }
             if(Tires.Mask!=0)ApplyTireStance(speed);

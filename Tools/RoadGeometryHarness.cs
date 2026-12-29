@@ -26,6 +26,7 @@ namespace UnityEngine
     {
         public readonly float x,y,z;
         public Vector3(float x,float y,float z) { this.x=x;this.y=y;this.z=z; }
+        public static Vector3 operator -(Vector3 a,Vector3 b) => new(a.x-b.x,a.y-b.y,a.z-b.z);
         public static Vector3 zero => new(0,0,0);
         public static Vector3 operator +(Vector3 a,Vector3 b) => new(a.x+b.x,a.y+b.y,a.z+b.z);
     }
@@ -41,6 +42,8 @@ namespace UnityEngine
     {
         public static float Min(float a,float b)=>Math.Min(a,b);
         public static float Max(float a,float b)=>Math.Max(a,b);
+        public static int RoundToInt(float x)=>(int)Math.Round(x);
+        public static float Lerp(float a,float b,float t)=>a+(b-a)*t;
         public static float Abs(float x)=>Math.Abs(x);
     }
     class Transform
@@ -104,6 +107,35 @@ namespace UnityEngine
 }
 namespace ABQ
 {
+    // Prefab interiors are outside the road model, as are their stair colliders.
+    static class JesseTreadSupport
+    {
+        public static void Install(Transform site)
+        {
+            if(site==null)throw new ArgumentNullException(nameof(site));
+        }
+    }
+    // The test compiles the production Sample method against the exported
+    // height and surface grids. No scene objects or detail meshes are needed.
+    partial class PiermontDistrict : UnityEngine.Object
+    {
+        static readonly PiermontDistrict current=new();
+        static int Extent, Size;
+        readonly float[] grade;
+        readonly byte[] surfaces;
+        PiermontDistrict()
+        {
+            using var r=new System.IO.BinaryReader(System.IO.File.OpenRead("Piermont.bytes"));
+            if(r.ReadUInt32()!=0x31514241)throw new System.IO.InvalidDataException();
+            Extent=r.ReadInt32();
+            Size=Extent*4+1;
+            r.ReadInt32(); // cell count
+            grade=new float[Size*Size];
+            Buffer.BlockCopy(r.ReadBytes(grade.Length*4),0,grade,0,grade.Length*4);
+            surfaces=r.ReadBytes(grade.Length);
+            if(surfaces.Length!=grade.Length)throw new System.IO.EndOfStreamException();
+        }
+    }
     static class RoadRegression
     {
         static void Require(bool good,string message){if(!good)throw new Exception(message);}
@@ -123,7 +155,7 @@ namespace ABQ
                 var obj=new GameObject(name);var material=new Material(Shader.Find("HDRP/Lit"));material.name=name;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=material;materials.Add(material);
             }
-            foreach(string p in new[]{"A1ACarWash","SaulOffice","JesseHouse"})new GameObject("Landmarks/"+p);
+            foreach(string p in new[]{"A1ACarWash","SaulOffice","JesseHouse","SolMesa","WalterExterior"})new GameObject("Landmarks/"+p);
             var roads=new RoadNetwork();
             var buildings=new CityBuildings();
             var surfaces=GameObject.All.Where(x=>x.name.StartsWith("Road ")&&x.GetComponent<MeshFilter>()!=null).ToArray();
@@ -228,6 +260,8 @@ namespace ABQ
                 Require(!L(156.2f,-1772.9f)&&!L(420,356f)&&!L(420,325f),"landmark geometry bounds exceeded");
             },ref failures);
             Test("Street dust classifier uses generated roads and actual landmark surfaces",()=>{
+                Require(!Street.IsDustSurface(new Vector3(267,0,338),true),"dust at Sol Mesa pump");
+                Require(!Street.IsDustSurface(new Vector3(Street.LaunchStart+2,0,Street.LaunchZ-2),true),"dust on launch ramp");
                 foreach(var p in new[]{new Vector3(330,0,0),new Vector3(322.2f,0,0),
                     new Vector3(0,0,-22.7f),new Vector3(118.1f,0,-1772.9f),new Vector3(420,0,344),
                     new Vector3(-10620,0,-3875.1f),new Vector3(-12260,0,-11128),

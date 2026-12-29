@@ -270,3 +270,30 @@ Final Candidate6 built locally and targeted real-player verification passed (Sta
 ## 2026-12-25 | VEX Phase III R12 handoff
 Dedicated Windows checkout, branch dot-dev-optimization-vex, runtime/source commit 5ff8646dac9c6addda6d1d7c832dec3cecc9c714. No merges or network transfers in this release. Owner amendment: parkour disabled only at gameplay entry, source retained; no parkour development/tests. Ordinary jump, 41-tread routes, existing interaction and vehicle mechanics retained. New curated native motion bank is Albuquerque/Assets/Resources/VEXMotionPhaseIII.bytes, Blender source SourceArt/CharacterAnimationPhaseIII/Motion/CharacterMotions-PhaseIII.blend. Detailed engineering and visual limitations in SourceArt/CharacterAnimationPhaseIII/*.md. Use F7 for opt-in runtime diagnostics (F12 toggles history); normal player does not continuously run explicit QA.
 Verified R12 directory C:/Users/Walter/Breaking-Theft-Vex/Builds/20261225-214528Z-5ff8646/Breaking Theft.exe, 192 shipping files 982952777 bytes, managed SHA-256 0ff79b5b959a32315af49fab87656350162521f1953d345d2e4c1dad86aead01. All copied files match immutable native package. VEX-build.json lists SHA and file lengths. Full QA records and films in C:/Users/Walter/Breaking-Theft-Vex/QA/AnimationPhaseIII. Preserve historical rejected candidate evidence, loaded/stress caveats and remaining visual limitations. Do not equate programmatic checks with AAA-quality parity. User's subsequent request is to compare other branches for a later VEX-only integration; not part of this release, no transfer performed.
+
+## 2026-12-26 | Universal pedestrian hinge
+Future hinged pedestrian doors must use the existing ABQ.SaulOfficeDoor.Configure(id, alongClosed, leafWidth, halfThickness, authoredSwing) on the real hinge root before Player Awake. It attaches PhysicalSwingDoor/DoorSwingMath for two-sided body-contact movement and damped return; preserve solid child colliders and independent panes. Existing residence hinges use the same common solver. Leave sliding, overhead garage, and vehicle mechanisms separate. See Tools/DoorSwingPlan.md.
+
+## 2026-12-24 | owner main: vehicle audio handoff
+
+- Owner `main` contains merge commits `b585279` and `aa44bfc`, bringing in the latest VEX landmarks and the separate A1A material palette. Do not reset those merges when picking up audio work.
+- `Albuquerque/Assets/Audio/Resources/Vehicle/` contains Sound AudioGen WAV clips plus matching `.dat` latents for `engine_idle`, `engine_cruise`, `engine_high` and `road_exterior`. `CarAudio.cs` loads them through `Resources` and crossfades the three engine ranges by smoothed RPM. Procedural clips remain as a missing-asset fallback.
+- Only changed audio code and asset structure were inspected. No Unity Player run was made. On the next pass, listen to the car at one fixed resolution and adjust only the new audio layers if needed. Keep DLSS and FSR untouched unless the project fails to load.
+
+## 26 декабря 2026 · Звук после слияния в main
+
+Car передаёт флаг jesse в CarAudio. Mesa использует три диапазона Sound и дорожную петлю из Vehicle. El Camino сохраняет два процедурных слоя V8 из astra/dev. При очистке уничтожаются только созданные во время игры клипы. Проверена отдельная компиляция микшера, прослушивание отложено.
+
+## 26 декабря 2026 · Звук и трамплин
+
+Текущий CarAudio загружает общие WAV из Audio/Resources/Vehicle. Синтезатор двигателя заменён на три диапазона для каждого автомобиля. Исходные пары WAV и DAT для всех звуков находятся в [SourceArt/Sound](SourceArt/Sound), включая прежние записи Mesa. Игровые клипы можно восстановить командой `py SourceArt/Sound/bake.py` из корня с NumPy, SciPy и SoundFile. Данные DAT не нужны при запуске. За шаг отвечает Footsteps, за выбор отражений выстрела отвечает WorldInterior.
+
+Профиль и геометрия трамплина заданы в LaunchRamp.cs. Для перемещения меняйте LaunchStart, LaunchEnd и LaunchZ в Street.cs вместе с разметкой и проверкой. Высоты опоры и выбор проезжаемых поверхностей находятся в Street, подвеска и вылет в CarDynamics. Добавляя проезжаемое покрытие в префаб, проверяйте высоту и имя коллайдера в CachePavement. [Маршрут и ограничения проверки](Testing.md#трамплин-и-звук).
+
+## 26 декабря 2026 · Текущий handoff: vault, fuel, Sol Mesa
+
+Новые файлы `Assets/Game/WindowVault.cs`, `WindowVaultCheck.cs` и их `.meta` реализуют перелезание только через зарегистрированные разбитые окна. Переход поддерживает вход и возврат, двухручную опору, сгиб ног, движение камеры и отказ при занятой зоне приземления. `Walk.cs` и `Actor/WalterInteractionPose.cs` подключают анимационный путь. Рекомендуемая точечная проверка — `ABQ.WindowVaultCheck.Run`.
+
+`CarFuel.cs`, `FuelTank.cs` и `FuelStations.cs` задают бак 50 л и расход 6–20 л на 30 реальных минут с интерполяцией по скорости. Пауза и time skip расход не считают. T у насоса запускает заправку после показа цены и способа оплаты, HUD находится в `Interface/CarView.cs`, а скрытый HUD-путь — в `PauseMenu.cs`. Не забудьте добавить `FuelTank.Litres` и `FuelCredit` в будущий save/load.
+
+Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `station.py`. FBX и текстуры находятся в `Assets/Art/SolMesa/`. `FuelStations.cs` ожидает prefab `Resources/Landmarks/SolMesa`. Создание prefab, HDRP/Lit-материалов, прозрачного стекла, эмиссии вывесок и не заграждающих коллайдеров выполняется editor bake-скриптами `SolMesaBake.cs` и `SolMesaImporter.cs`, которые ещё нужно проверить после появления. Не запускайте Player и не изменяйте GPS, DLSS/FSR или уже закоммиченный reload LCR без отдельного запроса.

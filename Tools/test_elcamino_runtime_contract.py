@@ -67,7 +67,12 @@ class ElCaminoRuntime(unittest.TestCase):
         self.assertIn('TryIdentifyAuthored',src('MesaWindows'))
         self.assertIn('BindAuthored',src('MesaDetach'))
         self.assertIn('new MesaHood(model.Body,model.CrashHood)',car)
-        self.assertIn('Engine(1080,8)',src('CarAudio'))
+        bank = GAME.parent / 'Audio/Resources/Vehicle'
+        for voice in ('idle','cruise','high','start','horn'):
+            name = 'el_' + voice
+            self.assertIn('"'+name+'"', src('CarAudio'))
+            self.assertTrue((bank / (name+'.wav')).is_file())
+            self.assertTrue((bank / (name+'.wav.meta')).is_file())
 
     def test_jesse_tuning_retains_legacy_mesa_values_and_uses_shorter_sweeps(self):
         code=src('CarDynamics')
