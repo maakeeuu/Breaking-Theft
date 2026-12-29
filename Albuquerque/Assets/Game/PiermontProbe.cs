@@ -443,6 +443,10 @@ namespace ABQ
                     yield return View("DryCreek",Site(24.5f,-25.5f,2.25f),Site(31,-34,1),60);
                     yield return View("OpenGate",Site(40.65f,-10.65f,1.65f),Site(38.85f,-5.7f,1.32f),61);
                     yield return View("BoardFence",Site(44,12.4f,1.68f),Site(51,18.2f,1.4f),60);
+                    yield return View("Canopy",Site(43,10.4f,3.8f),Site(49.97f,14.7f,6.6f),63,
+                        "19-Canopy",Vector3.left*4);
+                    yield return View("RearBorder",Site(46,12.5f,4.35f),Site(47,18.1f,.75f),65);
+                    yield return View("Treetops",Site(31,-3,13.2f),Site(21,28,5),55);
                     yield return View("PaleGable",Site(33,-22,1.75f),Site(33,-38,1.85f),55);
                     yield return View("Timber",Site(-8,-23,1.75f),Site(-8,-39,1.7f),56);
                     yield return View("SouthGable",Site(22,-23,1.8f),Site(31,-4,2.3f),55);

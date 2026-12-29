@@ -6,6 +6,6 @@ namespace ABQ
     public sealed class PiermontFinishes : ScriptableObject
     {
         public Material stucco, plaster, brick, boards, shingle, tile, stone, branch;
-        public Texture2D gravel, gravelNormal, sand, sandNormal, grass, grassNormal;
+        public Texture2D boughs, gravel, gravelNormal, sand, sandNormal, grass, grassNormal;
     }
 }

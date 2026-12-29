@@ -1,5 +1,22 @@
 # Визуальная проверка Пирмонта
 
+## Кроны, дворы и фасады · a180674b · 29.12.2026
+
+[Сравнить десять ракурсов](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Все 54 снимка](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/index.html#photos>) · [Обход дерева](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Video/19-Canopy.mp4>).
+
+Слева в сравнении 8bfaec0b, справа a180674b. Для каждой пары сверены камера, размер, угол обзора и хеши исходных PNG. Положение героя определяет уровень детализации. Отличия прямых теней в кадрах могут зависеть от хода игровых часов.
+
+| Место | Что видно и что остаётся проверить |
+|---|---|
+| [PiermontBays](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/district/PiermontBays.camera.png>) | Разная ширина и деление окон, отделка ворот и входы. За группами деревьев видны повторяющиеся модули. В карточках двух дополнительных адресов указана конструкция окна. Пропорции створок оценочные. |
+| [RearBorder](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/district/RearBorder.camera.png>) | Вид вдоль границы участка. Появились посадки у задних стен. В нескольких длинных полосах грунт преобладает над зеленью. Переходы между покрытиями местами резкие. |
+| [Canopy](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/district/Canopy.camera.png>) | Во второй версии стык в развилке продолжается через общий изгиб. У листьев нерегулярный край, крона пропускает небо. При взгляде снизу внутри кроны видны слишком тёмные плоскости. |
+| [Treetops](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/district/Treetops.camera.png>) | Верхушки разной высоты. Сверху хорошо видна разница между старыми посадками на участке Уайтов и новой зеленью. На дальних домах заметны повторяющиеся окна, совпадение с реальным двором не установлено. |
+
+В промежуточной сборке были заметны зазоры у изломов ветвей, светлые пересекающиеся слои листьев и оторванная от грунта зелень. После этого изменены стыки, наклоны и плотность мелких ветвей, добавлены стебли кустов, уточнено положение камеры заднего двора. Повторно просмотрены контрольные виды из Windows Player. Это выборочная проверка. Полного обхода каждого дома по периметру и проверки дневного и ночного освещения каждой кроны не было.
+
+---
+
 ## Сады и фасады · 8bfaec0b · 28.12.2026
 
 [51 полноразмерный снимок и сравнение с планом](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Gardens/Release/Review/index.html>) · [21 ролик](CaptureGuide.md). Геометрия всех 726 секций совпала по числу треугольников с индексом. Автоматическая сверка не выдала предупреждений. Это проверка целостности, ручные замечания перечислены отдельно.

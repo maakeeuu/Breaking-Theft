@@ -48,6 +48,19 @@ class GardenCoverage(unittest.TestCase):
         self.assertTrue(sh.contains_xy(by_name["mulch"], 4, 3))
         self.assertTrue(sh.contains_xy(by_name["yardEarth"], 11, 6))
         self.assertTrue(sh.contains_xy(by_name["yardSage"], 15, 5))
+        self.assertTrue(sh.contains_xy(by_name["yardFringe"], 16.15, 5))
+        self.assertTrue(sh.contains_xy(by_name["gravel"], 16.6, 5))
+
+    def test_curved_corners_stay_out_of_recess(self):
+        area = sh.box(0, 0, 12, 4)
+        path = sh.box(2, 1, 4, 5)
+        notch = area.difference(path)
+        bed = gardens._rounded(notch, .7)
+        self.assertTrue(bed.is_valid)
+        self.assertGreater(bed.area, notch.area*.9)
+        self.assertLess(bed.intersection(path).area, 1e-8)
+        self.assertGreater(len(bed.exterior.coords), len(notch.exterior.coords))
+        self.assertFalse(sh.covers(bed, sh.Point(0, 0)))
 
     def test_open_patio_and_front_path_keep_clearances(self):
         # A simplified plot with the same driveway, gate and front/rear conflicts
@@ -57,12 +70,13 @@ class GardenCoverage(unittest.TestCase):
         walk = sh.box(42, 52, 94, 64)
         door = sh.box(71.45, 41, 72.55, 52)
         gate = sh.box(74.5, 41, 76.5, 47)
+        fence = sh.box(62, 22, 86, 22.45)
         protected = sh.box(42, 15, 63, 50)
         house = dict(id=gardens.PATH, at=[72, 35.5], entry=[72, 41], facing=[0, 1],
                      finish="cream", profile="Ranch")
         ctx = dict(index=[house], buildings=[dict(outline=footprint.exterior.coords[:],
                    area=footprint.area, use="house")], drives=[drive, door], walk=walk,
-                   home=protected, footprints=footprint, _fence_area=gate, canopy=[],
+                   home=protected, footprints=footprint, _fence_area=gate.union(fence), canopy=[],
                    reflectance=lambda _: 150, height=lambda *_: 0., out=DISTRICT,
                    read=lambda _: {"surfaces": {"yardSage": []}})
         yards.gardens(ctx)
@@ -79,9 +93,13 @@ class GardenCoverage(unittest.TestCase):
         for _, slab, bias in hardscape:
             self.assertEqual(bias, 0.)
             self.assertLess(slab.bounds[3], footprint.bounds[1])
-        blocked = sh.union_all([footprint, walk, protected, gate, paved])
+        blocked = sh.union_all([footprint, walk, protected, gate, fence, paved])
         for bed, *_ in plan.beds:
             self.assertTrue(bed.disjoint(blocked))
+        screens = [b for b, *_, kind in plan.beds if kind == "bank"]
+        self.assertEqual(len(screens), 1)
+        self.assertLess(screens[0].distance(fence), 1.)
+        self.assertGreater(screens[0].area, 12.)
         for pos, *_ in plan.boxes:
             self.assertGreater(blocked.distance(sh.Point(pos)), .39)
 

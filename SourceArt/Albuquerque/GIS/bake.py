@@ -122,7 +122,7 @@ def unit_mesh(part):
 units=[{k:[unit_mesh(m) for m in sections] for k,sections in data.items()} for data in modules]
 
 def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
-    from facade_details import Joinery, bay_sizes
+    from facade_details import Joinery, approach, bay_sizes
     from reveals import SIZES
     # Derive orientation and usable spans from each edge, treating recesses independently.
     edges=[]
@@ -161,7 +161,7 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
                     continue
                 unit=Joinery(quad,pos,side,normal,base+sill,band)
                 if k.startswith('garage'):
-                    unit.garage(result['doorColour'],result['casing'])
+                    unit.garage(result['doorColour'],result['casing'],style)
                     continue
                 if k=='entry':
                     # Check clearance at both jambs before projecting a hood
@@ -224,7 +224,8 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
         if e is garage:
             offset=(length/2-2.85)*side
             leaf=result['garageLeaf']
-            pos=draw(e,'garage' if leaf=='flush' else leaf,offset,.01,style='flush' if leaf=='flush' else None)
+            special=leaf in ('flush','twin','framed')
+            pos=draw(e,'garage' if special else leaf,offset,.01,style=leaf if special else None)
             road=np.array(nearest_points(sh.Point(pos),network)[1].coords[0])
             if (road-pos)@normal<2 or math.dist(pos,road)>28:
                 continue
@@ -242,11 +243,35 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
             if side==1:high=length-5.62
             else:low=5.62
         inset=edge_ids[id(e)]==niche
+        spans=[]
         if e is door and (inset or high-low>=1.30):
             shift=length*.5 if inset else low+.64 if side==-1 else high-.64
+            # On long walls keep a separate run of windows on each side
+            # if a potential approach is visible in the ground returns.
+            if front_bay and high-low>6 and rec['profile']=='Ranch' and 'streetPhoto' not in result:
+                ids=samples.query_ball_point(c,length*.5+7)
+                found=approach(returns[ids],c-right*length*.5,right,normal,low,high,shift)
+                if found:
+                    u,evidence=found
+                    p=c+right*(u-length*.5)
+                    step=p+normal*1.35
+                    if garage is None:
+                        target=nearest_points(sh.Point(step),walk)[1]
+                    else:
+                        _,gc,gl,gr,gn=garage
+                        bay=gc+gr*(gl/2-2.85)*side
+                        road=nearest_points(sh.Point(bay),network)[1]
+                        target=nearest_points(sh.Point(step),sh.LineString([bay,road]))[1]
+                    trial=sh.LineString([p+normal*.015,step,target])
+                    if trial.length<15.9 and not trial.buffer(.56,cap_style='flat').intersects(footprints):
+                        shift=u
+                        result['entryEvidence']=evidence
             pos=draw(e,'entry',shift-length/2,.035,style=result['streetLight'] if front_bay else None)
             result['entry']=pos.round(3).tolist()
             if inset:low=high
+            elif 'entryEvidence' in result:
+                spans.append((low,shift-.82))
+                low=shift+.82
             elif side==-1:low+=1.46
             else:high-=1.46
             # Small landing at the door, then route to the walk or a driveway.
@@ -269,10 +294,14 @@ def fit_facade(poly,front,rec,base,wall,top,elevation,upper=False):
                 if link.intersection(footprints).length<.02 and link.length<16:path=link
             drives.append(path.buffer(.55,cap_style='flat').difference(poly))
         # Window bays fit remaining spans, with narrower lights on short returns.
-        span=high-low
-        if span<1.60 or rec['area']<45:continue
-        for centre,style,tall,width,sill,scale in bay_sizes(span,result,front_bay,upper,wall):
-            offset=low+centre-length*.5
+        if rec['area']<45:continue
+        spans.append((low,high))
+        bays=((start+centre,style,tall,width,sill,scale)
+              for start,end in spans if end-start>=1.60
+              for centre,style,tall,width,sill,scale in
+              bay_sizes(end-start,result,front_bay,upper,wall,float(right@front)))
+        for centre,style,tall,width,sill,scale in bays:
+            offset=centre-length*.5
             half=width*(.61 if tall else .85)
             ends=[c+right*(offset+s*half) for s in (-1,1)]
             # Do not place a light in a party wall, including the stepped row

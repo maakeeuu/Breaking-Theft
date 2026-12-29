@@ -38,7 +38,13 @@ public sealed class PiermontLampCache : IProcessSceneWithReport
         front.SetShadowUpdateMode(ShadowUpdateMode.EveryFrame);
         front.alwaysDrawDynamicShadows=false;
         dining.alwaysDrawDynamicShadows=true;
-        dining.SetShadowUpdateMode(ShadowUpdateMode.OnEnable);
-        Debug.Log("Piermont: static dining shadows cached, moving casters refreshed every frame.");
+        foreach(var light in lights)
+        {
+            if(light!=dining && (light.name!="Reading lamp" || light==front ||
+                light.shadowUpdateMode!=ShadowUpdateMode.OnEnable))continue;
+            light.SetShadowUpdateMode(ShadowUpdateMode.OnDemand);
+            light.gameObject.AddComponent<ABQ.PiermontRoomShadows>();
+        }
+        Debug.Log("Piermont: static room shadows cached, mixed updates near moving casters.");
     }
 }

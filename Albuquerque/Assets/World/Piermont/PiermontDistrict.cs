@@ -140,6 +140,7 @@ namespace ABQ
             Ground("yardOchre","DED1C2",finishes.sand,finishes.sandNormal,.32f);
             Ground("yardEarth","BCB2AF",finishes.sand,finishes.sandNormal,.32f);
             Ground("yardSage","D7FBBC",finishes.grass,finishes.grassNormal,.23f);
+            Ground("yardFringe","DFD5A5",finishes.grass,finishes.grassNormal,.23f);
             Ground("mulch","926F58",finishes.sand,finishes.sandNormal,.46f);
             Tint("saltillo",finishes.brick,"C48867");
             Tint("limebrick",finishes.brick,"E3D9C6");Tint("slateTrim",plain,"4A5D69");
@@ -164,8 +165,17 @@ namespace ABQ
             // These are individual solid blades. Only leafy branches need holes.
             palette["yucca"].SetTexture("_BaseColorMap",Texture2D.whiteTexture);
             Tint("rush",palette["yucca"],"A89F5F");
-            Tint("sprig",finishes.branch,"D3D7AD");
-            Tint("sprigSun",finishes.branch,"F9E995");
+            void Bough(string key,string hex)
+            {
+                Tint(key,finishes.branch,hex,.14f);
+                var m=palette[key];
+                m.SetTexture("_BaseColorMap",finishes.boughs);
+                // Keep the bent canopy normals on both sides of each twig.
+                m.SetFloat("_DoubleSidedNormalMode",2);
+                m.SetVector("_DoubleSidedConstants",Vector4.one);
+            }
+            Bough("bough","9AB793");Bough("boughSage","C5C6A0");
+            Bough("boughNeedle","88A39B");Bough("boughRed","FF734F");
             Tint("copper",foliage,"924637");
             Tint("leaf",foliage,"5E7744");Tint("sage",foliage,"94A15C");Tint("pine",foliage,"384D30");
             Tint("twig",Find("FtBark"),"614D3E");Tint("olive",foliage,"778B43");Tint("needles",foliage,"4D6238");
@@ -285,7 +295,21 @@ namespace ABQ
                     // the partition. All vertices and all shadow passes remain.
                     if(Math.Abs(centre.x)==30 && Math.Abs(centre.z)==30 && band!=0 && band!=Far)
                         result.SplitLot(centre);
-                    result.IndexCorners();
+                    int corners=result.vertices.Count+(result.strip?.vertices.Count??0);
+                    // Let Unity reject dense groups outside a frustum or shadow
+                    // cascade. Do not multiply the draws of distant blocks.
+                    if(band==Near)
+                    {
+                        var side=result.strip;
+                        result.Subdivide();
+                        side?.Subdivide();
+                    }
+                    for(var part=result;part!=null;part=part.strip)
+                    {
+                        corners-=part.ends[^1];
+                        part.IndexCorners();
+                    }
+                    if(corners!=0)throw new InvalidDataException("Piermont partition lost triangles");
                 }
                 return result;
             }
@@ -319,22 +343,51 @@ namespace ABQ
             {
                 bool InStrip(Vector3 p)=>centre.z<0?p.z>=-7.25f:p.z<=8.36f;
                 bool Move(int i)=>InStrip(vertices[i]) || InStrip(vertices[i+1]) || InStrip(vertices[i+2]);
+                Split(Move,3);
+            }
+
+            // Partition on triangle centres, after producing normals and UVs.
+            // Keep the entire linked set at the same LOD with one probe anchor.
+            void Subdivide()
+            {
+                if(vertices.Count<16000*3)return;
+                var before=strip;
+                var lo=vertices[0];
+                var hi=lo;
+                foreach(var p in vertices){lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);}
+                var cut=(lo+hi)*1.5f;
+                bool AlongX(int i)=>vertices[i].x+vertices[i+1].x+vertices[i+2].x>cut.x;
+                Split(AlongX,3000*3);
+                for(var part=this;part!=before; )
+                {
+                    var next=part.strip;
+                    if(part.vertices.Count>=9500*3)
+                    {
+                        var points=part.vertices;
+                        part.Split(i=>points[i].z+points[i+1].z+points[i+2].z>cut.z,2600*3);
+                    }
+                    part=next;
+                }
+            }
+
+            void Split(Func<int,bool> move,int minimum)
+            {
                 int size=0;
-                for(int i=0;i<vertices.Count;i+=3)if(Move(i))size+=3;
-                if(size==0 || size==vertices.Count)return;
-                strip=new Packet{uv=new Vector2[size],normals=new Vector3[size],tangents=new Vector4[size],
+                for(int i=0;i<vertices.Count;i+=3)if(move(i))size+=3;
+                if(size<minimum || vertices.Count-size<minimum)return;
+                strip=new Packet{strip=strip,uv=new Vector2[size],normals=new Vector3[size],tangents=new Vector4[size],
                     indices=new int[size]};
                 strip.vertices.Capacity=size;
                 var names=new List<string>();
                 var offsets=new List<int>{0};
-                int write=0;
+                int write=0,kept=0;
                 for(int m=0;m<materials.Length;m++)
                 {
-                    int from=ends[m],to=ends[m+1];
-                    ends[m]=write;
+                    int from=ends[m],to=ends[m+1],start=write;
+                    string material=materials[m];
                     for(int i=from;i<to;i+=3)
                     {
-                        if(Move(i))
+                        if(move(i))
                         {
                             int dst=strip.vertices.Count;
                             for(int k=i;k<i+3;k++)strip.vertices.Add(vertices[k]);
@@ -354,13 +407,19 @@ namespace ABQ
                             write+=3;
                         }
                     }
+                    if(start!=write)
+                    {
+                        materials[kept]=material;
+                        ends[kept++]=start;
+                    }
                     if(strip.vertices.Count==offsets[^1])continue;
-                    names.Add(materials[m]);offsets.Add(strip.vertices.Count);
+                    names.Add(material);offsets.Add(strip.vertices.Count);
                 }
-                ends[^1]=write;
+                Array.Resize(ref materials,kept);
+                Array.Resize(ref ends,kept+1);
+                ends[kept]=write;
                 vertices.RemoveRange(write,size);
                 strip.materials=names.ToArray();strip.ends=offsets.ToArray();
-                strip.IndexCorners();
             }
 
             // A small fixed cache also catches shared edges between neighbouring
@@ -398,25 +457,31 @@ namespace ABQ
                 vertices.RemoveRange(used,vertices.Count-used);
             }
 
-            // JHS_LeafAtlas has four independent branches. The pair of
-            // triangles is emitted in a,b,c / a,c,d order. Using world-space
-            // UVs here would slice leaves off at the crown silhouette.
-            void ProjectSprigs(int start,int end)
+            // The three broadleaf quadrants and the fine-leaf quadrant are
+            // rendered by SourceArt/Albuquerque/Modules/canopy.py. In ABQ1
+            // a complete branch is always a,b,c / a,c,d before spatial splits.
+            void ProjectBoughs(int start,int end,bool needle)
             {
-                if((end-start)%6!=0)throw new InvalidDataException("Incomplete Piermont leaf card");
+                if((end-start)%6!=0)throw new InvalidDataException("Incomplete Piermont bough");
                 for(int i=start;i<end;i+=6)
                 {
-                    var root=vertices[i];
-                    var u=(vertices[i+1]-root).normalized;
-                    var n=Vector3.Cross(u,vertices[i+5]-root).normalized;
-                    var t=new Vector4(u.x,u.y,u.z,1);
-                    for(int j=i;j<i+6;j++){normals[j]=n;tangents[j]=t;}
-                    int slot=(i-start)/6%4;
-                    float x=.5f*(slot&1)+.075f,y=.5f*(slot>>1)+.004f;
+                    var across=(vertices[i+1]-vertices[i]).normalized;
+                    var axis=(vertices[i+5]-vertices[i]).normalized;
+                    int slot=needle?3:(i-start)/6%3;
+                    float x=.5f*(slot&1)+.006f,y=.5f*(slot>>1)+.006f;
                     uv[i]=uv[i+3]=new Vector2(x,y);
-                    uv[i+1]=new Vector2(x+.35f,y);
-                    uv[i+2]=uv[i+4]=new Vector2(x+.35f,y+.492f);
-                    uv[i+5]=new Vector2(x,y+.492f);
+                    uv[i+1]=new Vector2(x+.488f,y);
+                    uv[i+2]=uv[i+4]=new Vector2(x+.488f,y+.488f);
+                    uv[i+5]=new Vector2(x,y+.488f);
+                    for(int j=0;j<6;j++)
+                    {
+                        bool right=j==1 || j==2 || j==4;
+                        bool tip=j==2 || j==4 || j==5;
+                        var n=(Vector3.up*.56f+axis*(tip ? .90f : .48f)+across*(right ? .51f : -.51f)).normalized;
+                        var tangent=Vector3.ProjectOnPlane(across,n).normalized;
+                        normals[i+j]=n;
+                        tangents[i+j]=new Vector4(tangent.x,tangent.y,tangent.z,1);
+                    }
                 }
             }
 
@@ -429,12 +494,12 @@ namespace ABQ
                 for(int m=0;m<materials.Length;m++)
                 {
                     string key=materials[m];
-                    if(key=="sprig" || key=="sprigSun")
+                    if(key is "bough" or "boughSage" or "boughRed" or "boughNeedle")
                     {
-                        ProjectSprigs(ends[m],ends[m+1]);
+                        ProjectBoughs(ends[m],ends[m+1],key=="boughNeedle");
                         continue;
                     }
-                    bool leaves=key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles" || key=="copper" || key=="yucca";
+                    bool leaves=key=="twig" || key=="leaf" || key=="pine" || key=="olive" || key=="sage" || key=="needles" || key=="copper" || key=="yucca";
                     if(leaves)
                     {
                         sums??=new Dictionary<Vector3,Vector3>();
@@ -525,16 +590,23 @@ namespace ABQ
             mesh.UploadMeshData(true);
             if(packet.strip!=null)
             {
-                var other=CreateMesh(cell,band,packet.strip);
-                other.name=label+" strip";
-                other.transform.SetParent(go.transform,false);
-                // Preserve the unsplit renderer centre for light probes.
                 var bounds=mesh.bounds;
-                bounds.Encapsulate(other.GetComponent<MeshFilter>().sharedMesh.bounds);
                 var anchor=new GameObject("Probe centre").transform;
-                anchor.SetParent(go.transform,false);anchor.localPosition=bounds.center;
+                anchor.SetParent(go.transform,false);
                 go.GetComponent<MeshRenderer>().probeAnchor=anchor;
-                other.GetComponent<MeshRenderer>().probeAnchor=anchor;
+                var part=packet.strip;
+                while(part!=null)
+                {
+                    var next=part.strip;
+                    part.strip=null;
+                    var other=CreateMesh(cell,band,part);
+                    other.name=label+" strip";
+                    other.transform.SetParent(go.transform,false);
+                    other.GetComponent<MeshRenderer>().probeAnchor=anchor;
+                    bounds.Encapsulate(other.GetComponent<MeshFilter>().sharedMesh.bounds);
+                    part=next;
+                }
+                anchor.localPosition=bounds.center;
             }
             return go;
         }

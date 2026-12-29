@@ -55,10 +55,53 @@ def schedule(rec, model, shape):
         casing = 'slateTrim' if finish == 'putty' else model['trim']
         leaf = 'flush' if light=='picture' else 'garage'
         band = model['trim']
+    if rec['profile']=='Ranch' and rec['id'] not in OBSERVED:
+        # Two additional leaf patterns fit the existing surveyed vehicle opening.
+        if finish in ('masonry','siding') or accent=='siding':
+            leaf='framed'
+        elif rec['area']>270 and shape!='flat':
+            leaf='twin'
+    if rec['id']=='683022149':
+        # 3805 Piermont. Outer storm sash in the same aperture.
+        light, casing = 'storm', 'metal'
+    if rec['id']=='683022071':
+        # Insulating units at 3817 Piermont use a wider spacer and sash.
+        light, casing = 'thermal', 'trim'
     model.update(streetLight=light, casing=casing, garageLeaf=leaf, band=band)
 
 
-def bay_sizes(span, model, front, upper, wall):
+def approach(points, start, right, normal, low, high, default):
+    """Find a possible walkway on a broad elevation, away from apron and corners.
+
+    Two or more independent 2 m ground samples must be brighter than the
+    surroundings and follow the same normal away from the wall. This is a
+    position hypothesis, not a length or width measurement of a door.
+    """
+    along = (points[:,:2]-start)@right
+    out = (points[:,:2]-start)@normal
+    valid = (along>low) & (along<high) & (out>.38) & (out<6.45)
+    if valid.sum()<6:
+        return None
+    u,v,intensity = along[valid],out[valid],points[valid,2]
+    best = None
+    for candidate in u[(u>low+2.55)&(u<high-2.55)]:
+        strip = np.abs(u-candidate)<.86
+        if strip.sum()<2 or min(v[strip])>2.65 or np.ptp(v[strip])<1.7:
+            continue
+        position = float(np.mean(u[strip]))
+        if min(position-low,high-position)<2.5:
+            continue
+        inside = float(np.median(intensity[strip]))
+        contrast = inside-float(np.median(intensity[~strip]))
+        if inside<134 or contrast<25 or min(intensity[strip])<90:
+            continue
+        score = contrast + 11*strip.sum() - 3*abs(default-position)
+        if best is None or score>best[0]:
+            best = score, position, dict(samples=int(strip.sum()), contrast=round(contrast,1))
+    return best and best[1:]
+
+
+def bay_sizes(span, model, front, upper, wall, aspect=0.):
     """Local centre, style, tall, width factor, sill, height factor.
 
     The clear span already excludes doors, garage bays and return corners.
@@ -70,17 +113,27 @@ def bay_sizes(span, model, front, upper, wall):
         pitch = 3.04
     elif front:
         pitch = dict(picture=3.41, posts=3.08, grille=3.32, vertical=3.48,
-                     slider=2.92, paired=2.82)[scheme]
+                     slider=2.92, paired=2.82, storm=3.2, thermal=3.35)[scheme]
     else:
         pitch = 3.18 if scheme in ('picture','grille','vertical') else 2.84
     count = max(1, int((span+.8)/pitch))
-    hero = front and not upper and scheme in ('picture','grille','vertical','posts')
-    if hero and span > 8.6:
-        count = max(3, count)
+    hero = front and not upper and scheme in ('picture','grille','vertical','posts','thermal')
+    if hero and span>8.6:
+        count=max(3,count)
     widths = [1.] * count
     main = (count-1)//2
     if hero and count > 1:
-        widths[main] = 1.46
+        if scheme in ('posts','vertical'):
+            main = count-1
+        elif scheme=='picture' and count>2:
+            main = 0
+        widths[main] = 1.38 if scheme=='grille' else 1.55
+    elif count>1:
+        # Group one pair towards the back of a service elevation. Use
+        # the direction of the return to mirror the grouping on each side.
+        outer = 0 if aspect<0 else count-1
+        widths[outer] = .76 if upper else .85
+        widths[count-1-outer] = 1.17
     total = sum(widths)
     cursor = 0.
     for i, weight in enumerate(widths):
@@ -89,21 +142,31 @@ def bay_sizes(span, model, front, upper, wall):
         cursor += pitch
         if upper:
             sill = max(.36,min(.86,wall-1.52))
-            yield centre, 'paired' if front else None, False, min(1.16,(pitch-.52)/1.7,pitch/2.95), sill, 1.
+            if count>1 and i==outer:
+                # Privacy glazing has a higher sill but a common head.
+                style='awning' if not front else 'casement'
+                yield centre, style, False, min(.82,(pitch-.52)/1.7), sill+.26, .76
+            else:
+                style='thermal' if scheme in ('picture','thermal') else 'casement' if front else 'paired'
+                yield centre, style, False, min(1.2,(pitch-.52)/1.7,pitch/2.75), sill, 1.
             continue
         if front:
-            style = scheme if i == main or not hero else 'paired'
+            style = scheme if i == main or not hero else 'casement' if i < main else 'paired'
             tall = (pitch < 2.6 and not hero) or (style=='posts' and pitch < 3.15)
             sill = .58 if style=='posts' else .65 if tall else .71 if hero and i==main else .86
             scale = 1.14 if hero and i==main and not tall else 1.
             limit = 1.84 if hero and i==main else 1.16
         else:
-            # Narrow returns and service elevations get high hopper lights.
-            style = 'awning' if span < 4.2 and scheme not in ('slider','posts') else None
-            tall = style is None and pitch < 2.6
-            sill = 1.22 if style else .68 if tall else .91
-            scale = .68 if style else 1.
-            limit = .88 if style else 1.16
+            if span<4.2 or count>1 and i==outer and abs(aspect)>.6:
+                style, tall, sill, scale, limit = 'awning',False,1.22,.68,.88
+            elif abs(aspect)<.6 and i==main:
+                style, tall, sill, scale, limit = 'thermal',False,.71,1.13,1.57
+            else:
+                # One of the smaller corner rooms uses a projecting vertical
+                # casement. Keep Blender sliders on the longer return.
+                style = 'casement' if i==main else 'paired' if i<main else None
+                tall = pitch<2.6 or (style=='casement' and wall>2.9)
+                sill, scale, limit = .63 if tall else .91, 1., 1.14
         width = min(limit,(pitch-.52)/(1.22 if tall else 1.7))
         yield centre, None if style=='slider' else style, tall, width, sill, scale
 
@@ -157,20 +220,23 @@ class Joinery:
             self.quad(self.band, mat, far[i-1], far[i], near[i], near[i-1])
 
     def slats(self, w, h, vertical, colour):
-        # Narrow folded blades behind the glazing bars. Two surfaces per
-        # blade retain their changing highlights without solid-box overdraw.
+        # Fold broad leaves towards the frame with a clear centre. Thin
+        # alternating gaps across the entire pane produced a moire pattern.
         if vertical:
-            count = max(4, round(w/.103))
-            for i in range(count):
-                x = (i+.5-count*.5)*w/count
-                a, b = x-.43*w/count, x+.43*w/count
-                self.quad(self.band, colour, self.pt(a,.065,-.101), self.pt(a,h-.065,-.101),
-                          self.pt(b,h-.065,-.084), self.pt(b,.065,-.084))
+            for sign in (-1,1):
+                length = w*(.22 if sign<0 else .30)
+                count = max(2,round(length/.12))
+                lo = -w*.5 if sign<0 else w*.5-length
+                for i in range(count):
+                    a,b = lo+length*i/count,lo+length*(i+1)/count
+                    u,v = (-.102,-.075) if i%2 else (-.075,-.102)
+                    self.quad(self.band, colour, self.pt(a,.065,u), self.pt(a,h-.065,u),
+                              self.pt(b,h-.065,v), self.pt(b,.065,v))
         else:
-            for i in range(max(2, round(.46*h/.055))):
-                y = h-.103-i*.055
-                self.quad(self.band, colour, self.pt(-w*.5,y,-.083), self.pt(-w*.5,y+.041,-.10),
-                          self.pt(w*.5,y+.041,-.10), self.pt(w*.5,y,-.083))
+            drop=min(.48*h,.14+.16*w)
+            self.quad(self.band,colour,self.pt(-w*.5,h-drop,-.087),self.pt(-w*.5,h-.05,-.104),
+                      self.pt(w*.5,h-.05,-.104), self.pt(w*.5,h-drop,-.087))
+            self.box('joint', 0,h-drop,w,.021,-.089,-.072)
 
     def window(self, style, frame, w, h, apron=False):
         # One closed glass insert in each aperture at both distances. The
@@ -183,6 +249,20 @@ class Joinery:
         self.box('concrete', 0, .011, w+.025, .049, -.103, .052)
         if style == 'awning':
             self.box('metal', 0, h*.55, w-.108, .029, -.117, -.030)
+            return
+        if style=='casement':
+            self.box(frame, -.124*w, h*.5, .052, h-.109, -.114, -.032)
+            self.box(frame, .19*w, h*.68, .626*w-.10, .032, -.112, -.035)
+            return
+        if style in ('thermal','storm'):
+            split = h*(.5 if style=='storm' else .78)
+            self.box(frame,0,split,w-.108,.058,-.116,-.032)
+            if style=='storm':
+                for sign in (-1,1):
+                    self.box(frame,sign*(w*.5-.037),h*.5,.043,h-.01,-.046,.028)
+                    self.box(frame,0,h*.5+sign*(h*.5-.037),w-.105,.043,-.043,.029)
+            else:
+                self.box(frame,.17*w,split*.5,.054,split-.072,-.115,-.042)
             return
         if style in ('picture', 'posts', 'vertical'):
             for s in (-1, 1):
@@ -210,17 +290,29 @@ class Joinery:
             for y in (.16*h, .84*h):
                 self.box('bronze', 0, y, w+.04, .023, -.002, .033, True)
 
-    def garage(self, finish, casing):
+    def garage(self, finish, casing, style):
         # Four flush horizontal sections, an inset weather channel and handle.
         self.box('shadow', 0, 1.075, 4.888, 2.135, -.163, -.149)
-        for i in range(4):
-            self.box(finish, 0, .3025+i*.504, 4.737, .497, -.152, -.104)
+        twin=style=='twin'
+        if twin:
+            self.box(casing,0,1.066,.133,2.1,-.152,-.012)
+        for centre in (-1.218,1.218) if twin else (0.,):
+            width=2.302 if twin else 4.737
+            for i in range(4):
+                self.box(finish, centre, .3025+i*.504, width, .497, -.152, -.104)
+            if self.band=='near':
+                self.box('bronze', centre, .531, .211, .059, -.109, -.064)
+                self.box('metal', centre, .535, .165, .023, -.068, -.043)
+        if style=='framed':
+            for sign in (-1,1):
+                self.box(casing,sign*2.503,1.1,.145,2.23,-.032,.065)
+            self.box(casing,0,2.225,5.17,.155,-.028,.105)
+            for x in (-1.74,-.58,.58,1.74):
+                self.box(casing,x,1.82,.978,.31,-.119,-.07)
+                self.box('shadow',x,1.82,.899,.225,-.073,-.064)
         for s in (-1, 1):
             self.box(casing, s*2.412, 1.075, .082, 2.15, -.159, -.028)
         self.box(casing, 0, 2.11, 4.744, .084, -.153, -.027)
-        if self.band == 'near':
-            self.box('bronze', 0, .531, .211, .059, -.109, -.064)
-            self.box('metal', 0, .535, .165, .023, -.068, -.043)
 
     def entry(self, style, trim, lamp_side, hood):
         """In-recess iron storm door and unlit fixture. No light sources."""

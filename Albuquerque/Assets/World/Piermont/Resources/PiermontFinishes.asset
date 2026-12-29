@@ -26,3 +26,4 @@ MonoBehaviour:
   gravelNormal: {fileID: 2800000, guid: e7085cfbf6dc43e89c9d2f8a4a831997, type: 3}
   sand: {fileID: 2800000, guid: ee643a4665424519abe6c4df099ae4ab, type: 3}
   sandNormal: {fileID: 2800000, guid: e313434084aa4bdb97e89c7b8b9df6d8, type: 3}
+  boughs: {fileID: 2800000, guid: aaed52d6f88c4e4ca4c4ba39dcd6083d, type: 3}

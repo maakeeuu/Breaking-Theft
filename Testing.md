@@ -350,3 +350,15 @@ $py = '../district-venv/Scripts/python.exe'
 | Paired/hdrp | `-abqPerfFixed -abqFrameMetrics -piermontRender` | Шесть камер. Для базы отдельный запуск предыдущей сборки в Paired/previous с теми же параметрами. |
 
 [Галерея и обработка](SourceArt/Albuquerque/Reports/CaptureGuide.md). У контрольной версии 94 успешные проверки с записью, 5 265 замеренных кадров без записи. Число кадров зависит от нагрузки. Убедиться в совпадении идентификатора сборки и хеша района между запусками новой версии. Порог 60 FPS остаётся открытым.
+
+## Кроны, задние дворы и фасады · 29.12.2026 · a180674b
+
+```powershell
+$py = '../district-venv/Scripts/python.exe'
+& $py -B -m unittest discover -s SourceArt/Albuquerque/GIS -p 'test_*.py'
+& $py -B -m unittest discover -s Tools -p 'test_*_partition.py'
+```
+
+Пройдены 18 и 16 тестов. Использовать команды Player из раздела 8bfaec0b выше с новым каталогом. Журнал `district` должен содержать 97 проверок, включая Canopy, Treetops и RearBorder. Проверить стык ответвлений, форму крон и просветы, посадки у задних стен и ворота с разделением. В папке съёмки 54 PNG и 22 эпизода. В `travel.log` проверить `mixed=True` и `mixed=False` у обеих ламп, факт попадания только в Breakfast_B и сохранение состояния после возврата. В `travel/Travel.csv` четыре участка, в этой сборке 6 027 кадров. Без записи видео среднее 49,98 FPS и p95 31,51 мс на Radeon RX 580 при параллельной работе другой игры.
+
+Для сопоставления шести видов запустить сначала прежнюю сборку в Paired/previous, затем новую в Paired/hdrp. Повторить в обратном порядке в Return/hdrp и Return/previous. Один процесс Player за раз. [Восстановление галереи](SourceArt/Albuquerque/Reports/CaptureGuide.md) · [Результаты обеих серий](SourceArt/Albuquerque/Reports/PerformanceReport.md).

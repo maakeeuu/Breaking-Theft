@@ -34,6 +34,28 @@ def _pieces(shape, threshold=0.):
     return [p for p in sh.get_parts(shape) if p.geom_type == "Polygon" and p.area > threshold]
 
 
+def _rounded(plot, radius):
+    """Quadratic fillets on clipped contours, staying inside the planting envelope."""
+    rough = plot.simplify(.085)
+    if rough.interiors:
+        # A hole can be a tree well, gate or footpath. Do not bridge it.
+        return rough
+    ring = np.asarray(rough.exterior.coords[:-1])
+    d = np.roll(ring, -1, axis=0) - ring
+    scale = np.minimum(.46, radius/np.maximum(np.linalg.norm(d, axis=1), .00001))
+    right = d*scale[:,None]
+    left = -np.roll(right, 1, axis=0)
+    t = np.linspace(0, 1, 5)[None,:,None]
+    smooth = sh.Polygon((ring[:,None,:]+left[:,None,:]*(1-t)**2 +
+                         right[:,None,:]*t**2).reshape((-1,2)))
+    if not smooth.is_valid:
+        return rough
+    # At re-entrant corners the arc can cut across a reserved path or another
+    # planter. Clip just those overshoots, then remove very short chords.
+    inside = max(_pieces(smooth.intersection(plot)), key=lambda g:g.area, default=rough)
+    return inside.simplify(.026)
+
+
 def _subtract(area, obstacles):
     # Clip against local features only. A 500 m strip of sidewalk should not
     # force every planter to be differenced against the entire street network.
@@ -66,6 +88,11 @@ class GardenPlan:
         fields = defaultdict(list)
         for finish, pieces in self.lawns:
             fields[finish].extend(pieces)
+        if "yardSage" in fields:
+            grass = sh.union_all(fields["yardSage"])
+            # Fade the outside of an irrigated lawn into dry grass, keeping
+            # both classes in the same cut surface as the neighbouring gravel.
+            fields["yardFringe"] = [grass.buffer(.26,quad_segs=3).simplify(.05)]
         for finish, plots in [*groups.items(), *fields.items()]:
             area = sh.union_all(plots).intersection(soil).difference(claimed)
             overlays[finish] = overlays.get(finish, sh.Polygon()).union(area)
@@ -173,26 +200,37 @@ def _arroyo(ctx, line):
 
 def _rosette(ctx, x, z, y, radius, angle, upright):
     """Folded blades from the basal crown. Outer leaves bow down, inner leaves rise."""
-    quad,tri = ctx["quad"],ctx["tri"]
+    quad = ctx["quad"]
     foot = (x, y-.054, z)
     mat = "yucca" if upright else "rush"
     # Use a compact silhouette at the middle distance, with no view-facing cards.
-    for group,total in (("near",14 if upright else 15), ("mid",5)):
+    for group,total in (("near",14 if upright else 12), ("mid",5)):
         for j in range(total):
             t = j/total
             u = angle + j*GOLDEN
             dx,dz = cos(u),sin(u)
-            length = radius*(.91-.63*t)
-            w = radius*(.125 if upright else .048) * (1.85 if group=="mid" else 1)
-            h = radius*(.39 + 1.21*t + .105*cos(u*3))*(1 if upright else .68)
+            length = radius*(.89-.58*t+.067*cos(u*2.7))
+            w = radius*(.087 if upright else .036) * (1.85 if group=="mid" else 1)
+            h = radius*(.32 + 1.16*t + .14*cos(u*3))*(1 if upright else .84)
             mid = min(.49*radius, length*.46)
             bend = y + .63*h + (.17*radius if not upright else 0)
-            tip = (x+dx*length,y+h,z+dz*length)
+            curl = (.05 if upright else .17)*radius*sin(u+angle)
+            tip = (x+dx*length-dz*curl,y+h,z+dz*length+dx*curl)
             left = (x+dx*mid-w*dz,bend,z+dz*mid+w*dx)
             right = (x+dx*mid+w*dz,bend,z+dz*mid-w*dx)
             shade = ("rush" if upright else "yucca") if j%5==1 else mat
             quad(group,shade,foot,left,tip,right)
-            # The leaf material is double-sided. Keep just two triangles.
+    if upright and radius>.43 and sin(angle*2.1)>.38:
+        # A single branching inflorescence above a mature rosette. Smaller
+        # plants and middle distance retain only the blade silhouette.
+        top = (x+.13*radius*dx,y+radius*2.38,z+.13*radius*dz)
+        ctx["cylinder"](foot,top,.015,.007,"twig","near",4)
+        for i in range(6):
+            u = angle+i*GOLDEN
+            axis = np.array([cos(u),0,sin(u)])
+            base = np.asarray(top) + (np.asarray(foot)-top)*(.012+.054*i)
+            tip = base + axis*(.070+.008*i) + np.array([0,.077,0])
+            ctx["cylinder"](base,tip,.009,.038,"cream" if i%3 else "rush","near",3)
 
 
 def _plant(ctx, bed, finish, side, kind, reserve, counts):
@@ -205,34 +243,51 @@ def _plant(ctx, bed, finish, side, kind, reserve, counts):
     normal = np.asarray([-side[1],side[0]])
     phase = float(centre @ side)*.61 + float(centre @ normal)*.38
     width,length = np.ptp((np.asarray(bed.exterior.coords)-centre) @ np.stack((side,normal),axis=1),axis=0)
-    limit = min(6, max(2, ceil(bed.area*.39)))
+    limit = min(16 if kind=="bank" else 10, max(2, ceil(sqrt(bed.area)*(2.6 if kind=="bank" else 1.94))))
     placed = []
     count = 0
     sh.prepare(safe)
-    for j in range(24):
+    for j in range(76 if kind=="bank" else 46):
         a = phase + GOLDEN*j
         # Alternate a tight cluster at the crown of the bed with an outlier.
         s = 0 if j==0 else .19+.27*((j*7)%11)/10
-        x,z = centre+s*(cos(a)*width*side+sin(a)*length*normal)
+        if kind=="bank" and j:
+            # Spread the taller shrubs along the whole rear screen, even for
+            # L-shaped pockets where the largest inscribed circle is at one end.
+            rim = bed.exterior.interpolate((j*.618033989)%1, normalized=True)
+            x,z = np.asarray(rim.coords[0]) + (.37+.45*s)*(cos(a)*side+sin(a)*normal)
+        else:
+            x,z = centre+s*(cos(a)*width*side+sin(a)*length*normal)
         if not sh.contains_xy(safe,x,z):
             continue
         p = sh.Point(x,z)
-        radius = min(p.distance(safe.boundary), (.55 if count==0 else .33)+.09*sin(a))
+        target = (.89 if kind=="bank" else .76) if count==0 else .49
+        radius = min(p.distance(safe.boundary), target+.12*sin(a))
         for px,pz,r in placed:
             radius = min(radius, dist((x,z),(px,pz))-r-.045)
-        if radius < .185 or len(reserve.query(p,predicate="dwithin",distance=radius+.045)):
+        if radius < .195 or len(reserve.query(p,predicate="dwithin",distance=radius+.045)):
             continue
         ctx["key"] = ctx["cell"](x,z)
         y = ctx["height"](x,z)-.028
         placed.append((x,z,radius))
-        if count and cos(a*1.37) < -.48 and kind!="shrub":
-            _rock(ctx,x,z,radius,a,"stone" if finish=="mulch" else "buff",y)
+        if count and cos(a*1.37) < -.62 and kind not in ("shrub","bank"):
+            _rock(ctx,x,z,radius,a,"stone" if finish=="mulch" else "fieldstone",y)
             counts["stone"]+=1
-        elif kind=="shrub" or (count==0 and sin(phase)>.12):
+        elif (kind=="shrub" or kind=="bank" and (not count or radius>.32) or
+              count==0 and sin(phase)>-.27 or radius>.42 and sin(phase+a)>.68):
             pigment = "olive" if cos(phase)>.35 else "leaf"
-            h = radius*(1.1+.4*cos(a))
-            foliage.spray((x,y+.42*h,z),radius*.86,h*.63,a,pigment,"near",5,9)
-            foliage.spray((x,y+.42*h,z),radius*.86,h*.63,a,pigment,"mid",4,2)
+            h = radius*((1.73 if kind=="bank" else 1.32)+.43*cos(a))
+            bud = (x,y+.34*h,z)
+            # A visible root and two inclined shoots ground the foliage,
+            # including the sparser second level of detail on a bank.
+            for layer in ("near","mid"):
+                ctx["cylinder"]((x,y-.08,z),bud,radius*.068,radius*.028,"twig",layer,4)
+            for direction in (a,a+2.41):
+                end = foliage.offset(bud,direction,.38*radius,.12*h)
+                ctx["cylinder"]((x,y-.04,z),end,radius*.043,radius*.015,"twig","near",3)
+                foliage.spray(end,radius*.49,h*.46,direction,pigment,"near",4,6)
+            foliage.spray(bud,radius*.84,h*.68,a,pigment,"near",5,8)
+            foliage.spray(bud,radius*.84,h*.68,a,pigment,"mid",4,2)
             counts["shrub"]+=1
             count+=1
         else:
@@ -330,8 +385,8 @@ def _pave(ctx, plan, wet):
 def _island(area, side, normal, width, depth, curvature):
     """Round or crescent-shaped beds follow the available planting pocket."""
     centre = np.asarray(sh.maximum_inscribed_circle(area, tolerance=.23).coords[0])
-    t = np.linspace(0, tau, 18, endpoint=False)
-    edge = width*np.cos(t)
+    t = np.linspace(0, tau, 32, endpoint=False)
+    edge = width*np.cos(t)*(1+.12*np.sin(2*t))
     crown = depth*(np.sin(t)*(1 + .26*np.cos(t)) + curvature*np.cos(2*t))
     bulb = sh.Polygon(centre + edge[:,None]*side + crown[:,None]*normal)
     pieces = _pieces(bulb.intersection(area), 1.8)
@@ -391,9 +446,10 @@ def _plot(ctx, plan, house, footprint, front, rear, obstacles, wet, settled):
             elif ref in DRY_FRONT:
                 patch = "yardOchre"
         if patch:
-            lawn = area.buffer(-.42,quad_segs=2).buffer(.18,quad_segs=2).simplify(.09)
-            if lawn.area > 5.:
-                plan.lawns.append((patch, [lawn]))
+            lawn = area.buffer(-.91,quad_segs=3).buffer(.66,quad_segs=3)
+            patches = [_rounded(p,.85) for p in _pieces(lawn,5.)]
+            if patches:
+                plan.lawns.append((patch, patches))
                 plot[key+"Surface"] = patch
 
         # A low transverse bed, fitted to the measured width. Additional pockets
@@ -415,12 +471,27 @@ def _plot(ctx, plan, house, footprint, front, rear, obstacles, wet, settled):
                 plan.trenches.extend(runs)
                 plot["wash"] = round(sum(r.length for r in runs),2)
                 area = area.difference(sh.union_all(runs).buffer(.59))
+        # A long, irregular planting band takes the bare end of a rear garden.
+        # Use the actual wall, not a row through the middle of the lot. The
+        # remaining space can still host an open lawn or a small gravel bed.
+        if rear and area.area > 38 and len(gardens)<limit:
+            ribbon = ctx["_fence_area"].intersection(area.envelope.buffer(3.2))
+            if not ribbon.is_empty:
+                border = ribbon.buffer(2.36+.44*cos(power*.09),quad_segs=3).intersection(area)
+                bank = border.buffer(-.72,quad_segs=3).buffer(.61,quad_segs=3)
+                candidates = [b for b in _pieces(bank,8.) if not b.interiors]
+                if candidates:
+                    bed = _rounded(max(candidates,key=lambda b:b.area),.93)
+                    tone = "mulch" if green else "yardEarth" if power>126 else "yardOchre"
+                    plan.beds.append((bed, tone, None, side, plot, "bank"))
+                    gardens.append(bed)
+                    area = area.difference(bed.buffer(1.16,quad_segs=3))
         stretches = _pieces(area,3.)
         while stretches and len(gardens) < limit:
             space = max(stretches, key=lambda a:a.area)
             size = sqrt(space.area)
-            broad = min(max(1.38, size*.38), 4.12)
-            deep = min(max(.76, size*.17), 1.76)
+            broad = min(max(1.38, size*.39), 4.4)
+            deep = min(max(.76, size*.195), 1.95)
             curve = .36*sin(power*.052 + depth*.18)
             # Pale aggregate and lawn take contrasting edges. Sandy yards
             # retain the observed colour outside the actual planting pockets.
@@ -435,10 +506,10 @@ def _plot(ctx, plan, house, footprint, front, rear, obstacles, wet, settled):
                 bed = _island(space, x, y, broad, deep, curve)
             if bed is None:
                 break
-            parts = _pieces(bed.buffer(-.18,quad_segs=2).buffer(.17,quad_segs=2),1.85)
+            parts = _pieces(bed.buffer(-.32,quad_segs=3).buffer(.27,quad_segs=3),1.85)
             if not parts:
                 break
-            bed = max(parts,key=lambda p:p.area).simplify(.09)
+            bed = _rounded(max(parts,key=lambda p:p.area), .56)
             if bed.area <= 1.8:
                 break
             tone = "mulch" if green or power < 95 else "yardRose" if power < 143 else "yardEarth"
@@ -452,6 +523,9 @@ def _plot(ctx, plan, house, footprint, front, rear, obstacles, wet, settled):
             elif not rear and power > 113:
                 edge = "brick"
             kind = "shrub" if not rear and ref in (PATH,CORNER) else "grass" if green else "dry"
+            # Avoid successive rings of identical edging on the same property.
+            if gardens and (green or rear):
+                edge = None
             plan.beds.append((bed, tone, edge, x, plot, kind))
             gardens.append(bed)
             if space.area < 33 or area.area < 47:

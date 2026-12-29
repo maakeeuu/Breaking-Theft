@@ -1,6 +1,6 @@
 # Проверка геометрии Piermont
 
-В [таблице измерений](GeographicChecks.json) приведены результаты [независимой проекции](../GIS/validate.py). Для повторения из корня проекта запустить `../district-venv/Scripts/python.exe SourceArt/Albuquerque/GIS/validate.py ../geo-sources`. Сверка пакета с игрой отдельно выполняется [check_capture.py](../GIS/check_capture.py). Для сборки 8bfaec0b SHA-256 в Player и локальном файле совпал. Порядок получения `Review/checks.json` приведён в [инструкции проверки](CaptureGuide.md).
+В [таблице измерений](GeographicChecks.json) приведены результаты [независимой проекции](../GIS/validate.py). Для повторения из корня проекта запустить `../district-venv/Scripts/python.exe SourceArt/Albuquerque/GIS/validate.py ../geo-sources`. Сверка пакета с игрой отдельно выполняется [check_capture.py](../GIS/check_capture.py). Для сборки a180674b SHA-256 в Player и локальном файле совпал. Порядок получения `Review/checks.json` приведён в [инструкции проверки](CaptureGuide.md).
 
 | Что сверялось | Результат | Ограничение |
 |---|---|---|

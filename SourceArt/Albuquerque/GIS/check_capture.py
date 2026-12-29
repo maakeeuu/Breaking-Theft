@@ -334,16 +334,19 @@ LABELS = {
     "Veneer": "Частичная кирпичная облицовка",
     "CrossGables": "Поперечные коньки на La Playa",
     "Recess": "Откосы и рамы вблизи",
-    "PiermontBays": "Гаражные выступы и пустой гравийный участок слева на Piermont",
+    "PiermontBays": "Парные ворота и клумба между заездами",
     "PiermontFront": "Светлая кладка и сине-серые рамы на Piermont",
-    "GravelBed": "Гравий и посадки. На дальних кронах заметны грани",
+    "GravelBed": "Гравий и посадки у дороги",
     "Espejo": "Красный кирпич и светлые фронтоны на Espejo",
     "EspejoPath": "Тропинка и почтовый ящик",
-    "GardenWalls": "Длинные стены, решётка и резкий стык газона с гравием",
+    "GardenWalls": "Длинные стены, ограды и посадки вдоль границ",
     "DryCreek": "Сухое русло с камнями",
     "PaleGable": "Двойной фронтон. Сравните расположение окон и ворот с Espejo",
     "Timber": "Тёмные стойки и переплёты на Piermont",
     "Ironwork": "Пролёты с металлической решёткой",
+    "Canopy": "Ветви со стороны заднего двора",
+    "RearBorder": "Посадки вдоль деревянного забора",
+    "Treetops": "Кроны между соседними участками",
     "BoardFence": "Деревянная ограда и поперечины",
     "OpenGate": "Боковой проход с открытой калиткой",
     "BlockWall": "Ограждение между дворами",
@@ -402,7 +405,7 @@ def gallery(run, log, layer):
                 "LaPlaya", "UpperWing", "LowWing", "BayCourt", "Veneer", "Brick", "Siding", "Courtyards", "PatioRoof",
                 "CrossGables", "Recess", "PiermontBays", "BlockWall", "PiermontFront", "GravelBed",
                 "Espejo", "EspejoPath", "GardenWalls", "DryCreek", "PaleGable", "Timber",
-                "Ironwork", "BoardFence", "OpenGate",
+                "Ironwork", "BoardFence", "OpenGate", "Canopy", "RearBorder", "Treetops",
                 "Orlando",
                 "Verge",
                 "Block",
@@ -544,6 +547,79 @@ def moving_camera(run, log, warnings):
     )
 
 
+def compare_builds(output, run, log, earlier, baseline):
+    """Compare original frames at verified matching poses, without resampling."""
+    old = json.loads(earlier.read_text(encoding="utf8"))["run"]
+    if not old["guid"] or old["guid"] != baseline["guid"] or old["districtHash"] != baseline["districtHash"]:
+        raise ValueError("Photo baseline differs from previous.log")
+    if any(old[k] != log[k] for k in ("gpu", "quality")):
+        raise ValueError("Photo comparison requires the same hardware and quality")
+    views = {
+        "BoardFence": "Задний двор", "PiermontBays": "Парные ворота",
+        "GardenWalls": "Границы участков", "Fronts": "Соседний дом",
+        "DryCreek": "Сухое русло", "Espejo": "Кирпичная облицовка",
+        "GravelBed": "Посадки у дороги", "FrontsMid": "Средняя дистанция",
+        "FrontsFar": "Дальний план", "Courtyards": "Планировка дворов",
+    }
+    sources = []
+    matched = []
+    for name in views:
+        a, b = old["poses"][name], log["poses"][name]
+        if any(a[k] != b[k] for k in ("eye", "q", "fov", "w", "h")):
+            continue
+        file = name + ".camera.png"
+        for root, pose in ((earlier.parent.parent/"district", a), (run, b)):
+            raw = (root/file).read_bytes()
+            if sha(raw) != pose["sha256"]:
+                raise ValueError("Changed capture " + str(root/file))
+            sources.append("data:image/png;base64," + base64.b64encode(raw).decode())
+        matched.append(name)
+    if not matched:
+        raise ValueError("No matching cameras")
+    buttons = "".join(f'<button type="button">{views[key]}</button>' for key in matched)
+    page = """<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пирмонт · сравнение сборок</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(1440px,96%);padding:2vh 0;background:#111917;color:#ebeee9;font:16px/1.5 system-ui,sans-serif}
+header,nav,footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header,footer{justify-content:space-between}
+h1{font-size:clamp(22px,3vw,34px);line-height:1.2;margin:.2em 0}p,footer{color:#c3d1c9;margin:.6em 0}a{color:#badb90}
+button{color:#eee;background:#263631;border:1px solid #496157;padding:7px 12px;border-radius:4px;cursor:pointer;font:inherit;font-size:14px}
+button[aria-pressed=true]{background:#c9e39c;color:#152717;border-color:#c9e39c}button:hover{border-color:white}
+figure{margin:14px auto 4px;position:relative;aspect-ratio:16/9;width:min(100%,126vh);--x:50%;background:#29342b}
+img{position:absolute;width:100%;height:100%;inset:0}#old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+i{position:absolute;left:var(--x);height:100%;border-left:2px solid white;box-shadow:0 0 4px #000}
+i:before{content:'↔';position:absolute;left:-20px;top:48%;background:white;color:#1b332d;border-radius:50%;width:38px;text-align:center;line-height:38px;font-style:normal;font-size:22px}
+b{position:absolute;top:12px;left:12px;background:#0d1414dc;font-weight:550;font-size:14px;color:#fff;padding:6px 12px;border-radius:4px}
+b.right{right:12px;left:auto}input{width:100%;height:100%;position:absolute;inset:0;cursor:ew-resize;opacity:0;margin:0}
+figure:focus-within{outline:2px solid #c9e39c}footer{font-size:14px}
+</style><header><h1>Piermont Drive NE</h1><a href="index.html">Все снимки и замеры</a></header>
+<p>Выберите ракурс и перетащите границу на кадре. Стрелки клавиатуры тоже работают.</p>
+<nav>BUTTONS</nav>
+<figure><img id="new" alt="Новая сборка"><img id="old" alt="Предыдущая сборка"><i></i>
+<b>Было · PREV</b><b class="right">Стало · NEXT</b>
+<input type="range" value="50" min="0" max="100" aria-label="Доля кадра предыдущей сборки"></figure>
+<footer><span id="name"></span><span>Windows Player · HDRP · 1920 × 1080 · Одна точка и объектив</span></footer>
+<script>
+const pics=PHOTOS,keys=KEYS;
+const btns=[...document.querySelectorAll('button')],slider=document.querySelector('input');
+function show(n){
+  btns.forEach((b,j)=>b.setAttribute('aria-pressed',j===n));
+  document.getElementById('old').src=pics[2*n];
+  document.getElementById('new').src=pics[2*n+1];
+  document.getElementById('name').textContent=btns[n].textContent+' · '+keys[n];
+}
+btns.forEach((b,n)=>b.onclick=()=>show(n));
+slider.oninput=()=>slider.parentElement.style.setProperty('--x',slider.value+'%');
+show(0);
+</script></html>"""
+    page = page.replace("BUTTONS", buttons).replace("PREV", old["guid"][:8]).replace("NEXT", log["guid"][:8])
+    page = page.replace("KEYS", json.dumps(matched)).replace("PHOTOS", json.dumps(sources))
+    output.mkdir(exist_ok=True, parents=True)
+    (output/"Compare.html").write_text(page, encoding="utf-8")
+    return matched
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ["run", "perf_log", "output"]:
@@ -552,6 +628,8 @@ def main():
                         help="Directory with the paired baseline, repeats and GPU samples")
     parser.add_argument("--repeat-under-load", action="store_true",
                         help="Show the concurrent GPU workload separately from the baseline")
+    parser.add_argument("--reverse", type=Path, help="Paired measurements in reverse order")
+    parser.add_argument("--compare", type=Path, help="Previous build Review/checks.json")
     args = parser.parse_args()
     run = args.run.resolve()
     metrics_dir = args.measurements.resolve() if args.measurements else run.parent
@@ -572,6 +650,22 @@ def main():
     overview, cards = gallery(
         run, log, overlay(log["poses"]["Overview"], grade, roads, buildings)
     )
+    reverse = {}
+    second_table = ""
+    if args.reverse:
+        for key, first in (("hdrp", perf), ("previous", base)):
+            second = parse_log(args.reverse / (key + ".log"))
+            fields = ("guid", "districtHash", "gpu", "clock", "quality", "poses")
+            if (any(second[k] != first[k] for k in fields)
+                    or second["errors"] or second["complete"] != "True"
+                    or not second["render"]
+                    or [r["name"] for r in second["render"]] != [r["name"] for r in first["render"]]):
+                raise ValueError(f"Reverse measurements differ from {key} conditions")
+            reverse[key] = second
+        second_table = ("<h3>Повтор в обратном порядке. Сначала новая сборка</h3>"
+                        '<div class="scroll">' + performance(reverse["previous"], reverse["hdrp"]) + "</div>")
+    compared = compare_builds(output, run, log, args.compare, base) if args.compare else []
+    compare_link = '<a href="Compare.html">Сравнение с предыдущей сборкой</a>' if compared else ""
     lmap = plan(cfg, world, roads, buildings, cells, walls)
     cmap = plan(cfg, world, roads, buildings, cells, walls, True)
     warnings = list(log["errors"])
@@ -595,14 +689,17 @@ def main():
     loaded = []
     render_rows = []
     load_note = ""
-    for path in [metrics_dir/"previous-load.csv", metrics_dir/"hdrp-load.csv"]:
+    samples = [metrics_dir/"previous-load.csv", metrics_dir/"hdrp-load.csv"]
+    if reverse:
+        samples.extend([args.reverse/"hdrp-load.csv", args.reverse/"previous-load.csv"])
+    for path in samples:
         if not path.exists():
             continue
         with path.open(encoding="utf-8-sig") as src:
             load = [float(row["background3D"]) for row in csv.DictReader(src)
                     if float(row["player3D"] or 0)>0 and row["background3D"]]
         if load:
-            load_note += f" {ESC(path.stem)} · медиана {np.median(load):.0f}%."
+            load_note += f" {ESC(path.parent.name)}/{ESC(path.stem)} · медиана {np.median(load):.0f}%."
     if load_note:
         load_note = ("<p>Параллельно запущена другая игра. Занятость движка 3D этой игрой "
                      "при ненулевой загрузке Player по счётчикам Windows." + load_note +
@@ -650,7 +747,7 @@ def main():
 <style>{STYLE}</style><main><header><small>BREAKING THEFT &nbsp; / &nbsp; ALBUQUERQUE &nbsp; · &nbsp; {ESC(run.name)}</small>
 <h1>Piermont Drive NE</h1>
 <p>Windows Player · {ESC(log["gpu"])} · {ESC(log["guid"])}</p>
-<nav><a href="#geo">Проекция GIS</a><a href="#cells">Ячейки и коллизии</a>
+<nav>{compare_link}<a href="#geo">Проекция GIS</a><a href="#cells">Ячейки и коллизии</a>
 <a href="#perf">Производительность</a><a href="#photos">Игровые кадры</a></nav>
 <em>{ESC(status)}</em></header>
 <section id="geo"><small>01 &nbsp; / &nbsp; РАЙОН</small><h2>План на игровом кадре</h2>
@@ -683,6 +780,7 @@ def main():
 <section id="perf"><small>03 &nbsp; / &nbsp; ПРОИЗВОДИТЕЛЬНОСТЬ</small><h2>Отрисовка HDRP · {heading}</h2>
 {load_note}
 {'<p>Среднее в заголовке относится к первому прогону. Во время второго запуска видеокарту занимала другая игра. Результаты этого запуска приведены отдельно в таблице.</p>' if loaded else ''}
+{('<p>В заголовке первая серия новой сборки. Обе серии в таблицах «Фиксированные камеры» ниже.</p>' if reverse else '')}
 <p>Среднее по суммарному времени всех точек. Синхронное чтение одного пикселя с GPU включает ожидание видеокарты.
 Вывод кадров на монитор не измерялся. Время p95 дано в миллисекундах.</p>
 <div class="scroll"><table><thead><tr><th>Точка</th><th>Прогон</th><th>FPS</th><th>1% low</th><th>p95</th></tr></thead>
@@ -697,7 +795,7 @@ def main():
 <div><b>{stats["p95"]:.2f} мс</b>p95</div><div><b>{stats["peak"]:.2f} мс</b>самый долгий кадр</div></div>
 <p>По файлу измерений процесса за запуск рабочий набор составил {mib("workingSet")}, выделенная видеопамять — {mib("dedicatedGPU")}.
 Короткая неподвижная выборка не характеризует производительность в движении.</p>
-<h3>Фиксированные камеры</h3><div class="scroll">{performance(base, perf)}</div></section>
+<h3>Фиксированные камеры</h3><div class="scroll">{performance(base, perf)}</div>{second_table}</section>
 <section id="photos"><small>04 &nbsp; / &nbsp; ИЗОБРАЖЕНИЯ</small><h2>Кадры Windows Player</h2>
 <p>Оригиналы PNG с камеры HDRP без интерфейса. Названия файлов, размеры и позиции взяты из журнала.
 Обзорные точки сняты специально поставленной камерой. Нажмите на изображение, чтобы увеличить.</p>
@@ -719,6 +817,8 @@ box.querySelector('img').src=im.src;box.querySelector('p').textContent=im.alt;bo
         "render": rendered,
         "travel": travel,
         "underLoad": loaded,
+        "reverse": reverse,
+        "compared": compared,
         "sha256": digest,
         "audit": a,
         "warnings": warnings,
