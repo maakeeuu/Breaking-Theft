@@ -152,6 +152,40 @@ namespace ABQ
                 PlaceEye(new Vector3(300,35,-1806),new Vector3(0,0,-1799),far);
                 yield return Snap("Menaul"+far);
             }
+            var campus=GameObject.Find("Walter White school site");
+            Check(campus,"campus present");
+            if(campus)
+            {
+                var aim=campus.transform.TransformPoint(new Vector3(1,2.1f,-12));
+                var ray=new Vector3(.43f,.27f,1).normalized;
+                var proxy=campus.transform.Find("Horizon WalterSchool").GetComponent<Renderer>();
+                PlaceEye(aim+ray*90,aim,36000);
+                var parts=campus.GetComponentsInChildren<MeshRenderer>(true);
+                var before=Array.ConvertAll(parts,r=>r.forceRenderingOff);
+                var colliders=campus.GetComponentsInChildren<Collider>(true);
+                var solid=Array.ConvertAll(colliders,c=>c.enabled);
+                PlaceEye(aim+ray*550,aim,36000);
+                int hidden=0,unexpected=0;
+                for(int i=0;i<parts.Length;i++)
+                {
+                    if(before[i] || !parts[i].forceRenderingOff)continue;
+                    string name=parts[i].name;
+                    if(name.StartsWith("INT.",StringComparison.Ordinal) || name.StartsWith("LAB.",StringComparison.Ordinal))hidden++;
+                    else unexpected++;
+                }
+                Check(!proxy.enabled && hidden>100 && unexpected==0,$"campus fittings hidden={hidden}/{parts.Length} exterior lost={unexpected}");
+                yield return Snap("CampusStreet");
+                PlaceEye(aim+ray*1450,aim,36000);
+                Check(proxy.enabled && proxy.GetComponent<MeshFilter>().sharedMesh.name=="WalterSchool","campus shell at medium distance");
+                PlaceEye(aim+ray*3700,aim,36000);
+                Check(proxy.enabled && proxy.GetComponent<MeshFilter>().sharedMesh.name=="WalterSchoolSkyline","campus skyline at long distance");
+                PlaceEye(aim+ray*90,aim,36000);
+                bool restored=!proxy.enabled;
+                for(int i=0;i<parts.Length;i++)restored&=before[i]==parts[i].forceRenderingOff;
+                for(int i=0;i<colliders.Length;i++)restored&=solid[i]==colliders[i].enabled;
+                Check(restored,"campus restored with all original render flags and colliders");
+                yield return Snap("CampusReturn");
+            }
             CapturingHead=false;
         }
     }

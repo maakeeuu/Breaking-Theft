@@ -88,11 +88,13 @@ namespace ABQ
                 area=new Bounds(origin,Vector3.zero);
                 bool station=key=="SolMesa";school=key=="WalterSchool";
                 var seen=new HashSet<Material>();
+                var slots=new List<Material>(8);
                 foreach(var surface in address.GetComponentsInChildren<Renderer>(true))
                 {
                     if(surface.forceRenderingOff)continue;
                     area.Encapsulate(surface.bounds);
-                    var mat=surface.sharedMaterial;
+                    surface.GetSharedMaterials(slots);
+                    foreach(var mat in slots)
                     if(mat && seen.Add(mat))
                         foreach(int id in MapIds)
                             if(mat.HasProperty(id) && mat.GetTexture(id) is Texture2D t && t.streamingMipmaps)
@@ -100,7 +102,8 @@ namespace ABQ
                     var name=surface.name;
                     if(station && name.StartsWith("SM_Mercado_",System.StringComparison.Ordinal))stock.Add(surface);
                     else if(station && CloseDetail(name))fittings.Add(surface);
-                    else if(name.StartsWith("Interior_",System.StringComparison.Ordinal))interior.Add(surface);
+                    else if(name.StartsWith("Interior_",System.StringComparison.Ordinal) ||
+                            school && SchoolFitting(name,surface.bounds))interior.Add(surface);
                     else building.Add(surface);
                 }
                 if(key!=null && material)
@@ -132,6 +135,21 @@ namespace ABQ
                     area.Encapsulate(new Bounds(lamp.transform.position,Vector3.one*(2*lamp.range)));
                 }
             }
+
+            // School art uses two different prefixes for loose fittings. Keep
+            // the room envelope, glazing and blinds even when the desks unload.
+            static bool SchoolFitting(string name,Bounds bounds)
+            {
+                if(!name.StartsWith("INT.",System.StringComparison.Ordinal) &&
+                   !name.StartsWith("LAB.",System.StringComparison.Ordinal))return false;
+                var size=bounds.size;
+                if(size.x>2.25f || size.y>2.25f || size.z>2.25f)return false;
+                foreach(string part in shellParts)
+                    if(name.IndexOf(part,System.StringComparison.OrdinalIgnoreCase)>=0)return false;
+                return true;
+            }
+            static readonly string[] shellParts={"window","blind","venetian","glass","glazing","door","wall",
+                "facade","floor","ceiling","light","practical","troffer","return","rail","stair","structure"};
 
             static bool CloseDetail(string name)=>name.StartsWith("SM_Grip",System.StringComparison.Ordinal)
                 || name.StartsWith("SM_Fan",System.StringComparison.Ordinal)
@@ -187,7 +205,8 @@ namespace ABQ
                     Display(building,show,ref visible);
                     foreach(var lamp in lights)if(lamp)lamp.enabled=show;
                 }
-                Display(interior,show && distance<Square((rooms?235:206)*scale),ref rooms);
+                float roomRange=school?(rooms?345:305):(rooms?235:206);
+                Display(interior,show && distance<Square(roomRange*scale),ref rooms);
                 if(fittings.Count==0 && stock.Count==0)return;
                 float limit=highFps && !flight?(detailed?58:48):(detailed?166:144)*scale;
                 bool detail=show && distance<=Square(limit);

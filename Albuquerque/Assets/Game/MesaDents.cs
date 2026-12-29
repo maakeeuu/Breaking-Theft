@@ -12,6 +12,7 @@ namespace ABQ
         // not renderer order, so the hood stripes and tailgate are not discarded.
         const int MaxPartVertices=24576, MaxTotalVertices=65536;
         readonly List<Panel> panels=new();
+        readonly PaintScrape.Finishes finishes=new();
         int registeredVertices;
         internal int AlteredParts { get; private set; }
         internal int ScratchTriangles { get { int total=0; foreach(var p in panels)total+=p.Scuffs?.TriangleCount??0; return total; } }
@@ -131,10 +132,10 @@ namespace ABQ
                 if(p.Painted && p.Filter.sharedMesh.GetIndexCount(0)>0 &&
                     p.Filter.sharedMesh.bounds.SqrDistance(centre)<.55f)
                 {
-                    p.Scuffs??=new PaintScrape(p.Filter);
-                    p.Scuffs.Stamp(centre,inward,tangent.normalized,strength);
+                    p.Scuffs??=new PaintScrape(p.Filter,finishes);
+                    p.Scuffs.Stamp(centre,inward,tangent.normalized,strength,changed);
                 }
-                else if(changed)p.Scuffs?.Refresh();
+                else if(changed)p.Scuffs?.Refresh(false);
             }
         }
 
@@ -154,6 +155,7 @@ namespace ABQ
                 p.Copy=null;p.Rest=null;p.Positions=null;p.BaseNormals=null;
                 p.Normals=null;p.BaseTangents=null;p.Tangents=null;
             }
+            finishes.Dispose();
             AlteredParts=0;
         }
 

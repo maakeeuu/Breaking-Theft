@@ -140,7 +140,8 @@ namespace ABQ
             }
             Array.Sort(ticks);
             double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
-            Debug.Log($"ABQ PAINT {model} n={count} p50={ticks[count/2]*ms:F4}ms p95={ticks[count*95/100]*ms:F4}ms managed={allocated/count}B checksum={checksum}");
+            var bytes=GC.GetAllocatedBytesForCurrentThread()>0?(allocated/count)+"B":"unavailable";
+            Debug.Log($"ABQ PAINT {model} n={count} p50={ticks[count/2]*ms:F4}ms p95={ticks[count*95/100]*ms:F4}ms managed={bytes} checksum={checksum}");
         }
 
         static void Body(bool pickup)

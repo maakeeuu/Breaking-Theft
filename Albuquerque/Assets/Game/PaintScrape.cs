@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
-using UnityEngine.Rendering;
+using ShadowCastingMode=UnityEngine.Rendering.ShadowCastingMode;
 using UnityEngine.Rendering.HighDefinition;
 using Object=UnityEngine.Object;
 
@@ -13,10 +13,14 @@ namespace ABQ
     {
         const int MaxMarks=6,MaxFaces=320;
         readonly MeshFilter source;
-        readonly Queue<List<Facet>> marks=new();
+        readonly Queue<List<Facet>> marks=new(MaxMarks);
+        readonly Vector3[] temp=new Vector3[12],poly=new Vector3[12];
+        readonly Finishes finishes;
+        readonly bool ownsMaterials;
+        Mesh topology;
+        int[] indices;
         Mesh overlay;
         MeshRenderer display;
-        Material primer,steel;
         internal int TriangleCount {get;private set;}
 
         struct Facet
@@ -26,7 +30,31 @@ namespace ABQ
             internal bool metal;
         }
 
-        internal PaintScrape(MeshFilter filter)=>source=filter;
+        internal PaintScrape(MeshFilter filter,Finishes shared=null)
+        {
+            source=filter;
+            ownsMaterials=shared==null;
+            finishes=shared??new Finishes();
+        }
+
+        // A dent moves vertices. Only a detached assembly changes the index
+        // buffer. Revalidate the existing ribbons once when that happens.
+        void Topology(Mesh live,bool changed)
+        {
+            if(!changed && topology==live && indices!=null && indices.Length==live.GetIndexCount(0))return;
+            topology=live;
+            indices=live.triangles;
+            if(marks.Count==0)return;
+            using var pf=HashSetPool<Vector3Int>.Get(out var faces);
+            for(int i=0;i<indices.Length;i+=3)faces.Add(new Vector3Int(indices[i],indices[i+1],indices[i+2]));
+            foreach(var group in marks)
+            {
+                int count=0;
+                for(int i=0;i<group.Count;i++)
+                    if(faces.Contains(group[i].triangle))group[count++]=group[i];
+                if(count<group.Count)group.RemoveRange(count,group.Count-count);
+            }
+        }
 
         static float Cross(Vector2 a,Vector2 b)=>a.x*b.y-a.y*b.x;
 
@@ -65,42 +93,52 @@ namespace ABQ
             return size;
         }
 
-        internal void Stamp(Vector3 centre,Vector3 inward,Vector3 tangent,float strength)
+        internal void Stamp(Vector3 centre,Vector3 inward,Vector3 tangent,float strength,bool moved=true)
         {
             if(!source || !source.sharedMesh || !source.sharedMesh.isReadable || inward.sqrMagnitude<.01f)return;
             var live=source.sharedMesh;
             if(live.subMeshCount!=1 || live.GetTopology(0)!=MeshTopology.Triangles)return;
             float power=Mathf.Clamp01(strength);
-            if(power<=0 || live.bounds.SqrDistance(centre)>.55f){Refresh();return;}
+            if(power<=0 || live.bounds.SqrDistance(centre)>.55f){if(moved)Refresh(false);return;}
             var normal=-inward.normalized;
             var along=Vector3.ProjectOnPlane(tangent,normal);
             bool sliding=along.sqrMagnitude>.04f;
             if(!sliding)along=Vector3.Cross(normal,Mathf.Abs(normal.y)>.9f?Vector3.right:Vector3.up);
             along.Normalize();
             var across=Vector3.Cross(normal,along);
-            using var pv=UnityEngine.Pool.ListPool<Vector3>.Get(out var vertices);
-            using var pi=UnityEngine.Pool.ListPool<int>.Get(out var indices);
-            live.GetVertices(vertices);live.GetTriangles(indices,0);
-            for(int i=0;i<vertices.Count;i++)
+            Topology(live,false);
+            using var pv=ListPool<Vector3>.Get(out var positions);
+            live.GetVertices(positions);
+            var vertices=System.Buffers.ArrayPool<Vector3>.Shared.Rent(positions.Count);
+            try
             {
-                var d=vertices[i]-centre;
-                vertices[i]=new Vector3(Vector3.Dot(d,along),Vector3.Dot(d,across),Vector3.Dot(d,normal));
+                for(int i=0;i<positions.Count;i++)
+                {
+                    var d=positions[i]-centre;
+                    vertices[i]=new Vector3(Vector3.Dot(d,along),Vector3.Dot(d,across),Vector3.Dot(d,normal));
+                }
+                if(CutRibbons(vertices,centre,power,sliding) || moved)Refresh(live,positions);
             }
+            finally{System.Buffers.ArrayPool<Vector3>.Shared.Return(vertices);}
+        }
+
+        bool CutRibbons(Vector3[] vertices,Vector3 centre,float power,bool sliding)
+        {
             // Reject remote triangles once per stamp before clipping the
             // individual ribbons. A full panel can contain thousands of faces.
             using var pc=UnityEngine.Pool.ListPool<Vector3Int>.Get(out var candidates);
-            for(int i=0;i<indices.Count;i+=3)
+            for(int i=0;i<indices.Length;i+=3)
             {
                 var tri=new Vector3Int(indices[i],indices[i+1],indices[i+2]);
                 var a=vertices[tri.x];var b=vertices[tri.y];var c=vertices[tri.z];
-                var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
-                if(hi.z<-.38f || lo.z>.12f || hi.x<-.71f || lo.x>.30f || lo.y>.16f || hi.y<-.16f)continue;
+                if(a.z<-.38f && b.z<-.38f && c.z<-.38f || a.z>.12f && b.z>.12f && c.z>.12f ||
+                   a.x<-.71f && b.x<-.71f && c.x<-.71f || a.x>.30f && b.x>.30f && c.x>.30f ||
+                   a.y<-.16f && b.y<-.16f && c.y<-.16f || a.y>.16f && b.y>.16f && c.y>.16f)continue;
                 var face=Vector3.Cross(b-a,c-a);
                 if(face.z>.24f*face.magnitude)candidates.Add(tri);
             }
-            if(candidates.Count==0){Refresh();return;}
-            var output=new List<Facet>();
-            var temp=new Vector3[12];var poly=new Vector3[12];
+            if(candidates.Count==0)return false;
+            var output=ListPool<Facet>.Get();
             var random=new System.Random(Mathf.RoundToInt((centre.x+2*centre.y+4*centre.z)*1301));
             float Roll(float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
             float length=(sliding?.22f+.71f*power:.085f+.21f*power);
@@ -157,10 +195,12 @@ namespace ABQ
             }
             if(output.Count>0)
             {
-                if(marks.Count>=MaxMarks)marks.Dequeue();
+                if(marks.Count>=MaxMarks)ListPool<Facet>.Release(marks.Dequeue());
                 marks.Enqueue(output);
+                return true;
             }
-            Refresh();
+            ListPool<Facet>.Release(output);
+            return false;
         }
 
         static Material Finish(string name,Color colour,float metallic,float smoothness)
@@ -173,6 +213,20 @@ namespace ABQ
             return material;
         }
 
+        internal sealed class Finishes : System.IDisposable
+        {
+            Material[] materials;
+            internal Material[] Shared=>materials??=new[]{
+                Finish("Exposed primer",new Color(.14f,.135f,.128f),.08f,.23f),
+                Finish("Scraped metal",new Color(.7f,.68f,.63f),.76f,.47f)};
+            public void Dispose()
+            {
+                if(materials==null)return;
+                foreach(var mat in materials)Release(mat);
+                materials=null;
+            }
+        }
+
         void Create()
         {
             var go=new GameObject("Local abrasion",typeof(MeshFilter),typeof(MeshRenderer));
@@ -181,26 +235,31 @@ namespace ABQ
             overlay=new Mesh{name="Clipped paint loss",subMeshCount=2};
             go.GetComponent<MeshFilter>().sharedMesh=overlay;
             display=go.GetComponent<MeshRenderer>();
-            primer=Finish("Exposed primer",new Color(.14f,.135f,.128f),.08f,.23f);
-            steel=Finish("Scraped metal",new Color(.7f,.68f,.63f),.76f,.47f);
-            display.sharedMaterials=new[]{primer,steel};
+            overlay.MarkDynamic();
+            display.sharedMaterials=finishes.Shared;
             display.shadowCastingMode=ShadowCastingMode.Off;
             display.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
             if(source.TryGetComponent<MeshRenderer>(out var renderer))display.renderingLayerMask=renderer.renderingLayerMask;
         }
 
-        internal void Refresh()
+        internal void Refresh(bool topologyChanged=true)
         {
             TriangleCount=0;
             if(display)display.enabled=false;
             if(marks.Count==0 || !source || !source.sharedMesh || !source.sharedMesh.isReadable)return;
             var live=source.sharedMesh;
-            using var pv=UnityEngine.Pool.ListPool<Vector3>.Get(out var vertices);
+            if(live.subMeshCount!=1 || live.GetTopology(0)!=MeshTopology.Triangles)return;
+            Topology(live,topologyChanged);
+            using var pv=ListPool<Vector3>.Get(out var vertices);
+            live.GetVertices(vertices);
+            Refresh(live,vertices);
+        }
+
+        void Refresh(Mesh live,List<Vector3> vertices)
+        {
+            if(marks.Count==0)return;
             using var pn=UnityEngine.Pool.ListPool<Vector3>.Get(out var normals);
-            using var pi=UnityEngine.Pool.ListPool<int>.Get(out var indices);
-            using var pf=UnityEngine.Pool.HashSetPool<Vector3Int>.Get(out var faces);
-            live.GetVertices(vertices);live.GetNormals(normals);live.GetTriangles(indices,0);
-            for(int i=0;i<indices.Count;i+=3)faces.Add(new Vector3Int(indices[i],indices[i+1],indices[i+2]));
+            live.GetNormals(normals);
             using var po=UnityEngine.Pool.ListPool<Vector3>.Get(out var points);
             using var ps=UnityEngine.Pool.ListPool<Vector3>.Get(out var shading);
             using var pd=UnityEngine.Pool.ListPool<int>.Get(out var dark);
@@ -209,7 +268,6 @@ namespace ABQ
             foreach(var item in group)
             {
                 var id=item.triangle;
-                if(!faces.Contains(id))continue;
                 var a=vertices[id.x];var b=vertices[id.y];var c=vertices[id.z];
                 var face=Vector3.Cross(b-a,c-a).normalized;
                 if(face==Vector3.zero)continue;
@@ -226,7 +284,7 @@ namespace ABQ
                 Add(item.u);Add(item.v);Add(item.w);
             }
             TriangleCount=points.Count/3;
-            if(TriangleCount==0)return;
+            if(TriangleCount==0){if(display)display.enabled=false;return;}
             if(!overlay)Create();
             overlay.Clear();overlay.subMeshCount=2;
             overlay.SetVertices(points);overlay.SetNormals(shading);
@@ -244,9 +302,11 @@ namespace ABQ
 
         public void Dispose()
         {
-            marks.Clear();TriangleCount=0;
+            while(marks.Count>0)ListPool<Facet>.Release(marks.Dequeue());
+            TriangleCount=0;
             if(display){display.enabled=false;Release(display.gameObject);}
-            Release(overlay);Release(primer);Release(steel);
+            Release(overlay);
+            if(ownsMaterials)finishes.Dispose();
         }
     }
 }
