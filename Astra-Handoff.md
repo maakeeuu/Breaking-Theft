@@ -194,6 +194,8 @@ Windows x64 собрана в Unity 6000.7.1f1 с HDRP 17.7.0. Сначала в
 
 Затронуты Albuquerque/Assets/Game/RvDrive.cs и Testing.md. Сборка и Player-прогоны должны выполняться после этой правки, только в 1920×1080.
 
+Финальная сборка создана в E:/Breaking-Theft-Handling-20261229/Windows и завершилась с PLAYER BUILD: Succeeded errors: 0. На этом Player прошли PlayerFinalMulti (8/8), PlayerFinalDriveReference, PlayerFinalDriveAll, PlayerFinalContact, PlayerFinalStation, PlayerFinalSchool и PlayerFinalPerf, каждый с Passed = True. Контактные кадры днища MesaChassis_Offscreen и CaminoChassis_Offscreen просмотрены вручную. Итоговый HTML-отчёт находится в E:/Breaking-Theft-Handling-20261229/Review-Final.html, патчи — в E:/Breaking-Theft-Handling-20261229/Patches. Раздельные CPU/GPU миллисекунды фиксированный видимый прогон не вернул, физический геймпад не проверялся.
+
 ### Шаблон записи
 
 - Дата, задача и автор.
