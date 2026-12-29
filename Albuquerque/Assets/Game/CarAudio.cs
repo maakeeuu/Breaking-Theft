@@ -7,11 +7,11 @@ namespace ABQ
     // One bank per car. All samples belong to Resources and can outlive a car.
     internal sealed class CarAudio : IDisposable
     {
-        readonly AudioSource motor, cruise, intake, road, gravel, wind, tyres, horn, effects, starter;
+        readonly AudioSource motor, cruise, intake, road, gravel, wind, tyres, horn, effects, starter, bodySlide;
         readonly AudioClip opening, shutting, locking, start, relayOn, relayOff, shift, land, crash;
         readonly bool v8;
         readonly AudioLowPassFilter cabinFilter;
-        float revs = 760, throttle, cabin, dirt, shiftCut;
+        float revs = 760, throttle, cabin, dirt, shiftCut, rubTime, rubSpeed;
         int previousGear;
         bool relay, disposed, loopsSilent = true;
 
@@ -51,6 +51,7 @@ namespace ABQ
             gravel = Source("loose");
             wind = Source("wind");
             tyres = Source("scrub");
+            bodySlide = Source("body_slide");
             horn = Source(v8 ? "el_horn" : "horn");
             effects = Source();
             starter = Source();
@@ -123,8 +124,18 @@ namespace ABQ
             return false;
         }
 
-        internal void Drive(float rpm, float load, float speed, float skid, bool running,
-            bool inside, float dt, int gear, bool airborne, bool loose)
+        internal void Scrape(float along)
+        {
+            if(along<1.5f)return;
+            rubSpeed=along;
+            rubTime=.155f;
+        }
+
+        internal static float ScrubLevel(float speed,in WheelContact wheels)=>
+            Mathf.InverseLerp(.08f,.96f,wheels.Skid)*Mathf.Clamp01(Mathf.Max(speed,wheels.Spin)/3);
+
+        internal void Drive(float rpm, float load, float speed, in WheelContact wheels, bool running,
+            bool inside, float dt, int gear, bool airborne)
         {
             if (disposed || !motor || !motor.isActiveAndEnabled || AudioListener.pause || dt <= 0) return;
             if (cabin != (inside ? 1 : 0))
@@ -133,7 +144,7 @@ namespace ABQ
                 cabinFilter.enabled = cabin > 0;
                 cabinFilter.cutoffFrequency = Mathf.Lerp(21500, 2600, cabin);
             }
-            if (loopsSilent && !running && speed == 0) return;
+            if (loopsSilent && !running && speed == 0 && rubTime<=0) return;
             if (running && previousGear != 0 && gear != previousGear && !airborne)
             {
                 shiftCut = .17f;
@@ -143,7 +154,7 @@ namespace ABQ
             shiftCut = Mathf.Max(0, shiftCut-dt);
             revs = Mathf.Lerp(revs, Mathf.Clamp(rpm, 690, 5800), 1 - Mathf.Exp(-17*dt));
             throttle = Mathf.Lerp(throttle, Mathf.Clamp01(load), 1 - Mathf.Exp(-11*dt));
-            dirt = Mathf.MoveTowards(dirt, loose ? 1 : 0, dt*6);
+            dirt = Mathf.MoveTowards(dirt, wheels.LooseShare, dt*6);
 
             // Non-overlapping crossfade windows. Squared weights always sum to one.
             float a = Mathf.InverseLerp(1000, 1850, revs);
@@ -155,8 +166,10 @@ namespace ABQ
             float topPitch = v8 ? Mathf.Clamp(revs/2820, .69f, 2.1f)
                                 : Mathf.Clamp(revs/4100, .69f, 1.43f);
             float ride = Mathf.Clamp01(speed/30);
-            float roll = airborne ? 0 : Mathf.Sqrt(ride)*(1-.36f*cabin);
-            float scrub = airborne ? 0 : Mathf.InverseLerp(.08f,.96f,skid)*Mathf.Clamp01(speed/3);
+            float roll = wheels.Down==0 ? 0 : Mathf.Sqrt(ride)*(1-.36f*cabin);
+            float scrub = ScrubLevel(speed,wheels);
+            float grind = Mathf.InverseLerp(1.5f,14,rubSpeed)*Mathf.Clamp01(rubTime/.055f);
+            rubTime = Mathf.Max(0,rubTime-dt);
             // Every voice must advance, including a fade to silence after a shutdown.
             loopsSilent = Mix(motor, gain*Mathf.Sqrt(1-a), Mathf.Clamp(revs/830,.82f,1.63f), dt)
                         & Mix(cruise, gain*Mathf.Sqrt(a-b), midPitch, dt)
@@ -164,14 +177,15 @@ namespace ABQ
                         & Mix(road, .148f*roll*Mathf.Sqrt(1-dirt), .77f+.51f*ride, dt)
                         & Mix(gravel, (.31f*roll+.17f*scrub)*Mathf.Sqrt(dirt), .76f+.55f*ride, dt)
                         & Mix(wind, (.145f-.076f*cabin)*Mathf.InverseLerp(9,53,speed), .83f+.36f*ride, dt)
-                        & Mix(tyres, (.285f-.10f*cabin)*scrub*(1-dirt), .88f+.19f*ride, dt);
+                        & Mix(tyres, (.285f-.10f*cabin)*scrub*(1-dirt), .88f+.19f*ride, dt)
+                        & Mix(bodySlide, (.33f-.12f*cabin)*grind, .73f+.57f*Mathf.Clamp01(rubSpeed/25), dt);
         }
 
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            foreach (var s in new[] { motor, cruise, intake, road, gravel, wind, tyres, horn, effects, starter })
+            foreach (var s in new[] { motor, cruise, intake, road, gravel, wind, tyres, horn, effects, starter, bodySlide })
             {
                 if (!s) continue;
                 s.Stop();

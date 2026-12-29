@@ -79,7 +79,7 @@ namespace ABQ
             if(!rubber)Debug.LogError("Missing ABQ/TireTracksShared");
         }
 
-        internal void Advance(Mesa car,float front,float rear,bool grounded,float speed,float dt)
+        internal void Advance(Mesa car,in WheelContact road,float speed,float dt)
         {
             if(!rubber)return;
             float now=Time.time;
@@ -87,8 +87,8 @@ namespace ABQ
             float maxGap=Mathf.Clamp((speed+8)*dt+.4f,.55f,6f);
             for(int i=0;i<4;i++)
             {
-                float load=i<2?front:rear;
-                if(!grounded || dt>.32f){tires[i]=default;continue;}
+                float load=road.Stress[i];
+                if(!road.Paved(i) || dt>.32f){tires[i]=default;continue;}
                 if(load>.045f || tires[i].active)Sample(i,car.TireFoot(i),load,maxGap,now);
             }
             if(dirty)Flush(now);

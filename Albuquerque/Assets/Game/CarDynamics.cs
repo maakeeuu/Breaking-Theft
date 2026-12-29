@@ -24,7 +24,6 @@ namespace ABQ
         Vector3 LocalVelocity=>Airborne?Quaternion.Inverse(model.Root.rotation)*airVelocity:tyres.Velocity;
         internal float FrontSkid=>tyres.FrontSkid;
         internal float RearSkid=>tyres.RearSkid;
-        float skid=>Mathf.Max(FrontSkid,RearSkid);
         void ResetSkid()
         {
             tyres=default;
@@ -97,6 +96,7 @@ namespace ABQ
             var axis=Root.InverseTransformDirection(hit.Inward);
             float strength=hit.Strength;
             var carry=Airborne?FlightVelocity:RoadVelocity;
+            if(hit.Primary && (hit.Rub || hit.Scrape>hit.Closing*1.25f))audio.Scrape(hit.Scrape);
             bool stamp=true;
             if(hit.Rub)
             {

@@ -7,9 +7,7 @@ using Object = UnityEngine.Object;
 
 namespace ABQ
 {
-    // Small, pooled world-space billboards for dry desert dust. The effect never
-    // changes the ground material and is deliberately emitted only on the open
-    // desert/gravel surface, not on the road, house, pool or interior floors.
+    // Pooled billboards shared by loose dust, tyre smoke and wash spray.
     internal sealed class DesertDust : IDisposable
     {
         const int Capacity = 160;
@@ -72,14 +70,13 @@ namespace ABQ
                 Roll(random,.055f, .095f), Roll(random,.32f, .58f));
         }
 
-        // Vehicle dust is emitted at the four actual wheel contact locations.
-        // Speed and slip affect density, while Street.IsDustSurface gates the
-        // effect so asphalt and the authored residence never receive dust.
-        internal void Vehicle(float speed, float slip, bool running, bool handbrake, bool braking, float dt)
+        // Select the emission type per loaded wheel. A wheel over an edge
+        // leaves neither an airborne puff nor a dark band across the gap.
+        internal void Vehicle(float speed, float slip, in WheelContact road, bool handbrake, bool braking, float dt)
         {
             if (!actor || dt <= 0f) return;
-            float motion = running ? Mathf.InverseLerp(.75f, 3.8f, Mathf.Abs(speed)) : 0f;
-            if (motion <= 0f)
+            float motion = Mathf.InverseLerp(.75f, 3.8f, Mathf.Abs(speed));
+            if ((motion <= 0f && road.Spin<.75f) || road.Down==0)
             {
                 // Parked vehicles have no tyre events. Keep old dust and rinse spray alive.
                 Array.Clear(wheelBudget, 0, wheelBudget.Length);
@@ -87,15 +84,14 @@ namespace ABQ
                 return;
             }
             float stress = Mathf.Clamp01(Mathf.Abs(slip) * .34f + (handbrake ? .65f : 0f) + (braking ? .16f : 0f));
-            float rate = motion * (4.8f + 16.0f * stress + 8.2f * motion);
             for (int i = 0; i < 4; i++)
             {
-                Vector3 local = new(i % 2 == 0 ? -wheelTrack : wheelTrack, .018f,
-                    i < 2 ? wheelBaseHalf : -wheelBaseHalf);
-                Vector3 point = actor.TransformPoint(local);
-                bool dirt = Street.IsDustSurface(point);
-                float target = dirt ? rate * (i < 2 ? .90f : 1.15f) : 0f;
-                if(!dirt || target<=0f)
+                bool dirt=(road.Dust & 1<<i)!=0;
+                float smoke=road.Smoke(i,speed);
+                float spin=Mathf.InverseLerp(.75f,6,road.Spin)*road.Stress[i];
+                float target=dirt?Mathf.Max(motion,spin)*(4.8f+16*Mathf.Max(stress,spin)+8.2f*motion)*
+                    (i<2?.90f:1.15f):smoke*20;
+                if(target<=0f)
                 {
                     wheelBudget[i]=0f;
                     continue;
@@ -104,14 +100,33 @@ namespace ABQ
                 // Keep only the fractional remainder and never accumulate a
                 // backlog while the bounded pool is already full.
                 wheelBudget[i] += dt * target;
+                if(wheelBudget[i]<1f)continue;
+                Vector3 local = new(i % 2 == 0 ? -wheelTrack : wheelTrack, .018f,
+                    i < 2 ? wheelBaseHalf : -wheelBaseHalf);
+                Vector3 point = actor.TransformPoint(local);
                 while (wheelBudget[i] >= 1f && count < Capacity)
                 {
                     wheelBudget[i] -= 1f;
-                    EmitWheel(point, speed, slip, stress);
+                    if(dirt)EmitWheel(point,speed,slip,Mathf.Max(stress,spin));
+                    else EmitSmoke(point,speed,slip,smoke);
                 }
                 if(count==Capacity)wheelBudget[i]=Mathf.Repeat(wheelBudget[i],1f);
             }
             Advance(dt);
+        }
+
+        void EmitSmoke(Vector3 point,float speed,float slip,float strength)
+        {
+            float tone=Roll(random,.65f,.82f);
+            puffs[count++]=new Puff {
+                point=point+Vector3.up*.055f,
+                velocity=-actor.forward*Mathf.Clamp(speed*.076f,-1.7f,1.7f)
+                    +actor.right*(Roll(random,-.22f,.22f)-Mathf.Clamp(slip*.05f,-.5f,.5f))
+                    +Vector3.up*Roll(random,.38f,.76f),
+                color=new Color(tone*.94f,tone*.97f,tone,Roll(random,.14f,.29f)*strength),
+                size=Roll(random,.18f,.31f),lifetime=Roll(random,.72f,1.46f),
+                angle=Roll(random,-Mathf.PI,Mathf.PI),angular=Roll(random,-1.2f,1.2f)
+            };
         }
 
         void EmitWheel(Vector3 point, float speed, float slip, float stress)

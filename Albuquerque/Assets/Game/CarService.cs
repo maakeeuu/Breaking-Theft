@@ -82,6 +82,7 @@ namespace ABQ
         {
             if(!CanService)return false;
             if(OnSide && (part==ServicePart.Body || part==ServicePart.All) && !RightAfterService())return false;
+            bool liftTires=(part==ServicePart.Tires || part==ServicePart.All) && model.Tires.Mask!=0;
             if(Running || Cranking)Power(false);
             switch(part)
             {
@@ -97,6 +98,13 @@ namespace ABQ
                     Condition=1;AlignmentPull=0;model.RestoreCosmeticDamage();hoodSteam?.RepairHood();
                     break;
                 default:return false;
+            }
+            if(liftTires)
+            {
+                // Refresh the existing suspension pose even while parked. No
+                // drive step is guaranteed after a service or a saved repair.
+                model.SetSprungPose(bounce,airPitch+tilt,airRoll+lean);
+                model.Axles(steer,wheelAngle,0,0,Rpm,0);
             }
             return true;
         }

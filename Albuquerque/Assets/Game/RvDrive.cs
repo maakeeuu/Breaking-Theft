@@ -160,7 +160,7 @@ namespace ABQ
             manualLight=null;
             audio.CancelStart();
             audio.Horn(false);
-            audio.Drive(0,0,0,0,false,false,1,1,false,false);
+            audio.Drive(0,0,0,default,false,false,1,1,false);
             dust.Tick(5);
             art.Wheels(spin,0,travel,rearOffset);
             art.Suspension(0,0,0);
@@ -202,10 +202,10 @@ namespace ABQ
             bool stopping=brake>.08f || handbrake;
             SetLights(stopping);
             audio.Horn(horn);
-            audio.Drive(Rpm,gas,Mathf.Abs(Speed),Mathf.Max(tyres.FrontSkid,tyres.RearSkid),Running,
-                false,dt,gear==0?-1:gear,Airborne,Street.IsDustSurface(root.position,true));
+            var road=ride.Feedback(VehicleMass.Coach,tyres.FrontSkid,tyres.RearSkid,tyres.WheelSpin,!Airborne);
+            audio.Drive(Rpm,gas,Mathf.Abs(Speed),road,Running,false,dt,gear==0?-1:gear,Airborne);
             if(Airborne)dust.Tick(dt);
-            else dust.Vehicle(Speed,tyres.Slip,Running,handbrake,stopping,dt);
+            else dust.Vehicle(Speed,tyres.Slip,road,handbrake,stopping,dt);
         }
 
         void Transmission(float pedal,bool hand,float h,float service)
@@ -248,6 +248,7 @@ namespace ABQ
 
         void ICrashBody.Strike(in CrashContact hit)
         {
+            if(occupied && hit.Primary && (hit.Rub || hit.Scrape>hit.Closing*1.25f))audio.Scrape(hit.Scrape);
             if(hit.Rub)
             {
                 if(!scrapeTrail.Accept(root.InverseTransformPoint(hit.Point),Time.time,out _))return;

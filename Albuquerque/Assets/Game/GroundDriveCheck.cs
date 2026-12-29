@@ -81,7 +81,17 @@ namespace ABQ
             Need(Street.TyreSurface(new Vector3(178,0,Street.LaunchZ))==RoadCompound.Pavement,"launch ramp");
             GroundRide ride=default;
             var mixed=ride.Footprint(Start(-3846.9f),East,2.75f,.794f,VehicleMass.Mesa,0,0,H);
+            var split=ride.Feedback(VehicleMass.Mesa,1,1,0,true);
+            Need(split.Loose==5 && split.Dust==5 && Mathf.Abs(split.LooseShare-.5f)<.01f &&
+                split.Smoke(0,20)==0 && split.Smoke(1,20)>.8f,"paved right tyres smoke while left tyres raise dust");
+            var still=ride.Feedback(VehicleMass.Mesa,1,0,0,true);
+            var spinning=ride.Feedback(VehicleMass.Mesa,1,0,8,true);
+            Need(CarAudio.ScrubLevel(0,still)==0 && CarAudio.ScrubLevel(0,spinning)>.9f &&
+                spinning.Smoke(1,0)>.4f && spinning.Smoke(3,0)==0,"stationary drive axle spin only");
+            var flying=ride.Feedback(VehicleMass.Mesa,1,1,8,false);
+            Need(flying.Down==0 && CarAudio.ScrubLevel(20,flying)==0 && flying.Smoke(1,20)==0,"no airborne tyre effects");
             var heavyLeft=ride.Footprint(Start(-3846.9f),East,2.75f,.794f,VehicleMass.Mesa,.12f,8,.12f);
+            Need(ride.Feedback(VehicleMass.Mesa,1,1,0,true).LooseShare>split.LooseShare,"road noise follows outside load");
             var w=ride.Loads;
             Need(mixed.Front>.76f && mixed.Front<1 && mixed.Split>.15f &&
                 heavyLeft.Front<mixed.Front && w.x>w.y && w.x>w.z,"split grip and weight transfer");

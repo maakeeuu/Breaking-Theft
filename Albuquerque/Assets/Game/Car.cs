@@ -604,13 +604,15 @@ namespace ABQ
             }
             model.Lamps(Lights,Seated && (brake>.08f || Handbrake),LeftBlink,RightBlink,Running && direction<0,Running,
                 hazards || signal<0,hazards || signal>0);
-            audio.Drive(Rpm,gas,Mathf.Abs(Speed),skid,Running,Inside,dt,direction*gear,
-                Airborne,!Airborne && speed!=0 && Street.IsDustSurface(Position));
+            float motion=Slide.Active?Slide.V.magnitude:Mathf.Abs(Speed);
+            var road=ride.Feedback(RoadMass,FrontSkid,RearSkid,tyres.WheelSpin,
+                !Airborne && !OnSide && (Occupied || unattended || Slide.Active));
+            audio.Drive(Rpm,gas,motion,road,Running,Inside,dt,direction*gear,Airborne);
             model.Grime.Apply(model.Wheelbase);
             if(Seated && model.Grime.Washing)dust.Rinse(dt);
-            if(Seated && !Airborne) dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);
+            if(road.Down!=0) dust.Vehicle(Speed,slip,road,Handbrake,brake>.08f,dt);
             else dust.Tick(dt);
-            tracks.Advance(model,FrontSkid,RearSkid,!Airborne && (Occupied || unattended),Mathf.Abs(speed),dt);
+            tracks.Advance(model,road,motion,dt);
             exhaust.Tick(speed,Rpm,Running,dt);
         }
 

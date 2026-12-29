@@ -2,6 +2,21 @@ using UnityEngine;
 
 namespace ABQ
 {
+    // Audio, particles and marks use the same loaded wheels as the solver.
+    // Bit order matches the hub offsets: FL, FR, RL, RR.
+    internal struct WheelContact
+    {
+        internal int Down,Loose,Dust;
+        internal float LooseShare,Spin,Skid;
+        internal Vector4 Stress;
+        internal bool Paved(int i)=>((Down & ~Loose) & 1<<i)!=0;
+        internal float Smoke(int i,float speed)
+        {
+            if(!Paved(i))return 0;
+            return Mathf.InverseLerp(.58f,1,Stress[i])*Mathf.InverseLerp(3.5f,11,Mathf.Max(Mathf.Abs(speed),Spin));
+        }
+    }
+
     // x,y,z,w are always front left, front right, rear left, rear right.
     // Tyre heights are world coordinates until the last conversion to hub offsets.
     internal struct GroundRide
@@ -10,6 +25,7 @@ namespace ABQ
         Vector4 compound,resistance,grip,loss,hub,vertical,contact,soil,depth;
         float outside;
         bool mapped;
+        int looseMask,dustMask,touchMask;
         internal bool Supported {get;private set;}
         internal Vector4 Offsets {get;private set;}
         internal Vector4 Loads {get;private set;}
@@ -20,7 +36,12 @@ namespace ABQ
         void Surface(int i,Vector3 p)
         {
             float softness;
-            switch(Street.TyreSurface(p))
+            var surface=Street.TyreSurface(p);
+            int bit=1<<i;
+            if(surface==RoadCompound.Pavement)looseMask&=~bit;else looseMask|=bit;
+            if(surface==RoadCompound.Sand || surface==RoadCompound.Gravel && Street.IsDustSurface(p))dustMask|=bit;
+            else dustMask&=~bit;
+            switch(surface)
             {
                 case RoadCompound.Gravel: compound[i]=.76f;resistance[i]=.32f;softness=.007f;break;
                 case RoadCompound.Sand: compound[i]=.53f;resistance[i]=.78f;softness=.016f;break;
@@ -90,6 +111,30 @@ namespace ABQ
             Offsets=vertical=Vector4.zero;
         }
 
+        internal WheelContact Feedback(VehicleMass mass,float front,float rear,float spin,bool grounded)
+        {
+            if(!grounded)return default;
+            int down=Supported?touchMask:15;
+            var result=new WheelContact{Down=down,Loose=mapped?looseMask&down:0,Dust=mapped?dustMask&down:0};
+            float total=0,loose=0;
+            for(int i=0;i<4;i++)
+            {
+                if((down & 1<<i)==0)continue;
+                bool ahead=i<2;
+                float nominal=.5f*(ahead?mass.StaticFront:1-mass.StaticFront);
+                float load=mapped?Loads[i]:nominal;
+                total+=load;
+                if((result.Loose & 1<<i)!=0)loose+=load;
+                float pressure=Mathf.Clamp(Mathf.Sqrt(load/nominal),.35f,1.15f);
+                float skid=Mathf.Clamp01((ahead?front:rear)*pressure);
+                result.Stress[i]=skid;
+                result.Skid=Mathf.Max(result.Skid,skid);
+                if(ahead==mass.FrontDrive)result.Spin=Mathf.Abs(spin);
+            }
+            if(total>0)result.LooseShare=Mathf.Clamp01(loose/total);
+            return result;
+        }
+
         internal struct Targets
         {
             internal float Height,Pitch,Roll,Heave;
@@ -119,6 +164,7 @@ namespace ABQ
             float stroke=coach?.16f:.115f;
             float response=1-Mathf.Exp(-32*h);
             bool unsupported=true;
+            touchMask=0;
             for(int i=0;i<4;i++)
             {
                 // Wheel inertia matters when a kerb ends. Extend into the gap
@@ -127,6 +173,7 @@ namespace ABQ
                 float down=vertical[i]+(spring-32-vertical[i]*9)*h;
                 float free=Mathf.Max(mounts[i]-stroke,hub[i]+Mathf.Min(0,down)*h);
                 bool touching=free<=ground[i]+.001f;
+                if(touching)touchMask|=1<<i;
                 if(touching || mounts[i]-ground[i]<=stroke+.008f)unsupported=false;
                 hub[i]=touching?ground[i]:free;
                 vertical[i]=touching?0:Mathf.Max(-3.8f,down);
