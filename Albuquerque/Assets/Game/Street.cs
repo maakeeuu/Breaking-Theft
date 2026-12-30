@@ -169,10 +169,12 @@ namespace ABQ
             =>bounds.max.y<=road+StepLimit+.0001f && bounds.min.y<=road+.10f;
 
         internal static float WheelHeight(Vector3 p)=>WheelHeight(p,.335f);
-        internal static float WheelHeight(Vector3 p,float radius)
+        internal static float WheelHeight(Vector3 p,float radius)=>WheelHeight(p,radius,out _);
+        internal static float WheelHeight(Vector3 p,float radius,out bool terrain)
         {
+            terrain=false;
             if(RampSurface(p,out float deck,out _))return deck;
-            return ContactHeight(p,radius);
+            return ContactHeight(p,radius,out terrain);
         }
 
         internal static float BodyHeight(Vector3 p,float radius=0)
@@ -201,36 +203,54 @@ namespace ABQ
             return true;
         }
 
-        static float ContactHeight(Vector3 p,float radius)
+        static float ContactHeight(Vector3 p,float radius)=>ContactHeight(p,radius,out _);
+        static float ContactHeight(Vector3 p,float radius,out bool terrain)
         {
             // Cast down from above the highest permitted step, even if a
             // rotating hull has already penetrated a few centimetres. Sweeping
             // the tyre sphere gives the correct circular rise at a kerb corner,
             // including diagonal edges, narrow parking stops and sloped faces.
-            float road=RoadHeight(p);
+            float road=RoadHeight(p,out bool district);
             const float lift=StepLimit+.025f;
+            // The sampled grade is a search origin. Piermont's triangulated
+            // pavement can be on either side of it, especially at intersections.
+            float reach=district?lift+.22f:lift;
             p.y=road+lift+radius;
             int count;
             do
             {
                 count=radius>0
-                    ? Physics.SphereCastNonAlloc(p,radius,Vector3.down,supportHits,lift,1,QueryTriggerInteraction.Ignore)
-                    : Physics.RaycastNonAlloc(p,Vector3.down,supportHits,lift,1,QueryTriggerInteraction.Ignore);
+                    ? Physics.SphereCastNonAlloc(p,radius,Vector3.down,supportHits,reach,1,QueryTriggerInteraction.Ignore)
+                    : Physics.RaycastNonAlloc(p,Vector3.down,supportHits,reach,1,QueryTriggerInteraction.Ignore);
                 if(count<supportHits.Length)break;
                 supportHits=new RaycastHit[supportHits.Length*2];
             }while(true);
-            float height=road;
+            float height=float.NegativeInfinity,step=float.NegativeInfinity;
+            terrain=false;
             for(int i=0;i<count;i++)
             {
                 ref readonly var hit=ref supportHits[i];
                 if(hit.distance<=0 || hit.normal.y<.15f)continue;
-                var bounds=hit.collider.bounds;
+                var shape=hit.collider;
+                var bounds=shape.bounds;
                 // PhysX sweeps near the edge of a kilometre-wide slab can
                 // report support above its top. A rolling tyre's bottom
                 // cannot rest above the highest point of the supporting shape.
                 float foot=Mathf.Min(road+lift-hit.distance,bounds.max.y);
-                if(foot>height+.0001f && CanClimb(bounds,road))height=foot;
+                if(district && shape is MeshCollider && shape.TryGetComponent<PiermontGround>(out _))
+                {
+                    // This collider covers a whole sloping block. Its bounding
+                    // box is not a measure of the height of the step at the tyre.
+                    if(foot>height)
+                    {
+                        height=foot;
+                        terrain=hit.normal.y>.93f;
+                    }
+                }
+                else if(foot>step && CanClimb(bounds,road))step=foot;
             }
+            if(float.IsNegativeInfinity(height))height=road;
+            if(step>height+.0001f){terrain=false;return step;}
             return height;
         }
 
@@ -240,11 +260,13 @@ namespace ABQ
             return RoadHeight(p);
         }
 
-        static float RoadHeight(Vector3 p)
+        static float RoadHeight(Vector3 p)=>RoadHeight(p,out _);
+        static float RoadHeight(Vector3 p,out bool district)
         {
+            district=false;
             if(FuelStations.OnLot(p))return -.039f;
             if(SchoolGround.TryGrade(p,out var schoolGrade))return schoolGrade;
-            if(PiermontDistrict.Sample(p,out var land,out _))return land;
+            if(PiermontDistrict.Sample(p,out var land,out _)){district=true;return land;}
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             return In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN)?0:Desert;
         }

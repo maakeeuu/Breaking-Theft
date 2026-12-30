@@ -191,7 +191,7 @@ namespace ABQ
             if(!Probe.Active)return false;
             const float h=1f/120;
             bool edgeRun=mode==4,tuned=mode==5;
-            var approach=new Vector3(160,0,Street.LaunchZ+(edgeRun?Street.LaunchHalfWidth-.22f:0));
+            var approach=new Vector3(Street.LaunchStart-5,0,Street.LaunchZ+(edgeRun?Street.LaunchHalfWidth-.22f:0));
             ImpactFixture(approach,0);
             if(!Tune(ServicePart.Handling,tuned?3:0))return false;
             ImpactFixture(approach,27);
@@ -259,7 +259,7 @@ namespace ABQ
         {
             if(!Probe.Active)return false;
             const float h=1f/120;
-            var approach=new Vector3(160,0,Street.LaunchZ);
+            var approach=new Vector3(Street.LaunchStart-5,0,Street.LaunchZ);
             ImpactFixture(approach,0);
             if(!Tune(ServicePart.Handling,0))return false;
             ImpactFixture(approach,20);
@@ -290,7 +290,7 @@ namespace ABQ
         {
             if(!Probe.Active)return false;
             const float h=1f/120;
-            ImpactFixture(new Vector3(160,0,Street.LaunchZ),27);
+            ImpactFixture(new Vector3(Street.LaunchStart-5,0,Street.LaunchZ),27);
             occupied=Running=true;
             gear=3;
             try

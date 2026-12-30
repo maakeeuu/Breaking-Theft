@@ -370,6 +370,26 @@ namespace ABQ
                 yield break;
             }
             var args=System.Environment.GetCommandLineArgs();
+            if(System.Array.IndexOf(args,"-abqPiermontRide")>=0)
+            {
+                foreach(var vehicle in cars)
+                {
+                    vehicle.MeasurePiermont(Check);
+                    var target=vehicle.Position+Vector3.up*.62f;
+                    var eye=target+vehicle.Root.TransformDirection(new Vector3(4.5f,.84f,-3.3f));
+                    var cam=walker.view;
+                    walker.Sky.Advance(850,target,1);
+                    cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
+                    cam.fieldOfView=41;
+                    UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+                    vehicle.World.UpdateDistricts(cam,eye,false,false);
+                    yield return CaptureActualCamera(vehicle.IsJesse?"CaminoDownhill":"MesaDownhill");
+                    vehicle.ImpactFixture(new Vector3(-3600,0,-4200),0);
+                    yield return null;
+                }
+                walker.Rv.Drive.MeasurePiermont(Check);
+                yield break;
+            }
             if(System.Array.IndexOf(args,"-abqStationRoute")>=0)
             {
                 yield return StationRoute();

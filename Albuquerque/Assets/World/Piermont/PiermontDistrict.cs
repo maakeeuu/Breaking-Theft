@@ -58,8 +58,11 @@ namespace ABQ
             if(!current || Mathf.Abs(p.x)>=Extent || Mathf.Abs(p.z)>=Extent ||
                 (p.x>=-5.85f && p.x<=21.4f && p.z>=-15.65f && p.z<=20.5f))return false;
             float x=2*(p.x+Extent),z=2*(p.z+Extent);
-            int i=(int)z*Size+(int)x;
-            float u=x-(int)x,v=z-(int)z;
+            // The last representable position inside the district can round
+            // to the final sample after adding Extent. Keep both neighbours valid.
+            int ix=Mathf.Min((int)x,Size-2),iz=Mathf.Min((int)z,Size-2);
+            int i=iz*Size+ix;
+            float u=x-ix,v=z-iz;
             var a=current.grade;
             h=Mathf.Lerp(Mathf.Lerp(a[i],a[i+1],u),Mathf.Lerp(a[i+Size],a[i+Size+1],u),v);
             paved=current.surfaces[Mathf.RoundToInt(z)*Size+Mathf.RoundToInt(x)]!=0;

@@ -270,7 +270,7 @@ namespace ABQ
                 Check(under.forceRenderingOff,label+" flat-road chassis detail disabled");
                 foreach(float offset in new[]{0f,2.4f,2.62f})
                 {
-                    car.ProbeApproach(new Vector3(160,0,Street.LaunchZ+offset),23);
+                    car.ProbeApproach(new Vector3(Street.LaunchStart-5,0,Street.LaunchZ+offset),23);
                     bool flew=false,shot=false;
                     float low=1,maxJump=0;
                     for(int i=0;i<120*16;i++)

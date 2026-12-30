@@ -24,6 +24,10 @@ network=sh.union_all(axes)
 radius=cfg['streetWidth']/2
 tar=network.buffer(radius+4.2,quad_segs=8,cap_style='flat').buffer(-4.2,quad_segs=8)
 tar=sh.union_all([tar,network.buffer(radius,cap_style='flat')])
+# Two flat-ended lines meeting at an angle leave a pointed sidewalk in the
+# outer lane. Close the joint at the inner end of each outgoing connector.
+for adapter in cfg['adapters']:
+    tar=tar.union(sh.Point(adapter[0]).buffer(radius,quad_segs=8))
 tar=tar.difference(home.buffer(.05)).intersection(sh.box(-extent,-extent,extent,extent))
 walk=tar.buffer(cfg['walkWidth'],quad_segs=5).difference(home).intersection(sh.box(-extent,-extent,extent,extent))
 ground=sh.box(-extent,-extent,extent,extent).difference(home)
@@ -637,7 +641,14 @@ def terrain():
     paved=paved.difference(apron)
     if config.production:
         paved=yards.split_paving(globals(),paved,yard_parts)
-    curb=tar.boundary.difference(apron.buffer(.001))
+    # Meet the neighbouring road at grade. No transverse curb across the
+    # clipping plane, and taper the side returns over the last ten metres.
+    curb=tar.boundary.difference(apron.buffer(.001)).difference(sh.box(-extent,-extent,extent,extent).boundary)
+    def recess(x,z):
+        u=max(0,min(1,(extent-max(abs(x),abs(z)))/10))
+        return -.095*u*u*(3-2*u)
+    def road_height(x,z):
+        return height(x,z)+recess(x,z)
     def ramp(x,z):
         point=sh.Point(x,z)
         return height(x,z)-.095*max(0,1-tar.distance(point)/.54)*max(0,1-apron.distance(point)/.42)
@@ -656,7 +667,9 @@ def terrain():
                         tile=sh.box(x,z,x+10,z+10)
                         if chunk.intersects(tile):
                             piece=sh.segmentize(chunk.intersection(tile),3.4)
-                            if bias is None:
+                            if name=='tar':
+                                flat(piece,road_height,'ground',name)
+                            elif bias is None:
                                 flat(piece,ramp,'ground',name)
                             else:
                                 flat(piece,lambda x,z:height(x,z)+bias,'ground',name)
@@ -666,7 +679,8 @@ def terrain():
             coords=list(sh.segmentize(ring,1.9).coords)
             for a,b in zip(coords,coords[1:]):
                 key=cell(*a)
-                panel('ground',mat,a,b,lambda x,z:height(x,z)+bias,ramp if mat=='cream' else height)
+                bottom=road_height if mat!='pave' else lambda x,z:height(x,z)+bias
+                panel('ground',mat,a,b,bottom,ramp if mat=='cream' else height)
     # Control joints perpendicular to the street, restricted to walk surfaces.
     # Segments follow the same grade function as the surrounding concrete.
     sh.prepare(sidewalk)
@@ -687,7 +701,8 @@ def terrain():
     # Single matching lookup for tire grade and surface response (half-metre raster).
     z,x=np.mgrid[-extent:extent+.01:.5,-extent:extent+.01:.5]
     surface=np.where(sh.contains_xy(tar,x,z),1,np.where(sh.contains_xy(soil,x,z),0,2))
-    road_grade=map_coordinates(grade,[(z+extent),(x+extent)],order=1)+np.choose(surface,[-.028,-.095,0.])
+    fade=np.clip((extent-np.maximum(np.abs(x),np.abs(z)))/10,0,1)
+    road_grade=map_coordinates(grade,[(z+extent),(x+extent)],order=1)+np.choose(surface,[-.028,-.095*fade**2*(3-2*fade),0.])
     apron_mask=sh.contains_xy(apron,x,z)
     road_grade[apron_mask]-=.095*np.clip(1-sh.distance(sh.points(x[apron_mask],z[apron_mask]),tar)/.54,0,1)
     shoulders=sh.contains_xy(skirt,x,z)

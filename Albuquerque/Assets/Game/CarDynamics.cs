@@ -417,7 +417,7 @@ namespace ABQ
         {
             float wheelbase=IsJesse?model.Wheelbase:Wheelbase;
             float halfTrack=IsJesse?model.HalfTrack:HalfTrack;
-            float pitch=0,roll=0,heave=0;
+            float pitch=0,roll=0,heave=0,roadRate=0;
             if(Street.RampSurface(centre,out float deck,out var grade))
             {
                 ride.Lift();
@@ -442,7 +442,8 @@ namespace ABQ
                     return;
                 }
                 centre.y=suspension.Height;
-                bounce+=Position.y-centre.y;
+                roadRate=suspension.Rise/h;
+                bounce+=Position.y+suspension.Rise-centre.y;
                 pitch=suspension.Pitch;roll=suspension.Roll;heave=suspension.Heave;
             }
             // Positive lateral acceleration loads the outside (left in a right turn).
@@ -452,9 +453,13 @@ namespace ABQ
             roll+=Mathf.Clamp(side*mass.RollPerG/(Gravity*stiffness),-6,6);
             mass.Spring(ref tilt,ref tiltRate,pitch,stiffness,h);
             mass.Spring(ref lean,ref leanRate,roll,stiffness*.88f,h);
+            // Damp motion relative to the moving support. Store world velocity
+            // between steps so a crest or takeoff retains the body's momentum.
+            bounceRate-=roadRate;
             mass.Spring(ref bounce,ref bounceRate,heave,stiffness*1.22f,h);
             if(bounce<-.095f){bounce=-.095f;bounceRate=Mathf.Max(0,bounceRate);}
             if(bounce>.11f){bounce=.11f;bounceRate=Mathf.Min(0,bounceRate);}
+            bounceRate+=roadRate;
             model.Root.SetPositionAndRotation(centre,rot);
             // Later substeps read the root, but only the final sprung body pose is rendered.
             if(finalStep)PublishSuspension();

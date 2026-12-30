@@ -362,7 +362,10 @@ namespace ABQ
             float lean=Airborne?0:Mathf.Clamp(tyres.LateralLoad*body.RollPerG/Gravity,-5.7f,5.7f);
             body.Spring(ref pitch,ref pitchRate,ground.Pitch-accel*body.PitchPerG/Gravity,1,h);
             body.Spring(ref roll,ref rollRate,ground.Roll+lean,.85f,h);
+            float roadRate=ground.Rise/h;
+            bounceRate-=roadRate;
             body.Spring(ref bounce,ref bounceRate,ground.Heave,1.24f,h);
+            bounceRate+=roadRate;
             bounce=Mathf.Clamp(bounce,-.10f,.11f);
         }
 
@@ -408,7 +411,7 @@ namespace ABQ
             float z=rise*Base*.5f,x=bank*Track;
             travel=hubs-new Vector4(z-x,z+x,-z-x,-z+x);
             pitch=oldPitch-planePitch;roll=oldRoll-planeRoll;
-            bounce=Mathf.Clamp(bodyY-target.Height,-.1f,.11f);
+            bounce=Mathf.Clamp(bodyY+target.Rise-target.Height,-.1f,.11f);
             target.Pitch-=planePitch;target.Roll-=planeRoll;
             return target;
         }

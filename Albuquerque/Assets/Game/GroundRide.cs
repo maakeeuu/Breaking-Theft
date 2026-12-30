@@ -21,7 +21,9 @@ namespace ABQ
     // Tyre heights are world coordinates until the last conversion to hub offsets.
     internal struct GroundRide
     {
-        Vector3 lastFront,lastRear,previous;
+        Vector3 lastFront,lastRear,previous,previousAxle,previousSide;
+        Vector4 previousHeight;
+        int terrainMask;
         Vector4 compound,resistance,grip,loss,hub,vertical,contact,soil,depth;
         float outside;
         bool mapped;
@@ -104,10 +106,11 @@ namespace ABQ
 
         // Heights under rolling tyres. Reuse these four casts when rendering.
         // Discard the back of a tall ramp when a tyre passes alongside it.
-        static float Height(Vector3 p,float radius,float limit,float fallback)
+        static float Height(Vector3 p,float radius,float limit,float fallback,int bit,ref int terrain)
         {
-            float y=Street.WheelHeight(p,radius);
-            return y>limit?fallback:y;
+            float y=Street.WheelHeight(p,radius,out bool onGrade);
+            if(onGrade)terrain|=bit;
+            return !onGrade && y>limit?fallback:y;
         }
 
         internal void Lift()
@@ -142,7 +145,7 @@ namespace ABQ
 
         internal struct Targets
         {
-            internal float Height,Pitch,Roll,Heave;
+            internal float Height,Pitch,Roll,Heave,Rise;
             internal bool Unsupported;
         }
 
@@ -152,15 +155,39 @@ namespace ABQ
             var axle=yaw*Vector3.forward*(wheelbase*.5f);
             var side=yaw*Vector3.right*track;
             float floor=Street.Height(centre),ceiling=floor+(coach?.34f:.245f);
-            Vector4 ground=new(Height(centre+axle-side,radius,ceiling,floor),Height(centre+axle+side,radius,ceiling,floor),
-                Height(centre-axle-side,radius,ceiling,floor),Height(centre-axle+side,radius,ceiling,floor));
+            int terrain=0;
+            Vector4 ground=new(Height(centre+axle-side,radius,ceiling,floor,1,ref terrain),
+                Height(centre+axle+side,radius,ceiling,floor,2,ref terrain),
+                Height(centre-axle-side,radius,ceiling,floor,4,ref terrain),
+                Height(centre-axle+side,radius,ceiling,floor,8,ref terrain));
             if(mapped)ground-=depth;
             float baseY=Mean(ground);
+            float rise=0;
             if(!Supported || (previous-centre).sqrMagnitude>4)
             {
                 hub=ground;vertical=Vector4.zero;contact=Vector4.one;
             }
-            previous=centre;
+            else if((terrain & terrainMask)!=0)
+            {
+                // Work in the moving road plane. A tyre on a continuous descent
+                // already has the road's vertical velocity at the next substep.
+                // Check travel at each wheel, including motion due to yaw. A
+                // ledge, a kerb face or a hanging wheel must still extend freely.
+                Vector3 move=centre-previous,da=axle-previousAxle,ds=side-previousSide;
+                for(int i=0;i<4;i++)
+                {
+                    if((terrain & terrainMask & (1<<i))==0)continue;
+                    var path=move+(i<2?da:-da)+((i&1)==0?-ds:ds);
+                    float dy=ground[i]-previousHeight[i];
+                    const float maxSlope=.38f;
+                    if(dy*dy>maxSlope*maxSlope*(path.x*path.x+path.z*path.z)+1e-8f)continue;
+                    if((touchMask & (1<<i))!=0)hub[i]+=dy;
+                    rise+=.25f*dy;
+                }
+                bodyY+=rise;
+            }
+            terrainMask=terrain;previousHeight=ground;
+            previous=centre;previousAxle=axle;previousSide=side;
             Supported=true;
             float p=Mathf.Sin(pitch*Mathf.Deg2Rad)*wheelbase*.5f;
             float r=Mathf.Sin(roll*Mathf.Deg2Rad)*track;
@@ -193,7 +220,7 @@ namespace ABQ
             // Project the four strut reactions into heave, pitch and roll.
             // Opposite corners may move independently even on the same axle.
             return new Targets {
-                Height=baseY,Heave=bodyY-baseY+Mean(force),Unsupported=unsupported,
+                Height=baseY,Rise=rise,Heave=bodyY-baseY+Mean(force),Unsupported=unsupported,
                 Pitch=pitch+Mathf.Atan((force.z+force.w-force.x-force.y)/(2*wheelbase))*Mathf.Rad2Deg,
                 Roll=roll+Mathf.Atan((force.y+force.w-force.x-force.z)/(4*track))*Mathf.Rad2Deg
             };
