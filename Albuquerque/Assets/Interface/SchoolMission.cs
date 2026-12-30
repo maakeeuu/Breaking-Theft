@@ -167,6 +167,7 @@ namespace ABQ
             Phone.CheckAlarm();
             schoolLastShiftTicks = Clock.Now.Ticks;
             schoolPhase = SchoolPhase.Completed;
+            if (bloodPhase==BloodPhase.Locked) bloodPhase=BloodPhase.RingPending;
             ClearMissionHistory();
             Phone.JesseMessage("Ну как, мистер Уайт, отмучились?");
             StoryNotice("Смена завершена   +$" + SchoolPay);

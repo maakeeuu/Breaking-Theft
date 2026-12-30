@@ -45,7 +45,12 @@ namespace ABQ
         internal HouseKeys Keys { get; private set; }
         internal InventoryWheel Wheel { get; private set; }
         internal bool Choosing => AppearanceChoosing || Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
-        internal bool BeginSwitchFlight(bool jesse)=>walker && walker.BeginSwitchFlight(jesse);
+        internal bool BeginSwitchFlight(bool jesse)
+        {
+            if(jesse&&!JesseUnlocked){StoryNotice("Джесси станет доступен после школьной смены");return false;}
+            if(BloodActive&&cast.IsJesse&&!jesse){StoryNotice("Сначала завершите дело Джесси");return false;}
+            return walker && walker.BeginSwitchFlight(jesse);
+        }
         MenuAudio cues;
         internal GameClock Clock { get; } = new GameClock();
         internal Handset Phone { get; private set; }
@@ -557,6 +562,12 @@ namespace ABQ
                 if(AdvanceSchool(Time.deltaTime,useSchool))
                 {
                     storyActionFrame=Time.frameCount;
+                    return;
+                }
+                bool useBlood=Probe.Active ? probeKey==KeyCode.F : Hit(KeyCode.F);
+                if(AdvanceBlood(Time.deltaTime,useBlood))
+                {
+                    if(useBlood)storyActionFrame=Time.frameCount;
                     return;
                 }
                 bool useStory=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.K) && CanStartBatch);

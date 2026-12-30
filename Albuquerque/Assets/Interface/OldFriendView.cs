@@ -137,6 +137,7 @@ namespace ABQ
                     Strong(0,rect.yMax+3,sw,42,detail,23,Opacity(Ivory,alpha),Centre);
                 }
             }
+            if(DrawBloodObjective())return;
             if(DrawSchoolObjective())return;
             if(!HudVisible || job==Job.Done)return;
             if(leaveTime>0)

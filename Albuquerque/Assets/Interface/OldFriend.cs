@@ -34,7 +34,7 @@ namespace ABQ
         internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
-        bool StoryVisible => props!=null && (showSchoolHours || !cast.IsJesse &&
+        bool StoryVisible => props!=null && (showSchoolHours || BloodActive || !cast.IsJesse &&
             (OnJob || SchoolActive || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12)));
         bool Standing => !walker.DucatiOccupied && !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
             !walker.WorldTraversalActive && !walker.WorldSeatActive &&
@@ -76,10 +76,12 @@ namespace ABQ
             props=new OldFriendProps(walker);
             film=new OldFriendFilm(walker);
             StartSchool();
+            StartBloodCargo();
         }
 
         void DisposeStory()
         {
+            DisposeBloodCargo();
             film?.Dispose();
             props?.Dispose();
             DisposeSchool();

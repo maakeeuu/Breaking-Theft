@@ -486,3 +486,7 @@ Space-to-traversal re-enabled on explicit user approval: seven measured obstruct
 ## VEX — traversal presentation polish (2026-12-27 UTC)
 
 QA09 follows user feedback on abrupt camera and crest transfer. Reworked staggered lead/trailing limbs, continuity of exact IK candidates, coherent root descent, damped torso release, and traversal-only collision-aware camera inertia. 483/483 actual QA checks, 66 trials, all 18 gait/rate combinations, four actual map passages, 25 source regressions, 22 real film takes. H09 camera vertical spikes 26.38/23.08 to 3.17/3.17 m/s, H12 1.45/1.58 m/s. See [visual polish acceptance](Tools/TraversalPolishAcceptance.md) and [full metrics](Tools/TraversalPolishResults.csv). Remaining mesh witness up to ~4.2 cm (sleeve) and brief collision-induced close framing; not a claim of flawless motion or GTA V equivalence.
+
+## Кровный товар · 30.12.2026
+
+Новые файлы BloodCargo.cs и BloodCargoProps.cs хранят миссию и модульные точки Good Sport Dick и свалки. Состояние добавлено в GameState с обратной совместимостью. Головорез Custodian собран из совместимого NPCMale рига через SourceArt/BloodCargo/Enforcer.py и экспортирован в Assets/Art/NpcCharacters/Custodian, prefab находится в Interface/Resources/NM/Custodian.prefab. Перед ручным тестом проверить доступность Jesse после SchoolPhase.Completed и два исхода на свалке.

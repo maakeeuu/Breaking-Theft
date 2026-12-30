@@ -24,6 +24,7 @@ namespace ABQ
         public SavedPhone[] phones;
         public StoryState story;
         public SchoolState school;
+        public BloodCargoState blood;
         // Optional in version-one saves. Neither snapshot contains further history.
         public string missionOrigin,missionStep;
 
@@ -38,7 +39,7 @@ namespace ABQ
                 items==null || !items.Valid(mesa.trunk,camino.trunk) ||
                 phones==null || phones.Length!=2 || phones[0]==null || !phones[0].Valid(PhoneBook.Walter.Length) ||
                 phones[1]==null || !phones[1].Valid(PhoneBook.Jesse.Length) ||
-                story==null || !story.Valid() || school!=null && !school.Valid() || jesse && story.RequiresWalter)return false;
+                story==null || !story.Valid() || school!=null && !school.Valid() || blood!=null && !blood.Valid() || jesse && story.RequiresWalter)return false;
             var account=jesse?jesseMoney:walterMoney;
             return cash==account.cash && bank==account.bank && (!camino.seated || jesse) &&
                 (!mesa.running || HouseKeys.IgnitionSaved(items)) && (!camino.running || camino.jesseIgnition) &&
@@ -187,7 +188,7 @@ namespace ABQ
                 walterHealth=Health.Capture(false),jesseHealth=Health.Capture(true),
                 items=Wheel.CaptureItems(),phones=Phone.CapturePhones(),
                 mesa=walker.MesaCar.CaptureCar(),camino=walker.JesseCar.CaptureCar(),
-                coach=walker.Rv.CaptureCoach(),story=CaptureStory(),school=CaptureSchool()
+                coach=walker.Rv.CaptureCoach(),story=CaptureStory(),school=CaptureSchool(),blood=CaptureBlood()
             };
             walker.RememberHeroes(data);
             if(includeMission && (OnJob || SchoolActive || suspended))
@@ -201,6 +202,7 @@ namespace ABQ
         internal void RestoreGame(GameState data)
         {
             if(data!=null && data.school==null)data.school=new SchoolState();
+            if(data!=null && data.blood==null)data.blood=new BloodCargoState();
             if(data==null || !data.Valid())throw new ArgumentException("Повреждены данные сохранения");
             if(walker.Rv==null)throw new InvalidOperationException("Сцена ещё загружается");
             data.RestoreLayout();
@@ -221,6 +223,7 @@ namespace ABQ
             walker.JesseCar.RestoreTrunk(data.camino.trunk);
             RestoreStory(data.story);
             RestoreSchool(data.school);
+            RestoreBlood(data.blood);
             RestoreMissionHistory(data);
             Physics.SyncTransforms();
         }

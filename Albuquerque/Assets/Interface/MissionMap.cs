@@ -23,7 +23,29 @@ namespace ABQ
         bool TryMissionPin(out MissionPin pin,bool large=true)
         {
             pin=default;
-            if(props==null || !cast || FilmPlaying || !large && (!OnJob && !SchoolActive || cast.IsJesse))return false;
+            if(props==null || !cast || FilmPlaying)return false;
+            if(cast.IsJesse && BloodActive)
+            {
+                // The invitation is a full-map pin. Once the call begins the
+                // accepted objective also appears on the minimap.
+                if(!large && bloodPhase==BloodPhase.RingPending)return false;
+                Vector3 target=bloodPhase==BloodPhase.RingPending?JesseHouseSite.Centre:
+                    bloodPhase is BloodPhase.NeedBat?bloodProps.ShopStand:
+                    bloodPhase is BloodPhase.NeedModify?bloodProps.GarageBench:
+                    bloodPhase is BloodPhase.Yard?bloodProps.Yard:
+                    bloodProps.GarageBench;
+                string detail=bloodPhase switch
+                {
+                    BloodPhase.RingPending=>"Дом Джесси   /   выйти во двор",
+                    BloodPhase.NeedBat=>"Good Sport Dick   /   купить биту",
+                    BloodPhase.NeedModify=>"Гараж Джесси   /   подготовить биту",
+                    BloodPhase.Yard=>"Свалка   /   вернуть товар",
+                    _=>"Гараж Джесси   /   оставить товар"
+                };
+                pin=new MissionPin("J","Кровный товар",detail,target);
+                return true;
+            }
+            if(!large && (!OnJob && !SchoolActive || cast.IsJesse))return false;
             if(job==Job.Done)
             {
                 if(!SchoolAvailable && !SchoolActive || schoolProps==null || !schoolProps.Ready)return false;
