@@ -674,3 +674,7 @@ $py = '../district-venv/Scripts/python.exe'
 ## Кровный товар
 
 Проверка кода и импорта пройдена Unity 6000.7.1f1 через NpcAppearanceBake.BakeCustodian. Проверены импорт FBX головореза, 118 028 взвешенных вершин, 99 098 треугольников, рост 1,873 м и материалы. Игровой маршрут и ручное прохождение Windows Player пока не проверялись. Целевое разрешение для следующего запуска 1920x1080.
+
+Windows03: Production.Build завершён с errors: 0. Однократный запуск -abqTest -abqOldFriend в 1920x1080 D3D12 создал QA OUTPUT и не показал ошибок привязки WalterMotion, исключений, FAIL или NullReference. Ручное прохождение третьей миссии не выполнялось.
+
+Windows03: Production.Build завершён с errors: 0. Однократный запуск -abqTest -abqOldFriend в 1920x1080 D3D12 создал QA OUTPUT и не показал ошибок привязки WalterMotion, исключений, FAIL или NullReference. Ручное прохождение третьей миссии не выполнялось.
