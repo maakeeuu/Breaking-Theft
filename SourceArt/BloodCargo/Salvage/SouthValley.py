@@ -1313,22 +1313,61 @@ def tumble(g,seed):
    for s in (-1,1):
     p=d*U(.179,.675);h=U(.117,.415)
     g.face(26,[p,p+side*.017,p+Z*h+side*s*.076])
+YARD_GRADE=.007
 def litter(g,seed):
+ # Preserve the scattering sequence, separating intersecting fragments locally.
  rng=random.Random(seed);U=rng.uniform
+ detail=random.Random(seed+850);D=detail.uniform
+ occupied=[]
  for j in range(34):
-  x=U(-2.741,2.741);y=U(-1.551,1.551);z=.027+U(0,.026)
-  g.group((x,y,z),(U(-13,13),U(-9,9),U(-180,180)))
+  start=len(g.v)
+  x=U(-2.741,2.741);y=U(-1.551,1.551);crush=U(.56,.94)
+  g.group((x,y,0),(U(-3,3),U(-1.2,1.2),U(-180,180)))
   if j%8==0:
-   g.axle([0,5,8,7][j//8%4],(0,0,.013),X,[(-.095,.032),(-.078,.043),(.073,.043),(.091,.036)],8)
-   g.rod(11,(.093,0,.013),(.096,0,.013),.032,8)
+   # Buckled tin with a pinched waist, rolled edges and bare metal ends.
+   rings=[]
+   for u,r in [(-.095,.034),(-.078,.043),(D(-.034,.036),.043),(.073,.043),(.091,.036)]:
+    ring=[]
+    for k in range(6):
+     a=k*pi/3
+     dent=D(.24,.62) if len(rings)==2 and k in (1,2) else 1
+     ring.append((u,r*cos(a)*dent,r*sin(a)*dent*crush))
+    rings.append(ring)
+   g.shell([0,5,8,7][j//8%4],rings,False)
+   g.face(10,rings[0],flip=True);g.face(11,rings[-1])
   elif j%5==1:
-   g.rod(12,(-.237,0,0),(.241,0,.017),.014,6)
-   g.rod(10,(.224,0,.016),(.231,.11,.016),.012,6)
+   # Mitred elbow so the short arm also rests on the dirt.
+   rings=[]
+   for u,v,dx,dy in [(-.237,0,0,1),(.224,0,-1,1),(.224,D(.062,.16),-1,0)]:
+    rings.append([(u+dx*.014*cos(t),v+dy*.014*cos(t),.014*sin(t)) for t in (k*2*pi/5 for k in range(5))])
+   g.shell(12,rings,False);g.face(10,rings[0],flip=True);g.face(10,rings[-1])
   elif j%3==0:
-   g.face(2,[(-.073,-.1,0),(.099,-.073,-.017),(.054,.14,.006),(-.09,.098,.019)])
+   # Torn offcuts. Fold a corner upward and keep a visible cut edge.
+   rings=[]
+   for k in range(3+j%2):
+    u=-.092+.18*k/(2+j%2)
+    a=(u,D(-.123,-.079),D(0,.012))
+    b=(u+D(-.013,.018),D(.084,.129),D(.024,.058) if k==1 else D(0,.013))
+    rings.append([a,b,V(b)+Z*.003,V(a)+Z*.003])
+   g.shell(detail.choice([8,10,12,21,2]),rings)
   else:
    v=U(.031,.14)
-   g.shell(rng.choice([12,21,24,24,24,10]),[[(a*v,b*v,h*v) for a,b in [(-.54,-.34),(.33,-.46),(.57,.434),(-.27,.33)]] for h in (-.39,.128)])
+   foot=[(v*D(.38,.56)*cos(a),v*D(.29,.48)*sin(a)) for a in (k*2*pi/5 for k in range(5))]
+   g.shell(rng.choice([12,21,24,24,24,10]),[[(a,b,0) for a,b in foot],
+    [(a*D(.48,.98),b*D(.52,.96),v*D(.138,.47)) for a,b in foot]])
+  # Ground each independent fragment after rotation, not by its pivot.
+  points=g.v[start:]
+  dz=YARD_GRADE-min(pt.z for pt in points)
+  x0=min(p.x for p in points);x1=max(p.x for p in points)
+  y0=min(p.y for p in points);y1=max(p.y for p in points)
+  for i in range(160):
+   r=i*.004
+   dx=r*cos(i*2.4);dy=r*sin(i*2.4)
+   if all(x1+dx+.01<a or x0+dx>b+.01 or y1+dy+.01<c or y0+dy>d+.01 for a,b,c,d in occupied):
+    occupied.append((x0+dx,x1+dx,y0+dy,y1+dy))
+    break
+  else:raise ValueError(f'No clear spot for loose scrap {seed}:{j}')
+  for pt in points:pt+=V((dx,dy,dz))
  g.group()
 def tirebay(g):
  B=g.block
@@ -1347,7 +1386,7 @@ def terrain(g):
  # Short irregular skirt against the existing desert avoids a razor-straight seam.
  rng=random.Random(551)
  def face(pts):g.face(-1,pts,[(x/210+.5,y/170+.5) for x,y,z in pts])
- z=.007
+ z=YARD_GRADE
  face([(-105,-85,z),(105,-85,z),(105,85,z),(-105,85,z)])
  for i in range(4):
   turn=mat((0,0,90*i))

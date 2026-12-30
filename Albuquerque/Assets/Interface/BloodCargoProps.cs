@@ -45,6 +45,7 @@ namespace ABQ
             }
             var shop=Load("Sports",root.transform);shop.position=Shop;
             Load("Salvage",root.transform).position=Yard;
+            Load("WallKit",root.transform).position=Bench;
             foreach(var node in shop.GetComponentsInChildren<Transform>(true))
                 if(node.name=="SelectedBat"){stand=node;break;}
             if(!stand)throw new InvalidOperationException("Sports rack lacks SelectedBat");

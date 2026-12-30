@@ -425,6 +425,9 @@ public static class JesseHouseBake
                 {
                     if(!mf.sharedMesh)continue;
                     var mesh=mf.sharedMesh;var to=correct*mf.transform.localToWorldMatrix;string obj=mf.name;
+                    // The separate Blender wall kit replaces the four steel blanks and
+                    // two cartons. Keep the matching GarageBox collision nodes below.
+                    if(layer.name=="Interior" && obj=="Detail_GarageTools")continue;
                     var door=InDoor(mf.transform,doors);
                     if(door!=null)to=Matrix4x4.Translate(-door.pivot)*to;
                     bool proxy=obj.StartsWith("COL_",StringComparison.Ordinal)||obj.StartsWith("MCOL_",StringComparison.Ordinal)

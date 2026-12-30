@@ -126,11 +126,10 @@ bronze=make_mat('BC_Bristle',(.041,.025,.018),0,.69)
 # finished character even when the studio source is viewed with a white card.
 browmat=make_mat('BC_Brow',(.018,.010,.007),0,.78)
 cloth=make_mat('BC_Cloth',(.12,.028,.018),0,.86)
-cloth.node_tree.nodes.get('Principled BSDF').inputs['Coat Weight'].default_value=.06
-cloth.node_tree.nodes.get('Principled BSDF').inputs['Coat Weight'].default_value=0
+next(n for n in cloth.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Coat Weight'].default_value=0
 noise=cloth.node_tree.nodes.new('ShaderNodeTexNoise'); noise.inputs['Scale'].default_value=92; noise.inputs['Detail'].default_value=3.1; noise.inputs['Roughness'].default_value=.72
 bump=cloth.node_tree.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value=.105; bump.inputs['Distance'].default_value=.018
-cloth.node_tree.links.new(noise.outputs['Fac'],bump.inputs['Height']); cloth.node_tree.links.new(bump.outputs['Normal'],cloth.node_tree.nodes.get('Principled BSDF').inputs['Normal'])
+cloth.node_tree.links.new(noise.outputs['Fac'],bump.inputs['Height']); cloth.node_tree.links.new(bump.outputs['Normal'],next(n for n in cloth.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Normal'])
 class Detail:
  def __init__(self):self.verts=[];self.faces=[];self.mat=[];self.bones=[]
  def add(self,vs,fs,m,bone):
@@ -168,30 +167,81 @@ class Detail:
   mod=obj.modifiers.new('Bind','ARMATURE');mod.object=rig;obj.parent=rig
   objects.append(obj)
 detail=Detail()
-# A short boxed beard, broken moustache and soul patch. Each strand is
-# rooted at the sculpted skin, with length and grain controlled in cheek space.
+# Groom in final, scaled mesh metres. Rays wrap around the jaw, rather than
+# continuing past the chin onto the neck. Each patch has a close undercoat
+# to keep a readable silhouette once individual hairs become sub-pixel.
 head='WW_Head'
-def hair(x,z,bias,length,width,grey=False):
- p=hit(face,x,z,-.00015)
- if p is None or p.y>-.073:return
- d=V((bias+U(-.24,.24),U(-.67,-.29),-1)).normalized()*length
- side=V((width,0,width*(bias+U(-.07,.07))))
- q=p+d*.58
- detail.add([p-side,p+side,q+side*.78,q-side*.78,p+d],[(0,1,2,3),(3,2,4)],bronze if grey or rng.random()<.17 else coal,head)
-for _ in range(9200):
- x=U(-.075,.075); ax=abs(x);z=U(1.532,1.644);s=1 if x>0 else -1
- # Grain changes at the jaw and in the grooves next to the mouth.
- lip=1.589-.007*(ax/.027)**2
- if ax<.031 and lip+.022<z<1.606-.016*(ax/.031)**2 and (ax>.003 or rng.random()<.24):
-  hair(x,z*H,s*.58,U(.0024,.0061),U(.00016,.00043))
- elif ax<.013 and 1.552<z<1.57-.010*ax/.013:
-  hair(x,z*H,s*.17,U(.003,.007),U(.00018,.00053))
- elif .023<ax<.035 and 1.556<z<1.59-.009*ax/.033 and abs(ax-(.026+(1.588-z)*.112))<.0035:
-  hair(x,z*H,s*.08,U(.003,.007),U(.00021,.00063))
- elif z<1.555+.036*(ax/.078)**2+.048*ramp(ax,.059,.079) and (z<1.553 or ax>.031):
-  hair(x,z*H,-s*.28,U(.0032,.0094)*(.76 if ax>.045 else 1.2),U(.00021,.00063))
- elif ax>.036 and z<1.601+.027*ramp(ax,.039,.079) and rng.random()<.18:
-  hair(x,z*H,-s*.36,U(.0014,.003),.00024)
+def groom(sample,cols,rows,count,length,grain,fade=.10):
+ def surface(u,v):
+  angle,z=sample(u,v)
+  a=angle*pi/180
+  d=V((sin(a),-cos(a),0))
+  p,n,_,_=face.ray_cast(V((0,-.061,z))+.244*d,-d,.19)
+  if p is None or n.dot(d)<.15:return None
+  return p,d
+ vs=[];fs=[];grid={}
+ reverse=sample(1,0)[0]<sample(0,0)[0]
+ for j in range(rows+1):
+  for i in range(cols+1):
+   u=i/cols;v=j/rows
+   res=surface(u,v*(1-fade*.48)+U(-.31,.31)/rows)
+   if not res:continue
+   p,d=res
+   edge=min(i,cols-i,j,rows-j)
+   grid[i,j]=len(vs)
+   vs.append(p+d*(U(.0001,.00052) if edge==0 else U(.0008,.00105)))
+   ids=[grid.get(idx) for idx in ((i-1,j-1),(i,j-1),(i,j),(i-1,j))]
+   if None not in ids:
+    fs.append(tuple(ids[::-1] if reverse else ids))
+ detail.add(vs,fs,coal,head)
+ for _ in range(count):
+  u=U(0,1);v=U(0,1+fade)
+  res=surface(u,v)
+  if not res:continue
+  p,d=res
+  tangent=V((-d.y,d.x,0))
+  bias=grain(u,v)+U(-.29,.29)
+  size=length*U(.48,1.08)
+  side=(tangent+V((0,0,bias))).normalized()*U(.00016,.00046)
+  end=(tangent*bias+V((0,0,-1))).normalized()*size
+  # The curve from below the lower lip to the chin is convex. Follow it
+  # along the entire lock to avoid clipping on the protruding chin.
+  tip=p+end
+  contact=face.ray_cast(tip+d*.012,-d,.022)[0]
+  if contact and (tip-contact).dot(d)<0:tip=contact
+  q=p.lerp(tip,.5)+d*U(.0018,.0029)
+  tip+=d*U(.0024,.0039)
+  p+=d*.00038
+  detail.add([p-side,p+side,q+side*.8,q-side*.8,tip],[(3,2,1,0),(4,2,3)],
+             bronze if rng.random()<.25 else coal,head)
+
+def beard(u,v):
+ a=(145+6*ramp(v,.50,.92))*(u-.5);k=abs(a)
+ low=1.598+.024*ramp(k,0,65)+.012*ramp(k,58,75)
+ high=1.625-.003*ramp(k,4,10)+.022*ramp(k,8,24)+.026*ramp(k,24,66)+.046*ramp(k,57,72)+.00046*sin(a*.55)
+ return a,low+v*(high-low)
+groom(beard,100,16,3100,.0063,lambda u,v:(.5-u)*.74,.095)
+
+def soul(u,v):
+ return (u-.5)*(4.1+4*v),1.621+.0105*v-.0026*(2*u-1)**2
+groom(soul,12,6,188,.0039,lambda u,v:.6*(.5-u),.15)
+
+for side in (-1,1):
+ # Stay clear of lip corners (x=+/-0.027 m). Blend the trimmed edges
+ # back into the wider jawline with outward-directed fibres.
+ def join(u,v):
+  angle=12+4.7*ramp(v,0,.62)+u*(10-7*ramp(v,0,.94))
+  return side*angle,1.622+.038*v-.0045*u*u
+ groom(join,8,12,210,.0041,lambda u,v:side*(.4-.35*v),.07)
+ # Highest point of upper lip is 1.662 m. The outer taper drops only
+ # as the lip recedes. Leave a small notch below the philtrum.
+ def moustache(u,v):
+  low=1.666-.009*u*u+.0017*bell(u,0,.113)
+  high=1.672-.0017*bell(u,0,.084)+.001*sin(u*pi)-.009*u*u-.006*ramp(u,.81,1)
+  return side*(.36+17.9*u+.72*(1-v)),low+v*(high-low)
+ groom(moustache,22,6,270,.0035,lambda u,v:side*(.46+.76*sin(pi*u)))
+
+
 # Warm, narrow curb chain. Follow each fold at the neckline; the centre
 # medallion and bail are separate from the cotton to catch the back light.
 chest='WW_Chest'
@@ -210,6 +260,11 @@ for i in range(1,len(chain)-1):
  detail.turn(p,along*.004,cross*(.002 if i%2 else .003)+V((0,-.0017 if i%2 else .0003,0)),.00091,brass,chest,8,4)
 fwd=V((0,-1,0));right=V((1,0,0));up=V((0,0,1))
 c=chain[len(chain)//2]-up*.022+fwd*.003
+# The Henley bulges toward the camera below the neckline. Set the pendant
+# ahead of the highest cloth point across the whole medallion diameter.
+contact=[hit(tee,x,c.z+z,.005) for x in (-.014,0,.014) for z in (-.016,0,.016)]
+c.y=min(c.y,*(p.y for p in contact if p is not None))
+detail.tube([chain[len(chain)//2],c+up*.017],.0016,brass,chest)
 detail.turn(c+up*.017,right*.004,up*.006,.0016,brass,chest)
 detail.turn(c,right*.013,up*.014,.003,brass,chest,24)
 detail.turn(c,right*.010,up*.011,.0033,onyx,chest,24)
@@ -246,46 +301,8 @@ for i in range(16):
  tattoo([(.53+h/.052*cos(a+k),1.054+h*sin(a+k)) for h,k in [(.038,0),(.016,-.19),(.005,0),(.016,.19),(.038,0)]],.0014)
 for i in range(5):
  tattoo([(.53+.08*k+.15*sin(k*.52+i),.963+i*.008+.006*cos(k*.73+i)) for k in range(-9,10)])
-# Facial hair pass. The source brow atlas can read as pale under a bright HDRP
-# key, so add physically dark, raised fibre rows that follow the skin surface.
-def face_path(points, radius, material, bone=head):
- pts=[]
- for x,z in points:
-  p=hit(face,x,z,-.00075)
-  if p is not None: pts.append(p+V((0,-.00075,0)))
- if len(pts)>1: detail.tube(pts,radius,material,bone,6)
-for side in (-1,1):
- # Two short rows create an irregular, trimmed moustache with a centre break.
- for row in range(2):
-  pts=[]
-  for i in range(11):
-   t=i/10
-   x=side*(.006+.056*t)
-   z=1.675-row*.004 + .006*sin(t*pi) - .004*t
-   pts.append((x,z))
-  face_path(pts,.00125 if row==0 else .0009,coal)
-# Compact soul patch and cheek transitions connect to the existing chin fibres.
-face_path([(0,1.624),(0,1.616),(0,1.608),(0,1.600)],.00145,coal)
-for side in (-1,1):
- face_path([(side*(.035+.010*i),1.622-.007*i) for i in range(5)],.00085,bronze)
-# Dark eyebrow relief. It sits on the authored brow surface with a slight arch.
-for side in (-1,1):
- face_path([(side*(.015+.052*i/10),1.754+.009*sin(pi*i/10)-.002*i/10) for i in range(11)],.00155,coal)
-# Garment top-stitching is geometry, not a painted oval. It follows the front cloth
-# BVH and is bound to the chest so seams remain stable during animation.
-def cloth_path(points, radius=.00075):
- pts=[]
- for x,z in points:
-  p=hit(tee,x,z,.0012)
-  if p is not None: pts.append(p+V((0,-.0012,0)))
- if len(pts)>1: detail.tube(pts,radius,bronze,chest,4)
-# Twin placket seams, pocket edge and shoulder/cuff accents.
-for side in (-1,1):
- cloth_path([(side*(.020+.006*j/8),1.165+.030*j) for j in range(9)],.00065)
-cloth_path([(x,1.395+.006*sin((x+.08)*20)) for x in [(-.12+.24*j/16) for j in range(17)]],.0007)
-cloth_path([(side*(.100+.095*j/10),1.355+.004*sin(pi*j/10)) for j in range(11)],.00065)
-for side in (-1,1):
- cloth_path([(side*(.205+.035*j/8),1.055+.004*sin(pi*j/8)) for j in range(9)],.0007)
+# The bound Henley already contains the placket, hem, pocket and their
+# individually modelled needle stitches. Preserve their original weights.
 detail.finish('BC_Engraving')
 # A single atlas for small trim uses the original project's calibrated
 # material responses. No second copy of the large civilian skin or cloth maps.
@@ -346,6 +363,3 @@ bpy.ops.export_scene.fbx(filepath=str(folder/'Custodian.fbx'),use_selection=True
 if '--working-copy' in sys.argv:
  tmp=Path(sys.argv[sys.argv.index('--working-copy')+1])
  bpy.ops.wm.save_as_mainfile(filepath=str(tmp),compress=True,copy=True)
-
-
-

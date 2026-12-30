@@ -145,7 +145,8 @@ namespace ABQ
                     break;
                 case BloodPhase.Done:
                 case BloodPhase.FinalCall:
-                    props.PlaceRecovered(Site.Bench+Vector3.up*.19f,Quaternion.Euler(0,180,0));
+                    // Mat top at 6 mm, case feet 140 mm below the pivot.
+                    props.PlaceRecovered(Site.Bench+Vector3.up*.146f,Quaternion.Euler(0,180,0));
                     break;
                 default:
                     props.HideBox();

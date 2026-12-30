@@ -42,11 +42,12 @@ namespace ABQ
             }
             dict["NPM_Skin"]=Surface("GuardSkin","EBCCB4",.57f,0,dict["NPM_Skin"]);
             dict["NPM_Henley"]=Surface("GuardHenley","9F5243",.39f,0,dict["NPM_Henley"]);
-            dict["BC_Cloth"]=Surface("BC_Cloth","D59583",.35f,0,dict["NPM_Henley"]);
+            dict["BC_Cloth"]=Surface("BC_Cloth","D59583",.22f,0,dict["NPM_Henley"]);
+            dict["BC_Cloth"].SetFloat("_NormalScale",1.05f);
             dict["BC_Brass"]=Surface("BC_Brass","CA8742",.66f,.93f);
             dict["BC_Onyx"]=Surface("BC_Onyx","252824",.68f,.65f);
             dict["BC_Ink"]=Surface("BC_Ink","28312E",.29f);
-            dict["BC_Brow"]=Surface("BC_Brow","271C15",.19f);
+            dict["BC_Brow"]=Surface("BC_Brow","090503",.08f);
             dict["BC_Beard"]=Surface("BC_Beard","201710",.26f);
             dict["BC_Bristle"]=Surface("BC_Bristle","39271B",.30f);
             return dict;
