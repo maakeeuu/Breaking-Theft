@@ -31,25 +31,59 @@ namespace ABQ
         internal float WheelRadius=>elCamino?.335f:.355f;
         float sprungY,sprungPitch,sprungRoll;
         readonly MesaDetach detach;
+        readonly MeshRenderer underside;
+        bool exposed;
+
+        MeshRenderer BindUnderside()
+        {
+            var mesh=Resources.Load<Mesh>(elCamino?"NM/CaminoUnderside":"NM/MesaUnderside");
+            var finish=Resources.Load<Material>("NM/Underbody");
+            if(!mesh || !finish)throw new System.InvalidOperationException("Run UnderbodyBake.Build before packaging");
+            var obj=Part("Lower chassis",Body).gameObject;
+            obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var surface=obj.AddComponent<MeshRenderer>();
+            surface.sharedMaterial=finish;
+            surface.shadowCastingMode=ShadowCastingMode.Off;
+            surface.rayTracingMode=UnityEngine.Experimental.Rendering.RayTracingMode.Off;
+            surface.forceRenderingOff=true;
+            var group=obj.AddComponent<LODGroup>();
+            group.SetLODs(new[]{new LOD(.047f,new Renderer[]{surface})});
+            group.size=mesh.bounds.size.z;
+            group.localReferencePoint=mesh.bounds.center;
+            return surface;
+        }
+
+        // The floor hides the extra chassis batch on ordinary roads. Use
+        // hysteresis at take-off and on a bank to prevent toggling on bumps.
+        internal void ExposeFloor()
+        {
+            bool show=Root.up.y<(exposed?.95f:.89f) || Root.position.y>(exposed?.31f:.51f);
+            if(exposed==show)return;
+            exposed=show;
+            underside.forceRenderingOff=!show;
+        }
         internal int DetachedParts=>detach.Count;
         internal string LastDetachedPart=>detach.Last;
         internal Rigidbody LatestDebris=>detach.Latest;
         internal bool TryDetachPart(Vector3 worldPoint,Vector3 worldNormal,Vector3 contactVelocity)
             =>detach.TryDrop(worldPoint,worldNormal,contactVelocity);
         internal int DentedParts=>dents.AlteredParts;
-        internal void Dent(Vector3 point,Vector3 inward,float severity)
+        internal bool HasPaintDamage=>marks.Count>0;
+        internal void Dent(Vector3 point,Vector3 inward,float severity,Vector3 slide=default,bool rub=false)
         {
-            dents.Stamp(point,inward,severity);
-            Windows.GeometryChanged();
+            RememberDent(point,inward,severity,slide,rub);
+            dents.Stamp(point,inward,severity,slide,rub);
+            if(!rub)Windows.GeometryChanged();
         }
         internal void RestoreCosmeticDamage()
         {
+            marks.Clear();
             detach.Restore();
             dents.Restore();
             Tires.Restore();
             Windows.Restore();
         }
-        internal void RestoreBodyDamage(){detach.Restore();dents.Restore();}
+        internal void RestoreBodyDamage(){marks.Clear();detach.Restore();dents.Restore();}
         internal void RestoreTires(){Tires.Restore();}
         internal void RestoreGlass(){Windows.Restore();}
         int lampState=-1;
@@ -96,14 +130,18 @@ namespace ABQ
                 {
                     parts.Add(id[0],part=Part(id[0],id[0] is "Wheel" or "Spare"?Root:Body));
                     if(id[0]=="Door")part.localPosition=new Vector3(-.865f,0,.926f);
+                    if(id[0]=="Liftglass")part.localPosition=new Vector3(0,1.583f,-1.32f);
+                    if(id[0]=="Tailgate")part.localPosition=new Vector3(0,.638f,-2.148f);
                 }
                 renderer.transform.SetParent(part,false);
                 renderer.sharedMaterial=paint[id[1]];
-                if(id[0] is "Body" or "Door")Grime.Register(renderer,Body);
-                dents.Register(renderer,id[0],id[1]);
+                bool rear=id[0] is "Liftglass" or "Tailgate";
+                if(rear || id[0] is "Body" or "Door")Grime.Register(renderer,Body);
+                dents.Register(renderer,rear?"Door":id[0],id[1]);
                 if(id[1] is "Windshield" or "DarkGlass" or "RoadPaint")renderer.shadowCastingMode=ShadowCastingMode.Off;
             }
             Object.Destroy(archive);
+            BindCargo(parts);
             course=parts["Course"];
             course.SetParent(null,false);
             course.gameObject.SetActive(false); // The former test road crossed Orlando.
@@ -148,6 +186,7 @@ namespace ABQ
             Tires=new MesaTires(Root,wheels);
             Windows=new MesaWindows(Root);
             detach=MesaDetach.Bind(Root,dents,Windows);
+            underside=BindUnderside();
         }
 
         // Centres from the authored exterior pull (aztek.py) and interior trim.
@@ -216,31 +255,41 @@ namespace ABQ
 
         Quaternion axlePlane=Quaternion.identity;
         bool followDeck;
-        float droop;
+        Vector4 droop;
         internal void SetAxlePlane(float pitch,float roll,float extension)
         {
             followDeck=extension>0 || pitch!=0 || roll!=0;
             axlePlane=followDeck?Quaternion.Euler(pitch,0,roll):Quaternion.identity;
-            droop=extension;
+            droop=Vector4.one*extension;
         }
 
-        Vector3 WheelCentre(Vector3 hub,float radius)
+        internal void SetAirWheels(Vector4 travel)=>SetHubOffsets(-travel);
+
+        internal void SetHubOffsets(Vector4 offsets)
+        {
+            followDeck=true;
+            axlePlane=Quaternion.identity;
+            droop=-offsets;
+        }
+
+        Vector3 WheelCentre(Vector3 hub,float radius,int wheel)
         {
             if(followDeck)
             {
-                hub.y=radius-droop;
+                hub.y=radius-droop[wheel];
                 return axlePlane*hub;
             }
-            float offset=Street.WheelHeight(Root.TransformPoint(hub))-Root.position.y;
+            float offset=Street.WheelHeight(Root.TransformPoint(hub),radius)-Root.position.y;
             hub.y=radius+(offset>.24f?0:Mathf.Clamp(offset,-.19f,.19f));
             return hub;
         }
 
-        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked=false)
+        internal void Axles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked=false,
+            float wheelSpin=0,float? roadSpeed=null)
         {
-            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt,rearLocked);return;}
+            if(elCamino){ElCaminoAxles(steer,angle,speed,yawRate,rpm,dt,rearLocked,wheelSpin,roadSpeed??speed);return;}
             steering.localRotation=Quaternion.AngleAxis(-steer*94,Column);
-            speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(speed)/53.6448f));
+            speedNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(Mathf.Abs(roadSpeed??speed)/53.6448f));
             tachNeedle.localRotation=Quaternion.Euler(0,0,-180*Mathf.Clamp01(rpm/7000));
             float tanAngle=Mathf.Tan(angle);
             for(int i=0;i<4;i++)
@@ -249,9 +298,10 @@ namespace ABQ
                 float x=right?.794f:-.794f;
                 var hub=new Vector3(x,0,i<2?1.375f:-1.375f);
                 float radius=.355f-MesaTires.RadiusLoss*Tires.Loss(i);
-                hub=WheelCentre(hub,radius);
+                hub=WheelCentre(hub,radius,i);
                 float toe=i<2?Mathf.Atan2(2.75f*tanAngle,2.75f-x*tanAngle):0;
-                if(i<2 || !rearLocked)turn[i]=(turn[i]+(speed-x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
+                float tread=speed-x*yawRate+(i<2?wheelSpin:0);
+                if(i<2 || !rearLocked)turn[i]=(turn[i]+tread*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
                 var rotation=axlePlane*Quaternion.Euler(turn[i],toe*Mathf.Rad2Deg,0)*(right?RightWheelFlip:Quaternion.identity);
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);
                 Tires.Place(i,hub,toe,rotation);

@@ -106,7 +106,10 @@ namespace ABQ
             var frame=new Texture2D(2,2,TextureFormat.RGBA32,false);
             string path=Path.Combine(folder,name+".png");
             if(File.Exists(path)&&frame.LoadImage(File.ReadAllBytes(path)))return frame;
-            Destroy(frame);Check(false,name+" exact PNG readback");return null;
+            Destroy(frame);
+            if(AuditLogicOnly)Debug.LogWarning("ABQ UI PIXEL CHECK NOT RUN (hidden swap chain pixel analysis) "+name);
+            else Check(false,name+" exact PNG readback");
+            return null;
         }
         static Color32 MapPixel(Color32[] pixels,int width,int height,int x,int y)
             =>pixels[(height-1-y)*width+x];

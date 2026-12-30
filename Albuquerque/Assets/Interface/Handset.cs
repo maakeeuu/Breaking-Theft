@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal sealed class Handset
+    internal sealed partial class Handset
     {
         sealed class Device
         {

@@ -30,3 +30,7 @@ Windows/
 /SourceArt/Ducati848/FMODStudio/.user/
 /SourceArt/Ducati848/FMODStudio/Build/
 /SourceArt/Ducati848/FMODStudio/AuditionParameterTrace.json
+
+# Local Windows builds from previous play checks.
+/Windows-FullAudit-*/
+/Windows-SchoolFix-*/

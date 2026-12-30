@@ -150,17 +150,21 @@ namespace ABQ
             var upper=paneBounds.size;upper.x=Mathf.Min(1.83f,upper.x+.10f);upper.z+=.10f;
             Hull(paneBounds.center,upper);Hulls=Root.GetComponents<BoxCollider>();
             foreach(var r in art.GetComponentsInChildren<MeshRenderer>(true))
-                if(r.enabled && ElCaminoPanel(r.transform))
-                {
-                    Grime.Register(r,Body);
-                    dents.Register(r,"Body","Pearl");
-                }
+            {
+                if(!r.enabled)continue;
+                bool panel=ElCaminoPanel(r.transform);
+                if(panel)Grime.Register(r,Body);
+                if(panel || ElCaminoTrim(r.transform))dents.Register(r,"Body","Pearl");
+            }
+            // Register the tailgate's paint and damage before moving it out of the prefab hierarchy.
+            BindPickupBed(Require("SM_EC_Tailgate"));
             Tires=new MesaTires(Root,wheels,.335f,authoredWheelbase,true,authoredHalfTrack);
             Windows=new MesaWindows(Root,true);
             detach=MesaDetach.Bind(Root,dents,Windows,true);
+            underside=BindUnderside();
         }
 
-        static bool ElCaminoPanel(Transform t)
+        internal static bool ElCaminoPanel(Transform t)
         {
             // Only authored exterior metal groups; do not dent cabin, glass,
             // wheels, light lenses, or the hidden crash-only hull.
@@ -172,6 +176,25 @@ namespace ABQ
                     "SM_EC_Bumper_Front" or "SM_EC_Bumper_Rear" or "SM_EC_Mirror_L" or "SM_EC_Mirror_R")return true;
             }
             return false;
+        }
+
+        // The grille, door hardware and some paint strips are siblings of
+        // their panels. Deform these in their own frames, keeping the hinges
+        // and the set of materials receiving road grime unchanged.
+        internal static bool ElCaminoTrim(Transform t)
+        {
+            string name=t.name;
+            if(!t.parent || !name.StartsWith("SM_EC_",StringComparison.Ordinal))return false;
+            if(t.parent.name is "SM_EC_FrontFascia" or "JEC_DriverDoor" or "JEC_PassengerDoor")return true;
+            if(t.parent.name!="JEC_BodySource")return false;
+            int end=name.IndexOf('_',6);
+            string part=end<0?name.Substring(6):name.Substring(6,end-6);
+            return part is "APillar" or "ArchLip" or "BedBulkhead" or "BedBulkheadRib" or "BedChromeLip" or
+                "BedCorrugatedFloor" or "BedInnerWall" or "BedRail" or "BedTubCap" or "BedWallRib" or "BedWheelTub" or
+                "Cowl" or "CowlVents" or "FenderTop" or "InnerSill" or "QuarterChrome" or "RearCornerReturn" or
+                "RearGlassChrome" or "RearGlassGasket" or "RearMarkerFrame" or "RearRoofHeader" or "RockerChrome" or
+                "RoofDripChrome" or "RoofUnderReturn" or "SailFoot" or "SailPanel" or "WheelHouseBacking" or
+                "WheelWell" or "WindshieldChrome" or "WindshieldGasket" or "WindshieldHeader" or "WiperArm" or "WiperBlade";
         }
 
         void ElCaminoLamps(bool heads,bool brake,bool left,bool right,bool reverse,bool power,bool leftTurn,bool rightTurn)
@@ -198,21 +221,22 @@ namespace ABQ
             }
         }
 
-        void ElCaminoAxles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked)
+        void ElCaminoAxles(float steer,float angle,float speed,float yawRate,float rpm,float dt,bool rearLocked,float wheelSpin,float roadSpeed)
         {
             steering.localRotation=steeringRest*Quaternion.AngleAxis(-steer*94,Vector3.forward);
             // The authored period OEM dial ends at 85 mph; it reaches its end
             // stop instead of inventing extra markings. HUD keeps the full km/h.
             // The aftermarket tach face actually goes to 10000 rpm.
-            if(speedNeedle)speedNeedle.localRotation=speedRest*Quaternion.AngleAxis(-260*Mathf.Clamp01(Mathf.Abs(speed)/37.9984f),Vector3.forward);
+            if(speedNeedle)speedNeedle.localRotation=speedRest*Quaternion.AngleAxis(-260*Mathf.Clamp01(Mathf.Abs(roadSpeed)/37.9984f),Vector3.forward);
             if(tachNeedle)tachNeedle.localRotation=tachRest*Quaternion.AngleAxis(-260*Mathf.Clamp01(rpm/10000),Vector3.forward);
             float tanAngle=Mathf.Tan(angle);
             for(int i=0;i<4;i++)
             {
                 var hub=wheelHubs[i];float radius=WheelRadius-MesaTires.RadiusLoss*Tires.Loss(i);
-                hub=WheelCentre(hub,radius);
+                hub=WheelCentre(hub,radius,i);
                 float toe=i<2?Mathf.Atan2(Wheelbase*tanAngle,Wheelbase-hub.x*tanAngle):0;
-                if(i<2 || !rearLocked)turn[i]=(turn[i]+(speed-hub.x*yawRate)*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
+                float tread=speed-hub.x*yawRate+(i>=2?wheelSpin:0);
+                if(i<2 || !rearLocked)turn[i]=(turn[i]+tread*dt*Mathf.Rad2Deg/(radius*Mathf.Cos(toe)))%360;
                 var rotation=axlePlane*Quaternion.Euler(0,toe*Mathf.Rad2Deg,0)*Quaternion.AngleAxis(turn[i],Vector3.right)*wheelRest[i];
                 wheels[i].SetLocalPositionAndRotation(hub,rotation);Tires.Place(i,hub,toe,rotation);
             }

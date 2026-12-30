@@ -1,6 +1,10 @@
 Shader "Hidden/ABQ/SandiaSky"
 {
-    Properties { [NoScaleOffset] _AbqNoise("Cloud noise", 2D) = "gray" {} }
+    Properties
+    {
+        [NoScaleOffset] _AbqNoise("Cloud noise", 2D) = "gray" {}
+        [NoScaleOffset] _AbqRelief("Sandia slopes", 2D) = "black" {}
+    }
     HLSLINCLUDE
     #pragma target 4.5
     #pragma vertex Vert
@@ -10,6 +14,8 @@ Shader "Hidden/ABQ/SandiaSky"
 
     TEXTURE2D(_AbqNoise);
     SAMPLER(sampler_AbqNoise);
+    TEXTURE2D(_AbqRelief);
+    SAMPLER(sampler_AbqRelief);
     float4 _AbqSun, _AbqMoon, _AbqClimate, _AbqClouds;
     float _AbqIntensity;
 
@@ -75,10 +81,25 @@ Shader "Hidden/ABQ/SandiaSky"
         return float3(10,11,12.5)*albedo*(.14+.86*light);
     }
 
+    // The last visible terrain and the bottom of the sky share the same
+    // scattering colour. Warm airborne dust below a cooler mountain ridge.
+    float3 Valley(float3 v)
+    {
+        float day=_AbqClimate.x, dusk=_AbqClimate.y, dark=_AbqClimate.z;
+        float warmth=saturate(dot(v,_AbqSun.xyz));
+        float low=smoothstep(.0,.32,-v.y);
+        float3 tint=lerp(float3(.16,.22,.35),float3(33,34,40),day);
+        tint+=day*lerp(float3(3,.6,-1.7),float3(11,2,-9),low);
+        tint+=dusk*(float3(3.9,2.1,2.6)+float3(17,5,1.5)*warmth*warmth);
+        tint+=day*float3(9,6.1,3.8)*pow(warmth,5);
+        return tint*(1-.28*dark*low);
+    }
+
     float3 Radiance(float3 v,bool screen)
     {
         float day=_AbqClimate.x, dusk=_AbqClimate.y, dark=_AbqClimate.z;
         float3 ground=lerp(float3(.06,.069,.095),float3(16,10.2,6.1),day);
+        if(screen && v.y<0) return Valley(v)*_AbqIntensity;
         // Here the horizon blend is identically zero. Cubemap fragments use
         // no screen-space derivatives, so this early return is safe at the edge.
         if(!screen && v.y<=-.24) return ground*_AbqIntensity;
@@ -133,7 +154,49 @@ Shader "Hidden/ABQ/SandiaSky"
             shade+=sunlight*(_AbqSun.w*(10+facing*42)*rim);
             sky=lerp(sky,shade*(1.15-.37*cloud),alpha*.79);
         }
+        // A single linear sample in a narrow elevation band. The horizon
+        // belongs to the sky so it never consumes scene depth or shadow tiles.
+        if(v.y>-.025 && v.y<.25)
+        {
+            float u=atan2(v.z,v.x)*.15915494+.5;
+            float4 ridge=SAMPLE_TEXTURE2D_LOD(_AbqRelief,sampler_AbqRelief,float2(u,height*4),0);
+            float3 data=ridge.rgb/max(ridge.a,.001);
+            float2 slope=float2(data.x*2-1,data.y);
+            float inward=sqrt(saturate(1-dot(slope,slope)));
+            float2 radial=normalize(v.xz);
+            float2 horizontal=float2(-radial.y,radial.x)*slope.x-radial*inward;
+            float key=saturate(dot(horizontal,_AbqSun.xz)+slope.y*_AbqSun.y);
+            float3 rock=lerp(float3(.105,.155,.245),float3(5.5,6.6,10),day);
+            rock+=sunlight*key*_AbqSun.w*(17*day+5*dusk)*float3(1,.79,.69);
+            float3 dust=lerp(float3(.19,.26,.39),float3(34,39,49),day)+afterglow*dusk*.68;
+            float veil=saturate(.07+.51*data.b+.48*exp2(-height*34));
+            sky=lerp(sky,lerp(rock,dust,veil),ridge.a*smoothstep(-.025,-.002,v.y));
+        }
         return lerp(ground,sky,smoothstep(-.24,.006,v.y))*_AbqIntensity;
+    }
+
+    float4 DistanceMist(Varyings input):SV_Target
+    {
+        float raw=LoadCameraDepth(uint2(input.positionCS.xy));
+        // Blend on both sides of the clip plane, after HDRP's separate sky
+        // and opaque lighting paths. Use distance along each ray so the end
+        // of a road doesn't change brightness as it moves across the view.
+        bool sky=raw==UNITY_RAW_FAR_CLIP_VALUE;
+        float depth=LinearEyeDepth(raw,_ZBufferParams)*_ProjectionParams.w;
+        float3 ray=-GetSkyViewDirWS(input.positionCS.xy);
+        if(sky && ray.y>.085) return 0;
+        float ratio=depth/max(.01,dot(ray,-UNITY_MATRIX_V[2].xyz));
+        // A ground-level camera can see the edge of the terrain long before
+        // the far plane. Soften just the last few pixels below the skyline.
+        float distance=ratio*_ProjectionParams.z;
+        if(!sky && ratio<=.64 && (distance<=600 || ray.y>=0 || ray.y<=-.008)) return 0;
+        float opacity=sky ? 1-smoothstep(.0,.062,ray.y) : smoothstep(.64,.97,ratio);
+        if(!sky && ray.y<0)
+            opacity=max(opacity,smoothstep(600,1800,distance)*(1-smoothstep(.001,.008,-ray.y)));
+        // Keep the solar disc visible just above the ridge.
+        if(sky && ray.y>0)
+            opacity*=smoothstep(.012,.044,length(ray-_AbqSun.xyz));
+        return float4(Valley(ray)*GetCurrentExposureMultiplier(),opacity);
     }
 
     float4 Cube(Varyings input):SV_Target
@@ -167,6 +230,16 @@ Shader "Hidden/ABQ/SandiaSky"
             ZTest LEqual
             HLSLPROGRAM
             #pragma fragment ScreenSky
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DistanceMist"
+            ZTest Always
+            Blend SrcAlpha OneMinusSrcAlpha
+            ColorMask RGB
+            HLSLPROGRAM
+            #pragma fragment DistanceMist
             ENDHLSL
         }
     }

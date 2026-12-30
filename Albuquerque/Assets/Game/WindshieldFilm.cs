@@ -67,7 +67,8 @@ namespace ABQ
         internal int Impacts {get; private set;}
         internal float Fraction {get; private set;}=1;
         internal int CrackVertices=>cracks && cracks.enabled && lines?lines.vertexCount:0;
-        internal int Holes=>Impacts==1 && wound!=null?1:0;
+        internal bool Stress {get; private set;}
+        internal int Holes=>Impacts==1 && !Stress && wound!=null?1:0;
         internal int PatternSeed=>wound?.Seed??0;
         internal int Branches {get; private set;}
         internal int Rings {get; private set;}
@@ -204,6 +205,25 @@ namespace ABQ
         }
         static float Range(System.Random random,float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
 
+        // A body blow loads the perimeter seal. A renderer may contain several
+        // windows, so project onto this pane's own boundary in its moving frame.
+        internal Vector3 NearestRim(Vector3 local)
+        {
+            float best=float.PositiveInfinity;
+            var nearest=Center;
+            foreach(var pair in edgeCount)
+            {
+                if(pair.Value!=1)continue;
+                var a=vertices[pair.Key.Item1].P;
+                var edge=vertices[pair.Key.Item2].P-a;
+                float t=Vector3.Dot(local-a,edge)/Mathf.Max(1e-10f,edge.sqrMagnitude);
+                var p=a+edge*Mathf.Clamp01(t);
+                float d=(local-p).sqrMagnitude;
+                if(d<best){best=d;nearest=p;}
+            }
+            return nearest;
+        }
+
         float RayExtent(Vector2 origin,Vector2 direction)
         {
             // Trace to an authored pane edge in its own chart, never a renderer's
@@ -218,6 +238,38 @@ namespace ABQ
                 if(along>=0 && u>=-.0001f && u<=1.0001f)far=Mathf.Max(far,along);
             }
             return far;
+        }
+        void FrameSplits(Batch ink,Batch skin,Wound w,System.Random random)
+        {
+            // Unequal, tapering fans following the curved skin. There is no
+            // bullet hole or concentric ring at the point of frame compression.
+            var toCentre=Chart(Center)-w.Center;
+            float axis=Mathf.Atan2(toCentre.y,toCentre.x);
+            int count=Branches=random.Next(5,8);
+            for(int i=0;i<count;i++)
+            {
+                float angle=axis+Mathf.Lerp(-1.16f,1.16f,(float)i/(count-1))+Range(random,-.12f,.12f);
+                var dir=Dir(angle);
+                var across=new Vector2(-dir.y,dir.x);
+                float reach=RayExtent(w.Center,dir)*(i==count/2?1.02f:Range(random,.32f,.89f));
+                if(reach<.01f)continue;
+                var a=w.Center;
+                for(int k=1;k<=7;k++)
+                {
+                    float t=k/7f;
+                    var b=w.Center+reach*(dir*t+across*Range(random,-.035f,.035f));
+                    float width=Mathf.Lerp(.0042f,.0016f,t);
+                    Crack(ink,skin,a,b,width,k<=2);
+                    if(k==2 || k==4 || k==5)
+                    {
+                        var fork=Dir(angle+(random.Next(2)==0?1:-1)*Range(random,.4f,1.05f));
+                        var tip=b+fork*reach*Range(random,.07f,.19f);
+                        Crack(ink,skin,b,tip,width*.62f);
+                        Crack(ink,skin,tip,tip+(fork+dir)*reach*.044f,width*.43f);
+                    }
+                    a=b;
+                }
+            }
         }
         void EdgeBranches(Batch ink,Batch skin,Wound w,System.Random random)
         {
@@ -297,28 +349,39 @@ namespace ABQ
             var size=chartHi-chartLo;var actual=hi-lo;
             return Mathf.Min(actual.x/Mathf.Max(.001f,size.x),actual.y/Mathf.Max(.001f,size.y));
         }
-        internal void Puncture(Vector3 localImpact)
+        internal void Puncture(Vector3 localImpact,int savedSeed=0,bool stress=false)
         {
             if(Impacts!=0)return;
-            Impacts=1;ImpactPoint=localImpact;
+            Impacts=1;ImpactPoint=localImpact;Stress=stress;
             var center=Chart(localImpact);
-            int seed=entropy.Next(1,int.MaxValue);
+            int seed=savedSeed>0?savedSeed:entropy.Next(1,int.MaxValue);
             var random=new System.Random(seed);
             var w=new Wound{Center=center,Seed=seed};
-            float spin=Range(random,0,2*Mathf.PI);
-            w.Lo=w.Hi=w.Center;
-            for(int i=0;i<HoleEdges;i++)
-            {
-                float rad=Range(random,.0205f,.0235f);
-                w.Rim[i]=w.Center+Dir(spin+i*(2*Mathf.PI/HoleEdges))*rad;
-                w.Lo=Vector2.Min(w.Lo,w.Rim[i]);w.Hi=Vector2.Max(w.Hi,w.Rim[i]);
-            }
             wound=w;
             var skin=new Batch();var ink=new Batch();
             for(int i=0;i<faces.Count;i+=3)skin.Add(vertices[faces[i]],vertices[faces[i+1]],vertices[faces[i+2]],Color.white);
-            skin=Subtract(skin,w);
-            Web(ink,skin,w);
-            EnsureSheet();
+            if(stress)FrameSplits(ink,skin,w,random);
+            else
+            {
+                float spin=Range(random,0,2*Mathf.PI);
+                w.Lo=w.Hi=w.Center;
+                for(int i=0;i<HoleEdges;i++)
+                {
+                    float rad=Range(random,.0205f,.0235f);
+                    w.Rim[i]=w.Center+Dir(spin+i*(2*Mathf.PI/HoleEdges))*rad;
+                    w.Lo=Vector2.Min(w.Lo,w.Rim[i]);w.Hi=Vector2.Max(w.Hi,w.Rim[i]);
+                }
+                skin=Subtract(skin,w);
+                Web(ink,skin,w);
+            }
+            // Frame cracks leave the factory pane intact; only a perforation
+            // needs a private replacement mesh for the remaining glass.
+            if(!stress)
+            {
+                EnsureSheet();
+                skin.Write(sheet);
+                Fraction=skin.area/area;
+            }
             if(!fracture)
             {
                 var shader=Resources.Load<Shader>("ABQ/MesaPaneCracks");
@@ -326,9 +389,9 @@ namespace ABQ
                 // HDRP draws ordinary transparent objects only in its 3000 +/- 50 group.
                 fracture.renderQueue=3030;
                 cracks=Child("Mesa surface cracks",fracture,out lines);
-                cracks.sortingOrder=glazing.sortingOrder+1;
+                cracks.sortingOrder=source.sortingOrder+1;
             }
-            skin.Write(sheet);ink.Write(lines,.0014f);Fraction=skin.area/area;CrackCoverage=Coverage(ink);
+            ink.Write(lines,.0014f);CrackCoverage=Coverage(ink);
         }
         internal void TearOut()
         {
@@ -354,7 +417,7 @@ namespace ABQ
                 scraps.Add(Vertex.Mix(va,vb,.12f),Vertex.Mix(va,vb,.88f),
                     Vertex.Mix(mid,vertices[c],depth*(.4f+.6f*s)),Color.white);
             }
-            EnsureSheet();scraps.Write(sheet);if(cracks)cracks.enabled=false;Fraction=scraps.area/area;Impacts=2;CrackCoverage=0;
+            EnsureSheet();scraps.Write(sheet);if(cracks)cracks.enabled=false;Fraction=scraps.area/area;Impacts=2;CrackCoverage=0;Stress=false;
         }
 
         internal void Restore()
@@ -365,7 +428,7 @@ namespace ABQ
             if(lines)Object.Destroy(lines);
             if(fracture)Object.Destroy(fracture);
             glazing=null;cracks=null;sheet=null;lines=null;fracture=null;
-            wound=null;Impacts=0;Fraction=1;Branches=Rings=0;CrackCoverage=0;ImpactPoint=default;
+            wound=null;Impacts=0;Fraction=1;Branches=Rings=0;CrackCoverage=0;ImpactPoint=default;Stress=false;
         }
         void EnsureSheet(){if(!glazing)glazing=Child("Mesa staged glass",source.sharedMaterial,out sheet);}
         MeshRenderer Child(string name,Material material,out Mesh m)

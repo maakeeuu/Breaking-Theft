@@ -39,6 +39,7 @@ public static class Ducati848FmodSetup
         else { Debug.LogError("DUCATI FMOD UPM failed: " + request.Error?.message); EditorApplication.Exit(1); }
     }
 
+#if ABQ_FMOD
     public static void ConfigureBanks()
     {
         if (FMOD.VERSION.number != 0x00020400) throw new InvalidOperationException("Expected native 2.04.00 binding.");
@@ -68,4 +69,5 @@ public static class Ducati848FmodSetup
         if (!s.MasterBanks.Any(x =>x.Contains("Master",StringComparison.OrdinalIgnoreCase)) || !s.Banks.Any(x=>x.Contains("Ducati848",StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("FMOD event cache did not discover expected banks.");
     }
+#endif
 }

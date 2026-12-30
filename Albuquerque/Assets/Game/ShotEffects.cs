@@ -6,12 +6,46 @@ using Object = UnityEngine.Object;
 
 namespace ABQ
 {
+    // Same winding for smoke, muzzle flashes, marks, dust and folded paper.
+    // Keep the index buffer when the live count stays constant. Only bounds
+    // and vertex data change as those particles move.
+    internal static class BillboardBatch
+    {
+        static readonly ushort[] indices = CreateIndices(Mathf.Max(DesertDust.MaxQuads,
+            Mathf.Max(ShotEffects.MaxQuads, CarExhaustVfx.MaxQuads)));
+
+        static ushort[] CreateIndices(int count)
+        {
+            var data = new ushort[count * 6];
+            for (int i = 0, v = 0; i < data.Length; i += 6, v += 4)
+            {
+                data[i] = data[i + 3] = (ushort)v;
+                data[i + 1] = (ushort)(v + 1);
+                data[i + 2] = data[i + 4] = (ushort)(v + 2);
+                data[i + 5] = (ushort)(v + 3);
+            }
+            return data;
+        }
+
+        internal static void Upload(Mesh mesh, List<Vector3> vertices, List<Color> colors)
+        {
+            int previous = mesh.vertexCount;
+            if (previous > vertices.Count) mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            if (previous != vertices.Count)
+                mesh.SetIndices(indices, 0, vertices.Count / 4 * 6, MeshTopology.Triangles, 0, true);
+            else mesh.RecalculateBounds();
+        }
+    }
+
     // One world-space mesh for all marks and particles. A burst never creates
     // individual objects, colliders or lights, and old marks are recycled.
     internal sealed class ShotEffects : System.IDisposable
     {
         const int MarkLimit = 64, PoolSize = 96;
-        const int Capacity = 4 * (MarkLimit + PoolSize);
+        internal const int MaxQuads = MarkLimit + PoolSize;
+        const int Capacity = 4 * MaxQuads;
         enum Shape { Mark, Mist, Chip, Spark, Flame }
 
         struct Quad
@@ -25,7 +59,6 @@ namespace ABQ
         readonly GameObject root;
         readonly Transform view;
         readonly Light light;
-        readonly Material material;
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
         readonly Quad[] marks = new Quad[MarkLimit], particles = new Quad[PoolSize];
@@ -33,7 +66,6 @@ namespace ABQ
         readonly List<Vector3> vertices = new(Capacity);
         readonly List<Color> colors = new(Capacity);
         readonly List<Vector4> uv = new(Capacity);
-        readonly List<int> indices = new(Capacity * 3 / 2);
         readonly System.Random random = new();
         int markHead, retained, moving, count;
         float flashAge = 1;
@@ -47,8 +79,7 @@ namespace ABQ
             mesh.MarkDynamic();
             root.GetComponent<MeshFilter>().sharedMesh = mesh;
             renderer = root.GetComponent<MeshRenderer>();
-            material = new Material(Resources.Load<Shader>("NM/ShotFx"));
-            renderer.sharedMaterial = material;
+            renderer.sharedMaterial = Resources.Load<Material>("ABQ/ShotFxShared");
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.rayTracingMode = UnityEngine.Experimental.Rendering.RayTracingMode.Off;
@@ -205,29 +236,29 @@ namespace ABQ
 
         void Rebuild()
         {
-            vertices.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
-            for (int i = 0; i < retained; i++) Draw(marks[i], anchors[i]);
-            for (int i = 0; i < count; i++) Draw(particles[i]);
-            mesh.Clear();
-            renderer.enabled = vertices.Count > 0;
+            renderer.enabled = retained + count > 0;
             if (!renderer.enabled) return;
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
+            vertices.Clear(); colors.Clear(); uv.Clear();
+            for (int i = 0; i < retained; i++) Draw(marks[i], anchors[i], default, default);
+            var rotation = view.rotation;
+            var forward = rotation * Vector3.forward;
+            var right = rotation * Vector3.right;
+            for (int i = 0; i < count; i++) Draw(particles[i], null, forward, right);
+            BillboardBatch.Upload(mesh, vertices, colors);
             mesh.SetUVs(0, uv);
-            mesh.SetTriangles(indices, 0, true);
         }
 
-        void Draw(Quad p, Transform anchor = null)
+        void Draw(Quad p, Transform anchor, Vector3 forward, Vector3 right)
         {
             bool fixedMark = p.shape == Shape.Mark;
             float t = fixedMark ? 0f : p.age / p.lifetime;
             float r = p.size;
             if (p.shape == Shape.Mist) r *= .23f + 1.28f * t;
             if (p.shape == Shape.Flame) r *= 1f - .74f * t;
-            var axis = fixedMark ? p.axis : view.forward;
+            var axis = fixedMark ? p.axis : forward;
             var side = fixedMark
                 ? Vector3.Cross(axis, Mathf.Abs(axis.y) > .9f ? Vector3.right : Vector3.up).normalized
-                : view.right;
+                : right;
             var up = Vector3.Cross(axis, side);
             var x = (side * Mathf.Cos(p.angle) + up * Mathf.Sin(p.angle)) * r;
             if (p.shape == Shape.Spark)
@@ -242,7 +273,6 @@ namespace ABQ
             }
             if (p.shape == Shape.Spark) y *= .067f;
             if (p.shape == Shape.Chip) y *= .46f;
-            int k = vertices.Count;
             vertices.Add(p.point - x - y);
             vertices.Add(p.point + x - y);
             vertices.Add(p.point + x + y);
@@ -252,15 +282,12 @@ namespace ABQ
                 colors.Add(p.color);
                 uv.Add(new Vector4(i == 1 || i == 2 ? 1f : -1f, i >= 2 ? 1f : -1f, (float)p.shape, t));
             }
-            indices.Add(k); indices.Add(k + 1); indices.Add(k + 2);
-            indices.Add(k); indices.Add(k + 2); indices.Add(k + 3);
         }
 
         public void Dispose()
         {
             Object.Destroy(root);
             Object.Destroy(mesh);
-            Object.Destroy(material);
         }
     }
 }

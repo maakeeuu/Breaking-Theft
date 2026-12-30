@@ -27,7 +27,7 @@ REAR = {
     "Body__Gap":  ((-3,-2.16,.46,.55),  (1,188,384)),
 }
 WANTED = set(FRONT)|set(REAR)|{"Body__Black","Door__Black","Body__Reflect","Door__Reflect",
-                               "Body__Plate","Body__Print","Body__Steel",
+                               "Tailgate__Plate","Tailgate__Print","Body__Steel",
                                "Body__Logo","Body__Alloy","Body__Chrome"}
 
 # Independent baseline record of EACH selected face, including all its position,
@@ -204,7 +204,7 @@ class MesaDetachableArchive(unittest.TestCase):
                     and lo[2]+z0>.60 and hi[2]+z0<.84 and abs(.5*(lo[0]+hi[0])+x0)>.91]
             self.assertEqual(stats(result),(2,620,360))
         # Main rear registration is not the smaller rear-left decal of the same finish.
-        labels=self.parts['Body__Plate']
+        labels=self.parts['Tailgate__Plate']
         self.assertEqual(len(labels),2)
         self.assertEqual([len(g) for g,idx,lo,hi in labels if lo[0]>-.16 and hi[0]<.16],[188])
         # Front badge is not another registration plate. Keep chrome and chevron present.

@@ -120,7 +120,7 @@ namespace ABQ
                 float duration=suspended?4.5f:job==Job.Done?6.2f:3.8f;
                 float alpha=Mathf.Clamp01(Mathf.Min(bannerTime/.5f,(duration-bannerTime)/.4f));
                 string header=suspended?(interruption==null?"ЗАДАНИЕ ОТЛОЖЕНО":"ЗАДАНИЕ СОРВАНО"):
-                    job==Job.Done?"ЗАДАНИЕ ВЫПОЛНЕНО    +$600":"ГЛАВА  01";
+                    job==Job.Done?(paidBeforeStart?"ЗАДАНИЕ ВЫПОЛНЕНО":"ЗАДАНИЕ ВЫПОЛНЕНО    +$600"):"ГЛАВА  01";
                 Strong(0,sh*.16f,sw,39,header,24,Opacity(Ivory,alpha),Centre);
                 var rect=new Rect(0,sh*.16f+32,sw,92);
                 style.font=script;
@@ -133,10 +133,12 @@ namespace ABQ
                 GUI.Label(Pixels(rect),JobTitle,style);
                 if(suspended || job==Job.Done)
                 {
-                    string detail=suspended?(interruption??"Продолжить можно на кухне"):"Следующая глава   /   Заказ покрупнее";
+                    string detail=suspended?(interruption??"Продолжить можно на кухне"):"Открыто задание   S   /   Школа   ·   "+SchoolHours;
                     Strong(0,rect.yMax+3,sw,42,detail,23,Opacity(Ivory,alpha),Centre);
                 }
             }
+            if(DrawBloodObjective())return;
+            if(DrawSchoolObjective())return;
             if(!HudVisible || job==Job.Done)return;
             if(leaveTime>0)
             {
@@ -158,6 +160,11 @@ namespace ABQ
 
             bool cabin=Rv?.Inside==true;
             bool house=!cabin && !car.Occupied && walker.Interior.At(player.position)==InteriorKind.Walter;
+            if(job==Job.Deliver && !car.Occupied && !Mesa.TrunkClosed && !Parked(DeliverySpace))
+            {
+                CargoHint(Mesa,true);
+                return;
+            }
             if(job is Job.Parking or Job.Deliver && !car.Occupied && !Parked(job==Job.Parking?ParkingSpace:DeliverySpace))
             {
                 if(NeedKeys)
@@ -187,8 +194,10 @@ namespace ABQ
                     else Objective("Подойдите к Джесси у El Camino.","Джесси",Sage);
                     break;
                 case Job.Inspect:
-                    Objective("Осмотрите кейс в кузове.","кейс");
-                    if(Ready && Near(Tailgate,1.55f))FieldHint("Чтобы осмотреть кейс,","F");
+                    CargoHint(Camino,false,"Чтобы осмотреть кейс,");
+                    break;
+                case Job.CloseTruck:
+                    CargoHint(Camino,true);
                     break;
                 case Job.Trailer:
                     if(Rv==null)break;
@@ -214,22 +223,18 @@ namespace ABQ
                     break;
                 case Job.Load:
                     if(cabin)Objective("Вынесите кейс через боковую дверь.","боковую дверь");
-                    else
-                    {
-                        Objective("Положите кейс в багажник Mesa.","багажник Mesa");
-                        if(Ready && Near(Trunk,1.85f))FieldHint("Чтобы погрузить кейс,","F");
-                    }
+                    else CargoHint(Mesa,false,"Чтобы положить кейс в багажник,");
+                    break;
+                case Job.Secure:
+                    CargoHint(Mesa,true);
                     break;
                 case Job.Deliver:
                     if(car.Occupied)DrivePrompt("Доставьте заказ к торговому ряду.","торговому ряду",DeliverySpace);
-                    else
-                    {
-                        Objective("Заберите кейс из багажника.","кейс");
-                        if(Ready && Near(Trunk,1.85f))FieldHint("Чтобы забрать кейс,","F");
-                    }
+                    else CargoHint(Mesa,false,"Чтобы забрать кейс,");
                     break;
                 case Job.Carry:
-                    Objective("Отнесите заказ Джесси.","Джесси",Sage);
+                    if(!Mesa.TrunkClosed)CargoHint(Mesa,true);
+                    else Objective("Отнесите заказ Джесси.","Джесси",Sage);
                     break;
                 case Job.Home:
                     if(!house)Objective("Вернитесь домой.","домой");
@@ -241,6 +246,26 @@ namespace ABQ
                     }
                     break;
             }
+        }
+
+        void CargoHint(Car vehicle,bool close,string action=null)
+        {
+            bool truck=vehicle==Camino;
+            if(vehicle.OnSide)
+            {
+                Objective("Поставьте машину на колёса через F1.","F1");
+                return;
+            }
+            if(!vehicle.AtTrunk || !Ready)
+            {
+                if(truck)Objective("Подойдите к заднему борту El Camino.","El Camino");
+                else Objective("Подойдите к багажнику Mesa.","Mesa");
+                return;
+            }
+            if(!vehicle.TrunkClosed && !vehicle.TrunkOpen)return;
+            if(close)FieldHint(truck?"Чтобы поднять задний борт,":"Чтобы закрыть багажник,","E");
+            else if(vehicle.TrunkClosed)FieldHint(truck?"Чтобы откинуть задний борт,":"Чтобы открыть багажник,","E");
+            else FieldHint(action,"F");
         }
 
         void DrivePrompt(string text,string highlight,Vector3 point)
@@ -290,7 +315,8 @@ namespace ABQ
             if(Rv.Driving)
             {
                 if(!Rv.Drive.CanExit || Rv.Drive.Cranking)return;
-                if(Rv.Drive.FuelLitres<=.001)FieldHint("Бак пуст. Для доставки топлива","F");
+                if(Rv.Drive.FuelLitres<=49.99 && Rv.Drive.AtPump)FieldHint("Чтобы встать и выйти к колонке,","E");
+                else if(Rv.Drive.FuelLitres<=.001)FieldHint("Бак пуст. Для доставки топлива","F");
                 else if(!Rv.Drive.Running)FieldHint("Чтобы запустить двигатель,","F");
                 else FieldHint("Чтобы встать с кресла,","E");
                 return;
@@ -312,17 +338,12 @@ namespace ABQ
             var motor=Rv.Drive;
             float x=sw-354,y=sh-221;
             int speed=Mathf.RoundToInt(Mathf.Abs(motor.Speed)*3.6f);
-            if(lastHudSpeed!=speed)
-            {
-                lastHudSpeed=speed;
-                hudSpeedText=speed.ToString();
-            }
             bool empty=motor.FuelLitres<=.001;
             string gear=speed==0?"P":motor.Speed<0?"R":"D";
             Box(x,y,291,166,Black);
             Box(x+16,y+17,53,53,motor.Running?Lime:Muted);
             Text(x+16,y+16,53,53,gear,32,Ink,true,Centre);
-            Text(x+73,y-5,135,86,hudSpeedText,71,Ivory,true,Right);
+            Text(x+73,y-5,135,86,HudNumber(speed),71,Ivory,true,Right);
             Text(x+215,y+38,70,34,"км/ч",22,Muted);
             Text(x+16,y+78,123,36,"АВТОДОМ",21,Gold,true);
             Text(x+128,y+78,147,36,empty?"Бак пуст":motor.Cranking?"Запуск":!motor.Running?"Мотор выкл.":motor.CanExit?"F  Заглушить":"В пути",

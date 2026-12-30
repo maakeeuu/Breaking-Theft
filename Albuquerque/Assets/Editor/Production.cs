@@ -9,6 +9,50 @@ using System.IO;
 public static class Production
 {
     public const string MainScene="Assets/WhiteResidence.unity";
+
+    // Explicit, isolated command-line test only. Batch mode does not dispatch
+    // WaitForEndOfFrame, so only accept non-visual vehicle routes here.
+    const string AuditDeadline="ABQ.IsolatedVehicleDeadline";
+    public static void CheckPlayerVehicles()
+    {
+        var args=System.Environment.GetCommandLineArgs();
+        bool Has(string name)=>System.Array.IndexOf(args,name)>=0;
+        if(!Application.isBatchMode || !Has("-abqTest") || !Has("-abqVehicleMass") || !Has("-abqOutput") ||
+           Has("-quit") || Has("-abqDriveControls") || Has("-abqAuditCapture"))
+            throw new System.InvalidOperationException("Requires an isolated, non-visual vehicle test.");
+        // Let startup callbacks (including the editor search index) finish
+        // before opening a large scene. This project disables domain reload.
+        EditorApplication.delayCall+=()=>
+        {
+            EditorSceneManager.OpenScene(MainScene,OpenSceneMode.Single);
+            SessionState.SetFloat(AuditDeadline,(float)EditorApplication.timeSinceStartup+180);
+            CheckVehicleResult();
+            EditorApplication.isPlaying=true;
+        };
+    }
+
+    [InitializeOnLoadMethod]
+    static void CheckVehicleResult()
+    {
+        if(!Application.isBatchMode || SessionState.GetFloat(AuditDeadline,0)<=0)return;
+        int code=-1;
+        Application.logMessageReceived+=Result;
+        EditorApplication.update+=Await;
+        void Result(string msg,string stack,LogType kind)
+        {
+            if(msg.StartsWith("ABQ VEHICLE MASS complete.",System.StringComparison.Ordinal))
+                code=msg.EndsWith("True",System.StringComparison.Ordinal)?0:1;
+            if(kind==LogType.Exception && stack.Contains("ABQ."))code=1;
+        }
+        void Await()
+        {
+            if(code<0 && EditorApplication.timeSinceStartup<SessionState.GetFloat(AuditDeadline,0))return;
+            SessionState.EraseFloat(AuditDeadline);
+            Application.logMessageReceived-=Result;
+            EditorApplication.update-=Await;
+            EditorApplication.Exit(code<0?2:code);
+        }
+    }
     public static void Setup()
     {
         PlayerSettings.companyName="ABQ";
@@ -58,11 +102,33 @@ public static class Production
     public static void Build()
     {
         EnsureSkyDefault();
-        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqCleanProduction")>=0)
-            Run(MainScene,"../Windows/Breaking Theft.exe",BuildOptions.CleanBuildCache);
-        else Run(MainScene,"../Windows/Breaking Theft.exe");
+        var args=System.Environment.GetCommandLineArgs();
+        int i=System.Array.IndexOf(args,"-abqReleaseDirectory");
+        string target="../Windows/Breaking Theft.exe";
+        if(i>=0)
+        {
+            if(i+1>=args.Length || !Path.IsPathFullyQualified(args[i+1]))
+                throw new System.ArgumentException("Provide a new absolute release directory.");
+            var folder=Path.GetFullPath(args[i+1]);
+            if(Directory.Exists(folder))throw new IOException("Release directory already exists: "+folder);
+            Directory.CreateDirectory(folder);
+            target=Path.Combine(folder,"Breaking Theft.exe");
+        }
+        Run(MainScene,target,System.Array.IndexOf(args,"-abqCleanProduction")>=0?
+            BuildOptions.CleanBuildCache:BuildOptions.None);
     }
 
+    // New release target, never mutate an accepted player. Keep normal product
+    // identity to preserve the user's saves without opening them in this task.
+    public static void BuildFullAudit()
+    {
+        if(PlayerSettings.companyName!="ABQ" || PlayerSettings.productName!="Breaking Theft")
+            throw new System.InvalidOperationException("QA identity cannot be used for production");
+        string folder=Path.GetFullPath("../Windows-FullAudit-20261228");
+        if(Directory.Exists(folder))throw new IOException("Full audit release target already exists: "+folder);
+        EnsureSkyDefault();
+        Run(MainScene,Path.Combine(folder,"Breaking Theft.exe"));
+    }
     // Separate QA identity and output directory, so even Unity's own Windows
     // resolution/PlayerPrefs writes cannot target the user's actual game.
     public static void BuildQA()

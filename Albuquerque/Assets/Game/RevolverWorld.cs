@@ -6,7 +6,7 @@ namespace ABQ
     // object as the hand prop; none of its meshes are added to the movement colliders.
     public sealed partial class Revolver
     {
-        enum Location { Walter, Jesse, Falling, Resting }
+        enum Location { Walter, Jesse, Falling, Resting, Mesa, Camino }
         Location location = Location.Walter;
         Cast ownerCast;
         Transform[] nodes;
@@ -16,7 +16,7 @@ namespace ABQ
         Quaternion startAngle, endAngle, stowedRotation;
         float fallTime, fallDuration, blockedUntil;
         int interactionFrame = -1;
-        bool InWorld => location is Location.Falling or Location.Resting;
+        bool InWorld => location is Location.Falling or Location.Resting or Location.Mesa or Location.Camino;
         internal bool CanTake { get; private set; }
         internal Vector3 Marker => walk.view.WorldToViewportPoint(model.transform.position+Vector3.up*.085f);
         internal bool DropBlocked => blockedUntil > Time.time;

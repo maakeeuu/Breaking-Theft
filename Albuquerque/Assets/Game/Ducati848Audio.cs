@@ -5,14 +5,17 @@ using Object = UnityEngine.Object;
 
 namespace ABQ
 {
-    // Factory-spec 2008 848, 90-degree L-twin: independently synthesized, phase-aligned
-    // 720 degree cycles at 11 RPM points and 5 exhaust loads. Speed is m/s, clutch 1 = coupled,
+    // Engine Simulator R6 stems from the branch's FMOD project. The Unity
+    // backend shares its 11 RPM anchors, 3 loads and recorded transitions.
+    // Speed is m/s, clutch 1 = coupled,
     // surface 0 asphalt, 1 gravel, 2 sand, 3 wet; material 0 plastic, 1 metal, 2 rubber.
     internal sealed class Ducati848Audio : IDisposable
     {
-        static readonly int[] Rpm = {1200,2000,3000,4000,5000,6000,7000,8000,9000,10000,10800};
-        static readonly string[,] ExhaustKeys = new string[11,5];
-        static readonly string[] MechanicalKeys = new string[11], IntakeKeys = new string[11];
+        static readonly int[] Rpm = {1300,2000,3000,4000,5000,6000,7000,8000,9000,10000,10500};
+        static readonly string[,] ExhaustKeys = new string[11,3];
+        static readonly string[] Starts={"R6/StartA","R6/StartB","R6/StartC"}, Stops={"R6/StopA","R6/StopB"};
+        static readonly string[] Upshifts={"R6/Shift1to2","R6/Shift2to3","R6/Shift3to4","R6/Shift4to5","R6/Shift5to6"};
+        static readonly float[] ShiftRpm={3251,7809,8558,8194,7640};
         static readonly string[] RoadKeys = {"road","gravel","sand","wet"};
         static readonly int[] GearMeshTeeth = {0,15,17,20,22,23,24};
         static readonly Dictionary<string,AudioClip> Clips = new Dictionary<string,AudioClip>();
@@ -26,27 +29,31 @@ namespace ABQ
         readonly List<GameObject> owned = new List<GameObject>();
         readonly TerrainVoice[] effectsLoops;
         readonly TerrainVoice gearWhine;
-        readonly Band[] banks;
+        readonly Band exhaustBand;
+        readonly AudioSource transition;
+        readonly AudioLowPassFilter transitionFilter;
+        float transitionTime,transitionEnd;
+        int startChoice,stopChoice;
+        bool limiterAccent;
         readonly AudioSource engineFx, chassisFx, horn;
-        readonly Ducati848FmodVoice native;
+        readonly IDucatiFmodVoice native;
         bool usingNative;
         readonly AudioLowPassFilter engineFxFilter, chassisFxFilter, hornFilter;
         readonly RaycastHit[] occlusionHits = new RaycastHit[12];
         int previousGear, currentSurface, nearRank;
         bool disposed, wasRunning, hornHeld, startedExplicitly;
-        float smoothedRpm=1200, smoothedLoad, powerGain, direction=1f, cutoff=22000,
-            updateAcousticAt, distance=10000, nextLimiter, shiftDip, previousThrottle, previousClutch=1,
+        float smoothedRpm=1300, smoothedLoad, powerGain, direction=1f, cutoff=22000,
+            updateAcousticAt, distance=10000, nextLimiter, previousClutch=1,
             startTime, nextShift;
         double phase;
         VehicleWind.Mix windMix=VehicleWind.Evaluate(0,0,true);
 
         static Ducati848Audio()
         {
+            string[] loads={"COAST","MEDIUM","WOT"};
             for(int i=0;i<Rpm.Length;i++)
-            {
-                for(int j=0;j<5;j++) ExhaustKeys[i,j]="exh_"+Rpm[i]+"_"+j;
-                MechanicalKeys[i]="mech_"+Rpm[i]; IntakeKeys[i]="intake_"+Rpm[i];
-            }
+                for(int j=0;j<3;j++)
+                    ExhaustKeys[i,j]=i==0?"R6/Ducati_Idle_Free":$"R6/Ducati_{Rpm[i]:D5}RPM_{loads[j]}";
         }
 
         static AudioClip Clip(string key)
@@ -172,7 +179,8 @@ namespace ABQ
             exhaust=Point(exhaustPoint,"Ducati Exhaust Audio",new Vector3(0,.82f,-.89f));
             intake=Point(intakePoint,"Ducati Intake Audio",new Vector3(0,.84f,.22f));
             wheel=Point(null,"Ducati Road Audio",new Vector3(0,.26f,-.31f));
-            banks=new[]{new Band(this,exhaust,"Exhaust",8,80),new Band(this,engine,"Mechanical",3,106),new Band(this,intake,"Induction",3,110)};
+            exhaustBand=new Band(this,exhaust,"Exhaust",8,80);
+            transition=Source(exhaust,"R6 transient",75,out transitionFilter);
             effectsLoops=new TerrainVoice[9];
             for(int i=0;i<4;i++)effectsLoops[i]=new TerrainVoice(this,wheel,RoadKeys[i],135);
             effectsLoops[4]=new TerrainVoice(this,wheel,"scrub",110);
@@ -189,7 +197,11 @@ namespace ABQ
             chassisFx=Source(wheel,"Chassis transient",90,out chassisFxFilter);
             horn=Source(engine,"Horn",64,out hornFilter); horn.loop=true;horn.volume=0;
             Fleet.Add(this);
+#if ABQ_FMOD
             native=new Ducati848FmodVoice(host,exhaust,engine);
+#else
+            native=null;
+#endif
         }
 
         static AudioListener CurrentListener()
@@ -240,7 +252,7 @@ namespace ABQ
 
         void Play(AudioSource source,string key,float gain,float pitch=1)
         {
-            if(disposed||AudioListener.pause||!source||!source.isActiveAndEnabled)return;
+            if(!Application.isPlaying||disposed||AudioListener.pause||!source||!source.isActiveAndEnabled)return;
             var clip=Clip(key); if(!clip||clip.loadState!=AudioDataLoadState.Loaded)return;
             source.pitch=pitch; source.PlayOneShot(clip,gain);
         }
@@ -249,7 +261,8 @@ namespace ABQ
             bool available=native!=null&&native.Available;
             if(available&&!usingNative)
             {
-                foreach(var band in banks)band.Silence();
+                exhaustBand.Silence();
+                transition.Stop();
                 engineFx.Stop();
             }
             if(!available&&usingNative)native.Suspend();
@@ -267,13 +280,13 @@ namespace ABQ
         }
         internal void StartEngine()
         {
-            phase=0;smoothedRpm=1200;powerGain=0;startedExplicitly=true;startTime=Time.time;
+            phase=0;smoothedRpm=1300;powerGain=0;startedExplicitly=true;startTime=Time.time;
             bool fmod=UseNative()&&native.StartEngine();
             usingNative=fmod;
             // Keep the existing key/pump mechanical cues, not the old synthesized engine crank.
             Play(engineFx,"ignition",.4f);
             Play(engineFx,"pump",.30f);
-            if(!fmod)Play(engineFx,"start",.75f);
+            if(!fmod)Play(engineFx,Starts[startChoice++%Starts.Length],.132f);
         }
         internal void CancelStart()
         {
@@ -285,7 +298,12 @@ namespace ABQ
         {
             bool fmod=UseNative()&&native.StopEngine(wasRunning);
             usingNative=fmod;
-            if(!fmod)Play(engineFx,"stop",.55f);
+            if(!fmod)
+            {
+                transition.Stop();
+                engineFx.Stop();
+                Play(engineFx,wasRunning?Stops[stopChoice++%Stops.Length]:"failed_start",wasRunning?.165f:.5f);
+            }
             wasRunning=false;powerGain=0;startedExplicitly=false;
         }
         internal void Horn(bool held){hornHeld=held;}
@@ -296,6 +314,59 @@ namespace ABQ
             if(closing<.7f)return;
             string key=closing>9?"impact_heavy":material==1?"impact_metal":material==2?"impact_rubber":"impact_plastic";
             Play(chassisFx,key,Mathf.Lerp(.19f,.86f,Mathf.InverseLerp(.7f,14,closing)));
+        }
+
+        void Accent(string key,float pitch,bool limit)
+        {
+            var sample=Clip(key);
+            if(!sample || sample.loadState!=AudioDataLoadState.Loaded)return;
+            transition.clip=sample;transition.pitch=pitch;transition.volume=0;
+            limiterAccent=limit;transitionTime=0;transitionEnd=limit?.70f:.155f;
+            transition.Play();
+        }
+
+        void RecordedEngine(bool running,bool limiting,bool full,float proximity,float dt)
+        {
+            float startup=startedExplicitly?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.89f,1.14f,Time.time-startTime)):1;
+            powerGain=Mathf.MoveTowards(powerGain,running?startup:0,dt*9);
+            float gain=powerGain*proximity*direction*(.8f+.13f*smoothedLoad)*
+                Mathf.SmoothStep(.115f,.27f,Mathf.InverseLerp(1300f,3600f,smoothedRpm));
+            if(transition.isPlaying)
+            {
+                transitionTime+=dt;
+                if(limiterAccent&&!limiting)transitionEnd=Mathf.Min(transitionEnd,transitionTime+.1f);
+                float share=(limiterAccent?.86f:.12f)*Mathf.SmoothStep(0,1,transitionTime/.035f)*
+                    Mathf.SmoothStep(0,1,(transitionEnd-transitionTime)/(limiterAccent?.10f:.07f));
+                transition.volume=gain*share;transitionFilter.cutoffFrequency=cutoff;
+                gain*=1-share;
+                if(transitionTime>=transitionEnd)transition.Stop();
+            }
+            exhaustBand.Begin();
+            if(gain>.0004f)
+            {
+                int a=0;
+                while(a<Rpm.Length-2&&Rpm[a+1]<smoothedRpm)a++;
+                float r=Mathf.InverseLerp(Rpm[a],Rpm[a+1],smoothedRpm);
+                float demand=Mathf.Clamp01(smoothedLoad)*2;
+                int k=Mathf.Min(1,Mathf.FloorToInt(demand));
+                float l=demand-k;
+                int first=full?a:(r>=.5f?a+1:a),last=full?a+1:first;
+                for(int i=first;i<=last;i++)
+                {
+                    // Independent recordings use equal-power crossfades.
+                    // Idle is one voice, shared across every throttle position.
+                    float weight=full?Mathf.Sqrt(i==a?1-r:r):1f;
+                    float pitch=smoothedRpm/Rpm[i];
+                    if(i==0 || !full)
+                        exhaustBand.Set(ExhaustKeys[i,Mathf.RoundToInt(demand)],Rpm[i],gain*weight,pitch,phase);
+                    else
+                    {
+                        exhaustBand.Set(ExhaustKeys[i,k],Rpm[i],gain*weight*Mathf.Sqrt(1-l),pitch,phase);
+                        exhaustBand.Set(ExhaustKeys[i,k+1],Rpm[i],gain*weight*Mathf.Sqrt(l),pitch,phase);
+                    }
+                }
+            }
+            exhaustBand.End(dt,phase,cutoff,full?76:145);
         }
 
         internal void Drive(float rpm,float load,float speed,float skid,bool running,float dt,
@@ -309,25 +380,28 @@ namespace ABQ
             if(!running&&wasRunning){StopEngine();fmod=usingNative;}
             wasRunning=running;
             if(startedExplicitly&&Time.time-startTime>1.3f)startedExplicitly=false;
-            if(!fmod&&running&&previousGear!=gear&&previousGear>0&&gear>0&&Time.time>=nextShift){
-                nextShift=Time.time+.12f;shiftDip=.15f;
-                Play(engineFx,gear>previousGear?"shift_up":"shift_down",.38f);
+            if(!fmod&&running&&previousGear!=gear&&previousGear>0&&gear>0&&Time.time>=nextShift)
+            {
+                nextShift=Time.time+.12f;
+                if(gear>previousGear)
+                {
+                    int best=Mathf.Clamp(previousGear-1,0,4);
+                    float ratio=rpm/ShiftRpm[best];
+                    if(ratio<.65f||ratio>1.55f)
+                        for(int i=0;i<ShiftRpm.Length;i++)
+                            if(Mathf.Abs(ShiftRpm[i]-rpm)<Mathf.Abs(ShiftRpm[best]-rpm))best=i;
+                    Accent(Upshifts[best],Mathf.Clamp(rpm/ShiftRpm[best],.65f,1.55f),false);
+                }
+                else Play(engineFx,"shift_down",.17f);
             }
             previousGear=running?gear:0;
             if(!fmod&&running&&previousClutch>.72f&&clutch<.25f)Play(engineFx,"clutch",.26f);
             previousClutch=clutch;
-            if(!fmod&&running&&distance<20&&Time.time>nextShift)
+            if(!fmod&&running&&limiting&&Time.time>=nextLimiter&&!transition.isPlaying&&load>.6f)
             {
-                if(load-previousThrottle>.38f){Play(engineFx,"rev_open",.21f);nextShift=Time.time+.15f;}
-                else if(previousThrottle-load>.45f){Play(engineFx,"rev_close",.19f);nextShift=Time.time+.15f;}
+                Accent("R6/LimiterPulse",rpm/10677f,true);nextLimiter=Time.time+.54f;
             }
-            previousThrottle=Mathf.MoveTowards(previousThrottle,load,dt*4);
-            if(!fmod&&running&&rpm>=10770&&Time.time>=nextLimiter&&load>.6f)
-            {
-                Play(engineFx,"limiter",.22f);nextLimiter=Time.time+.13f;
-            }
-            shiftDip=Mathf.Max(0,shiftDip-dt);
-            smoothedRpm=Mathf.Lerp(smoothedRpm,Mathf.Clamp(rpm,1200,10800),1-Mathf.Exp(-22*dt));
+            smoothedRpm=Mathf.Lerp(smoothedRpm,Mathf.Clamp(rpm,1300,10800),1-Mathf.Exp(-22*dt));
             smoothedLoad=Mathf.Lerp(smoothedLoad,load,1-Mathf.Exp(-12*dt));
             phase+=dt*smoothedRpm/120.0;
             float proximity=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(39,60,distance));
@@ -337,40 +411,9 @@ namespace ABQ
                 usingNative=native.Drive(rpm,load,speed,gear,clutch,running,limiting,dt,direction,distance,cutoff);
                 fmod=usingNative;
             }
-            // Legacy engine synthesis stays as a strictly exclusive fallback;
-            // independent road, aerodynamic wind, chain, horn and impact layers remain active.
-            if(!fmod)
-            {
-            float startup=startedExplicitly?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.47f,1.04f,Time.time-startTime)):1;
-            powerGain=Mathf.MoveTowards(powerGain,running?startup:0,dt*3);
-            float gain=powerGain*proximity*(1-2.8f*shiftDip)*(.58f+.18f*smoothedLoad);
-            var exh=banks[0];var mech=banks[1];var ind=banks[2];
-            exh.Begin();mech.Begin();ind.Begin();
-            int a=0;
-            while(a<Rpm.Length-2&&Rpm[a+1]<smoothedRpm)a++;
-            float r=Mathf.InverseLerp(Rpm[a],Rpm[a+1],smoothedRpm);
-            float lp=smoothedLoad*4f;
-            int k=Mathf.Min(3,Mathf.FloorToInt(lp));float l=lp-k;
-            // Phase-aligned linear crossfades, not equal-power for correlated signals:
-            // unity sum weights avoid over-amplifying the same exact pulse.
-            int first=full?a:(r>=.5f?a+1:a),last=full?a+1:first;
-            for(int i=first;i<=last;i++)
-            {
-                float rw=full?(i==a?1-r:r):1f;
-                float pitch=smoothedRpm/Rpm[i];
-                if(full)
-                {
-                    exh.Set(ExhaustKeys[i,k],Rpm[i],gain*direction*rw*(1-l),pitch,phase);
-                    exh.Set(ExhaustKeys[i,k+1],Rpm[i],gain*direction*rw*l,pitch,phase);
-                    mech.Set(MechanicalKeys[i],Rpm[i],gain*.48f*rw,pitch,phase);
-                    ind.Set(IntakeKeys[i],Rpm[i],gain*rw*(.06f+.56f*smoothedLoad),pitch,phase);
-                }
-                else exh.Set(ExhaustKeys[i,Mathf.Clamp(Mathf.RoundToInt(lp),0,4)],Rpm[i],gain*direction,pitch,phase);
-            }
-            exh.End(dt,phase,cutoff,full?76:145);
-            mech.End(dt,phase,cutoff,104);
-            ind.End(dt,phase,cutoff,107);
-            }
+            // Exactly one engine backend. Terrain, tyres, wind, gearbox and
+            // chain remain in the common mix on both paths.
+            if(!fmod)RecordedEngine(running,limiting,full,proximity,dt);
             currentSurface=Mathf.Clamp(surface,0,3);
             float ground=airborne?0:Mathf.Sqrt(Mathf.Clamp01(speed/32f))*proximity;
             float detailed=full?1:0;

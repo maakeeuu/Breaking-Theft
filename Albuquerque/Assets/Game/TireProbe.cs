@@ -14,6 +14,8 @@ namespace ABQ
             try
             {
                 int mask=0,broken=car.BrokenWindows;
+                var body=car.CabinFrame;
+                float height=body.localPosition.y;
                 Check(car.PunctureMask==0 && car.AlignmentPull==0 && !car.HoodLeaking,"fresh Mesa has four inflated tires and no hood leak/pull");
                 for(int i=0;i<4;i++)
                 {
@@ -61,6 +63,11 @@ namespace ABQ
                 Check(car.Condition==1 && car.AlignmentPull==0 && !car.HoodLeaking && car.BrokenWindows==broken,
                     "shooting tires does not dent body, break glass or cause steam");
                 yield return Shot("MesaTireAfter");
+                float low=body.localPosition.y;
+                Check(car.Repair(ServicePart.Tires) && car.PunctureMask==0 && height-low>.045f &&
+                    Mathf.Abs(body.localPosition.y-height)<.002f,"parked tyre repair immediately restores chassis height");
+                yield return null;
+                for(int i=0;i<4;i++)Check(!root.Find("Mesa tire load "+i),"repair removes flat contact "+i);
             }
             finally
             {

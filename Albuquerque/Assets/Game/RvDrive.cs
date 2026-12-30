@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 namespace ABQ
 {
     // Rev2 origin is the centre of its bumpers, not the midpoint of the wheelbase.
-    internal sealed class RvDrive : System.IDisposable
+    internal sealed partial class RvDrive : System.IDisposable, ICrashBody, IFuelReceiver
     {
         internal const float MaximumSpeed=132f/3.6f;
         const float Front=3.390f, Rear=-1.131f, Track=1f, Radius=.475f;
@@ -15,6 +15,7 @@ namespace ABQ
         static readonly string[] Gears={"R","1","2","3","4"};
         static readonly float[] Ratios={352f,327f,208f,142f,95f};
         readonly Walk walk;
+        readonly Cast driver;
         readonly Transform root;
         readonly RvArt art;
         readonly Street street;
@@ -24,6 +25,9 @@ namespace ABQ
         readonly DesertDust dust;
         readonly Light[] beams=new Light[2];
         CarTraction tyres;
+        GroundRide ride;
+        Vector4 travel;
+        float rearOffset;
         LaunchRamp.Edge lip;
         bool occupied;
         bool? manualLight;
@@ -31,26 +35,45 @@ namespace ABQ
         float pitch,roll,bounce,pitchRate,rollRate,bounceRate;
         Vector3 launch;
         float vertical,airYaw;
+        AirControls airControls;
+        Vector3 airRates;
+        float airBank,airTilt;
         int gear=1;
-        float follow,orbit,look,lookDelay,reach,drop,savedFov,savedNear;
+        FlightView flightView;
+        DriveCamera driveCamera;
+        internal DriveCamera CameraState=>driveCamera;
+        CrashDebris crashDebris;
+        float follow,orbit,look,lookDelay,reach,takeoffYaw,savedFov,savedNear;
         int savedMask;
-        VehicleCameraSpring speedCamera;
-        internal VehicleCameraSpring SpeedCameraState=>speedCamera;
 
-        internal float Speed { get; private set; }
+        float roadSpeed;
+        internal float Speed
+        {
+            get=>Slide.Active?Vector3.Dot(Slide.V,root.forward):roadSpeed;
+            private set=>roadSpeed=value;
+        }
         internal bool Running { get; private set; }
         internal bool Airborne { get; private set; }
         internal bool Cranking=>start>0;
-        internal double FuelLitres=>tank.Litres;
+        public double FuelLitres=>tank.Litres;
+        Transform IFuelReceiver.Root=>root;
+        public Vector3 FuelPort=>art.Body.TransformPoint(new Vector3(-1.232f,1.08f,-2.62f));
+        public bool PumpReady=>root.gameObject.activeInHierarchy && !occupied && walk.Rv?.Inside==false &&
+            !Running && !Cranking && CanExit && Mathf.Abs(Speed)<.08f;
+        internal bool AtPump=>CanExit && street.Stations.CanReach(this);
+        public FuelTank.Offer PumpQuote()=>tank.Quote(walk.menu.Ledger.For(driver.IsJesse),true);
+        public bool PumpPurchase(FuelTank.Offer offer,FuelStations.Outlet hose)=>!offer.Delivery &&
+            hose!=null && hose.Accepts(this) && tank.Purchase(walk.menu.Ledger,driver.IsJesse,offer);
         internal float Steering=>tyres.Steer;
         internal float Rpm { get; private set; }
-        internal bool CanExit=>!Airborne && Mathf.Abs(Speed)<.15f;
+        internal bool CanExit=>!Slide.Active && !Airborne && Mathf.Abs(Speed)<.15f;
         internal string Gear=>Running?Gears[gear]:CanExit?"P":"N";
         bool Lights=>Running && (manualLight??(walk.Sky.Sun.y<.13f));
 
         internal RvDrive(Walk walk,Transform root,RvArt art)
         {
             this.walk=walk;
+            driver=walk.GetComponent<Cast>();
             this.root=root;
             this.art=art;
             street=walk.MesaCar.World;
@@ -87,13 +110,13 @@ namespace ABQ
 
         internal bool RequestFuel()
         {
-            if(!occupied || !CanExit || !tank.Empty)return false;
+            if(!occupied || !CanExit || !tank.Empty || AtPump)return false;
             var ledger=walk.menu.Ledger;
-            bool jesse=walk.GetComponent<Cast>().IsJesse;
+            bool jesse=driver.IsJesse;
             return tank.Purchase(ledger,jesse,tank.Quote(ledger.For(jesse),false));
         }
 
-        internal void Begin()
+        internal void Begin(bool startEngine=true)
         {
             if(occupied)return;
             occupied=true;
@@ -102,11 +125,11 @@ namespace ABQ
             savedNear=cam.nearClipPlane;
             savedMask=cam.cullingMask;
             follow=root.eulerAngles.y;
-            orbit=look=lookDelay=drop=0;
-            speedCamera.Reset();
+            orbit=look=lookDelay=0;
+            flightView=default;driveCamera=default;
             reach=11;
             HDCamera.GetOrCreate(cam).Reset();
-            ToggleEngine();
+            if(startEngine)ToggleEngine();
         }
 
         internal void ToggleEngine()
@@ -137,9 +160,9 @@ namespace ABQ
             manualLight=null;
             audio.CancelStart();
             audio.Horn(false);
-            audio.Drive(0,0,0,0,false,false,1,1,false,false);
+            audio.Drive(0,0,0,default,false,false,1,1,false);
             dust.Tick(5);
-            art.Wheels(spin,0);
+            art.Wheels(spin,0,travel,rearOffset);
             art.Suspension(0,0,0);
             SetLights(false);
             var cam=walk.view;
@@ -156,7 +179,7 @@ namespace ABQ
             art.Lights(heads,stop,Running && gear==0);
         }
 
-        internal void Tick(float dt,Vector2 input,bool handbrake,bool horn)
+        internal void Tick(float dt,Vector2 input,bool handbrake,bool horn,float pitchCommand,float service=0)
         {
             if(!occupied || dt<=0)return;
             float powered=Running?dt:Cranking?Mathf.Max(0,dt-start):0;
@@ -173,23 +196,23 @@ namespace ABQ
             // Sample even a narrow kerb at highway speed, as on the Mesa.
             int steps=Mathf.CeilToInt(dt*Mathf.Max(120,Mathf.Abs(Speed)/.28f));
             float h=dt/steps;
-            for(int i=0;i<steps;i++)Step(input,handbrake,h);
-            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg);
-            art.Suspension(pitch,roll,bounce);
+            for(int i=0;i<steps;i++)Step(input,handbrake,h,pitchCommand,service);
+            art.Wheels(spin,tyres.WheelAngle*Mathf.Rad2Deg,travel,rearOffset);
+            art.Suspension(pitch,roll,bounce+Middle*Mathf.Sin(pitch*Mathf.Deg2Rad));
             bool stopping=brake>.08f || handbrake;
             SetLights(stopping);
             audio.Horn(horn);
-            audio.Drive(Rpm,gas,Mathf.Abs(Speed),Mathf.Max(tyres.FrontSkid,tyres.RearSkid),Running,
-                false,dt,gear==0?-1:gear,Airborne,Street.IsDustSurface(root.position,true));
+            var road=ride.Feedback(VehicleMass.Coach,tyres.FrontSkid,tyres.RearSkid,tyres.WheelSpin,!Airborne);
+            audio.Drive(Rpm,gas,Mathf.Abs(Speed),road,Running,false,dt,gear==0?-1:gear,Airborne);
             if(Airborne)dust.Tick(dt);
-            else dust.Vehicle(Speed,tyres.Slip,Running,handbrake,stopping,dt);
+            else dust.Vehicle(Speed,tyres.Slip,road,handbrake,stopping,dt);
         }
 
-        void Transmission(float pedal,bool hand,float h)
+        void Transmission(float pedal,bool hand,float h,float service)
         {
             change=Mathf.Max(0,change-h);
             int direction=gear==0?-1:1;
-            bool slowing=pedal*direction<0;
+            bool slowing=pedal*(Speed==0?direction:Speed)<0;
             if(slowing && Running && !hand && Speed==0)
             {
                 reverseDelay+=h;
@@ -203,8 +226,8 @@ namespace ABQ
             else reverseDelay=0;
             float target=Running && !slowing && !hand && contact<=0?Mathf.Abs(pedal):0;
             gas=Mathf.MoveTowards(gas,target,h*(target>gas?2.55f:8));
-            brake=Mathf.MoveTowards(brake,slowing?1:0,h*7.7f);
-            float revs=Mathf.Abs(Speed)*Ratios[gear];
+            brake=Mathf.MoveTowards(brake,Mathf.Max(service,slowing?Mathf.Abs(pedal):0),h*7.7f);
+            float revs=Mathf.Abs(Speed+tyres.WheelSpin)*Ratios[gear];
             if(Running && gear>0 && change<=0)
             {
                 int old=gear;
@@ -216,41 +239,73 @@ namespace ABQ
             Rpm=Running?Mathf.Lerp(Rpm,rpm,1-Mathf.Exp(-9*h)):0;
         }
 
-        void Step(Vector2 input,bool hand,float h)
+        ScrapeTrail scrapeTrail;
+        ContactHistory contacts;
+        float ICrashBody.Mass=>VehicleMass.Coach.Kg;
+        ref ContactHistory ICrashBody.Contacts=>ref contacts;
+        Vector3 ICrashBody.VelocityAt(Vector3 point)=>Airborne?launch+Vector3.up*vertical:
+            RoadVelocity+Vector3.Cross(Vector3.up*RoadYaw,point-AxleCentre);
+
+        void ICrashBody.Strike(in CrashContact hit)
         {
+            if(occupied && hit.Primary && (hit.Rub || hit.Scrape>hit.Closing*1.25f))audio.Scrape(hit.Scrape);
+            if(hit.Rub)
+            {
+                if(!scrapeTrail.Accept(root.InverseTransformPoint(hit.Point),Time.time,out _))return;
+            }
+            else
+            {
+                if(hit.Primary)audio.Impact(hit.Dose);
+                CrushPanel(hit.Point,hit.Inward,hit.Strength);
+            }
+            if(occupied)driveCamera.Hit(root.InverseTransformDirection(hit.Inward),hit.Dose,hit.Scrape);
+            if(hit.Primary && (hit.Scrape>4 || hit.Dose>6))
+                (crashDebris??=new CrashDebris(walk.view.transform)).Emit(hit.Point,-hit.Inward,
+                    Airborne?launch:RoadVelocity,hit.Dose,hit.Scrape);
+        }
+
+        void Step(Vector2 input,bool hand,float h,float pitchCommand=0,float service=0)
+        {
+            if(Slide.Active)return;
             contact=Mathf.Max(0,contact-h);
             root.GetPositionAndRotation(out var from,out var rotation);
             var yaw=Quaternion.Euler(0,rotation.eulerAngles.y,0);
             float before=Speed;
-            Transmission(input.y,hand,h);
+            Transmission(input.y,hand,h,service);
             var to=from;
             var next=yaw;
-            if(Airborne)Fly(ref to,ref next,h);
+            bool deckSupported=false;
+            if(Airborne)Fly(ref to,ref next,h,input.x,pitchCommand,hand);
             else
             {
                 float v=Mathf.Abs(Speed);
                 bool ramp=Street.RampSurface(from,out float deck,out var grade);
                 float slope=Vector3.Dot(yaw*Vector3.forward,grade);
                 float cosine=1/Mathf.Sqrt(1+slope*slope);
-                float drag=.30f+.013f*v+.00045f*v*v+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
-                float drive=gear==0?-2.45f:Mathf.Min(3.55f,76/(v+9));
-                if(!hand && Running && contact<=0 && brake<.1f)
-                    Speed+=drive*gas*h*(change>0?.48f:1);
+                var mass=VehicleMass.Coach;
+                float drag=mass.Drag(v)+Mathf.Abs(tyres.Yaw*Speed)*.038f+Mathf.Abs(tyres.Slip)*.24f;
+                float drive=gear==0?-mass.WheelForce*.59f/mass.Kg:mass.Push(v);
+                float clutch=1-.52f*Mathf.Sin(Mathf.PI*change/.28f);
+                float thrust=!hand && Running && contact<=0 && input.y*Speed>=0 &&
+                    (service>0 || brake<.1f)?drive*gas*clutch:0;
+                if(Running && !hand)
+                    drag+=(1-gas)*(1-brake)*clutch*Mathf.InverseLerp(2,15,v)*.21f;
                 if(ramp && Speed!=0)Speed-=Gravity*slope*cosine*h;
-                Speed=Mathf.Clamp(Mathf.MoveTowards(Speed,0,h*(drag+8.8f*brake+(hand?6.6f:0))),-6,MaximumSpeed);
+                deckSupported=ramp;
+                tyres.SetContact(ramp?TyrePatch.Paved:ride.Footprint(from+yaw*Vector3.forward*Middle,yaw,
+                    Base,Track,mass,tyres.FrontShift,tyres.LateralLoad,h));
+                Speed=tyres.ApplyForces(mass,Speed,thrust,Mathf.Max(brake,hand?.70f:0),1,drag,Base,0,h);
+                Speed=Mathf.Clamp(Speed,-6,MaximumSpeed);
 
-                // Compensate for the longer wheelbase at the road wheels. A
-                // full steering command asks for 6% more curvature than Mesa.
-                float range=34*Mathf.Deg2Rad/(1+.0056f*v*v);
-                float travel=Mathf.Atan(Mathf.Tan(range)*1.06f*Base/2.75f)/range;
-                tyres.Step(input.x,Speed,gas,brake,hand,false,false,Base,travel,0,0,h);
+                // Do not cancel the longer wheelbase with artificial steering lock.
+                tyres.Step(input.x,Speed,gas,brake,hand,false,false,Base,1.08f,0,0,h,true);
                 if(Speed!=0)
                 {
                     next=yaw*Quaternion.AngleAxis(tyres.Yaw*h*Mathf.Rad2Deg,Vector3.up);
                     var velocity=tyres.Velocity;
                     velocity.z*=cosine;
                     // Rebase the axle-centred tyre model to the asymmetric shell.
-                    var delta=yaw*velocity*h+(yaw*Vector3.forward-next*Vector3.forward)*Middle;
+                    var delta=next*velocity*h+(yaw*Vector3.forward-next*Vector3.forward)*Middle;
                     to+=delta;
                     if(ramp)
                     {
@@ -262,38 +317,53 @@ namespace ABQ
                             launch=delta/h;
                             vertical=Vector3.Dot(grade,launch);
                             airYaw=tyres.Yaw;
+                            takeoffYaw=next.eulerAngles.y;
+                            airControls=new AirControls(VehicleMass.Coach,Base,Track,true);
+                            airRates=Vector3.zero;
+                            airTilt=airBank=0;
                             tyres.Lift();
                         }
                         next=SurfaceRotation(next,grade);
                     }
-                    else Settle(ref to,ref next);
+
                 }
                 else next=rotation;
             }
 
-            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out _,out _,out _))
+            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out var point,out var normal,out var vehicle,Middle))
             {
-                if(contact<=0 && Mathf.Abs(before)>1.2f)audio.Impact(Mathf.Abs(before));
-                contact=.19f;
-                launch=Vector3.zero;
-                airYaw=Speed=gas=0;
-                tyres.ClearMotion();
-                to=from;
-                next=rotation;
+                CrashContact.Sweep(this,walk.CrashTarget(vehicle,out _),from,rotation,to,next,point,normal,h);
+                if(!vehicle && !Airborne && !Street.IsRamp(from) &&
+                    ChassisSlide.GuideAlongWall(street,hulls,Base,Track,Middle,from,rotation,ref to,next,
+                        normal,Speed,h,ref tyres,out var guided))
+                    Speed=guided;
+                else
+                {
+                    var axleVelocity=(to-from+(next*Vector3.forward-rotation*Vector3.forward)*Middle)/h;
+                    if(!Airborne && !walk.RoadImpact(root,vehicle,point,normal,axleVelocity) && !vehicle)
+                        Slide.Scrape(axleVelocity,normal,tyres.Yaw,point-AxleCentre,VehicleMass.Coach);
+                    contact=.19f;
+                    launch=Airborne?Vector3.ProjectOnPlane(ChassisSlide.AlongSurface(launch,normal),Vector3.up):Vector3.zero;
+                    airYaw=Speed=gas=0;
+                    tyres.ClearMotion();
+                    to=from;
+                    next=rotation;
+                }
             }
-            if(to!=from || Airborne)root.SetPositionAndRotation(to,next);
-            spin=Mathf.Repeat(spin+Speed/Radius*Mathf.Rad2Deg*h,360);
+            GroundRide.Targets ground=default;
+            if(!Airborne && !deckSupported)ground=Settle(ref to,ref next,h);
+            else {ride.Lift();travel=Vector4.zero;}
+            if(to!=from || next!=rotation || Airborne)root.SetPositionAndRotation(to,next);
+            float rolling=Airborne?Speed:tyres.Velocity.z;
+            spin=Mathf.Repeat(spin+rolling/Radius*Mathf.Rad2Deg*h,360);
+            if(!Airborne)rearOffset=Mathf.Repeat(rearOffset+(hand?-rolling:tyres.WheelSpin)*Mathf.Rad2Deg*h/Radius,360);
             float accel=Mathf.Clamp((Speed-before)/h,-10,8);
-            float lean=Airborne?0:Mathf.Clamp(-tyres.LateralLoad*.19f,-2.35f,2.35f);
-            Spring(ref pitch,ref pitchRate,-accel*.135f,115,15,h);
-            Spring(ref roll,ref rollRate,lean,91,13,h);
-            Spring(ref bounce,ref bounceRate,0,126,17,h);
-        }
-
-        static void Spring(ref float value,ref float rate,float target,float stiffness,float damping,float h)
-        {
-            rate+=((target-value)*stiffness-rate*damping)*h;
-            value+=rate*h;
+            var body=VehicleMass.Coach;
+            float lean=Airborne?0:Mathf.Clamp(tyres.LateralLoad*body.RollPerG/Gravity,-5.7f,5.7f);
+            body.Spring(ref pitch,ref pitchRate,ground.Pitch-accel*body.PitchPerG/Gravity,1,h);
+            body.Spring(ref roll,ref rollRate,ground.Roll+lean,.85f,h);
+            body.Spring(ref bounce,ref bounceRate,ground.Heave,1.24f,h);
+            bounce=Mathf.Clamp(bounce,-.10f,.11f);
         }
 
         static Quaternion SurfaceRotation(Quaternion yaw,Vector3 slope)
@@ -303,27 +373,47 @@ namespace ABQ
             return yaw*Quaternion.Euler(pitch,0,roll);
         }
 
-        void Settle(ref Vector3 to,ref Quaternion yaw)
+        // The coach root sits on the mean axle plane. During a jump, use the
+        // four actual wheel contact points to decide when the body has landed.
+        // A centre-height test can settle one end early on a kerb or an uneven
+        // road and makes the cabin appear to snap level.
+        float WheelClearance(Vector3 centre,Quaternion orientation)
         {
-            var side=yaw*Vector3.right*Track;
-            var front=to+yaw*Vector3.forward*Front;
-            var back=to+yaw*Vector3.forward*Rear;
-            float fl=Street.WheelHeight(front-side),fr=Street.WheelHeight(front+side);
-            float bl=Street.WheelHeight(back-side),br=Street.WheelHeight(back+side);
-            float ground=Street.Height(to);
-            // Do not sample the high side of the ramp when approaching its back.
-            if(fl>ground+.34f)fl=ground;
-            if(fr>ground+.34f)fr=ground;
-            if(bl>ground+.34f)bl=ground;
-            if(br>ground+.34f)br=ground;
-            float rise=(fl+fr-bl-br)/(2*Base);
-            float bank=(fr+br-fl-bl)/(4*Track);
-            to.y=(fl+fr+bl+br)*.25f-rise*Middle;
-            yaw*=Quaternion.Euler(-Mathf.Atan(rise)*Mathf.Rad2Deg,0,Mathf.Atan(bank)*Mathf.Rad2Deg);
-            bounce=Mathf.Clamp(bounce+root.position.y-to.y,-.072f,.072f);
+            float clearance=float.PositiveInfinity;
+            foreach(float axle in new[]{Front,Rear})
+                foreach(float side in new[]{-Track,Track})
+                {
+                    var point=centre+orientation*(Vector3.forward*axle+Vector3.right*side);
+                    clearance=Mathf.Min(clearance,point.y-Street.WheelHeight(point,Radius));
+                }
+            return clearance;
         }
 
-        void Fly(ref Vector3 to,ref Quaternion next,float h)
+        GroundRide.Targets Settle(ref Vector3 to,ref Quaternion next,float h)
+        {
+            // Keep the walkable cabin and door on the wheel plane. The sprung
+            // shell and each hub carry only their displacement from that plane.
+            var yaw=Quaternion.Euler(0,next.eulerAngles.y,0);
+            float oldPitch=Mathf.DeltaAngle(0,root.eulerAngles.x)+pitch;
+            float oldRoll=Mathf.DeltaAngle(0,root.eulerAngles.z)+roll;
+            float bodyY=AxleCentre.y+bounce;
+            var target=ride.Sample(to+yaw*Vector3.forward*Middle,yaw,Base,Track,Radius,
+                bodyY,oldPitch,oldRoll,h,1,true);
+            var hubs=ride.Offsets;
+            float rise=(hubs.x+hubs.y-hubs.z-hubs.w)/(2*Base);
+            float bank=(hubs.y+hubs.w-hubs.x-hubs.z)/(4*Track);
+            float planePitch=-Mathf.Atan(rise)*Mathf.Rad2Deg,planeRoll=Mathf.Atan(bank)*Mathf.Rad2Deg;
+            to.y=target.Height-rise*Middle;
+            next=yaw*Quaternion.Euler(planePitch,0,planeRoll);
+            float z=rise*Base*.5f,x=bank*Track;
+            travel=hubs-new Vector4(z-x,z+x,-z-x,-z+x);
+            pitch=oldPitch-planePitch;roll=oldRoll-planeRoll;
+            bounce=Mathf.Clamp(bodyY-target.Height,-.1f,.11f);
+            target.Pitch-=planePitch;target.Roll-=planeRoll;
+            return target;
+        }
+
+        void Fly(ref Vector3 to,ref Quaternion next,float h,float steering,float pitchCommand,bool turn)
         {
             next*=Quaternion.AngleAxis(airYaw*h*Mathf.Rad2Deg,Vector3.up);
             airYaw*=Mathf.Exp(-1.7f*h);
@@ -331,25 +421,45 @@ namespace ABQ
             to.y+=(vertical-.5f*Gravity*h)*h;
             vertical-=Gravity*h;
             bool onLip=lip.Support(ref to,ref launch,ref vertical,next,Length,Width,h,Gravity,out var plane);
+            if(!onLip && occupied)
+            {
+                // A long coach can trim a jump, with less authority and less
+                // clearance than a car. Measure the envelope at the bumpers.
+                airControls.Drive(ref airRates,steering,pitchCommand,turn,h);
+                airRates*=Mathf.Exp(-.18f*h);
+                next*=Quaternion.AngleAxis(airRates.y*h*Mathf.Rad2Deg,Vector3.up);
+                airTilt=Mathf.Clamp(airTilt+airRates.x*h*Mathf.Rad2Deg,-18,18);
+                airBank=Mathf.Clamp(airBank+airRates.z*h*Mathf.Rad2Deg,-23,23);
+                if(Mathf.Abs(airTilt)>=18)airRates.x=0;
+                if(Mathf.Abs(airBank)>=23)airRates.z=0;
+            }
             var local=Quaternion.Inverse(next)*launch;
             Speed=local.z;
-            float ground=Street.Height(to);
-            if(!onLip && vertical<0 && to.y<=ground)
+            float wheelClearance=WheelClearance(to,next);
+            if(!onLip && vertical<0 && wheelClearance<=0)
             {
                 audio.Land(-vertical);
                 bounceRate=-Mathf.Min(1.7f,-vertical*.35f);
                 tyres.TouchDown(local);
+                tyres.Yaw=airYaw+airRates.y;
+                Speed=Mathf.Sign(local.z)*tyres.Velocity.magnitude;
+                if(Speed*(gear==0?-1:1)<0)gear=Speed<0?0:1;
                 Airborne=false;
                 vertical=0;
-                Settle(ref to,ref next);
+                to.y-=wheelClearance;
                 return;
             }
             if(onLip)next=SurfaceRotation(next,plane);
             else
             {
                 float desired=-Mathf.Atan2(vertical,Mathf.Max(6,launch.magnitude))*Mathf.Rad2Deg;
-                float airPitch=Mathf.MoveTowardsAngle(root.eulerAngles.x,Mathf.Clamp(desired,-19,8),17*h);
-                next*=Quaternion.Euler(airPitch,0,0);
+                float airPitch=Mathf.MoveTowardsAngle(root.eulerAngles.x,Mathf.Clamp(desired+airTilt,-27,24),38*h);
+                float bank=Mathf.MoveTowardsAngle(root.eulerAngles.z,airBank,65*h);
+                float clearance=Mathf.Max(0,wheelClearance);
+                float reach=Length*Mathf.Abs(Mathf.Sin(airPitch*Mathf.Deg2Rad))+
+                    Width*Mathf.Abs(Mathf.Sin(bank*Mathf.Deg2Rad));
+                float support=Mathf.Min(1,clearance/Mathf.Max(.01f,reach));
+                next*=Quaternion.Euler(Mathf.DeltaAngle(0,airPitch)*support,0,Mathf.DeltaAngle(0,bank)*support);
             }
         }
 
@@ -359,6 +469,8 @@ namespace ABQ
             var cam=walk.view;
             float mx=Probe.Active?0:Input.GetAxisRaw("Mouse X")*2.35f*walk.menu.Sensitivity;
             float my=Probe.Active?0:Input.GetAxisRaw("Mouse Y")*1.93f*walk.menu.Sensitivity;
+            bool rear=!Probe.Active && !walk.menu.Phone.Visible && !walk.menu.Phone.Open && Input.GetMouseButton(2);
+            if(driveCamera.ChangeRear(rear))HDCamera.GetOrCreate(cam).Reset();
             orbit=Mathf.DeltaAngle(0,orbit+mx);
             look=Mathf.Clamp(look-my,-18,36);
             if(Mathf.Abs(mx)+Mathf.Abs(my)>.01f)lookDelay=1.35f;
@@ -369,15 +481,17 @@ namespace ABQ
                 orbit=Mathf.LerpAngle(orbit,0,settle);
                 look=Mathf.Lerp(look,0,settle);
             }
-            float chase=Speed>5 && !Airborne?tyres.ChaseOffset:0;
-            follow=Mathf.LerpAngle(follow,root.eulerAngles.y+chase,1-Mathf.Exp(-6.3f*dt));
-            drop=Mathf.Lerp(drop,Airborne?Mathf.Clamp(-vertical*.6f,-6,9):0,1-Mathf.Exp(-6*dt));
-            float pace=Mathf.InverseLerp(2,27,Mathf.Abs(Speed));
-            speedCamera.Step(dt,root.position,Speed,bounce+this.pitch*.003f,Rpm,!Airborne,Running,32f);
-            var pivot=root.position+Vector3.up*(2.06f+speedCamera.Vertical);
-            float pitch=19+look+drop+speedCamera.Pitch;
-            var rotation=Quaternion.Euler(pitch,follow+orbit,0);
-            float max=10.6f+1.35f*pace+.65f*speedCamera.Pace+1.08f*speedCamera.Lag;
+            float velocity=Airborne?launch.magnitude:Speed;
+            driveCamera.TrackSlide(Slide,root,ref velocity,out float drift,tyres.SlideAngle);
+            driveCamera.Step(velocity,drift,tyres.LateralLoad,Airborne,lookDelay>0 || rear,dt);
+            float facing=flightView.Follow(root.eulerAngles.y+driveCamera.Chase,takeoffYaw,launch,vertical,Airborne,dt);
+            follow=driveCamera.Follow(follow,facing,true,dt);
+            var pivot=root.position+Vector3.up*(2.06f+flightView.Height)+
+                Quaternion.Euler(0,follow,0)*Vector3.right*driveCamera.Side;
+            float pitch=19+(rear?0:look)+flightView.Pitch+driveCamera.Pitch;
+            float azimuth=follow+(rear?180:orbit)+driveCamera.Yaw;
+            var rotation=Quaternion.Euler(pitch,azimuth,driveCamera.Roll);
+            float max=10.6f+1.5f*driveCamera.Pullback+flightView.Pullback;
             float length=Car.ClearBoom(pivot,rotation*Vector3.back,max);
             reach=Mathf.Min(length,Mathf.MoveTowards(reach,length,dt*6.6f));
             // Rise over the roof if the rear is parked against a wall.
@@ -385,18 +499,19 @@ namespace ABQ
             if(tight>0)
             {
                 pitch=Mathf.Lerp(pitch,Mathf.Max(pitch,69),tight);
-                rotation=Quaternion.Euler(pitch,follow+orbit,0);
+                rotation=Quaternion.Euler(pitch,azimuth,driveCamera.Roll);
                 length=Car.ClearBoom(pivot,rotation*Vector3.back,Mathf.Max(reach,5.3f));
             }
             else length=reach;
             cam.cullingMask=~0;
             cam.nearClipPlane=.09f;
-            cam.fieldOfView=57+6*pace+3.5f*speedCamera.Pace+12*tight;
+            cam.fieldOfView=driveCamera.Fov+12*tight;
             cam.transform.SetPositionAndRotation(pivot+rotation*Vector3.back*length,rotation);
         }
 
         public void Dispose()
         {
+            crashDebris?.Dispose();
             audio.Dispose();
             dust.Dispose();
             foreach(var beam in beams)if(beam)Object.Destroy(beam.gameObject);

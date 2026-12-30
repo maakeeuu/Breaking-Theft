@@ -10,7 +10,7 @@ namespace ABQ
         readonly CharacterController body;
         FuelStations.Outlet outlet;
         PumpRig rig;
-        Car car;
+        IFuelReceiver car;
         Phase phase;
         float age,notice;
         string message;
@@ -51,23 +51,25 @@ namespace ABQ
             a.y=b.y;return Vector3.Distance(a,b);
         }
 
-        Car Parked(FuelStations.Outlet hose)
+        IFuelReceiver Parked(FuelStations.Outlet hose)
         {
-            Car best=null;
-            float distance=4.95f;
-            foreach(var vehicle in walk.Vehicles)
+            IFuelReceiver best=null;
+            float distance=float.PositiveInfinity;
+            bool needsFuel=false;
+            void Consider(IFuelReceiver vehicle)
             {
-                if(!vehicle.PumpReady)continue;
-                var port=vehicle.FuelPort;
-                var delta=port-hose.dock;
-                // The left quarter must face this dispenser, with space to
-                // walk between it and the island. Never thread a hose through a car.
-                if(!hose.CanServe(port,vehicle.Root.right))continue;
-                float d=delta.magnitude;
-                if(d<distance){distance=d;best=vehicle;}
+                if(!hose.Accepts(vehicle))return;
+                bool refill=vehicle.FuelLitres<=FuelTank.Capacity-.01;
+                float d=(vehicle.FuelPort-hose.dock).sqrMagnitude;
+                if(needsFuel && !refill || needsFuel==refill && d>=distance)return;
+                distance=d;best=vehicle;needsFuel=refill;
             }
+            foreach(var vehicle in walk.Vehicles)Consider(vehicle);
+            Consider(walk.Rv?.Drive);
             return best;
         }
+
+        string PortHint=>car is RvDrive?"К лючку слева за задним колесом":"К левому заднему крылу";
 
         void Notify(string text)
         {
@@ -111,7 +113,7 @@ namespace ABQ
                 Change(Phase.Lift);
                 use=false;
             }
-            if(!car.PumpReady || Flat(feet,outlet.dock)>5.85f || Mathf.Abs(feet.y-outlet.dock.y)>2.35f)
+            if(!outlet.Accepts(car) || Flat(feet,outlet.dock)>5.85f || Mathf.Abs(feet.y-outlet.dock.y)>2.35f)
             {
                 Cancel();Notify("Шланг убран");return false;
             }
@@ -146,7 +148,7 @@ namespace ABQ
                     if(use)Change(Phase.Dock);
                 }
                 else menu.MovementHint=phase==Phase.Return?"Вернитесь к колонке":
-                    Flat(feet,outlet.dock)>4.95f?"Шланг натянут":"К левому заднему крылу";
+                    Flat(feet,outlet.dock)>4.95f?"Шланг натянут":PortHint;
                 if(Carrying)return false;
             }
 
@@ -175,7 +177,7 @@ namespace ABQ
             switch(phase)
             {
                 case Phase.Lift:
-                    menu.MovementHint="К левому заднему крылу";
+                    menu.MovementHint=PortHint;
                     float lift=Ease(.26f,.64f,age);
                     held=Vector3.Lerp(outlet.dock,held,lift)+Vector3.up*(.08f*Mathf.Sin(Mathf.PI*lift));
                     angle=Quaternion.Slerp(outlet.rest,angle,lift);
@@ -197,7 +199,7 @@ namespace ABQ
                     rig.Meter.Show(Offer.Volume*Fraction);
                     if(Fraction>=1)
                     {
-                        paid=car.PumpPurchase(Offer);
+                        paid=car.PumpPurchase(Offer,outlet);
                         if(!paid)rig.Meter.Show(0);
                         rig.Pumping=false;
                         rig.Latch(1.04f);

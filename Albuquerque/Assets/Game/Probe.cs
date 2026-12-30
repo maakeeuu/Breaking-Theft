@@ -13,6 +13,7 @@ namespace ABQ
     {
         public static readonly bool Active=Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTest")>=0;
         internal static readonly bool Comms=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqComms")>=0;
+        internal static readonly bool MeasureVehicles=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqVehicleMass")>=0;
         static readonly bool Tour=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqHouse")>=0;
         static readonly bool Outside=Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqOutside")>=0;
         public static bool UseHatch, Jump, ToggleQuiet;
@@ -23,6 +24,11 @@ namespace ABQ
         bool followingStride;
         Pose gameplayPose;
         bool failed;
+        // An explicitly separate run may continue nonvisual assertions where a
+        // hidden Win32 player exposes no composited swap chain. Strict legacy
+        // screen tests remain unchanged unless this flag is present.
+        internal static bool AuditLogicOnly=>Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqAuditLogic")>=0;
+        bool lastUiReadbackMissing;
         string folder;
         static bool FrameMetrics => Active && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqFrameMetrics")>=0;
 
@@ -67,6 +73,8 @@ namespace ABQ
             for(int i=0;i<14;i++)yield return null;
             yield return new WaitForEndOfFrame();
             SaveFrame(name);
+            if(lastUiReadbackMissing && AuditLogicOnly && walker.view.isActiveAndEnabled && !walker.menu.Paused)
+                yield return CaptureActualCamera(name+"_Offscreen");
         }
 
         // Start and Cast have the same camera pose. Vertical contrast survives
@@ -90,15 +98,37 @@ namespace ABQ
 
         void SaveFrame(string name)
         {
+            // QA-only alternative readback method for a hidden player window.
+            // Do not call camera-only fallback here: the actual UI pixels are
+            // required by map/title image checks, and an empty frame must fail.
+            lastUiReadbackMissing=false;
             var tex=ScreenCapture.CaptureScreenshotAsTexture();
+            if ((!tex || !HasPicture(tex)) && Array.IndexOf(Environment.GetCommandLineArgs(), "-abqAuditCapture")>=0)
+            {
+                var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                var prior=RenderTexture.active;
+                Texture2D alternate=null;
+                try
+                {
+                    ScreenCapture.CaptureScreenshotIntoRenderTexture(rt);
+                    RenderTexture.active=rt;
+                    alternate=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                    alternate.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                    alternate.Apply(false);
+                    if(HasPicture(alternate)){if(tex)Destroy(tex);tex=alternate; alternate=null;}
+                }
+                finally{RenderTexture.active=prior;RenderTexture.ReleaseTemporary(rt);if(alternate)Destroy(alternate);}
+            }
             if(!tex)
             {
+                if(AuditLogicOnly){LogMissingUi(name);return;}
                 Check(false,name+" screenshot");
                 return;
             }
             try
             {
                 bool visible=HasPicture(tex);
+                if(!visible && AuditLogicOnly){LogMissingUi(name);return;}
                 Check(visible, name+" rendering");
                 if(!visible)
                 {
@@ -128,6 +158,26 @@ namespace ABQ
             }
             finally { Destroy(tex); }
             Debug.Log($"ABQ TEST {name} avatar={transform.position} camera={walker.view.transform.position} frame={Time.frameCount}");
+        }
+
+        void LogMissingUi(string name)
+        {
+            lastUiReadbackMissing=true;
+            Debug.LogWarning("ABQ UI PIXEL CHECK NOT RUN (hidden swap chain) "+name);
+            var backdrop=walker.menu.AuditTitleBackdrop;
+            if(!backdrop || !backdrop.IsCreated())return;
+            var prior=RenderTexture.active;
+            Texture2D title=null;
+            try
+            {
+                RenderTexture.active=backdrop;
+                title=new Texture2D(backdrop.width,backdrop.height,TextureFormat.RGB24,false);
+                title.ReadPixels(new Rect(0,0,backdrop.width,backdrop.height),0,0);title.Apply(false);
+                // Smoke shader output only. Do not pass off as a composited menu.
+                WriteUniqueFrame(name+".title-backdrop.png",title);
+                Debug.Log("ABQ TITLE BACKDROP readback (no IMGUI) "+name);
+            }
+            finally{RenderTexture.active=prior;if(title)Destroy(title);}
         }
 
         void WriteUniqueFrame(string filename,Texture2D frame)
@@ -979,6 +1029,7 @@ namespace ABQ
                 if(output>=0 && output+1>=args.Length)throw new IOException("Missing -abqOutput path");
                 folder=output>=0?Path.GetFullPath(args[output+1]):
                     Path.Combine(Application.persistentDataPath,"QA",DateTime.UtcNow.ToString("yyyyMMddTHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+                if(titleStage>0)folder=Path.Combine(folder,"Load"+titleStage);
                 if(Directory.Exists(folder))
                 {
                     using var entries=Directory.EnumerateFileSystemEntries(folder).GetEnumerator();
@@ -1004,6 +1055,83 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(MeasureVehicles)
+            {
+                yield return VehicleMassOnly();
+                Debug.Log($"ABQ VEHICLE MASS complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqSchoolHorizon")>=0)
+            {
+                yield return CheckSchoolHorizonRuntime();
+                Debug.Log($"ABQ SCHOOL HORIZON PLAYER complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqSchoolRepair")>=0)
+            {
+                yield return SchoolRepairHarness();
+                Debug.Log($"ABQ SCHOOL PLAYER complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqTitle")>=0 || Array.IndexOf(args,"-abqState")>=0 || Array.IndexOf(args,"-abqCargo")>=0)
+            {
+                if(Array.IndexOf(args,"-abqTitle")>=0 && Array.IndexOf(args,"-abqMissionPins")>=0)
+                    yield return menu.CheckMissionPins(Check,Snap);
+                else if(Array.IndexOf(args,"-abqTitle")>=0 && Array.IndexOf(args,"-abqMissionFlow")>=0)
+                    yield return menu.CheckMissionFlow(titleStage,Check,Snap,()=>failed,next=>titleStage=next);
+                else if(Array.IndexOf(args,"-abqTitle")>=0)yield return TitleOnly();
+                else if(Array.IndexOf(args,"-abqState")>=0)TestStateRoundTrip();
+                else yield return CargoOnly();
+                Debug.Log($"ABQ FRONTEND complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqRock")>=0)
+            {
+                RockOnly();
+                Debug.Log($"ABQ ROCK complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqDrift")>=0)
+            {
+                DriftOnly();
+                Debug.Log($"ABQ DRIFT complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqVehicleContact")>=0)
+            {
+                yield return VehicleContactOnly();
+                Debug.Log($"ABQ VEHICLE CONTACT complete. Passed = {!failed}; evidence={folder}");
+                if(Array.IndexOf(args,"-abqMist")<0){Application.Quit(failed?1:0);yield break;}
+            }
+            if(Array.IndexOf(args,"-abqMist")>=0)
+            {
+                bool previousFailure=failed;
+                failed=false;
+                yield return MistOnly();
+                Debug.Log($"ABQ MIST complete. Passed = {!failed}; evidence={folder}");
+                failed|=previousFailure;
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqHorizon")>=0)
+            {
+                yield return HorizonOnly();
+                Debug.Log($"ABQ HORIZON complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqMainRide")>=0)
+            {
+                yield return MainRide();
+                Debug.Log($"ABQ MAIN RIDE complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);yield break;
+            }
             int speedFeel=Array.IndexOf(args,"-abqSpeedFeel");
             if(speedFeel>=0 && speedFeel+1<args.Length)
             {
@@ -1243,7 +1371,7 @@ namespace ABQ
             yield return Snap("Controls");
             menu.Page(3);
             yield return Snap("Game");
-            menu.Navigate(0,1);
+            menu.Navigate(0,-1);
             menu.Submit();
             yield return Snap("Confirm");
             Check(menu.ConfirmingExit,"exit prompt");

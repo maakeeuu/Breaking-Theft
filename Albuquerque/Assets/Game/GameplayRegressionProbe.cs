@@ -1,10 +1,16 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ABQ
 {
     // Opt-in QA route only. Set up repeatable positions, then use the same
     // controller, item commands and Update/frame timing as the player.
+    internal sealed partial class Car
+    {
+        internal int ActiveExhaustPuffs=>exhaust.ActivePuffs;
+    }
+
     public sealed partial class Probe
     {
         internal static bool DropKeys;
@@ -146,14 +152,42 @@ namespace ABQ
                 Check(car.Seated && car.Running && !body.enabled,"actual car started using original physical key");
                 if(!car.Seated){Finish();yield break;}
                 var exhaust=GameObject.Find("Mesa exhaust gas")?.GetComponent<MeshRenderer>();
-                Check(exhaust && exhaust.enabled,"running vehicle has actual exhaust billboards");
+                // Exteriors intentionally cull puffs behind the first-person camera,
+                // and an occluded standalone window can have no presentation frame.
+                // Ask HDRP to render from behind the actual outlets, then inspect
+                // the REAL mesh that the production camera callback built.
+                Check(car.ActiveExhaustPuffs>0,"running vehicle emits live exhaust particles");
+                var camera=walker.view;
+                var saved=new Pose(camera.transform.position,camera.transform.rotation);
+                int oldMask=camera.cullingMask;
+                var rt=RenderTexture.GetTemporary(192,108,24,RenderTextureFormat.ARGB32);
+                try
+                {
+                    Vector3 aim=car.Root.TransformPoint(new Vector3(0,.35f,-2.5f));
+                    Vector3 eye=car.Root.TransformPoint(new Vector3(1.7f,1.25f,-5.7f));
+                    camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+                    camera.cullingMask=~0;
+                    var request=new RenderPipeline.StandardRequest{destination=rt};
+                    bool supported=RenderPipeline.SupportsRenderRequest(camera,request);
+                    if(supported)RenderPipeline.SubmitRenderRequest(camera,request);
+                    var gasMesh=exhaust?exhaust.GetComponent<MeshFilter>().sharedMesh:null;
+                    Debug.Log($"ABQ EXHAUST real HDRP callback={supported}, puffs={car.ActiveExhaustPuffs}, vertices={(gasMesh?gasMesh.vertexCount:0)}, material={(exhaust && exhaust.sharedMaterial)}");
+                    Check(supported && exhaust && exhaust.enabled && exhaust.sharedMaterial && gasMesh &&
+                        gasMesh.vertexCount==car.ActiveExhaustPuffs*4 && gasMesh.vertexCount>=4,
+                        "running vehicle has actual exhaust billboards");
+                }
+                finally
+                {
+                    camera.transform.SetPositionAndRotation(saved.position,saved.rotation);camera.cullingMask=oldMask;
+                    RenderTexture.ReleaseTemporary(rt);
+                }
                 yield return Key(KeyCode.F);
                 yield return Key(KeyCode.E);
                 yield return Hold(Vector2.zero,2.1f);
                 Check(!car.Occupied && !car.Running && body.enabled,"normal ignition removal and parked exit");
                 StageNow(new Vector3(-100,-.05f,100));
                 yield return Hold(Vector2.zero,2.3f);
-                Check(exhaust && !exhaust.enabled && car.Rpm<1f,"parked remote exhaust and rpm tails settle");
+                Check(exhaust && !exhaust.enabled && car.ActiveExhaustPuffs==0 && car.Rpm<1f,"parked remote exhaust and rpm tails settle");
             }
             finally
             {

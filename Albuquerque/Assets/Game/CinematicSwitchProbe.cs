@@ -26,6 +26,21 @@ namespace ABQ
             bool dlss=Array.IndexOf(args,"-abqFsrStartup")>=0;
             var menu=walker.menu;var who=GetComponent<Cast>();var cam=walker.view;
             var hd=cam.GetComponent<HDAdditionalCameraData>();
+            void RenderAuditOptics()
+            {
+                if(!AuditLogicOnly)return;
+                // Hidden windows do not drive HDRP's normal render loop.
+                // Submit a real render request on the exact gameplay camera so
+                // volume stack is initialized AND sees actual animated volumes.
+                var rt=RenderTexture.GetTemporary(480,270,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                try
+                {
+                    var request=new RenderPipeline.StandardRequest{destination=rt};
+                    if(!RenderPipeline.SupportsRenderRequest(cam,request))throw new InvalidOperationException("HDRP camera request unavailable");
+                    RenderPipeline.SubmitRenderRequest(cam,request);
+                }
+                finally{RenderTexture.ReleaseTemporary(rt);}
+            }
             var body=GetComponent<CharacterController>();var selector=menu.Selector;
             var car=walker.JesseCar;var mesa=walker.MesaCar;
             var cp=car.Position;var mp=mesa.Position;
@@ -136,6 +151,7 @@ namespace ABQ
                 if(record)
                     while(Time.realtimeSinceStartupAsDouble-clipStart<.48){yield return new WaitForEndOfFrame();RecordFrame();}
                 var initial=PoseOfCamera();var fromBody=transform.position;
+                RenderAuditOptics();
                 var renderedStack=HDCamera.GetOrCreate(cam).volumeStack;
                 float baseEv=renderedStack.GetComponent<ColorAdjustments>().postExposure.value;
                 bool exteriorExposureObserved=false;
@@ -177,6 +193,7 @@ namespace ABQ
                     monotonic&=t>=prev-.0001f && t>=0 && t<=1;
                     finite&=Finite(eye) && float.IsFinite(cam.fieldOfView);
                     if(t>.28f && t<.72f){
+                        RenderAuditOptics();
                         var stack=HDCamera.GetOrCreate(cam).volumeStack;
                         float evShift=stack.GetComponent<ColorAdjustments>().postExposure.value-baseEv;
                         exteriorExposureObserved|=night?evShift>.18f:evShift<-.18f;
@@ -216,6 +233,7 @@ namespace ABQ
                 }
                 yield return Settle();
                 if(takeShots){Capture(label+"-08-gameplay");FlushShots();}
+                RenderAuditOptics();
                 var after=HDCamera.GetOrCreate(cam).volumeStack;
                 Check(Mathf.Abs(after.GetComponent<ColorAdjustments>().postExposure.value-baseEv)<.001f &&
                     Mathf.Abs(after.GetComponent<MotionBlur>().intensity.value-baseBlur)<.001f &&

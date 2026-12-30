@@ -13,6 +13,10 @@ namespace ABQ
             new(-1410, -.039f, -1775f),      // Menaul, west of A1A
             new(-12118, -.039f, -11128f)     // East of Los Pollos
         };
+        // Map and actual station footprint use the same immutable points and dimensions.
+        internal const float LotHalfWidth=21f,LotHalfDepth=17f;
+        internal static int SiteCount=>sites.Length;
+        internal static Vector3 CentreAt(int i)=>sites[i];
         readonly Market[] shops=new Market[sites.Length];
         internal readonly System.Collections.Generic.List<VendingMachine> DrinkMachines=new();
 
@@ -34,7 +38,7 @@ namespace ABQ
         internal static bool OnLot(Vector3 p)
         {
             foreach(var centre in sites)
-                if(Mathf.Abs(p.x-centre.x)<=21 && Mathf.Abs(p.z-centre.z)<=17)return true;
+                if(Mathf.Abs(p.x-centre.x)<=LotHalfWidth && Mathf.Abs(p.z-centre.z)<=LotHalfDepth)return true;
             return false;
         }
 
@@ -66,13 +70,14 @@ namespace ABQ
             foreach(var shop in shops)shop?.Advance(p,sun,dt);
         }
 
-        internal bool CanReach(Car vehicle)
+        internal bool CanReach(IFuelReceiver vehicle)
         {
+            var port=vehicle.FuelPort;
             foreach(var shop in shops)
             {
-                if(shop==null || (vehicle.Position-shop.root.position).sqrMagnitude>225)continue;
+                if(shop==null || (port-shop.root.position).sqrMagnitude>225)continue;
                 foreach(var outlet in shop.outlets)
-                    if(outlet.CanServe(vehicle.FuelPort,vehicle.Root.right))return true;
+                    if(outlet.CanServe(port,vehicle.Root.right))return true;
             }
             return false;
         }
@@ -134,6 +139,9 @@ namespace ABQ
                     Vector3.Dot(delta,normal)>.85f && Vector3.Dot(delta,carRight)>.62f &&
                     Vector3.Dot(normal,carRight)>.48f;
             }
+
+            internal bool Accepts(IFuelReceiver vehicle)=>vehicle!=null && vehicle.Root &&
+                vehicle.PumpReady && CanServe(vehicle.FuelPort,vehicle.Root.right);
 
             internal bool InReach(Vector3 feet)
             {

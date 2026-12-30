@@ -41,6 +41,10 @@ namespace ABQ
             Home("Utility hinge",()=>walker.Doors.UtilityAngle);
             foreach(var d in FindObjectsByType<SaulOfficeDoor>(FindObjectsSortMode.None).OrderBy(x=>x.DoorId))
             {
+                // FullAudit has a stronger school-specific bidirectional suite,
+                // using authored hinge axes, separate moving leaves and actual
+                // gameplay ingress/egress. Keep this pass on the other sites.
+                if(Array.IndexOf(args,"-abqAuditNonSchoolDoors")>=0 && d.GetComponent<SchoolDoorHinge>())continue;
                 var captured=d;
                 var a=d.ClosedCenter-d.transform.position;a.y=0;a.Normalize();
                 doors.Add(new DoorRoute{id=d.DoorId,leaf=d.transform,width=d.Width,along=a,center=d.ClosedCenter,angle=()=>captured.Angle});

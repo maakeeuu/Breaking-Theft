@@ -32,6 +32,7 @@ namespace ABQ
             internal FootSurfaceKind kind;
             internal int count;
             internal GaitStairInfo physical;
+            internal SchoolTreadProfile school;
             internal Vector3 bottom, direction;
             internal float topHeight, run;
         }
@@ -73,6 +74,7 @@ namespace ABQ
             for(int i=0;i<cache.Length;i++) if(cache[i].collider==c) return cache[i];
             var e=new Entry {collider=c,kind=FootSurfaceKind.Unknown};
             string name=c.name;
+            if(name.StartsWith("COL_SG_",StringComparison.Ordinal))c.TryGetComponent(out e.school);
             if(c.TryGetComponent<JesseTreadSupport>(out var solid))
             {
                 e.physical=solid.Flight;e.kind=FootSurfaceKind.Tread;
@@ -237,7 +239,8 @@ namespace ABQ
                 || h.normal.y<.59f || h.point.y>rootHeight+.47f) return default;
             var e=Describe(h.collider,h.normal);
             var point=new Point{collider=h.collider,position=h.point,normal=h.normal,engineNormal=h.normal,kind=e.kind};
-            if(e.physical.Discrete)
+            if(e.school && e.school.At(h.point,h.normal,out var schoolFlight)){point.stair=schoolFlight;point.kind=FootSurfaceKind.Tread;}
+            else if(e.physical.Discrete)
             {
                 // Use the ordinary engine hit unchanged; no reconstructed ramp
                 // elevation or adjusted normal is substituted for real tread support.

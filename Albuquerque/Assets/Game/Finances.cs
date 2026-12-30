@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ABQ
 {
     // Whole dollars. Cash carried by a hero is separate from the bank balance.
-    internal sealed class Finances
+    internal sealed partial class Finances
     {
         internal readonly struct Entry
         {
@@ -22,7 +22,7 @@ namespace ABQ
             }
         }
 
-        internal sealed class Account
+        internal sealed partial class Account
         {
             const int Limit = 64;
             readonly List<Entry> history = new(Limit);

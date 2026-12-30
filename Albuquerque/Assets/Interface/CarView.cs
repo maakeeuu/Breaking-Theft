@@ -18,8 +18,8 @@ namespace ABQ
         int[] mapPerfDashCalls;
         int mapPerfSampleCount;
         bool mapPerfFreezeClock;
-        int lastHudSpeed=-1, lastHudRpm=-1;
-        string hudSpeedText, hudRpmText;
+        int lastHudRpm=-1;
+        string hudRpmText;
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
         static bool BeyondNeighborhood(Vector3 p)=>!PiermontBounds.Contains(new Vector2(p.x,p.z));
         static bool UsesStreetMap(Vector3 p,bool occupied)=>occupied || BeyondPlot(p) || p.y>-.5f && p.z< -7.5f;
@@ -64,16 +64,29 @@ namespace ABQ
             {centre=new Vector2(x,z);size=new Vector2(w,h);this.label=label;}
             internal bool Contains(Vector3 p)=>Mathf.Abs(p.x-centre.x)<=size.x*.5f && Mathf.Abs(p.z-centre.y)<=size.y*.5f;
         }
+        const string SchoolMapLabel="Школа Уолтера";
         // Existing CityBuildings sites, used only as map footprints.
-        static readonly MapBuilding[] MapBuildings=
+        static readonly MapBuilding[] MapBuildings=BuildMapBuildings();
+        static MapBuilding[] BuildMapBuildings()
         {
+            var sites=new List<MapBuilding>{
             new(CityBuildings.CarWashCentre.x,CityBuildings.CarWashCentre.z,74,46,"A1A Car Wash"),
+            // One icon for the main building; the outdoor campus location uses the real lot below.
+            new(CityBuildings.SchoolCentre.x,CityBuildings.SchoolCentre.z-9f,35.4f,17.4f,SchoolMapLabel),
             new(CityBuildings.SaulOfficeCentre.x,CityBuildings.SaulOfficeCentre.z,52,40,"Офис Сола"),
             new(JesseHouseSite.Centre.x,JesseHouseSite.Centre.z,38,30,"Дом Джесси"),
             new(CityBuildings.LosPollosCentre.x,CityBuildings.LosPollosCentre.z,46,34,"Los Pollos Hermanos")
-        };
+            };
+            for(int i=0;i<FuelStations.SiteCount;i++)
+            {
+                var centre=FuelStations.CentreAt(i);
+                sites.Add(new MapBuilding(centre.x,centre.z,FuelStations.LotHalfWidth*2f,FuelStations.LotHalfDepth*2f,"Sol Mesa"));
+            }
+            return sites.ToArray();
+        }
         static string MapBuildingAt(Vector3 p)
         {
+            if(SchoolGround.OnLot(p))return SchoolMapLabel;
             foreach(var building in MapBuildings)if(building.Contains(p))return building.label;
             return null;
         }
@@ -129,12 +142,16 @@ namespace ABQ
         {
             ("Сесть или выйти", "E"),
             ("Центральный замок снаружи", "U"),
-            ("Вставить / вынуть ключ на стоянке", "F"),
+            ("Ключ зажигания на стоянке", "F"),
             ("Газ", "W"),
             ("Тормоз и задний ход", "S"),
-            ("Руль", "A  /  D"),
+            ("Руль / раскачка на боку", "A / D"),
             ("Ручник", "Пробел"),
+            ("Крен в полёте", "A / D"),
+            ("Нос вниз / вверх", "Shift / Ctrl"),
+            ("Разворот в полёте", "Пробел + A / D"),
             ("Камера", "C"),
+            ("Взгляд назад", "Удерж. СКМ"),
             ("Фары", "L"),
             ("Поворотники", "Q  /  R"),
             ("Аварийка", "X"),
@@ -152,11 +169,11 @@ namespace ABQ
             for(int i=0;i<CarControls.Length;i++)
             {
                 var (action,key)=CarControls[i];
-                const float step=39;
+                float step=538f/CarControls.Length;
                 float line=y+110+i*step;
                 Box(x+20,line,width-40,1,Rule);
-                Text(x+20,line,width-119,step-1,action,20,Ivory);
-                Text(x+width-115,line,95,step-1,key,20,Gold,true,Right);
+                Text(x+20,line,width-202,step-1,action,19,Ivory);
+                Text(x+width-180,line,160,step-1,key,19,Gold,true,Right);
             }
         }
 
@@ -335,6 +352,12 @@ namespace ABQ
                 mapLabelMeasureScale=scale;
             }
             System.Array.Clear(mapLabelRects,0,mapLabelRects.Length);
+            Rect missionArea=default;
+            if(TryMissionPin(out var pin) && !pin.Call)
+            {
+                var at=MissionAnchor(viewport,true,size,pin,out _);
+                missionArea=new Rect(at.x-30,at.y-30,60,60);
+            }
             for(int buildingIndex=0;buildingIndex<MapBuildings.Length;buildingIndex++)
             {
                 var building=MapBuildings[buildingIndex];
@@ -347,7 +370,7 @@ namespace ABQ
                 {
                     // Look above as well as below, especially near the bottom edge.
                     if(attempt>0)label.y=Mathf.Clamp(initialY+((attempt%2==1)?1:-1)*((attempt+1)/2)*(label.height+3),4,viewport.height-label.height-4);
-                    bool overlap=false;
+                    bool overlap=missionArea.width>0 && missionArea.Overlaps(label);
                     for(int i=0;i<buildingIndex;i++)if(mapLabelRects[i].width>0 && mapLabelRects[i].Overlaps(label)){overlap=true;break;}
                     if(!overlap)
                     {
@@ -451,12 +474,7 @@ namespace ABQ
             FuelGauge(x+16,y+134,car.FuelLitres,car.OutOfFuel);
             Box(x+16,y+17,53,53,car.Handbrake?Gold:car.Running?Lime:Muted);
             Text(x+16,y+16,53,53,car.Gear,32,Ink,true,Centre);
-            if(speed!=lastHudSpeed)
-            {
-                hudSpeedText=speed.ToString();
-                lastHudSpeed=speed;
-            }
-            Text(x+73,y-5,135,86,hudSpeedText,71,Ivory,true,Right);
+            Text(x+73,y-5,135,86,HudNumber(speed),71,Ivory,true,Right);
             Text(x+215,y+38,70,34,"км/ч",22,Muted);
             int bars=Mathf.RoundToInt(Mathf.Clamp01(car.Rpm/6000)*30);
             for(int i=0;i<30;i++)
@@ -475,6 +493,13 @@ namespace ABQ
             if(car.Lights)Text(x+207,y+97,68,35,"ФАРЫ",17,Lime,true,Right);
             TurnArrow(x+216,y+25,-1,car.LeftBlink);
             TurnArrow(x+273,y+25,1,car.RightBlink);
+            if(car.OnSide && !Phone.Open && !Phone.Visible)
+            {
+                Box(x,y-76,291,66,Black);
+                Text(x,y-75,291,32,car.ReleaseSteering?"Отпустите руль":"A / D   Раскачать машину",19,Gold,true,Centre);
+                Text(x,y-44,291,32,car.Rocking?"Удерживайте направление":"E   Выйти     F1   Ремонт",17,Ivory,true,Centre);
+                return;
+            }
             if(speed>1)return;
             if(!Phone.Open && !Phone.Visible && car.FuelOffer.Volume>0)
                 FuelPrompt(x,y-158,car.FuelOffer);

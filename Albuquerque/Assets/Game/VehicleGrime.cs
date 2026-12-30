@@ -12,6 +12,7 @@ namespace ABQ
         internal const float Lane=3.3f;
         const float DirtMetres=245f,AsphaltMetres=7000f;
         internal float Amount {get;private set;}
+        internal void RestoreAmount(float value)=>Amount=Mathf.Clamp01(value);
         internal bool Washing {get;private set;}
         float entryDirt,washed;
 

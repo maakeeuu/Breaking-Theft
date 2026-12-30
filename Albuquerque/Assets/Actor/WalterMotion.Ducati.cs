@@ -45,6 +45,24 @@ namespace ABQ
                 Shoe=Quaternion.Inverse(transform.rotation)*shoe};
         }
 
+        internal void LiftDucati(Ducati848Vehicle bike,float phase,int side,float dt)
+        {
+            float grip=SmoothBand(.09f,.30f,phase)*(1-SmoothBand(.78f,1,phase));
+            Crouch=.93f*SmoothBand(.03f,.30f,phase)*(1-SmoothBand(.33f,.92f,phase));
+            Drive(0,dt);
+            if(hips==null || grip<=0)return;
+            poseRotation=transform.rotation;
+            float bend=grip*(14f+23f*Crouch);
+            spine.Mix(Quaternion.Euler(bend*.72f,0,0),grip);
+            chest.Mix(Quaternion.Euler(bend,0,0),grip);
+            head.Mix(Quaternion.Euler(18f,0,0),grip);
+            var gripL=bike.HandPoint(false);var gripR=bike.HandPoint(true);
+            var hand=gripL.y>gripR.y?gripL:gripR;
+            var seat=bike.SeatPoint-bike.transform.forward*.23f+bike.transform.up*.09f;
+            first.LiftGrip(transform.InverseTransformPoint(first.Side*side>0?hand:seat),grip);
+            second.LiftGrip(transform.InverseTransformPoint(second.Side*side>0?hand:seat),grip);
+        }
+
         internal void DucatiRider(Ducati848Vehicle bike,float weight,int mountSide,Vector3 planted,float dt)
         {
             // At a crash retain the *last displayed riding pose*. The existing
@@ -58,8 +76,11 @@ namespace ABQ
             poseRotation=transform.rotation;
             bool jesse=cast&&cast.IsJesse;
 
-            float speed=Mathf.Abs(bike.Speed);
-            float wantTuck=bike.Mounted?SmoothBand(1.3f,15f,speed):0f;
+            float speed=bike.PlanarSpeed;
+            float posture=bike.Mounted?bike.RiderPitch:0;
+            float back=Mathf.Max(0,-posture);
+            float forward=Mathf.Max(0,posture);
+            float wantTuck=bike.Mounted?Mathf.Lerp(.54f*SmoothBand(1.3f,20f,speed),1,forward)*(1-back):0f;
             // Do not raycast at speed. The support foot moves onto its peg
             // through a short raised transition, not an instant toggle.
             var support=weight<.995f||speed<1.85f||ducatiFootingBlend>.015f?
@@ -81,8 +102,9 @@ namespace ABQ
             float seatBlend=SmoothBand(.04f,.985f,weight);
             float bodyBlend=SmoothBand(.04f,.97f,weight);
             float sitHeight=(jesse?.104f:.111f)-.032f*onGround;
-            float seatFore=.038f+.020f*ducatiTuck;
-            float seatSide=mountSide*.060f*onGround;
+            float seatFore=.038f+.020f*ducatiTuck-.018f*back;
+            float corner=bike.InFlight?0:Mathf.Clamp(bike.Lean/34f,-1,1)*SmoothBand(3,10,speed);
+            float seatSide=mountSide*.060f*onGround-.024f*corner;
             var seatWorld=bike.SeatPoint+bike.transform.up*sitHeight+
                 bike.transform.forward*seatFore+bike.transform.right*seatSide;
             // A small rise during the sideways transfer lets the free knee and
@@ -91,8 +113,8 @@ namespace ABQ
             var seat=transform.InverseTransformPoint(seatWorld);
             hips.Position=Vector3.Lerp(hips.Position,seat,seatBlend);
 
-            float hipPitch=Mathf.Lerp(18f,24f,ducatiTuck);
-            float backPitch=Mathf.Lerp(jesse?47f:48f,jesse?55f:57f,ducatiTuck);
+            float hipPitch=Mathf.Lerp(18f,24f,ducatiTuck)-4f*back;
+            float backPitch=Mathf.Lerp(jesse?47f:48f,jesse?55f:57f,ducatiTuck)-9f*back+6f*forward;
             float chestPitch=backPitch+1.5f;
             // Walter's surveyed lower throat is skinned entirely to WW_Neck
             // while his collar follows the chest. Native mesh occlusion study:
@@ -101,9 +123,9 @@ namespace ABQ
             // existing absolute head pitch so visual gaze and shoulder/rider
             // reach are unchanged. This fitting applies only on the Ducati.
             float neckPitch=chestPitch-22f;
-            float headPitch=chestPitch-44f;
+            float headPitch=chestPitch-44f+Mathf.Clamp(bike.transform.forward.y*34,-14,22)-7f*forward;
             float transferBend=mountSide*5f*Mathf.Sin(Mathf.PI*weight);
-            float leanComp=Mathf.Clamp(-bike.Lean*.11f,-4f,4f);
+            float leanComp=corner*5f;
             hips.Mix(Quaternion.Euler(hipPitch,0,-transferBend*.55f),bodyBlend);
             spine.Mix(Quaternion.Euler(backPitch,0,-transferBend*.75f+leanComp*.35f),bodyBlend);
             var chestPose=Quaternion.Euler(chestPitch,bike.WheelSteer*.10f,-transferBend+leanComp*.65f);
@@ -149,6 +171,8 @@ namespace ABQ
             static readonly Vector3 DucatiBall=new(0,-.0917f,.108f);
             static readonly Vector3 DucatiToe=new(0,-.0824f,.199f);
             internal Vector3 DucatiAnkle=>foot.Position;
+
+            internal void LiftGrip(Vector3 point,float weight)=>ReachPalm(point,point-arm.Position,weight);
 
             internal float DucatiHands(Vector3 handle,Vector3 forward,Vector3 up,float weight,int mountSide,bool jesse)
             {

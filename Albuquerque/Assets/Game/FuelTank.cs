@@ -9,6 +9,7 @@ namespace ABQ
         internal const double Price=.65;
         const double EmergencyLitres=5, DeliveryFee=5;
         internal double Litres { get; private set; }=Capacity;
+        internal void RestoreLitres(double litres)=>Litres=System.Math.Clamp(litres,0,Capacity);
         internal bool Empty=>Litres<=0;
 
         internal void Burn(double seconds,double speed,double maximum)

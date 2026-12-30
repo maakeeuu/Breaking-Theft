@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ABQ
 {
     // The two phones share the game clock. Messages and calls live for a play session.
-    internal sealed class Mobile
+    internal sealed partial class Mobile
     {
         internal enum View { Menu, Contacts, Card, Messages, Thread, Compose, Calls }
         internal enum Line { Idle, Ringing, Dialing, Talking }

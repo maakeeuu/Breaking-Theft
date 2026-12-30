@@ -1,0 +1,13 @@
+{
+  "joint_samples": 140173,
+  "original_misses": 0,
+  "new_misses": 0,
+  "median_error_m": 0.0,
+  "p99_error_m": 0.0,
+  "max_error_m_xz": [
+    0.0,
+    -35.891,
+    -61.697
+  ],
+  "over_1cm": 0
+}

@@ -42,16 +42,17 @@ namespace ABQ
             var controls=new (string,string)[]{
                 ("Сесть / сойти","E"),("Блокировка","U"),("Запуск / остановка","F"),
                 ("Газ","W"),("Передний / оба тормоза","S"),("Руление / наклон","A / D"),("Задний тормоз","Пробел"),
-                ("Камера","C"),("Дальний / ближний свет","L"),("Поворотники","Q / R"),("Аварийка","X"),("Клаксон","B"),
-                ("Автомат / МКПП","Прав. Shift"),("Сцепление / передачи","Лев. Shift / PgUp / PgDn"),("Нейтраль","N"),("Заправка (мотор выкл.)","Y")};
+                ("На заднее колесо","W + Ctrl"),("Прижаться к баку (АКПП)","Лев. Shift"),("Пробуксовка на месте","W + S"),
+                ("Камера / назад","C / СКМ"),("Крен / тангаж в полёте","A,D / Shift,Ctrl"),("Разворот в полёте","Пробел + A,D"),("Дальний / ближний свет","L"),("Поворотники","Q / R"),("Аварийка","X"),("Клаксон","B"),
+                ("Автомат / МКПП","Прав. Shift"),("Сцепление (МКПП)","Лев. Shift"),("Передачи","PgUp / PgDn"),("Нейтраль","N"),("Заправка (мотор выкл.)","Y")};
             Box(x,y,width,765,Black);Box(x,y,width,5,Lime);
             Text(x+20,y+12,width-40,53,"Ducati 848",28,Ivory,true);
             Text(x+20,y+64,width-40,38,"2008 · 6 передач",19,Muted);
             for(int i=0;i<controls.Length;i++)
             {
-                float line=y+110+i*39;Box(x+20,line,width-40,1,Rule);
-                Text(x+20,line,width-160,38,controls[i].Item1,19,Ivory);
-                Text(x+width-159,line,143,38,controls[i].Item2,17,Gold,true,Right);
+                float line=y+110+i*(645f/controls.Length);Box(x+20,line,width-40,1,Rule);
+                Text(x+20,line,width-180,33,controls[i].Item1,18,Ivory);
+                Text(x+width-180,line,164,33,controls[i].Item2,16,Gold,true,Right);
             }
         }
     }

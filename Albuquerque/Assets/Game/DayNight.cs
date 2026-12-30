@@ -13,6 +13,11 @@ namespace ABQ
         readonly SandiaSky sky;
         readonly Exposure exposure;
         readonly IndirectLightingController indirect;
+        readonly WhiteBalance white;
+        readonly ShadowsMidtonesHighlights tones;
+        readonly ColorAdjustments grade;
+        readonly Fog haze;
+        readonly CustomPassVolume distanceMist;
         readonly float indoorEV;
         readonly List<(Light light,float intensity,Color color)> windows=new();
         readonly List<(Light light,float intensity)> fixtures=new();
@@ -35,6 +40,19 @@ namespace ABQ
             profile.TryGet(out exposure);
             profile.TryGet(out indirect);
             indoorEV=exposure.fixedExposure.value;
+            profile.TryGet(out grade);
+            if(!profile.TryGet(out white))white=profile.Add<WhiteBalance>();
+            if(!profile.TryGet(out tones))tones=profile.Add<ShadowsMidtonesHighlights>();
+            if(!profile.TryGet(out haze))haze=profile.Add<Fog>();
+            // Match the sky palette analytically. A cached daylight probe must
+            // never turn the night horizon white during a skip or camera cut.
+            haze.enabled.Override(true);
+            haze.enableVolumetricFog.Override(false);
+            haze.colorMode.Override(FogColorMode.ConstantColor);
+            haze.baseHeight.Override(5);
+            haze.maximumHeight.Override(165);
+            // The custom sky already contains aerial perspective down to the valley floor.
+            haze.maxFogDistance.Override(1);
             profile.TryGet<VisualEnvironment>(out var env);
             if(!profile.TryGet(out sky))sky=profile.Add<SandiaSky>(true);
             env.skyType.Override(SandiaSky.Id);
@@ -42,6 +60,12 @@ namespace ABQ
             sky.updateMode.Override(EnvironmentUpdateMode.Realtime);
             sky.updatePeriod.Override(2f);
             sky.exposure.Override(0);
+
+            // Camera-local. Reflection probes and the sky lighting cubemap stay clean.
+            distanceMist=walk.view.gameObject.AddComponent<CustomPassVolume>();
+            distanceMist.targetCamera=walk.view;
+            distanceMist.injectionPoint=CustomPassInjectionPoint.BeforePreRefraction;
+            distanceMist.customPasses.Add(new ValleyMist(sky));
 
             foreach(var l in Object.FindObjectsByType<Light>())
             {
@@ -161,6 +185,19 @@ namespace ABQ
                 }
             }
             float yardWeight=Mathf.SmoothStep(0,1,outside);
+            // HDRP folds these controls into its existing ACES grading LUT.
+            // Retain cool shadow detail against sunlit ochre and keep indoor whites neutral.
+            float sunMix=yardWeight*(1-dark);
+            float amber=sunMix*(.76f*blue+golden);
+            white.temperature.Override(1.2f+6.6f*amber-2.2f*dark*yardWeight);
+            white.tint.Override(.6f+1.6f*sunMix);
+            grade.contrast.value=5+4*sunMix-2*dark;
+            tones.shadows.Override(new Vector4(.973f-.025f*sunMix,1.003f,1.022f+.028f*sunMix,.002f));
+            tones.midtones.Override(new Vector4(1.009f+.022f*amber,1,.997f-.019f*amber,0));
+            tones.highlights.Override(new Vector4(1.018f+.029f*amber,1.002f,.987f-.035f*amber,0));
+            haze.color.Override(Color.Lerp(new Color(.19f,.26f,.39f),new Color(33,36,43),blue)
+                +new Color(6.6f,3.8f,3.2f,0)*golden);
+            haze.meanFreePath.Override(5850f-1400f*golden+1500f*dark);
             float gain=Mathf.Lerp(.066f,1,yardWeight);
             // A small diffuse fill in shadow. As the original window bounce
             // dies out, keep the rooms readable without lifting the bright sky.
@@ -168,7 +205,7 @@ namespace ABQ
             indirect.indirectDiffuseLightingMultiplier.value=gain+nightFill*Mathf.Lerp(1.05f,.37f,yardWeight);
             indirect.reflectionLightingMultiplier.value=gain;
             float ev=Mathf.Lerp(indoorEV-.81f,indoorEV,blue+.35f*golden);
-            float yardEV=Mathf.Lerp(3.24f,indoorEV+1.16f,blue+.53f*golden);
+            float yardEV=Mathf.Lerp(3.24f,indoorEV+1.56f,blue+.53f*golden);
             exposure.fixedExposure.value=Mathf.Lerp(ev,yardEV,yardWeight)-
                 (yard?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,pos.y));
 
@@ -184,6 +221,7 @@ namespace ABQ
 
         public void Dispose()
         {
+            if(distanceMist)Object.Destroy(distanceMist);
             foreach(var (light,_) in fixtures)if(light)Object.Destroy(light.gameObject);
             foreach(var (light,intensity,color) in windows)
                 if(light){light.intensity=intensity;light.color=color;}

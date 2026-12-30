@@ -28,7 +28,7 @@ namespace ABQ
             At(200,-44);At(201,-44);
             Expect(count==3 && !tires[2].active,"sand");
             At(100);
-            Advance(null,0,0,false,0,.016f);
+            Advance(null,default,0,.016f);
             At(100.4f);
             Expect(count==3 && tires[2].length==0,"separated airborne stroke");
 

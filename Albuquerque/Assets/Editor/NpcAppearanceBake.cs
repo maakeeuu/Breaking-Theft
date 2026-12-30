@@ -53,6 +53,10 @@ public static class NpcAppearanceBake
         Debug.Log("ABQ NPC PREFLIGHT MALE PASS");
     }
 
+    [MenuItem("ABQ/Characters/Bake Blood Cargo enforcer")]
+    public static void BakeCustodian() => Bake("Custodian","Custodian","NPM_",Prefabs+"Custodian.prefab");
+
+
     public static void BakeFemalePreflight()
     {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -358,6 +362,7 @@ public static class NpcAppearanceBake
                     weighted++;
                 }
                 skin.sharedMaterials=skin.sharedMaterials.Select(m=>m && materials.TryGetValue(m.name,out var found)?found:
+                    m && m.name.StartsWith("BC_",StringComparison.Ordinal)?m:
                     throw new InvalidDataException("Unmapped authored material on "+skin.name+": "+(m?m.name:"null"))).ToArray();
                 var sample=new Mesh();
                 try
@@ -399,6 +404,7 @@ public static class NpcAppearanceBake
                     if(t.name.StartsWith("WW_",StringComparison.Ordinal)){attached=true;break;}
                 Require(attached,"rigid mesh has no anatomical bone parent "+renderer.name);
                 renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>m && materials.TryGetValue(m.name,out var found)?found:
+                    m && m.name.StartsWith("BC_",StringComparison.Ordinal)?m:
                     throw new InvalidDataException("Unmapped rigid material on "+renderer.name)).ToArray();
             }
             Require(blinkTargets>0,"authored eyelid blend shapes missing from "+name);

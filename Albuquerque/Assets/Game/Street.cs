@@ -5,6 +5,8 @@ using Object=UnityEngine.Object;
 
 namespace ABQ
 {
+    internal enum RoadCompound : byte { Pavement, Gravel, Sand, Grass }
+
     // One physical desert surface. Visual cells are grouped for native culling; no tiles stream or change collision.
     internal sealed class Street : System.IDisposable
     {
@@ -92,16 +94,17 @@ namespace ABQ
         internal System.Collections.Generic.IReadOnlyList<VendingMachine> VendingMachines=>buildings.VendingMachines;
         readonly DistrictVisibility districts;
         internal void UpdateDistricts(Camera view,Vector3 feet,bool highFps,bool inFlight)
-            =>districts.Update(view,feet,highFps,inFlight);
+        {
+            roads.UpdateVisibility(view);
+            districts.Update(view,feet,highFps,inFlight);
+        }
         readonly LaunchRamp launch;
-        static readonly HashSet<Collider> lowEdges=new();
         static readonly List<(Bounds area,List<(BoxCollider box,Bounds bounds)> boxes)> pavements=new();
 
-        // Only static road furniture is driveable. Keep bollards, planters, door
-        // sills and the pool boundary solid even if a particular box is short.
+        // The cheap point queries used by dust, foot positions and ground props
+        // retain their authored landmarks. Wheel contacts are sampled separately.
         static void CachePavement(Transform root)
         {
-            lowEdges.Clear();
             pavements.Clear();
             Physics.SyncTransforms();
             foreach(Transform site in root)
@@ -119,9 +122,10 @@ namespace ABQ
                         n.StartsWith("COL_Sidewalk_") || n.StartsWith("COL_ParkingStop") ||
                         n.StartsWith("COL_PeriodStop") || n.StartsWith("COL_DetailStop") ||
                         n.StartsWith("COL_GarageDrive_") || n.StartsWith("COL_A1A_LotSlab_") ||
+                        n.StartsWith("COL_School_") ||
                         n is "COL_Walk" or "COL_Apron" or "COL_RearApron" or "COL_LobbyWalkway" or "COL_TunnelSlab"))continue;
                     if(boxes.Count==0)region=bounds;else region.Encapsulate(bounds);
-                    boxes.Add((box,bounds));lowEdges.Add(box);
+                    boxes.Add((box,bounds));
                 }
                 if(boxes.Count==0)continue;
                 region.Expand(.7f);
@@ -129,9 +133,7 @@ namespace ABQ
             }
         }
 
-        // The circular tyre reaches a kerb before its centre crosses the edge.
-        // Project onto the real, sometimes rotated, box rather than its AABB.
-        static float Support(Vector3 p,float radius)
+        internal static float Height(Vector3 p)
         {
             float y=BaseHeight(p);
             p.y=0;
@@ -145,10 +147,7 @@ namespace ABQ
                     float top=bounds.max.y;
                     if(top<=y)continue;
                     p.y=top;
-                    if(bounds.SqrDistance(p)>radius*radius+.000001f)continue;
-                    float d2=(box.ClosestPoint(p)-p).sqrMagnitude;
-                    if(d2<=radius*radius+.000001f)
-                        y=Mathf.Max(y,top-radius+Mathf.Sqrt(Mathf.Max(0,radius*radius-d2)));
+                    if(bounds.SqrDistance(p)<.000001f && (box.ClosestPoint(p)-p).sqrMagnitude<.000001f)y=top;
                 }
                 break;
             }
@@ -159,16 +158,150 @@ namespace ABQ
         readonly PiermontDistrict district;
 
         internal static bool IsRamp(Vector3 p)=>In(p.x,LaunchStart,LaunchEnd) && In(p.z,LaunchZ-LaunchHalfWidth,LaunchZ+LaunchHalfWidth);
-        internal static float Height(Vector3 p)=>Support(p,0);
         internal static bool RampSurface(Vector3 p,out float height,out Vector3 uphill)=>LaunchRamp.Surface(p,out height,out uphill);
-        internal static float WheelHeight(Vector3 p)=>Support(p,.335f);
+        const float StepLimit=.235f;
+        static RaycastHit[] supportHits=new RaycastHit[12];
+
+        // Test the whole obstacle, not just the point of contact. The bottom of
+        // a wall or a suspended bumper must never become a low step. Gameplay
+        // and collision queries use the same height limit relative to the road.
+        internal static bool CanClimb(Bounds bounds,float road)
+            =>bounds.max.y<=road+StepLimit+.0001f && bounds.min.y<=road+.10f;
+
+        internal static float WheelHeight(Vector3 p)=>WheelHeight(p,.335f);
+        internal static float WheelHeight(Vector3 p,float radius)
+        {
+            if(RampSurface(p,out float deck,out _))return deck;
+            return ContactHeight(p,radius);
+        }
+
+        internal static float BodyHeight(Vector3 p,float radius=0)
+        {
+            // A corner outside the ramp can swing under the high lip. Do not
+            // teleport it to the deck while the actual chassis hits the wall.
+            if(RampSurface(p,out float deck,out _) && p.y>=deck-.40f)return deck;
+            return ContactHeight(p,radius);
+        }
+
+        // The airborne solver works in the contact plane, not in a fixed
+        // horizontal plane. The ramp, Piermont and school can exceed
+        // the street-wide upper bound, so skip casts high over the desert.
+        internal static bool BodySurface(Vector3 p,float radius,out float height,out Vector3 normal)
+        {
+            if(RampSurface(p,out float deck,out var grade) && p.y>=deck-.40f)
+            {
+                normal=(Vector3.up-grade).normalized;
+                height=deck+radius*(1/normal.y-1);
+                return true;
+            }
+            normal=Vector3.up;
+            height=0;
+            if(p.y>.28f && p.y>RoadHeight(p)+StepLimit+.025f)return false;
+            height=ContactHeight(p,radius);
+            return true;
+        }
+
+        static float ContactHeight(Vector3 p,float radius)
+        {
+            // Cast down from above the highest permitted step, even if a
+            // rotating hull has already penetrated a few centimetres. Sweeping
+            // the tyre sphere gives the correct circular rise at a kerb corner,
+            // including diagonal edges, narrow parking stops and sloped faces.
+            float road=RoadHeight(p);
+            const float lift=StepLimit+.025f;
+            p.y=road+lift+radius;
+            int count;
+            do
+            {
+                count=radius>0
+                    ? Physics.SphereCastNonAlloc(p,radius,Vector3.down,supportHits,lift,1,QueryTriggerInteraction.Ignore)
+                    : Physics.RaycastNonAlloc(p,Vector3.down,supportHits,lift,1,QueryTriggerInteraction.Ignore);
+                if(count<supportHits.Length)break;
+                supportHits=new RaycastHit[supportHits.Length*2];
+            }while(true);
+            float height=road;
+            for(int i=0;i<count;i++)
+            {
+                ref readonly var hit=ref supportHits[i];
+                if(hit.distance<=0 || hit.normal.y<.15f)continue;
+                var bounds=hit.collider.bounds;
+                // PhysX sweeps near the edge of a kilometre-wide slab can
+                // report support above its top. A rolling tyre's bottom
+                // cannot rest above the highest point of the supporting shape.
+                float foot=Mathf.Min(road+lift-hit.distance,bounds.max.y);
+                if(foot>height+.0001f && CanClimb(bounds,road))height=foot;
+            }
+            return height;
+        }
+
         static float BaseHeight(Vector3 p)
         {
             if(RampSurface(p,out float deck,out _))return deck;
+            return RoadHeight(p);
+        }
+
+        static float RoadHeight(Vector3 p)
+        {
             if(FuelStations.OnLot(p))return -.039f;
+            if(SchoolGround.TryGrade(p,out var schoolGrade))return schoolGrade;
             if(PiermontDistrict.Sample(p,out var land,out _))return land;
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;
             return In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN)?0:Desert;
+        }
+
+        // Sample at each tyre, independently of the effect masks. A road
+        // crossing or a forecourt takes precedence over an adjacent verge.
+        internal static RoadCompound TyreSurface(Vector3 p)
+        {
+            if(IsRamp(p) || RoadNetwork.IsPaved(p) || CityBuildings.IsPavedLandmark(p))
+                return RoadCompound.Pavement;
+            if(JesseHouseSite.AuthoredParcel(p))
+                return JesseLawn(JesseHouseSite.Centre-p)?RoadCompound.Grass:RoadCompound.Pavement;
+
+            if(PiermontDistrict.Sample(p,out _,out bool paved))
+                return paved?RoadCompound.Pavement:RoadCompound.Gravel;
+            if(In(p.x,LotW,LotE) && In(p.z,WalkFront,LotN))
+            {
+                if(p.x<2.95f && p.z< -5.08f || p.x<4.66f && p.z< -9.22f || p.x>10 && p.z< -3.24f)
+                    return RoadCompound.Gravel;
+                return RoadCompound.Pavement;
+            }
+            return RoadNetwork.WithinVerge(p)?RoadCompound.Gravel:RoadCompound.Sand;
+        }
+
+        static bool JesseLawn(Vector3 local)
+        {
+            // Parcel faces north. Exclude the sidewalk, house, courtyard and
+            // full garage approach before checking the curved pedestrian walks.
+            float x=local.x,z=local.z;
+            if(z<=-10.65f || In(x,11.85f,18.45f) && z<=3.76f ||
+               In(x,-6.08f,6.76f) && In(z,-3.48f,10.85f) ||
+               In(x,-9.35f,-6.08f) && In(z,4.5f,10.85f) ||
+               In(x,6.76f,9.26f) && In(z,.1f,6.39f) ||
+               In(x,9.38f,11.75f) && In(z,3.3f,6.05f))return false;
+            if(z>3.3f)return true;
+            var point=new Vector2(x,z);
+            // Cubic control points and half widths from author_landscape.py.
+            bool OnWalk(Vector2 a,Vector2 b,Vector2 c,Vector2 d,float radius)
+            {
+                if(z<a.y-radius || z>d.y+radius)return false;
+                var previous=a;
+                for(int i=1;i<=8;i++)
+                {
+                    float t=i*.125f,u=1-t;
+                    var end=a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t);
+                    var offset=point-previous;
+                    var segment=end-previous;
+                    float f=Mathf.Clamp01(Vector2.Dot(offset,segment)/segment.sqrMagnitude);
+                    if((offset-segment*f).sqrMagnitude<=radius*radius)return true;
+                    previous=end;
+                }
+                return false;
+            }
+            if(x< -6)return !OnWalk(new(-10.65f,-10.65f),new(-12.2f,-6.8f),new(-9.1f,-2.05f),new(-6.4f,-1.55f),.525f);
+            if(x<9)return !OnWalk(new(3.35f,-10.65f),new(2.75f,-8.6f),new(-4.65f,-7),new(-4.87f,-3.4f),.615f);
+            return !OnWalk(new(9.83f,-10.65f),new(9.96f,-8.45f),new(9.54f,-6.22f),new(9.8f,-3.59f),.48f) &&
+                   !OnWalk(new(9.8f,-3.59f),new(9.8f,-1.44f),new(10.9f,.05f),new(10.77f,3.3f),.46f);
         }
 
         // Dry dust is reserved for the open desert and gravel shoulders. The
@@ -244,19 +377,22 @@ namespace ABQ
                     for(float z=z0;z<z1;z+=Cell)
                     {
                         float nz=Mathf.Min(z+Cell,z1);
-                        var key=TerrainTile((x+nx)*.5f,(z+nz)*.5f);
-                        if(!chunks.TryGetValue(key,out var chunk))
-                        { chunk=new DesertChunk(); chunks.Add(key,chunk); }
-                        int i=chunk.verts.Count;
-                        void Vertex(Vector3 v)
-                        { chunk.verts.Add(v);chunk.uv.Add(new Vector2(v.x,v.z)*.53f); }
-                        Vertex(new Vector3(x,Desert,z));Vertex(new Vector3(x,Desert,nz));
-                        Vertex(new Vector3(nx,Desert,nz));Vertex(new Vector3(nx,Desert,z));
-                        chunk.indices.Add(i);chunk.indices.Add(i+1);chunk.indices.Add(i+2);
-                        chunk.indices.Add(i);chunk.indices.Add(i+2);chunk.indices.Add(i+3);
+                        SchoolGround.Carve(x,nx,z,nz,VisualCell);
                     }
                 }
-                Slab(x0,x1,z0,z1,Desert);
+                SchoolGround.Carve(x0,x1,z0,z1,(a,b,c,d)=>Slab(a,b,c,d,Desert));
+            }
+            void VisualCell(float x,float nx,float z,float nz)
+            {
+                var key=TerrainTile((x+nx)*.5f,(z+nz)*.5f);
+                if(!chunks.TryGetValue(key,out var chunk))
+                {chunk=new DesertChunk();chunks.Add(key,chunk);}
+                int i=chunk.verts.Count;
+                void Vertex(Vector3 v){chunk.verts.Add(v);chunk.uv.Add(new Vector2(v.x,v.z)*.53f);}
+                Vertex(new Vector3(x,Desert,z));Vertex(new Vector3(x,Desert,nz));
+                Vertex(new Vector3(nx,Desert,nz));Vertex(new Vector3(nx,Desert,z));
+                chunk.indices.Add(i);chunk.indices.Add(i+1);chunk.indices.Add(i+2);
+                chunk.indices.Add(i);chunk.indices.Add(i+2);chunk.indices.Add(i+3);
             }
             // The southern sand slab used to run through Jesse's future basement.
             // Subtract only the two authored retaining/stair rectangles from
@@ -290,7 +426,8 @@ namespace ABQ
             Sand(-Limit,-edge,-edge,edge);
             Sand(edge,Limit,-edge,edge);
             Sand(-Limit,Limit,edge,Limit);
-            var sand=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
+            var sand=Resources.Load<Material>("Horizon/Arroyo");
+            if(!sand)sand=GameObject.Find("Backyard__YSand").GetComponent<Renderer>().sharedMaterial;
             // Preserve the unsplit renderer's probe sampling origin at the centre
             // of the 25km surface rather than moving it to each new chunk's bounds.
             var anchor=new GameObject("Open desert probe anchor").transform;
@@ -345,11 +482,30 @@ namespace ABQ
             return !Physics.CheckCapsule(p+Vector3.up*.39f,p+Vector3.up*1.52f,.275f,1|(1<<9),QueryTriggerInteraction.Ignore);
         }
 
+        internal static bool PoolSupports(float wheelbase,float halfTrack,Vector3 to,Quaternion next,float axleMidpoint)
+        {
+            float reach=halfTrack+wheelbase*.5f+Mathf.Abs(axleMidpoint);
+            if(In(to.x,-reach,18+reach) && In(to.z,4-reach,22+reach))
+            {
+                // The pool is an actual hole in the deck, never an invisible drivable plane.
+                Vector3 axle=next*Vector3.forward*(wheelbase*.5f),track=next*Vector3.right*halfTrack;
+                for(int i=0;i<4;i++)
+                {
+                    var wheel=to+next*Vector3.forward*axleMidpoint+(i%2==0?track:-track)+(i<2?axle:-axle);
+                    if(!In(wheel.x,0,18) || !In(wheel.z,4,22))continue;
+                    wheel.y=RoadHeight(wheel);
+                    if(!Physics.Raycast(wheel+Vector3.up*.35f,Vector3.down,out var support,.85f,1,QueryTriggerInteraction.Ignore) ||
+                        support.collider.name=="Detail Pool rim")return false;
+                }
+            }
+            return true;
+        }
+
         // Candidate pose each short vehicle substep. Keep both real chassis hulls (wheel clearance
         // and orientation), ignore the vehicle/player's own layers, and report a real obstacle contact.
         // No nonzero contact normal is invented for the world perimeter or unsupported water.
         internal bool BlocksCar(BoxCollider[] hulls,float wheelbase,float halfTrack,Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
-                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle)
+                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle,float axleMidpoint=0)
         {
             hitPoint=to;hitNormal=Vector3.zero;hitVehicle=null;
             float halfWidth=.94f,halfLength=2.30f,top=1.75f;
@@ -361,33 +517,22 @@ namespace ABQ
                 top=Mathf.Max(top,middle.y+size.y*.5f);
             }
             Vector3 side=next*Vector3.right*halfWidth, nose=next*Vector3.forward*halfLength;
-            if(Mathf.Abs(to.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
-               Mathf.Abs(to.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
-            if(In(to.x,0,18) && In(to.z,4,22))
-            {
-                // The pool is an actual hole in the deck, never an invisible drivable plane.
-                Vector3 axle=next*Vector3.forward*(wheelbase*.5f),track=next*Vector3.right*halfTrack;
-                for(int i=0;i<4;i++)
-                {
-                    var wheel=to+(i%2==0?track:-track)+(i<2?axle:-axle);
-                    if(!Physics.Raycast(wheel+Vector3.up*.35f,Vector3.down,out var support,.85f,1,QueryTriggerInteraction.Ignore) ||
-                        support.collider.name=="Detail Pool rim")return true;
-                }
-            }
-            // Radius encloses both shapes even while turning. Grow once for
-            // dense streets, then reuse the buffer for subsequent substeps.
-            // A tall motorhome must stop at a low canopy even when the posts
-            // clear both mirrors. Keep the existing road clearance at the bottom.
-            var centre=to+Vector3.up*((top+.07f)*.5f);
-            float radius=Mathf.Max(2.55f,Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength)+.05f);
-            var extent=new Vector3(radius,(top-.07f)*.5f,radius);
+            var roof=next*Vector3.up*(top*.5f);
+            var centre=to+roof;
+            if(Mathf.Abs(centre.x)+Mathf.Abs(roof.x)+Mathf.Abs(side.x)+Mathf.Abs(nose.x)>=Limit ||
+               Mathf.Abs(centre.z)+Mathf.Abs(roof.z)+Mathf.Abs(side.z)+Mathf.Abs(nose.z)>=Limit)return true;
+            if(!PoolSupports(wheelbase,halfTrack,to,next,axleMidpoint))return true;
+            // The broad phase rotates with the chassis. An upright query above
+            // the pivot would miss walls beside a rolling or inverted roof.
+            var extent=new Vector3(halfWidth,top*.5f,halfLength)+Vector3.one*.015f;
             int count;
-            while((count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,Quaternion.identity,1,QueryTriggerInteraction.Ignore))==candidates.Length)
+            while((count=Physics.OverlapBoxNonAlloc(centre,extent,candidates,next,1,QueryTriggerInteraction.Ignore))==candidates.Length)
                 candidates=new Collider[candidates.Length*2];
+            float road=RoadHeight(to);
             for(int i=0;i<count;i++)
             {
                 var other=candidates[i];
-                if(other.gameObject==ground || lowEdges.Contains(other) || other.TryGetComponent<PiermontGround>(out _))continue;
+                if(other.gameObject==ground || CanClimb(other.bounds,road) || other.TryGetComponent<PiermontGround>(out _))continue;
                 if(other==launch.Deck && !LaunchRamp.ApproachingWall(from,to))continue;
                 other.transform.GetPositionAndRotation(out var pos,out var rot);
                 foreach(var hull in hulls)
@@ -395,20 +540,22 @@ namespace ABQ
                     if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
                     if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth)
                         && depth<=oldDepth)continue; // allow backing out of contact
-                    var centreAtHit=to+next*hull.center;
-                    hitPoint=other==launch.Deck ? other.ClosestPointOnBounds(centreAtHit) :
-                        other is MeshCollider {convex:false} ? centreAtHit-normal*halfWidth : other.ClosestPoint(centreAtHit);
+                    var mid=to+next*hull.center;
+                    var near=other is MeshCollider mesh && !mesh.convex
+                        ? other.ClosestPointOnBounds(mid):other.ClosestPoint(mid);
+                    hitPoint=CrashProfile.Contact(mid,hull.size*.5f,next,normal,near);
                     hitNormal=normal;
                     return true;
                 }
             }
             // Registered vehicle roots are kinematic. Compare their current
             // transforms directly rather than rely on a stale physics broadphase.
+            float radius=Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength+top*top);
             foreach(var otherVehicle in vehicleHulls)
             {
                 if(otherVehicle.Length==0 || !otherVehicle[0] || otherVehicle[0].transform==hulls[0].transform)continue;
-                // The RV bumper corners sweep a radius of 5.01 m.
-                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+5.2f)*(radius+5.2f))continue;
+                // Include the RV's tall roof when either vehicle is on its side.
+                if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+6.5f)*(radius+6.5f))continue;
                 foreach(var other in otherVehicle)
                 {
                     if(!other || !other.enabled)continue;
@@ -420,7 +567,9 @@ namespace ABQ
                         Vector3 local=other.transform.InverseTransformPoint(to+next*hull.center)-other.center;
                         Vector3 half=other.size*.5f;
                         local=new Vector3(Mathf.Clamp(local.x,-half.x,half.x),Mathf.Clamp(local.y,-half.y,half.y),Mathf.Clamp(local.z,-half.z,half.z));
-                        hitPoint=other.transform.TransformPoint(other.center+local);hitNormal=normal;hitVehicle=other.transform;
+                        var near=other.transform.TransformPoint(other.center+local);
+                        hitPoint=CrashProfile.Contact(to+next*hull.center,hull.size*.5f,next,normal,near);
+                        hitNormal=normal;hitVehicle=other.transform;
                         return true;
                     }
                 }
@@ -430,7 +579,8 @@ namespace ABQ
 
         public void Dispose()
         {
-            lowEdges.Clear();pavements.Clear();
+            pavements.Clear();
+            districts?.Dispose();
             launch?.Dispose();
             if(district)Object.Destroy(district.gameObject);
             buildings?.Dispose();

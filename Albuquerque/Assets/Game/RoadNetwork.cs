@@ -4,9 +4,8 @@ using UnityEngine;
 
 namespace ABQ
 {
-    // A lightweight road skeleton for the open desert. Geometry is split into
-    // 2.5 km tiles so distant sections can be culled by Unity's normal bounds.
-    // Buildings and authored yard geometry remain holes in this network.
+    // Keep continuous asphalt in coarse 2.5 km tiles. Subpixel paint uses
+    // finer sectors, independent of the physical road and camera clip limit.
     internal sealed class RoadNetwork : IDisposable
     {
         const float Limit = 12500f;
@@ -14,6 +13,8 @@ namespace ABQ
         const float Surface = -.045f;
         const float GroundHeight = -.05f;
         const float ShoulderExtraWidth = 2.2f;
+        const float PaintWidth = .075f;
+        const int DashesPerSector = 32; // 512 m along one road
         const float BlockMinX = -7.0f;
         const float BlockMaxX = 22.2f;
         const float BlockMinZ = -18.0f;
@@ -29,6 +30,30 @@ namespace ABQ
         readonly List<Mesh> meshes = new();
         readonly Material asphalt;
         readonly Material marking;
+        readonly List<(MeshRenderer renderer, Bounds bounds)> paintSectors = new();
+        Vector3 lastEye;
+        float lastReach = -1;
+
+        internal void UpdateVisibility(Camera view)
+        {
+            // Use output pixels rather than the dynamic render resolution.
+            // A corner can be considerably farther than the centre at wide FOV.
+            var eye = view.transform.position;
+            float slope = Mathf.Tan(view.fieldOfView * (.5f * Mathf.Deg2Rad));
+            float depth = PaintWidth * view.pixelHeight / (2 * slope * .25f);
+            float reach = Mathf.Min(depth, view.farClipPlane) *
+                Mathf.Sqrt(1 + slope * slope * (1 + view.aspect * view.aspect)) + 16f;
+            if (Mathf.Abs(lastReach - reach) < 4f && (eye - lastEye).sqrMagnitude < 64f) return;
+            lastEye = eye;
+            lastReach = reach;
+            float enter = reach * reach, leave = (reach + 48f) * (reach + 48f);
+            foreach (var (renderer, bounds) in paintSectors)
+            {
+                float distance = bounds.SqrDistance(eye);
+                if (distance > leave && renderer.enabled) renderer.enabled = false;
+                else if (distance < enter && !renderer.enabled) renderer.enabled = true;
+            }
+        }
 
         readonly struct Line
         {
@@ -67,7 +92,7 @@ namespace ABQ
                 Add(-3855f, -12200f, -2500f, 14f, true); // south valley approach
                 Add(-11150f, -12450f, -11900f, 8f, false); // Los Pollos frontage
                 Add(-3855f, -10850f, -10200f, 8f, false);  // Jesse frontage
-                Add(320f, 170f, 520f, 8f, false);        // Saul office frontage
+                Add(320f, 170f, 620f, 8f, false);        // Sol Mesa, Saul and school frontage
             }
             else
             {
@@ -120,6 +145,10 @@ namespace ABQ
         // query affects surface effects, not the existing road height/collider.
         internal static bool IsPaved(Vector3 point) => Covers(point, ShoulderExtraWidth);
 
+        // The visible strip is wider than the collider. Loose gravel only
+        // begins beyond its outer edge, for two metres on either side.
+        internal static bool WithinVerge(Vector3 point) => Covers(point, ShoulderExtraWidth + 4f);
+
         static bool Covers(Vector3 point, float extraWidth)
         {
             if (IsBlocked(point)) return false;
@@ -170,10 +199,12 @@ namespace ABQ
             }
 
             CreateSurface($"Road asphalt {ix},{iz}", road, roadIndices, asphalt);
-            CreateSurface($"Road markings {ix},{iz}", paint, paintIndices, marking);
         }
 
-        static void AddParts(bool vertical, float coordinate, float start, float end, Line line,
+        // A wider parallel road already supplies the same asphalt. This list
+        // tracks visual coverage only. Ground comes from Street and Piermont.
+        readonly List<(bool vertical,float coordinate,float start,float end,float width)> laid=new();
+        void AddParts(bool vertical, float coordinate, float start, float end, Line line,
                       List<Vector3> road, List<int> roadIndices,
                       List<Vector3> paint, List<int> paintIndices)
         {
@@ -188,19 +219,33 @@ namespace ABQ
                 Split(ranges, BlockMinX, BlockMaxX);
             if (vertical && coordinate >= BlockMinX && coordinate <= BlockMaxX)
                 Split(ranges, BlockMinZ, BlockMaxZ);
+            // Road shoulders have the same material and world-space UVs.
+            // The Jesse and Saul access lanes partly overlap wider roads.
+            // Omit their covered asphalt across tile boundaries.
+            var visible = new List<Vector2>(ranges);
+            foreach (var prior in laid)
+                if (prior.vertical == vertical && prior.coordinate == coordinate && prior.width >= line.width)
+                    Split(visible, prior.start, prior.end);
+            foreach (var piece in visible)
+                AddStrip(vertical, coordinate, piece.x, piece.y, line.width + ShoulderExtraWidth, Surface + .002f, road, roadIndices);
+
             foreach (var range in ranges)
             {
                 if (range.y - range.x < 2f) continue;
-                // Street supplies one continuous physical ground surface.
-                // A second lane box creates a spurious step at its edge.
-                AddStrip(vertical, coordinate, range.x, range.y, line.width + ShoulderExtraWidth, Surface + .002f, road, roadIndices);
-                if (!line.major) continue;
+                laid.Add((vertical, coordinate, range.x, range.y, line.width));
+                if (!line.major || !marking) continue;
                 float cursor = range.x + 8f;
                 while (cursor < range.y - 3f)
                 {
                     float dashEnd = Mathf.Min(cursor + 7f, range.y);
-                    AddQuad(vertical, coordinate, cursor, dashEnd, .075f, Surface + .006f, paint, paintIndices);
+                    AddQuad(vertical, coordinate, cursor, dashEnd, PaintWidth, Surface + .006f, paint, paintIndices);
                     cursor += 16f;
+                    if (paint.Count < 4 * DashesPerSector && cursor < range.y - 3f) continue;
+                    var renderer = CreateSurface($"Road markings {paintSectors.Count}", paint, paintIndices, marking);
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    paintSectors.Add((renderer, renderer.bounds));
+                    paint.Clear();
+                    paintIndices.Clear();
                 }
             }
         }
@@ -248,9 +293,9 @@ namespace ABQ
                 AddQuad(vertical, coordinate, cursor, Mathf.Min(cursor + MaxSegment, end), width, y, vertices, indices);
         }
 
-        void CreateSurface(string name, List<Vector3> vertices, List<int> indices, Material material)
+        MeshRenderer CreateSurface(string name, List<Vector3> vertices, List<int> indices, Material material)
         {
-            if (vertices.Count == 0 || !material) return;
+            if (vertices.Count == 0 || !material) return null;
             var obj = new GameObject(name);
             obj.transform.SetParent(root.transform, false);
             var mesh = new Mesh { name = name };
@@ -268,8 +313,10 @@ namespace ABQ
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
-            obj.AddComponent<MeshRenderer>().sharedMaterial = material;
+            var renderer = obj.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
             mesh.UploadMeshData(true);
+            return renderer;
         }
 
         public void Dispose()
@@ -278,6 +325,7 @@ namespace ABQ
             foreach (var mesh in meshes)
                 if (mesh) UnityEngine.Object.Destroy(mesh);
             meshes.Clear();
+            paintSectors.Clear();
         }
     }
 }

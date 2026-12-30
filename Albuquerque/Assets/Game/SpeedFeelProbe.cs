@@ -102,7 +102,7 @@ namespace ABQ
             float speed()=>Mathf.Abs(motorcycle?bike.Speed:rvMode?rv.Drive.Speed:car.Speed);
             float rpm()=>motorcycle?bike.Rpm:rvMode?rv.Drive.Rpm:car.Rpm;
             float distance()=>Vector3.Distance(cam.transform.position,root.position);
-            VehicleCameraSpring cameraState()=>motorcycle?walker.DucatiSpeedCameraState:rvMode?rv.Drive.SpeedCameraState:car.SpeedCameraState;
+            DriveCamera cameraState()=>motorcycle?walker.DucatiCameraState:rvMode?rv.Drive.CameraState:car.CameraState;
             var wind=root.GetComponentsInChildren<AudioSource>(true).FirstOrDefault(s=>s.gameObject.name=="wind"||s.gameObject.name=="Vehicle Aerodynamic Wind");
             Check(wind!=null,"vehicle aerodynamic source exists");
             AudioSource flutterSource=null;
@@ -113,12 +113,12 @@ namespace ABQ
                 var original=Resources.Load<AudioClip>("DucatiTurboFlutter");var alternate=Resources.Load<AudioClip>("DucatiTurboFlutter02");
                 Check(flutterSource&&original&&alternate&&flutterSource.clip==original&&Mathf.Abs(original.length-1.90f)<.005f&&Mathf.Abs(alternate.length-1.08f)<.005f,"actual installed turbo uses both approved recorded user clips, not synthesized fallback");
             }
-            var log=new StringBuilder("time,phase,speed_mps,rpm,fov,camera_distance,camera_local_x,camera_local_y,camera_local_z,wind_gain,wind_pitch,turbo_boost,turbo_torque,whistle,flutter_count,pace,spring_lag,vertical,pitch,blur_strength,blur_frames,lean,front_ground,rear_ground,flutter_playing,physics_time,drive_requested_n,drive_capped_n,anti_wheelie,headroom,rear_limit_n,rear_drive_n\n");
+            var log=new StringBuilder("time,phase,speed_mps,rpm,fov,camera_distance,camera_local_x,camera_local_y,camera_local_z,wind_gain,wind_pitch,turbo_boost,turbo_torque,whistle,flutter_count,pace,pullback,side,pitch,blur_strength,blur_frames,lean,front_ground,rear_ground,flutter_playing,physics_time,drive_requested_n,drive_capped_n,anti_wheelie,headroom,rear_limit_n,rear_drive_n\n");
             double begin=Time.realtimeSinceStartupAsDouble;
             float idleFov=cam.fieldOfView,idleDistance=distance(),maxFov=idleFov,maxDistance=idleDistance,maxWind=0,maxSpeed=0,maxBoost=0,maxTorque=1,maxWhistle=0;
             bool heardWind=false;
             int flutterBase=turbo?bike.TurboFlutterCount:0;
-            float firstBoost=-1,firstThrottleTime=0,peakLag=0,brakeLag=0,peakVertical=0,maxBlur=0,maxHeadroom=0;
+            float firstBoost=-1,firstThrottleTime=0,peakArm=0,peakSide=0,maxBlur=0,maxHeadroom=0;
             bool liftFlutterPlaying=false;
             int initialBlurFrames=settings.SpeedBlurRenderedFrames;
             void Row(string phase)
@@ -126,11 +126,10 @@ namespace ABQ
                 var t=Time.realtimeSinceStartupAsDouble-begin;
                 var xyz=root.InverseTransformPoint(cam.transform.position);
                 var spring=cameraState();
-                if(phase=="accel"){peakLag=Mathf.Max(peakLag,spring.Lag);maxBlur=Mathf.Max(maxBlur,settings.SpeedBlurStrength);}
-                if(phase=="brake")brakeLag=Mathf.Min(brakeLag,spring.Lag);
+                if(phase=="accel"){peakArm=Mathf.Max(peakArm,spring.Pullback);maxBlur=Mathf.Max(maxBlur,settings.SpeedBlurStrength);}
                 if(turbo&&phase=="lift")liftFlutterPlaying|=bike.TurboFlutterPlaying;
-                peakVertical=Mathf.Max(peakVertical,Mathf.Abs(spring.Vertical));
-                log.Append(FormattableString.Invariant($"{t:F5},{phase},{speed():F3},{rpm():F1},{cam.fieldOfView:F3},{distance():F4},{xyz.x:F4},{xyz.y:F4},{xyz.z:F4},{(wind?wind.volume:0):F5},{(wind?wind.pitch:0):F4},{(motorcycle?bike.TurboBoost:0):F4},{(motorcycle?bike.TurboTorqueMultiplier:1):F4},{(motorcycle?bike.TurboWhistle:0):F5},{(motorcycle?bike.TurboFlutterCount:0)},{spring.Pace:F4},{spring.Lag:F4},{spring.Vertical:F5},{spring.Pitch:F4},{settings.SpeedBlurStrength:F6},{settings.SpeedBlurRenderedFrames},{(motorcycle?bike.Lean:0):F3},{(motorcycle&&bike.FrontGround)},{(motorcycle&&bike.RearGround)},{(motorcycle&&bike.TurboFlutterPlaying)},{Time.fixedTime:F4},{(motorcycle?bike.EngineDriveRequested:0):F2},{(motorcycle?bike.EngineDriveCapped:0):F2},{(motorcycle?bike.AntiWheelieFactor:0):F4},{(motorcycle?bike.TurboDriveHeadroom:0):F4},{(motorcycle?bike.RearTyreLimit:0):F2},{(motorcycle?bike.RearDriveForce:0):F2}\n"));
+                peakSide=Mathf.Max(peakSide,Mathf.Abs(spring.Side));
+                log.Append(FormattableString.Invariant($"{t:F5},{phase},{speed():F3},{rpm():F1},{cam.fieldOfView:F3},{distance():F4},{xyz.x:F4},{xyz.y:F4},{xyz.z:F4},{(wind?wind.volume:0):F5},{(wind?wind.pitch:0):F4},{(motorcycle?bike.TurboBoost:0):F4},{(motorcycle?bike.TurboTorqueMultiplier:1):F4},{(motorcycle?bike.TurboWhistle:0):F5},{(motorcycle?bike.TurboFlutterCount:0)},{spring.Pace:F4},{spring.Pullback:F4},{spring.Side:F5},{spring.Pitch:F4},{settings.SpeedBlurStrength:F6},{settings.SpeedBlurRenderedFrames},{(motorcycle?bike.Lean:0):F3},{(motorcycle&&bike.FrontGround)},{(motorcycle&&bike.RearGround)},{(motorcycle&&bike.TurboFlutterPlaying)},{Time.fixedTime:F4},{(motorcycle?bike.EngineDriveRequested:0):F2},{(motorcycle?bike.EngineDriveCapped:0):F2},{(motorcycle?bike.AntiWheelieFactor:0):F4},{(motorcycle?bike.TurboDriveHeadroom:0):F4},{(motorcycle?bike.RearTyreLimit:0):F2},{(motorcycle?bike.RearDriveForce:0):F2}\n"));
                 if(phase=="accel")
                 {
                     maxFov=Mathf.Max(maxFov,cam.fieldOfView);maxDistance=Mathf.Max(maxDistance,distance());maxWind=Mathf.Max(maxWind,wind?wind.volume:0);maxSpeed=Mathf.Max(maxSpeed,speed());heardWind|=wind&&wind.clip&&wind.clip.name=="wind"&&wind.isPlaying;
@@ -177,7 +176,7 @@ namespace ABQ
                 Check(maxFov>idleFov+2f&&maxFov<idleFov+19f,"bounded increased FOV at speed");
                 Check(maxDistance>idleDistance+.3f&&maxDistance<idleDistance+4.0f,"bounded camera boom grows at speed");
                 Check(maxWind>.025f&&maxWind<.75f&&heardWind,"speed-dependent wind becomes audible without dominating");
-                Check(peakLag>.025f&&peakLag<=.65f,"actual acceleration extends damped camera arm");
+                Check(peakArm>.3f&&peakArm<=1.41f,"DriveCamera speed and slip pullback within limits");
                 Check(maxBlur>.003f&&maxBlur<=.0451f,"real speed envelope increases bounded HDRP blur strength");
                 if(turbo)
                 {
@@ -211,8 +210,8 @@ namespace ABQ
                 Check(Mathf.Abs(cam.fieldOfView-idleFov)<1.6f,"FOV returns smoothly to idle");
                 Check(!wind||wind.volume<.004f,"wind fades out when stationary");
                 Check(settings.SpeedBlurStrength==0,"blur vanishes after braking at 100% setting");
-                Check(brakeLag<-.025f&&brakeLag>=-.49f,"actual braking compresses camera arm");
-                Check(peakVertical<=.0251f&&Mathf.Abs(cameraState().Vertical)<.002f,"micro vibration bounded and settles at rest");
+                Check(cameraState().Pullback<.05f && Mathf.Abs(distance()-idleDistance)<.16f,"DriveCamera boom settles after braking");
+                Check(peakSide<=.211f && Mathf.Abs(cameraState().Side)<.01f,"DriveCamera lateral offset bounded at speed and centred at rest");
                 if(motorcycle)
                 {
                     float turnPeak=0;bool upright=true;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -26,7 +27,9 @@ namespace ABQ
         static readonly Vector3 Column=new(0,-.592f,.806f);
         readonly Transform rig;
         readonly Transform[] parts=new Transform[7];
+        readonly Vector3[] hubs=new Vector3[4];
         readonly List<Mesh> meshes=new();
+        readonly List<Skin> skins=new();
         readonly List<(Material material,int circuit)> lamps=new();
         readonly Material[] finishes;
         bool headlights,brakes,reverse;
@@ -76,6 +79,7 @@ namespace ABQ
                 HDMaterial.ValidateMaterial(mat);
             }
             ReadCoach(Resources.Load<TextAsset>("Rv/Bounder"));
+            for(int i=0;i<4;i++)hubs[i]=parts[i+3].localPosition;
         }
 
         static Texture2D Map(string name)=>string.IsNullOrEmpty(name)?null:Resources.Load<Texture2D>("Rv/"+name);
@@ -83,7 +87,7 @@ namespace ABQ
         void ReadCoach(TextAsset data)
         {
             var tiers=new[]{new List<Renderer>(),new List<Renderer>(),new List<Renderer>()};
-            ReadGeometry(data,index=>finishes[index],(id,tier,pivot,mesh,mats)=>
+            void Attach(int id,int tier,Vector3 pivot,Mesh mesh,Material[] mats)
             {
                 if(!parts[id])parts[id]=Node(Names[id],id==0 || id>=3?rig:Body,pivot);
                 var part=Node(Names[id]+" "+tier,parts[id]);
@@ -93,12 +97,17 @@ namespace ABQ
                 var renderer=part.gameObject.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials=mats;
                 tiers[tier].Add(renderer);
+            }
+            ReadGeometry(data,index=>finishes[index],Attach,(tier,mesh,mat)=>
+            {
+                Attach(0,tier,Vector3.zero,mesh,new[]{mat});
+                skins.Add(new Skin(mesh));
             });
             SetVisibility(tiers);
         }
 
         internal static void ReadGeometry(TextAsset data,Func<int,Material> finish,
-            Action<int,int,Vector3,Mesh,Material[]> attach)
+            Action<int,int,Vector3,Mesh,Material[]> attach,Action<int,Mesh,Material> panel=null)
         {
             using var stream=new GZipStream(new MemoryStream(data.bytes,false),CompressionMode.Decompress);
             using var read=new BinaryReader(stream);
@@ -140,11 +149,121 @@ namespace ABQ
                     mesh.SetSubMesh(s,new SubMeshDescriptor(cursor,n));
                     cursor+=n;
                 }
+                if(id==0 && panel!=null)SeparateSkin(mesh,tier,ref mats,panel);
                 mesh.RecalculateBounds();
                 mesh.RecalculateTangents();
                 mesh.UploadMeshData(true);
                 attach(id,tier,pivot,mesh,mats);
             }
+        }
+
+        // rv_export packs disjoint vertex ranges per material. Leave the cabin,
+        // wheels, glass, door and frame in their immutable batches. Shell panels
+        // keep one draw per finish and the visibility tier they came from.
+        static void SeparateSkin(Mesh mesh,int tier,ref Material[] materials,Action<int,Mesh,Material> panel)
+        {
+            var keep=new List<SubMeshDescriptor>();
+            var finishes=new List<Material>();
+            var layout=mesh.GetVertexAttributes();
+            int stride=mesh.GetVertexBufferStride(0);
+            using(var snapshot=Mesh.AcquireReadOnlyMeshData(mesh))
+            {
+                var data=snapshot[0];
+                var vertices=data.GetVertexData<byte>();
+                var indices=data.GetIndexData<uint>();
+                for(int i=0;i<materials.Length;i++)
+                {
+                    var mat=materials[i];
+                    string name=mat.name;
+                    var section=data.GetSubMesh(i);
+                    if(!(name.StartsWith("RV RV Heritage /",StringComparison.Ordinal) ||
+                         name.StartsWith("RV Bumper /",StringComparison.Ordinal) ||
+                         name=="RV Coach / ivory alloy extrusion" ||
+                         name=="RV Structure / silvery zinc hardware" ||
+                         name=="RV Fittings / satin anodized aluminium"))
+                    {
+                        keep.Add(section);finishes.Add(mat);
+                        continue;
+                    }
+                    int first=section.firstVertex,count=section.vertexCount;
+                    var sheet=new Mesh();
+                    sheet.SetVertexBufferParams(count,layout);
+                    sheet.SetVertexBufferData(vertices,first*stride,0,count*stride);
+                    sheet.SetIndexBufferParams(section.indexCount,IndexFormat.UInt32);
+                    var local=new NativeArray<uint>(section.indexCount,Allocator.Temp,NativeArrayOptions.UninitializedMemory);
+                    try
+                    {
+                        for(int j=0;j<local.Length;j++)local[j]=indices[section.indexStart+j]-(uint)first;
+                        sheet.SetIndexBufferData(local,0,0,local.Length);
+                    }
+                    finally{local.Dispose();}
+                    sheet.subMeshCount=1;
+                    sheet.SetSubMesh(0,new SubMeshDescriptor(0,section.indexCount));
+                    sheet.RecalculateBounds();
+                    sheet.RecalculateTangents();
+                    panel(tier,sheet,mat);
+                }
+            }
+            if(keep.Count==materials.Length)return;
+            mesh.SetSubMeshes(keep.ToArray(),0,keep.Count);
+            materials=finishes.ToArray();
+        }
+
+        internal sealed class Skin
+        {
+            readonly Mesh mesh;
+            readonly Bounds bounds;
+            Vector3[] rest,vertices,normals,baseNormals;
+            Vector4[] tangents,baseTangents;
+            internal Skin(Mesh sheet){mesh=sheet;bounds=sheet.bounds;}
+
+            internal void Stamp(Vector3 centre,Vector3 inward,float severity)
+            {
+                if(bounds.SqrDistance(centre)>2.25f)return;
+                rest??=mesh.vertices;
+                bool changed=false;
+                for(int i=0;i<rest.Length;i++)
+                {
+                    var delta=rest[i]-centre;
+                    if(delta.sqrMagnitude>2.25f)continue;
+                    float depth=CrashProfile.Displace(delta,inward,severity,Vector3.zero,out var gradient);
+                    // The coach has a thin passenger wall and a separate floor.
+                    // Give its low bumper more travel than the inhabited bay.
+                    float height=Mathf.InverseLerp(.76f,1.04f,rest[i].y);
+                    float room=Mathf.Lerp(.115f,.028f,height);
+                    float fraction=room/(room+Mathf.Max(0,depth));
+                    depth*=fraction;
+                    if(depth<.0002f || vertices!=null && (vertices[i]-rest[i]).sqrMagnitude>=depth*depth)continue;
+                    if(vertices==null)
+                    {
+                        vertices=(Vector3[])rest.Clone();
+                        baseNormals=mesh.normals;normals=(Vector3[])baseNormals.Clone();
+                        baseTangents=mesh.tangents;tangents=(Vector4[])baseTangents.Clone();
+                    }
+                    vertices[i]=rest[i]+inward*depth;
+                    gradient*=fraction*fraction;
+                    if(height>0 && height<1)gradient.y-=(.115f-.028f)/.28f*(1-fraction)*(1-fraction);
+                    Vector3 n=baseNormals[i],t=baseTangents[i];
+                    float determinant=Mathf.Max(.15f,1+Vector3.Dot(inward,gradient));
+                    normals[i]=(n-gradient*(Vector3.Dot(inward,n)/determinant)).normalized;
+                    t=(t+inward*Vector3.Dot(t,gradient)).normalized;
+                    tangents[i]=new Vector4(t.x,t.y,t.z,baseTangents[i].w);
+                    changed=true;
+                }
+                if(!changed)return;
+                mesh.vertices=vertices;
+                mesh.normals=normals;
+                mesh.tangents=tangents;
+                mesh.RecalculateBounds();
+            }
+        }
+
+        internal void Crush(Vector3 worldPoint,Vector3 inward,float severity)
+        {
+            if(severity<=0 || inward.sqrMagnitude<.01f)return;
+            var centre=Body.InverseTransformPoint(worldPoint);
+            var axis=Body.InverseTransformDirection(inward).normalized;
+            foreach(var skin in skins)skin.Stamp(centre,axis,Mathf.Clamp01(severity));
         }
 
         void SetVisibility(List<Renderer>[] tiers)
@@ -164,12 +283,13 @@ namespace ABQ
         internal void Door(float open01)
             =>parts[1].localRotation=Quaternion.Euler(0,-105*Mathf.Clamp01(open01),0);
 
-        internal void Wheels(float degrees,float steerDegrees)
+        internal void Wheels(float degrees,float steerDegrees,Vector4 travel=default,float rearOffset=0)
         {
-            var spin=Quaternion.AngleAxis(degrees,Vector3.right);
             var steer=Quaternion.AngleAxis(steerDegrees,Vector3.up);
-            parts[3].localRotation=parts[4].localRotation=steer*spin;
-            parts[5].localRotation=parts[6].localRotation=spin;
+            var front=steer*Quaternion.AngleAxis(degrees,Vector3.right);
+            var rear=Quaternion.AngleAxis(degrees+rearOffset,Vector3.right);
+            for(int i=0;i<4;i++)
+                parts[i+3].SetLocalPositionAndRotation(hubs[i]+Vector3.up*travel[i],i<2?front:rear);
             parts[2].localRotation=Quaternion.AngleAxis(-steerDegrees*7.5f,Column);
         }
 

@@ -1,7 +1,20 @@
-# FMOD for Unity dependency
+# Optional FMOD for Unity 2.04.00
 
-Before opening a fresh checkout in Unity, download the official **FMOD for Unity 2.04.00** tarball from https://www.fmod.com/download and place it here as `fmodstudio20400.tgz`. Use a valid licensed copy. The package is intentionally not vendored: FMOD SDK redistribution is restricted by its license. Keep Unity Audio enabled, and follow Unity's normal valid-signature package installation policy.
+A clean checkout uses Unity Audio and the R6 recordings in
+`Assets/Audio/Ducati848/Resources/Ducati848/R6`. No SDK download is required.
+The game keeps Unity Audio enabled for all other vehicles and world sounds.
 
-Expected SHA-256 for the tarball used by the verified Windows build: `4d4ff8080710aa4f781d516e7998eb36070996e9c69725e09573037e3f9d5600`.
+For licensed development with the native backend, download the official
+[FMOD for Unity](https://www.fmod.com/download) package and place
+`fmodstudio20400.tgz` here. Do not commit the archive. The original verified
+archive had SHA-256 `4d4ff8080710aa4f781d516e7998eb36070996e9c69725e09573037e3f9d5600`.
 
-The manifest already points to this relative file; the game-specific banks and assets are committed. FMOD Studio authoring sources are in `../../SourceArt/Ducati848/FMODStudio/`.
+1. Install the local tarball via Package Manager or run the editor in batch mode
+   with `-executeMethod Ducati848FmodSetup.RelinkPackage` and no `-quit`.
+2. After installation add the scripting define `ABQ_FMOD` for the local Windows
+   profile. Let Unity recompile, then run `Ducati848FmodSetup.ConfigureBanks`.
+3. Check both the audio listener and the banks using the Ducati probe. Keep the
+   local package reference and scripting define out of shared defaults.
+
+The original bank files and authoring project are preserved in
+`../FMODBanks/Desktop` and `../../SourceArt/Ducati848/FMODStudio/`.

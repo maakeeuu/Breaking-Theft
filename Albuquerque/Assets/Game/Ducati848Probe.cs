@@ -104,6 +104,7 @@ namespace ABQ
                     {
                         AudioListener.volume=.35f;
                         yield return Wait(.18f);
+#if ABQ_FMOD
                         Check(bike.NativeAudioState.Enabled&&Mathf.Abs(bike.NativeAudioState.MasterVolume-.35f)<.015f,
                             "Ducati FMOD master follows existing Unity game volume slider");
                         AudioListener.pause=true;
@@ -113,6 +114,21 @@ namespace ABQ
                         yield return Wait(.18f);
                         Check(!bike.NativeAudioState.MasterPaused&&bike.NativeAudioState.LoopPlaying,
                             "Ducati FMOD resumes the same live engine instance after game audio pause");
+#else
+                        AudioSource idle=null;
+                        foreach(var source in bike.GetComponentsInChildren<AudioSource>())
+                            if(source.isPlaying && source.clip && source.clip.name=="Ducati_Idle_Free")idle=source;
+                        Check(idle && !idle.ignoreListenerVolume && !idle.ignoreListenerPause && idle.volume>0,
+                            "Ducati R6 idle follows Unity master mix");
+                        AudioListener.pause=true;
+                        yield return Wait(.12f);
+                        int pausedAt=idle?idle.timeSamples:-1;
+                        yield return Wait(.16f);
+                        Check(idle && idle.timeSamples==pausedAt,"Ducati R6 idle transport paused with game");
+                        AudioListener.pause=false;
+                        yield return Wait(.18f);
+                        Check(idle && idle.isPlaying && idle.timeSamples!=pausedAt,"Ducati R6 playback resumes after pause");
+#endif
                     }
                     finally{AudioListener.pause=savedPause;AudioListener.volume=savedVolume;}
                     yield return Wait(.12f);

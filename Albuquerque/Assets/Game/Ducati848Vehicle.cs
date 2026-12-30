@@ -3,11 +3,11 @@ using System.Collections.Generic;
 
 namespace ABQ
 {
-    // One motorcycle-specific chassis; existing Car/Mesa control logic is untouched.
+    // Same steering rack, tyre compounds, curb sweep and flight inputs as the cars.
     // The rigidbody carries the mass, two independent tyre contact patches carry
     // suspension and friction. Axes: X transverse, Y up, Z forward.
     [DisallowMultipleComponent, RequireComponent(typeof(Rigidbody))]
-    public sealed class Ducati848Vehicle : MonoBehaviour
+    public sealed partial class Ducati848Vehicle : MonoBehaviour
     {
         internal const float Wheelbase=1.43f, FrontRadius=.2999f, RearRadius=.3149f;
         internal const float DryMass=169f, RunningWithoutFuel=184f, TankCapacity=15.5f;
@@ -34,7 +34,7 @@ namespace ABQ
             =>Mathf.Min(28.5f,Mathf.Atan(9.81f*Mathf.Tan(42f*Mathf.Deg2Rad)*Wheelbase/Mathf.Max(speed*speed,1))*Mathf.Rad2Deg);
         internal struct Controls
         {
-            internal float Throttle,Brake,RearBrake,Steer;
+            internal float Throttle,Brake,RearBrake,Steer,Pitch;
             internal bool Clutch,Manual;
             internal bool ShiftUp,ShiftDown,Neutral,Ignition,Horn,SignalLeft,SignalRight,Hazards,HighBeam;
         }
@@ -76,7 +76,22 @@ namespace ABQ
         internal float TurboWhistle=>turboAudio!=null?turboAudio.WhistleGain:0;
         internal int TurboFlutterCount=>turbo.FlutterCount;
         internal bool TurboFlutterPlaying=>turboAudio!=null&&turboAudio.FlutterPlaying;
-        // Same workshop session-only semantics as the existing cars. Never tune in motion.
+        internal SavedDucati CaptureParked()=>new()
+        {
+            present=true,pose=new SavedPose(transform),locked=Locked,turbo=TurboInstalled,
+            fuel=FuelLitres,engine=EngineLevel,brakes=BrakeLevel,suspension=SuspensionLevel
+        };
+        internal void RestoreParked(SavedDucati data)
+        {
+            var p=data.pose.position;
+            p.y=Street.Height(p)+.015f;
+            Park(p,data.pose.rotation.eulerAngles.y);
+            Locked=data.locked;
+            EngineLevel=data.engine;BrakeLevel=data.brakes;SuspensionLevel=data.suspension;
+            tank.RestoreLitres(data.fuel);
+            SetTurboInstalled(data.turbo);
+        }
+        // Never tune in motion.
         internal bool CanService=>rb&&!Fallen&&!Autonomous&&!transferring&&!burnout.Active&&PlanarSpeed<=.08f&&(Mounted||rb.isKinematic);
         internal bool Tune(ServicePart part,int level)
         {
@@ -103,9 +118,39 @@ namespace ABQ
         {
             // Arcade road handling: match the turn direction, but keep the commanded
             // banking moderate; chassis support and tyre forces remain physical.
-            float bank=-Mathf.Atan(speed*yawRate/9.81f)*Mathf.Rad2Deg*.72f;
-            return Mathf.Clamp(bank,-27,27)*Mathf.InverseLerp(1.0f,5.5f,speed);
+            float bank=-Mathf.Atan(speed*yawRate/9.81f)*Mathf.Rad2Deg*.84f;
+            return Mathf.Clamp(bank,-35,35)*Mathf.InverseLerp(1.0f,5.5f,speed);
         }
+        // Filter each contact independently over a surface boundary. Shocks
+        // supply the normal load on the bike, including fore/aft transfer.
+        struct Patch
+        {
+            internal RoadCompound material;
+            internal float grip,loss,depth;
+            Vector3 last;
+            (float grip,float resistance,float depth) target;
+            internal void Sample(Vector3 p,float dt)
+            {
+                if(grip==0 || (last-p).sqrMagnitude>.0225f)
+                {
+                    material=Street.TyreSurface(p);
+                    target=GroundRide.SurfaceAt(material,p);
+                    last=p;
+                }
+                float blend=grip==0?1:1-Mathf.Exp(-16*dt);
+                grip+=(target.grip-grip)*blend;
+                loss+=(target.resistance-loss)*blend;
+                depth+=(target.depth-depth)*blend;
+            }
+        }
+        Patch frontPatch,rearPatch;
+        internal float RearGrip=>rearPatch.grip;
+        AirControls air;
+        float steerVelocity,unsupported,lift,slide,frontRolling;
+        internal float RiderPitch {get;private set;}
+        internal float RiderLift=>lift;
+        internal float RearSlide=>slide;
+        internal bool InFlight=>unsupported>.065f;
         readonly RaycastHit[] groundHits=new RaycastHit[12];
         Renderer[] lamps;
         MaterialPropertyBlock block;
@@ -137,6 +182,7 @@ namespace ABQ
         internal bool Autonomous{get;private set;}
         internal bool Fallen{get;private set;}
         internal bool StandDown{get;private set;}=true;
+        internal float StandTravel=>standProgress;
         internal bool Locked{get;private set;}
         internal void ToggleLock(){if(!Mounted&&!Autonomous&&!Fallen)Locked=!Locked;}
         internal float CrashClosing{get;private set;}
@@ -165,6 +211,14 @@ namespace ABQ
         {
             get {
                 var f=Vector3.ProjectOnPlane(transform.forward,Vector3.up);
+                // The nose points backwards partway through a somersault.
+                // Keep the horizon and heading continuous over both poles.
+                if(InFlight && (transform.up.y<.35f || f.sqrMagnitude<.25f))
+                {
+                    var course=Vector3.ProjectOnPlane(rb.linearVelocity,Vector3.up);
+                    if(course.sqrMagnitude>4f)f=course;
+                    else f=flatForward;
+                }
                 if(f.sqrMagnitude>.04f)flatForward=f.normalized;
                 return flatForward.sqrMagnitude>.1f?flatForward:Vector3.forward;
             }
@@ -277,6 +331,8 @@ namespace ABQ
             rb.position=p;rb.rotation=parkedRotation;
             transform.SetPositionAndRotation(p,parkedRotation);flatForward=Quaternion.Euler(0,yaw,0)*Vector3.forward;
             Physics.SyncTransforms();
+            frontPatch=rearPatch=default;steerVelocity=unsupported=lift=slide=frontRolling=RiderPitch=0;air.Release();
+            clutchCoupling=0;limiter=false;
             frontSpin=rearSpin=steerAngle=0;CrashClosing=0;signal=0;hazards=high=false;
             LastImpactObject=null;LastImpactNormalSpeed=0;preStepLinear=preStepAngular=brakeHeading=Vector3.zero;collisionCooldown=0;
             throttle=frontBrake=rearBrake=shiftTimer=lastSteer=steeringIntent=Skid=0;FrontSuspension=RearSuspension=0;autoShiftMatching=false;
@@ -309,12 +365,13 @@ namespace ABQ
             rb.isKinematic=false;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;rb.linearVelocity=Vector3.zero;rb.angularVelocity=Vector3.zero;
             riderMass=addedMass;rb.mass=normalMass+riderMass;
             rb.centerOfMass=new(0,Mathf.Lerp(.52f,1.02f,riderMass/rb.mass),-.075f);rb.inertiaTensor=new(77,59,35);
+            air=new AirControls(rb.inertiaTensor,new Vector3(216,89,108));
             Mounted=!autonomous;Autonomous=autonomous;controls=default;Gear=1;crank=.96f;StandDown=false;audio.StartEngine();audio.Stand(false);
             audio.Mount();fallAge=0;CrashClosing=0;
         }
         internal bool StopRide()
         {
-            if(PlanarSpeed>1.25f||Fallen)return false;
+            if(InFlight||PlanarSpeed>1.25f||Fallen)return false;
             var p=transform.position; p.y=Street.Height(p)+.015f;
             audio.StopEngine();audio.Stand(true);
             Park(p,Quaternion.LookRotation(FlatForward).eulerAngles.y);return true;
@@ -349,6 +406,42 @@ namespace ABQ
             if(controls.HighBeam)high=!high;
             controls.ShiftUp=controls.ShiftDown=controls.Ignition=controls.Neutral=controls.SignalLeft=controls.SignalRight=controls.Hazards=controls.HighBeam=false;
         }
+        // The rear tyre has to carry the rider before a wheelie can begin.
+        // Leaning forwards or braking unloads the back and returns the fork.
+        void WeightShift(float speed,float brake,float dt)
+        {
+            float pitch=Mathf.Clamp(controls.Pitch,-1,1);
+            RiderPitch+=(pitch-RiderPitch)*(1-Mathf.Exp(-dt*8.6f));
+            float request=Running && Gear>0 && !controls.Clutch && !burnout.Active && RearGround
+                ?Mathf.Max(0,-pitch)*Mathf.Clamp01(controls.Throttle)*(1-brake):0;
+            request*=Mathf.InverseLerp(.6f,4f,speed)*(1-.68f*Mathf.InverseLerp(.18f,.94f,Mathf.Abs(steeringIntent)));
+            float drop=brake>.2f||pitch>.1f?5.8f:3.9f;
+            lift=Mathf.MoveTowards(lift,request,dt*(request>lift?2.45f:drop));
+
+            float slideInput=RearGround && !burnout.Active?Mathf.Clamp01(controls.RearBrake)*
+                Mathf.InverseLerp(2f,6f,PlanarSpeed)*Mathf.InverseLerp(.04f,.55f,Mathf.Abs(steeringIntent)):0;
+            slide=Mathf.MoveTowards(slide,slideInput,dt*(slideInput>slide?5f:2.9f));
+        }
+
+        // Balance about the loaded rear patch. The tyre force already pitches
+        // the chassis, so compensate only the estimated moment about that axle.
+        // Wheel contact, elevation and take-off still come from the suspension.
+        float LiftTorque(float normal,float pitchRate,float speed)
+        {
+            float nose=transform.forward.y;
+            float influence=Mathf.Max(lift,Mathf.InverseLerp(.045f,.28f,nose)*Mathf.Max(0,-RiderPitch));
+            if(influence<.001f || !RearGround)return normal;
+            float theta=Mathf.Asin(Mathf.Clamp(nose,-1,1));
+            float arm=Wheelbase*.5f+rb.centerOfMass.z,height=rb.centerOfMass.y-RearRadius;
+            float cosine=Mathf.Cos(theta);
+            float transfer=rb.mass*9.81f*(arm*cosine-height*nose)
+                -RearDriveForce*(RearRadius+height*cosine+arm*nose);
+            float angle=Mathf.Lerp(34,24,Mathf.InverseLerp(35,65,speed))*Mathf.Deg2Rad;
+            float error=theta-angle*lift;
+            float assist=Mathf.Clamp(error*9300f-pitchRate*2180f-transfer,-2400,1900);
+            return Mathf.Lerp(normal,assist,Mathf.SmoothStep(0,1,influence*2.9f));
+        }
+
         void FixedUpdate()
         {
             if(!rb||rb.isKinematic||paused)return;
@@ -369,6 +462,7 @@ namespace ABQ
             }
             // Burnout uses the front brake alone. Everywhere else the existing linked
             // brake and throttle cancellation remain intact (including fast braking).
+            WeightShift(speed,brakeRequest,dt);
             float throttleIntent=Mathf.Clamp01(controls.Throttle)*(burnout.Active?1f:1f-.98f*brakeRequest);
             throttle=Mathf.MoveTowards(throttle,throttleIntent,dt*4.5f);
             frontBrake=Mathf.MoveTowards(frontBrake,Mathf.Clamp01(controls.Brake),dt*8f);
@@ -448,7 +542,7 @@ namespace ABQ
             {
                 float extensionGuard=FrontGround?Mathf.Lerp(.51f,1f,Mathf.InverseLerp(-.052f,-.020f,FrontSuspension)):.30f;
                 float noseGuard=1f-.60f*Mathf.InverseLerp(.035f,.115f,Vector3.Dot(transform.forward,Vector3.up));
-                float antiWheelie=Mathf.Min(extensionGuard,noseGuard);
+                float antiWheelie=Mathf.Lerp(Mathf.Min(extensionGuard,noseGuard),1f,lift);
                 AntiWheelieFactor=antiWheelie;
                 if(TurboInstalled)
                     TurboDriveHeadroom=DucatiTurboModel.SafeDriveHeadroom(true,turbo.Boost,FrontGround,RearGround,burnout.Active,
@@ -458,12 +552,9 @@ namespace ABQ
             EngineDriveCapped=drive;RearTyreLimit=RearDriveForce=0;
             if(Running)tank.Burn(dt*(1f+.22f*turbo.Boost)*(burnout.Active?1.55f:1f),speed,265f/3.6f);
             if(FuelLitres<=0&&Running){Running=false;audio.StopEngine();ResetTurbo();burnout.Reset();}
-            // Preserve full steady turn authority, but prevent a digital A/D reversal
-            // from flipping the contact-side force within one 20ms physics step.
-            // At riding speed, a full reversal takes ~0.5s, ordinary input ~0.22s.
-            float steeringRate=Mathf.Lerp(10f,4.2f,Mathf.InverseLerp(7f,23f,speed));
-            steeringIntent=burnout.Active?controls.Steer:Mathf.MoveTowards(steeringIntent,Mathf.Clamp(controls.Steer,-1f,1f),dt*steeringRate);
-            float steerTarget=steeringIntent*SteeringLimit(speed);
+            float sideInput=Mathf.Clamp(controls.Steer,-1,1);
+            float rack=CarTraction.SteerTowards(sideInput,speed,false,32,1,dt,ref steeringIntent,ref steerVelocity);
+            float steerTarget=(burnout.Active?sideInput:rack)*SteeringLimit(speed)*(1-.58f*lift);
             // Small countersteer uses the filtered input; it cannot inject a large
             // impulse on keyboard reversal, nor alter low-speed or burnout response.
             float counter=speed>8?Mathf.Clamp((steeringIntent-lastSteer)*-16,-3,3):0;
@@ -478,8 +569,12 @@ namespace ABQ
             else brakeHeading=Vector3.zero;
             float straightAssist=straightBraking?Mathf.InverseLerp(15f,48f,planarSpeed)*Mathf.InverseLerp(.18f,.8f,brakeRequest):0;
             float steerUse=steerAngle*Mathf.Deg2Rad;
-            float yawRate=burnout.Active?controls.Steer*.62f:speed*Mathf.Tan(steerUse)/Wheelbase;
-            float desiredLean=burnout.Active?Mathf.Clamp(-controls.Steer*4f,-4f,4f):DesiredLeanAngle(speed,yawRate);
+            float grip=frontPatch.grip>0&&rearPatch.grip>0?(frontPatch.grip+rearPatch.grip)*.5f:1;
+            float cornerBudget=VehicleMass.Mesa.CornerGrip*grip*Mathf.Sqrt(1-.52f*brakeRequest*brakeRequest);
+            float yawRate=burnout.Active?sideInput*.62f:
+                CarTraction.LimitYaw(speed*Mathf.Tan(steerUse)/Wheelbase,cornerBudget/Mathf.Max(speed,1));
+            float desiredLean=burnout.Active?Mathf.Clamp(-controls.Steer*4f,-4f,4f):
+                Mathf.Lerp(DesiredLeanAngle(speed,yawRate),-steeringIntent*23f,slide)*(1-.50f*lift);
             var expectedUp=Quaternion.AngleAxis(desiredLean,f)*Vector3.up;
             var w=rb.angularVelocity;
             Skid=0;
@@ -497,28 +592,49 @@ namespace ABQ
             // At walking speed the rider can physically reach the road: a
             // limited stabilising torque approximates that planted-foot support.
             // It is not available in mid-air or at fast cornering speed.
-            bool footReach=supportBlend>0 && Physics.Raycast(transform.position+Vector3.up*.68f,
+            bool footReach=transform.up.y>.6f && supportBlend>0 && Physics.Raycast(transform.position+Vector3.up*.68f,
                 Vector3.down,out var supportHit,.95f,1,QueryTriggerInteraction.Ignore)&&supportHit.normal.y>.65f;
             if(FrontGround||RearGround||footReach)
             {
+                // A hard landing can cross the entire fork travel in a single
+                // fixed step. Absorb the remaining impact at the rider's mass,
+                // leaving the suspension to settle without rebounding off the hull.
+                if(unsupported>.08f && preStepLinear.y< -3 && (FrontGround||RearGround))
+                {
+                    float carried=(frontLoad+rearLoad)*dt/rb.mass;
+                    float absorption=Mathf.Max(0,-preStepLinear.y-carried-1.6f);
+                    rb.AddForce(Vector3.up*absorption,ForceMode.VelocityChange);
+                }
+                unsupported=0;air.Release();
                 // Independent motorcycle roll and pitch PD torques; increased
                 // damping arrests overshoot on steering release and brake dive.
                 Vector3 err=Vector3.Cross(transform.up,expectedUp);
                 float actualBank=Lean;
-                float bankReserve=Mathf.InverseLerp(25f,40f,Mathf.Abs(actualBank));
+                float bankReserve=Mathf.InverseLerp(32f,45f,Mathf.Abs(actualBank));
                 // Stronger near-limit restorative roll torque, with near-critical
                 // damping at speed. Contact gravity and the lateral tyre impulse
                 // are both external torques, so an angle command alone is not a cap.
                 float ridingDamping=Mathf.Lerp(500f,660f,Mathf.InverseLerp(8f,22f,speed));
-                float rollTorque=Vector3.Dot(err,f)*(Mathf.Lerp(3650f,4400f,supportBlend)+1200f*straightAssist)
-                    -Vector3.Dot(w,f)*(Mathf.Lerp(ridingDamping,550f,supportBlend)+140f*straightAssist+270f*bankReserve);
+                float balance=(1-Mathf.Abs(steeringIntent))*Mathf.InverseLerp(3,10,planarSpeed);
+                float soft=(1-grip)*Mathf.InverseLerp(4,14,planarSpeed);
+                float rollTorque=Vector3.Dot(err,f)*(Mathf.Lerp(3650f,4400f,supportBlend)+1200f*straightAssist
+                    +4000f*soft+4600f*balance+4000f*slide)
+                    -Vector3.Dot(w,f)*(Mathf.Lerp(ridingDamping,550f,supportBlend)+140f*straightAssist+270f*bankReserve+340f*soft+240f*balance+290f*slide);
                 if(FrontGround||RearGround)
-                    rollTorque-=Mathf.Sign(actualBank)*Mathf.Clamp((Mathf.Abs(actualBank)-26f)*160f,0f,2450f);
+                    rollTorque-=Mathf.Sign(actualBank)*Mathf.Clamp((Mathf.Abs(actualBank)-35f)*160f,0f,2450f);
                 float pitchTorque=Vector3.Dot(err,r)*Mathf.Lerp(2400f,3800f,supportBlend)-Vector3.Dot(w,r)*Mathf.Lerp(280f,460f,supportBlend);
+                pitchTorque=LiftTorque(pitchTorque,Vector3.Dot(w,r),speed);
                 Vector3 balanceTorque=f*rollTorque+r*pitchTorque;
                 balanceTorque+=f*counter*18f;
                 rb.AddTorque(Vector3.ClampMagnitude(balanceTorque,Mathf.Lerp(3100,3600,supportBlend)+650f*straightAssist+1250f*bankReserve));
                 float yawTorque=burnout.Active?Mathf.Clamp((yawRate-w.y)*260f,-340f,340f):Mathf.Clamp((yawRate-w.y)*90,-160,160);
+                if(slide>0)
+                {
+                    float pivot=steeringIntent*Mathf.Lerp(2.25f,1.25f,Mathf.InverseLerp(9,43,planarSpeed));
+                    yawTorque=Mathf.Lerp(yawTorque,Mathf.Clamp((pivot-w.y)*485f,-960,960),slide);
+                }
+                if(!burnout.Active)
+                    yawTorque+=Mathf.Clamp((yawRate-w.y)*(110f+290f*balance+280f*soft),-290,290)*(1-slide);
                 if(straightBraking)
                 {
                     float error=Vector3.SignedAngle(f,brakeHeading,Vector3.up)*Mathf.Deg2Rad;
@@ -527,21 +643,46 @@ namespace ABQ
                 }
                 rb.AddTorque(Vector3.up*yawTorque);
                 // Stationary brake locks; it does not reverse the bike.
-                                if(throttle<.06f && supportBlend>0)
+                if(throttle<.06f && supportBlend>0)
                 {
                     float hold=Mathf.Max(brakeRequest,1f-Mathf.InverseLerp(.18f,.8f,planarSpeed));
                     rb.AddForce(-Vector3.ProjectOnPlane(rb.linearVelocity,Vector3.up)*rb.mass*supportBlend*hold*6f);
                 }
             }
+            else
+            {
+                // Ignore a momentary loss of support over a seam. Apply only
+                // the angular impulse requested by the same car flight model.
+                unsupported+=dt;
+                if(InFlight && Mounted)
+                {
+                    var before=Quaternion.Inverse(rb.rotation)*rb.angularVelocity;
+                    var after=before;
+                    air.Drive(ref after,sideInput,controls.Pitch,controls.RearBrake>.5f,dt,3.04f);
+                    // An unloaded fork produces a small nose-down kick at the lip.
+                    // Dampen that kick near level flight only. A rider-commanded
+                    // rotation keeps its angular momentum through the inverted arc.
+                    if(Mathf.Abs(controls.Pitch)<.05f && transform.up.y>.36f)
+                    {
+                        float angle=Mathf.Asin(Mathf.Clamp(transform.forward.y,-1,1));
+                        float flight=Mathf.Atan2(preStepLinear.y,Mathf.Max(1f,planarSpeed));
+                        float trim=Mathf.Clamp(flight*.42f+.068f,-.015f,.33f);
+                        float desired=Mathf.Clamp((angle-trim)*2.1f,-1.2f,1.2f);
+                        after.x=Mathf.MoveTowards(after.x,desired,dt*3.1f);
+                    }
+                    rb.AddTorque(rb.rotation*(after-before),ForceMode.VelocityChange);
+                }
+            }
             // Drag coefficient area is a calibrated gameplay estimate, never a factory value.
             Vector3 planar=Vector3.ProjectOnPlane(rb.linearVelocity,Vector3.up);
             if(planar.sqrMagnitude>.01f)
-                rb.AddForce(-planar.normalized*(.5f*1.12f*.365f*planar.sqrMagnitude+.013f*rb.mass*9.81f));
+                rb.AddForce(-planar.normalized*(.5f*1.12f*.365f*(1-.12f*RiderPitch)*planar.sqrMagnitude+.013f*rb.mass*9.81f));
             float tilt=Vector3.Angle(transform.up,Vector3.up);
-            if(tilt>65&&planarSpeed>1.2f)Crash(Mathf.Max(1.5f,planarSpeed*.45f),"tilt");
-            if(!burnout.Active)frontSpin=Mathf.Repeat(frontSpin+speed/FrontRadius*Mathf.Rad2Deg*dt,360);
+            if((FrontGround||RearGround||footReach)&&tilt>65&&planarSpeed>1.2f)Crash(Mathf.Max(1.5f,planarSpeed*.45f),"tilt");
+            frontRolling=FrontGround?speed:Mathf.MoveTowards(frontRolling,0,dt*(.65f+frontBrake*35));
+            if(!burnout.Active)frontSpin=Mathf.Repeat(frontSpin+frontRolling/FrontRadius*Mathf.Rad2Deg*dt,360);
             float rearVisualSpeed=burnout.Active||burnout.Launch>0?Mathf.Max(speed,burnout.RearSpeed):speed+Skid*throttle*3f;
-            rearSpin=Mathf.Repeat(rearSpin+rearVisualSpeed/RearRadius*Mathf.Rad2Deg*dt,360);
+            rearSpin=Mathf.Repeat(rearSpin+rearVisualSpeed*(1f-.93f*rearBrake)/RearRadius*Mathf.Rad2Deg*dt,360);
         }
         bool WheelContact(bool front,Vector3 right,Vector3 forward,Vector3 direction,float drive,float brake,float dt,out float load,out float compression)
         {
@@ -550,40 +691,62 @@ namespace ABQ
             float z=(front?1:-1)*Wheelbase*.5f;
             Vector3 hub=transform.TransformPoint(new Vector3(0,rad,z));
             // Rounded tread profile: leaning reduces the hub's vertical radius.
-            float cos=Mathf.Abs(Vector3.Dot(transform.up,Vector3.up));
-            float verticalRadius=(rad-section)*cos+section;
+            compression=-(front?.053f:.050f);load=0;
+            if(transform.up.y<.06f)return false;
+            // Pitch does not shrink a tyre. Only the axle's sideways
+            // inclination changes the height of the hub over the ground.
+            float bank=transform.right.y;
+            float verticalRadius=(rad-section)*Mathf.Sqrt(Mathf.Max(0,1-bank*bank))+section;
+            float descent=InFlight?Mathf.Clamp(-rb.GetPointVelocity(hub).y*dt,0,.7f):0;
             var origin=hub+Vector3.up*.18f;
-            int count=Physics.RaycastNonAlloc(origin,Vector3.down,groundHits,.18f+verticalRadius+.22f,(1<<0)|(1<<9),QueryTriggerInteraction.Ignore);
+            int count=Physics.RaycastNonAlloc(origin,Vector3.down,groundHits,.18f+verticalRadius+Mathf.Max(.075f,descent),(1<<0)|(1<<9),QueryTriggerInteraction.Ignore);
             RaycastHit best=default;float bestDist=float.PositiveInfinity;
             for(int i=0;i<count;i++)
             {
                 var h=groundHits[i];if(h.collider.attachedRigidbody==rb||h.normal.y<.46f)continue;
                 if(h.distance<bestDist){bestDist=h.distance;best=h;}
             }
-            compression=0;load=0;
             if(float.IsPositiveInfinity(bestDist))return false;
             if(front)burnoutFrontContact=best.point;else burnoutRearContact=best.point;
-            float depth=verticalRadius+.18f-bestDist;
+            ref Patch patch=ref (front?ref frontPatch:ref rearPatch);
+            patch.Sample(best.point,dt);
+            float depth=verticalRadius+.18f-bestDist-patch.depth;
+            // A centre ray misses a kerb until the fork is over its face. Use
+            // the same swept tread as the cars, without broadening the ramp
+            // or turning a vehicle roof into road support.
+            if(best.collider.gameObject.layer==0 && !Street.IsRamp(hub) && best.normal.y>.94f)
+            {
+                float rolling=Street.WheelHeight(hub,verticalRadius);
+                float rise=rolling-best.point.y;
+                if(rise>0 && rise<.236f)depth+=rise;
+            }
             // Robustly damp travel while maintaining the authored neutral ground height.
             float travel=front?.127f:.12f;
             compression=Mathf.Clamp(depth,-travel*.42f,travel*.70f);
             float staticLoad=rb.mass*9.81f*(front?.49f:.51f);
             Vector3 velocity=rb.GetPointVelocity(best.point);
             float contactVelocity=Vector3.Dot(velocity,best.normal);
+            if(depth< -travel*.42f && depth+descent<=0)return false;
             load=Mathf.Clamp(staticLoad+depth*(front?34000f:39000f)*(1f+.055f*SuspensionLevel)-contactVelocity*3900f*(1f+.065f*SuspensionLevel),0,staticLoad*4f);
             rb.AddForceAtPosition(best.normal*load,best.point);
             var longitudinal=Vector3.ProjectOnPlane(direction,best.normal).normalized;
             var lateral=Vector3.Cross(best.normal,longitudinal).normalized;
             float vx=Vector3.Dot(velocity,longitudinal),vy=Vector3.Dot(velocity,lateral);
-            float mu=Street.IsDustSurface(best.point)?.64f:1.04f;
+            float mu=1.04f*patch.grip;
             float tyreLimit=mu*load;
             // Lateral slip behaves closer to an angle at high road speed;
             // overly stiff linear side-velocity damping plus saturated brake
             // friction can otherwise amplify tiny yaw perturbations.
             float highBrake=Mathf.InverseLerp(18f,60f,Mathf.Abs(vx))*Mathf.InverseLerp(.12f,.60f,brake);
-            float tyreForce=-vy*rb.mass*Mathf.Lerp(5.8f,2.1f,highBrake);
+            float tyreForce=-vy*rb.mass*Mathf.Lerp(7.5f,2.1f,highBrake);
+            if(!front && slide>0)
+            {
+                tyreForce*=1f-.94f*slide;
+                highBrake*=1f-slide;
+            }
             float brakeForce=brake*Mathf.Min(load*1.15f*(1f+.08f*BrakeLevel),Mathf.Abs(vx)*rb.mass/Mathf.Max(.18f,dt*5));
-            float traction=drive-Mathf.Sign(vx)*brakeForce;
+            float rollingLoss=patch.loss*load/9.81f*Mathf.Clamp01(Mathf.Abs(vx)*2);
+            float traction=drive-Mathf.Sign(vx)*(brakeForce+rollingLoss);
             if(!front && vx<.05f && drive<0)traction=0;
             Vector2 demand=new(traction,tyreForce);
             if(burnout.Active)
@@ -624,9 +787,17 @@ namespace ABQ
         void OnCollisionEnter(Collision hit)
         {
             if(rb.isKinematic||Fallen)return;
-            float closing=0,reported=0,preImpact=0;
-            foreach(var c in hit.contacts)
+            if(transform.up.y<.12f && hit.contactCount>0)
             {
+                Crash(Mathf.Max(3f,preStepLinear.magnitude*.53f),"inverted landing");
+                return;
+            }
+            float closing=0,reported=0,preImpact=0;
+            for(int i=0;i<hit.contactCount;i++)
+            {
+                var c=hit.GetContact(i);
+                if(c.otherCollider.TryGetComponent<PiermontGround>(out _) ||
+                    Street.CanClimb(c.otherCollider.bounds,Street.Height(c.point)))continue;
                 // Ignore road support contacts; for a fresh side impact, the
                 // normal-speed magnitude is invariant to Unity's collider
                 // ordering. CCD may already have resolved the velocity by the
@@ -659,11 +830,32 @@ namespace ABQ
         {
             velocity=CrashVelocity;float c=CrashClosing;CrashClosing=0;return c;
         }
-        // Parked/fallen motorcycle may be picked up, only from a standstill.
-        internal bool Recover()
+        Pose droppedPose,recoveredPose;
+        internal bool BeginRecovery()
         {
-            if(!Fallen||rb.linearVelocity.sqrMagnitude>1.4f||fallAge<.8f)return false;
-            var p=transform.position;p.y=Street.Height(p)+.015f;Park(p,Quaternion.LookRotation(FlatForward).eulerAngles.y);return true;
+            if(!Fallen || rb.linearVelocity.sqrMagnitude>1.4f || rb.angularVelocity.sqrMagnitude>1.2f || fallAge<.8f)return false;
+            var point=rb.position;
+            if(!Physics.Raycast(point+Vector3.up*1.35f,Vector3.down,out var ground,2.4f,1,QueryTriggerInteraction.Ignore)
+                || ground.normal.y<.65f)return false;
+            point.y=ground.point.y+.015f;
+            droppedPose=new Pose(rb.position,rb.rotation);
+            recoveredPose=new Pose(point,Quaternion.LookRotation(FlatForward));
+            rb.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+            rb.isKinematic=true;transferring=true;
+            return true;
+        }
+
+        internal void RecoverPose(float phase)
+        {
+            float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.91f,phase));
+            var rotation=Quaternion.Slerp(droppedPose.rotation,recoveredPose.rotation,t);
+            // Roll the chassis about the line of the tyres as the rider stands.
+            var p=Vector3.Lerp(droppedPose.position,recoveredPose.position,t);
+            p.y+=Mathf.Sin(t*Mathf.PI)*.052f;
+            transform.SetPositionAndRotation(p,rotation);
+            if(phase<1)return;
+            Park(recoveredPose.position,recoveredPose.rotation.eulerAngles.y);
+            SetTransferParkBlend(0);
         }
         void LateUpdate()
         {
@@ -725,16 +917,19 @@ namespace ABQ
                     block.SetColor("_BaseColor",on?new Color(.15f,.17f,.08f):new Color(.61f,.62f,.34f));seg.renderer.SetPropertyBlock(block);
                 }
             }
-            if(burnout.Active&&burnoutFx==null)burnoutFx=new DucatiBurnoutFx();
+            float skidMark=!Fallen && RearGround && rearPatch.material==RoadCompound.Pavement?
+                rearBrake*Mathf.InverseLerp(2,9,PlanarSpeed)*Mathf.Lerp(.30f,.93f,slide):0;
+            if((burnout.Active||skidMark>.05f)&&burnoutFx==null)burnoutFx=new DucatiBurnoutFx();
             if(burnoutFx!=null)
             {
                 float mark=burnout.Active?Mathf.InverseLerp(.08f,.50f,burnout.Heat)*.96f:0f;
-                burnoutFx.Update(burnoutRearContact,FlatForward,burnout.Smoke,mark,burnout.Active&&RearGround,dt);
+                burnoutFx.Update(burnoutRearContact,FlatForward,burnout.Smoke,Mathf.Max(mark,skidMark),
+                    RearGround && (burnout.Active||skidMark>.05f),dt);
             }
             if(TurboInstalled&&Running)turboAudio?.Drive(turbo.Boost,turbo.Whistle,turbo.RotorSpeed,dt,controls.Throttle);
             else if(turboAudio!=null)turboAudio.Stop();
             audio?.Horn(Running&&controls.Horn);
-            audio?.Drive(Rpm,throttle,Speed,Skid,Running,dt,Gear,clutchCoupling,!FrontGround&&!RearGround,Street.IsDustSurface(transform.position)?1:0,Mathf.Max(frontBrake,rearBrake),limiter,burnout.Active||burnout.Launch>0?burnout.RearSpeed:0);
+            audio?.Drive(Rpm,throttle,Speed,Skid,Running,dt,Gear,clutchCoupling,!FrontGround&&!RearGround,rearPatch.material==RoadCompound.Sand?2:rearPatch.material==RoadCompound.Pavement?0:1,Mathf.Max(frontBrake,rearBrake),limiter,burnout.Active||burnout.Launch>0?burnout.RearSpeed:0);
         }
         void OnDestroy(){burnoutFx?.Dispose();turboAudio?.Dispose();audio?.Dispose();}
     }

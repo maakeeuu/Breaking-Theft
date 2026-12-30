@@ -17,7 +17,7 @@ namespace ABQ
         }
     }
 
-    internal sealed class HeroSession
+    internal sealed partial class HeroSession
     {
         readonly HeroCheckpoint?[] last=new HeroCheckpoint?[2];
         internal void Remember(bool jesse,HeroCheckpoint checkpoint)=>last[jesse?1:0]=checkpoint;

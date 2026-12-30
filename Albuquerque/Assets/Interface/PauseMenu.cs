@@ -21,6 +21,7 @@ namespace ABQ
         public bool Paused { get; private set; }
         public int GraphicsLevel { get; private set; }
         internal bool HighFps => highFps;
+        internal float DrawDistance => DistanceSteps[distanceStep].metres;
         bool lighterShadows = true, lighterLighting = true;
         internal RenderBudget Budget => new(GraphicsLevel,HighFps,lighterShadows,lighterLighting);
         internal GraphicsUpscaler Upscaler { get; } = new GraphicsUpscaler();
@@ -44,7 +45,12 @@ namespace ABQ
         internal HouseKeys Keys { get; private set; }
         internal InventoryWheel Wheel { get; private set; }
         internal bool Choosing => AppearanceChoosing || Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
-        internal bool BeginSwitchFlight(bool jesse)=>walker && walker.BeginSwitchFlight(jesse);
+        internal bool BeginSwitchFlight(bool jesse)
+        {
+            if(jesse&&!JesseUnlocked){StoryNotice("Джесси станет доступен после школьной смены");return false;}
+            if(BloodActive&&cast.IsJesse&&!jesse){StoryNotice("Сначала завершите дело Джесси");return false;}
+            return walker && walker.BeginSwitchFlight(jesse);
+        }
         MenuAudio cues;
         internal GameClock Clock { get; } = new GameClock();
         internal Handset Phone { get; private set; }
@@ -76,28 +82,34 @@ namespace ABQ
         static readonly Color Muted = new Color32(189, 202, 189, 255);
         static readonly Color Lime = new Color32(176, 222, 130, 255);
         static readonly Color Rule = new Color32(239, 248, 218, 48);
-        enum Row { Sound, Look, Quality, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, SpeedBlur, Play, Quit }
+        // The last step spans the diagonal of the 25 km world, including a camera boom.
+        static readonly (float metres, string label)[] DistanceSteps = {
+            (150, "150 м"), (400, "400 м"), (800, "800 м"),
+            (1500, "1,5 км"), (2000, "2 км"), (3000, "3 км"),
+            (5000, "5 км"), (10000, "10 км"), (36000, "Без ограничений")
+        };
+        enum Row { Sound, Look, Quality, DrawDistance, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, SpeedBlur, Play, WriteSave, LoadSave, MainMenu, Quit }
         static readonly string[] Labels = {
-            "Громкость звука", "Чувствительность мыши", "Качество графики", "Масштабирование",
+            "Громкость звука", "Чувствительность мыши", "Качество графики", "Дальность прорисовки", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
-            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "\u0420\u0430\u0437\u043c\u044b\u0442\u0438\u0435 \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u0438", "Продолжить", "Выйти из игры"
+            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "Размытие при движении", "Продолжить", "Сохранить игру", "Загрузить игру", "Главное меню", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
-            "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение",
+            "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение", "Как далеко видны дороги и здания",
             "Исходное разрешение или доступное масштабирование FSR / DLSS", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
             "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Меньше мелких деталей вдали",
             "Тени солнца и луны", "Отражения и непрямой свет",
             "Сглаживание краёв объектов", "Чёткость текстур под углом","\u041c\u044f\u0433\u043a\u043e\u0435 \u0440\u0430\u0437\u043c\u044b\u0442\u0438\u0435 \u043f\u043e \u043a\u0440\u0430\u044f\u043c \u043a\u0430\u0434\u0440\u0430 \u043d\u0430 \u0432\u044b\u0441\u043e\u043a\u043e\u0439 \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u0438 \u0442\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442\u0430"
         };
-        static readonly Row[] ActionRows = { Row.Play, Row.Quit };
+        static readonly Row[] ActionRows = { Row.Play, Row.WriteSave, Row.LoadSave, Row.MainMenu, Row.Quit };
         readonly List<Vector2Int> modes = new List<Vector2Int>();
         Font sans, display;
         Texture2D shade, pointer;
         GUIStyle style;
         bool vsync, full, rayTracing, exitPrompt, confirm, dirty, fpsVisible, highFps, upscalerUnavailable, upscalerRecovery;
         UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData samplingCamera;
-        int volume, sensitivity, resolution;
+        int volume, sensitivity, resolution, distanceStep;
         int speedBlurPercent;
         SpeedBlurController speedBlurController;
         internal int SpeedBlurPercent=>speedBlurPercent;
@@ -138,6 +150,7 @@ namespace ABQ
             sensitivity = Get("sensitivity", 100, 25, 200);
             speedBlurPercent = Get("speedBlur",45,0,100);
             GraphicsLevel = Get("quality", useHigh ? 1 : 2, 0, 2);
+            distanceStep = Get("drawDistance", 3, 0, DistanceSteps.Length - 1);
             vsync = Get("sync", Probe.Active ? 0 : 1, 0, 1) != 0;
             rayTracing = Get("rt", 0, 0, 1) != 0;
             HudVisible = Get("hud", 1, 0, 1) != 0;
@@ -176,6 +189,7 @@ namespace ABQ
             gun = walker.Weapon;
             wheelSkin = new MenuTexture("WheelSkin");
             StartStory();
+            StartFrontEnd();
         }
 
         static int Get(string key, int fallback, int min, int max)
@@ -268,6 +282,7 @@ namespace ABQ
             PlayerPrefs.SetInt(Prefix + "sensitivity", sensitivity);
             PlayerPrefs.SetInt(Prefix + "speedBlur", speedBlurPercent);
             PlayerPrefs.SetInt(Prefix + "quality", GraphicsLevel);
+            PlayerPrefs.SetInt(Prefix + "drawDistance", distanceStep);
             PlayerPrefs.SetInt(Prefix + "sync", vsync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "rt", rayTracing ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "hud", HudVisible ? 1 : 0);
@@ -311,7 +326,7 @@ namespace ABQ
             if (Probe.Active) return;
             if (batch != null && !value) SuspendBatch();
             if (!value) { CloseAppearanceMenu(); if(walker)walker.ExitNpcSandbox(); Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
-            if (!value && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
+            if (!value && !Paused && !Application.isEditor && timeInRoom > .5f) SetPaused(true);
             if (value && !Paused) SetPaused(false);
         }
 
@@ -331,6 +346,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            DisposeTitle();
             DisposeStory();
             mixingAudio?.Dispose();
             bench?.Dispose();
@@ -390,13 +406,17 @@ namespace ABQ
             switch (row)
             {
                 case Row.Play: SetPaused(false); return;
-                case Row.Quit: exitPrompt = true; confirm = false; return;
+                case Row.WriteSave: OpenSlots(true); return;
+                case Row.LoadSave: OpenSlots(false); return;
+                case Row.MainMenu: Ask(Decision.Home); return;
+                case Row.Quit: Ask(Decision.Exit); return;
                 case Row.Look: sensitivity = Mathf.Clamp(sensitivity + dir * 5, 25, 200); break;
                 case Row.SpeedBlur: speedBlurPercent=Mathf.Clamp(speedBlurPercent+dir*5,0,100); break;
                 case Row.Sound:
                     volume = Mathf.Clamp(volume + dir * 5, 0, 100);
                     AudioListener.volume = volume * .01f; break;
                 case Row.Quality: GraphicsLevel = (GraphicsLevel + 3 + dir) % 3; break;
+                case Row.DrawDistance: distanceStep = (distanceStep + DistanceSteps.Length + dir) % DistanceSteps.Length; break;
                 case Row.Upscaler:
                 {
                     var requested = Upscaler.NextSupported(upscalerPreference, dir);
@@ -446,6 +466,15 @@ namespace ABQ
 
         static bool Hit(KeyCode key) => Input.GetKeyDown(key);
 
+        static Vector2 MenuKeys()
+        {
+            bool left=Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
+            bool right=Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            bool up=Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            bool down=Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            return new Vector2((right?1:0)-(left?1:0),(down?1:0)-(up?1:0));
+        }
+
         void AdvanceFps(float dt)
         {
             if (!fpsVisible) { fpsSampleTime = 0f; fpsSampleCount = 0; return; }
@@ -465,7 +494,7 @@ namespace ABQ
             if (v != 0) MoveFocus(v);
             if (h != 0)
             {
-                if (focus == Row.Play || focus == Row.Quit) focus = focus == Row.Play ? Row.Quit : Row.Play;
+                if (Here(focus) && tab==3) MoveFocus(h);
                 else Adjust(focus, h);
             }
         }
@@ -474,7 +503,7 @@ namespace ABQ
         internal void Back()
         {
             if (batch!=null) BackFromBatch();
-            else if (exitPrompt) { exitPrompt=false; cues.Back(); }
+            else if (exitPrompt) { CancelDecision(); }
             else if(workshopOpen)CloseWorkshop();
             else SetPaused(!Paused);
         }
@@ -483,16 +512,25 @@ namespace ABQ
         {
             if(!walker || !walker.SwitchInputLocked)return false;
             if(Health.Dead)walker.AbortSwitchFlight();
-            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && (Hit(KeyCode.Escape)||Hit(KeyCode.JoystickButton7))))SetPaused(true);
-            else if(!Paused && (probeKey==KeyCode.Space || !Probe.Active && (Hit(KeyCode.Space)||Hit(KeyCode.JoystickButton0))))walker.SkipSwitchFlight();
+            else if(!Paused && (probeKey==KeyCode.Escape || !Probe.Active && Hit(KeyCode.Escape)))SetPaused(true);
+            else if(!Paused && (probeKey==KeyCode.Space || !Probe.Active && Hit(KeyCode.Space)))walker.SkipSwitchFlight();
             return true;
         }
 
         void Update()
         {
             AdvanceFps(Time.unscaledDeltaTime);
+            if(UpdateFrontEnd())return;
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
+            if(MissionFailed){AdvanceFailure(Time.unscaledDeltaTime,probeKey);return;}
+            if(Health.Dead && !Paused)
+            {
+                if(walker.SwitchInputLocked)walker.AbortSwitchFlight();
+                if((OnJob || SchoolActive) && !cast.IsJesse)FailMission(null);
+                else Phone.Advance(Time.unscaledDeltaTime);
+                return;
+            }
             if(batch!=null){UpdateBatch();return;}
             if(HandleSwitchInput(probeKey))return;
             if(HandleAppearanceInput(probeKey))return;
@@ -502,18 +540,13 @@ namespace ABQ
                 string next=Location;
                 if(next!=room){enteredAt=timeInRoom;room=next;}
             }
-            if(Health.Dead && !Paused)
-            {
-                if(OnJob)SuspendStory("Уолтер попал в больницу");
-                Phone.Advance(Time.unscaledDeltaTime);
-                return;
-            }
             if(!Paused && SleepBusy)
             {
                 AdvanceSleep(Time.unscaledDeltaTime);
                 return;
             }
-            if(!Paused && AdvanceScene(Time.deltaTime,!Probe.Active && Hit(KeyCode.Space)))return;
+            bool FrameKey(KeyCode key)=>Probe.Active ? probeKey==key : Hit(key);
+            if(!Paused && FilmPlaying && AdvanceScene(Time.deltaTime,FrameKey(KeyCode.Space),FrameKey(KeyCode.Escape)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
             if (!Paused && !Choosing)
@@ -525,6 +558,18 @@ namespace ABQ
                 int owner=cast.IsJesse?1:0;
                 noticeTime[owner]=Mathf.Max(0,noticeTime[owner]-Time.unscaledDeltaTime);
                 Phone.Advance(Time.deltaTime);
+                bool useSchool=Probe.Active ? probeKey==KeyCode.F : Hit(KeyCode.F);
+                if(AdvanceSchool(Time.deltaTime,useSchool))
+                {
+                    storyActionFrame=Time.frameCount;
+                    return;
+                }
+                bool useBlood=Probe.Active ? probeKey==KeyCode.F : Hit(KeyCode.F);
+                if(AdvanceBlood(Time.deltaTime,useBlood))
+                {
+                    if(useBlood)storyActionFrame=Time.frameCount;
+                    return;
+                }
                 bool useStory=!Probe.Active && (Hit(KeyCode.F) || Hit(KeyCode.K) && CanStartBatch);
                 if(AdvanceStory(Time.deltaTime,useStory,!Probe.Active && Input.GetKey(KeyCode.Backspace)))
                 {
@@ -542,12 +587,11 @@ namespace ABQ
             }
             if (!probe && !Paused && !CabinActive && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && Selector.HandleKeys())) return;
+                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && (!SchoolActive || cast.IsJesse) && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
-            if (probe ? probeKey==KeyCode.Escape :
-                Hit(KeyCode.Escape) || Hit(KeyCode.JoystickButton7) || Paused && Hit(KeyCode.JoystickButton1))
+            if (FrameKey(KeyCode.Escape))
             {
                 Back();
                 return;
@@ -577,7 +621,7 @@ namespace ABQ
                 DragSlider((Row)drag);
                 return;
             }
-            var mapAxis=new Vector2(Input.GetAxisRaw("Horizontal"),-Input.GetAxisRaw("Vertical"));
+            var mapAxis=MenuKeys();
             var axis=mapAxis;
             if (Mathf.Abs(axis.x) > Mathf.Abs(axis.y)) axis.y = 0;
             else axis.x = 0;
@@ -592,29 +636,21 @@ namespace ABQ
             }
             heldAxis = axis;
             if (Hit(KeyCode.Tab)) v = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? -1 : 1;
-            bool submit = Hit(KeyCode.Return) || Hit(KeyCode.KeypadEnter) || Hit(KeyCode.Space) || Hit(KeyCode.JoystickButton0);
-            if (exitPrompt)
-            {
-                if (h != 0 || v != 0) confirm = !confirm;
-                bool cancelHit = DialogButton(false).Contains(mouse), quitHit = DialogButton(true).Contains(mouse);
-                if ((hover || click) && (cancelHit || quitHit)) confirm = quitHit;
-                if (submit || click && (cancelHit || quitHit)) ConfirmExit();
-                return;
-            }
-            int change=Hit(KeyCode.Q)||Hit(KeyCode.JoystickButton4)?-1:Hit(KeyCode.E)||Hit(KeyCode.JoystickButton5)?1:0;
+            bool submit = Hit(KeyCode.Return) || Hit(KeyCode.KeypadEnter) || Hit(KeyCode.Space);
+            int change=Hit(KeyCode.Q)?-1:Hit(KeyCode.E)?1:0;
             if(Hit(KeyCode.Tab))change=v;
             if(change!=0){Page(tab+change);return;}
             if(click)for(int i=0;i<4;i++)if(TabRect(i).Contains(mouse)){Page(i);return;}
             if(tab==0)
             {
                 Rect mapRect=MapViewportRect();
+                if(Hit(KeyCode.R) && SelectMissionPin(mapRect,mouse,true))return;
                 float zoomDelta=mapRect.Contains(mouse)?Input.mouseScrollDelta.y:0f;
-                if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp)||Hit(KeyCode.JoystickButton3))zoomDelta+=1f;
-                if(Hit(KeyCode.Minus)||Hit(KeyCode.KeypadMinus)||Hit(KeyCode.PageDown)||Hit(KeyCode.JoystickButton2))zoomDelta-=1f;
+                if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp))zoomDelta+=1f;
+                if(Hit(KeyCode.Minus)||Hit(KeyCode.KeypadMinus)||Hit(KeyCode.PageDown))zoomDelta-=1f;
                 ApplyMapInput(mapRect,new MapInput(mapAxis,mouse,zoomDelta,Time.unscaledDeltaTime,submit,
-                    Hit(KeyCode.Backspace)||Hit(KeyCode.Delete)||Hit(KeyCode.JoystickButton9),
-                    Hit(KeyCode.C)||Hit(KeyCode.JoystickButton8),
-                    Hit(KeyCode.F)||Hit(KeyCode.JoystickButton6),click,Input.GetMouseButton(0)));
+                    Hit(KeyCode.Backspace)||Hit(KeyCode.Delete),Hit(KeyCode.C),
+                    Hit(KeyCode.F),click,Input.GetMouseButton(0)));
                 return;
             }
             if(tab==2)
@@ -625,6 +661,11 @@ namespace ABQ
             }
             Navigate(h,v);
             if (submit) { Submit(); return; }
+            SettingPointer(click,hover);
+        }
+
+        void SettingPointer(bool click,bool hover)
+        {
             float wheel = Input.mouseScrollDelta.y;
             if (!click && !hover && Mathf.Abs(wheel) < .1f) return;
             for (int i = 0; i < Labels.Length; ++i)
@@ -680,7 +721,9 @@ namespace ABQ
             Measure();
             style ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             Color saved = GUI.color;
-            if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
+            if (front!=Front.Hidden) DrawFrontEnd();
+            else if (MissionFailed) DrawMissionFailure();
+            else if (DevelopmentTeleportOpen) DrawDevelopmentTeleport();
             else if (batch!=null) DrawBatch();
             else if (Paused && workshopOpen) DrawWorkshop();
             else if (Paused) DrawPause();
@@ -704,9 +747,23 @@ namespace ABQ
                 if (Phone.Visible) Phone.Draw();
                 if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
-            if (fpsVisible) DrawFps();
-            if(!Paused)DrawAppearanceDenied();
+            if(front==Front.Hidden && !MissionFailed && !Health.Dead)
+            {
+                if(exitPrompt)DrawDecision();
+                DrawSaveNotice();
+                if(!Paused)DrawAppearanceDenied();
+                if(fpsVisible)DrawFps();
+            }
             GUI.color = saved;
+        }
+
+        // HUD and inventory share the same small integers. Keep the cache bounded
+        // and preserve the original display for unusually large counts or speeds.
+        static readonly string[] HudNumbers = new string[256];
+        static string HudNumber(int value)
+        {
+            if ((uint)value >= HudNumbers.Length) return value.ToString();
+            return HudNumbers[value] ??= value.ToString();
         }
 
         void DrawFps()
@@ -832,7 +889,6 @@ namespace ABQ
         {
             Box(0,0,sw,sh,new Color(.016f,.047f,.039f,.61f));
             Box(new Rect(0,0,sw,sh),new Color(.01f,.08f,.055f,.38f),shade);
-            if(exitPrompt){DrawConfirm();return;}
             float x=left,y=top;
             Box(x,y,82,82,Ivory);
             Box(x+2,y+2,78,78,new Color32(27,101,64,255));
@@ -860,11 +916,14 @@ namespace ABQ
                 for(int i=1;i<10;i++)Box(x,y+i*65,region.width,1.3f,Opacity(Muted,.125f));
                 DrawPlan(region,true);
                 Box(x,y+651,span-5,66,Black);
-                bool distant=player && BeyondNeighborhood(player.position);
-                string landmark=player?MapBuildingAt(player.position):null;
-                Text(x+23,y+651,330,66,landmark??(distant?"ПУСТЫНЯ":"ДОМ УАЙТОВ"),29,Ivory,true);
-                Text(x+365,y+653,Mathf.Max(80,span-795),64,distant?"Окрестности Альбукерке":"308 Negra Arroyo Lane",21,Muted);
-                Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",23,Lime,true,TextAnchor.MiddleRight);
+                if(!DrawMissionLegend(region))
+                {
+                    bool distant=player && BeyondNeighborhood(player.position);
+                    string landmark=player?MapBuildingAt(player.position):null;
+                    Text(x+23,y+651,330,66,landmark??(distant?"ПУСТЫНЯ":"ДОМ УАЙТОВ"),29,Ivory,true);
+                    Text(x+365,y+653,Mathf.Max(80,span-795),64,distant?"Окрестности Альбукерке":"308 Negra Arroyo Lane",21,Muted);
+                    Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",23,Lime,true,TextAnchor.MiddleRight);
+                }
             }
             else
             {
@@ -892,9 +951,9 @@ namespace ABQ
                 else
                 {
                     Box(rx,y,rw,151,Black);Box(rx,y,rw,5,Lime);
-                    Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":"Дом Уайтов",28,Ivory,true);
-                    Text(rx+20,y+65,rw-30,42,tab==1?SettingInfo[(int)focus]:tab==2?"P или Esc — убрать телефон":"308 Negra Arroyo Lane",20,Muted);
-                    Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":"Альбукерке",19,Gold);
+                    Text(rx+20,y+11,rw-36,53,tab==1?Labels[(int)focus]:tab==2?"Телефон":SaveObjective,28,Ivory,true);
+                    Text(rx+20,y+65,rw-30,42,tab==1?SettingInfo[(int)focus]:tab==2?"P или Esc — убрать телефон":cast.IsJesse?"Джесси Пинкман":"Уолтер Уайт",20,Muted);
+                    Text(rx+20,y+106,rw-30,33,tab==1?"Сохранение при закрытии меню":tab==2?"Контакты, сообщения и вызовы":SaveBlockedReason??"Можно сохранить игру",19,Gold);
                 }
                 if (tab == 1 && (focus == Row.HighFps || focus == Row.Lighting || focus == Row.Shadows))
                 {
@@ -924,9 +983,9 @@ namespace ABQ
             if(tab==0)
             {
                 Box(left,by,span-5,48,Black);
-                Text(left+14,by,span-210,24,"WASD / стик / мышь — сдвиг     Колесо / +− / X/Y — масштаб     Enter / A — метка",17,Ivory);
-                Text(left+14,by+24,span-210,24,"F / Select — город/план     C / L3 — игрок     Del / R3 — убрать     Q/E / LB/RB — вкладки",16,Muted);
-                Text(right-185,by,170,48,"Esc / B   В игру",20,Lime,false,TextAnchor.MiddleRight);
+                Text(left+14,by,span-210,24,"WASD или мышь — сдвиг     Колесо или +/− — масштаб     Enter — метка     Del — убрать",17,Ivory);
+                Text(left+14,by+24,span-210,24,"F — город / план дома     C — к игроку     Q / E — вкладки",16,Muted);
+                Text(right-185,by,170,48,"Esc   В игру",20,Lime,false,TextAnchor.MiddleRight);
             }
             else
             {
@@ -958,6 +1017,7 @@ namespace ABQ
                     if (shownLook != sensitivity) { shownLook=sensitivity; lookLabel=sensitivity+"%"; }
                     return lookLabel;
                 case Row.Quality: return Quality[GraphicsLevel];
+                case Row.DrawDistance: return DistanceSteps[distanceStep].label;
                 case Row.SpeedBlur: return speedBlurPercent+"%";
                 case Row.Upscaler:
                 {
@@ -1023,15 +1083,6 @@ namespace ABQ
             }
         }
 
-        Rect DialogButton(bool quit)=>new Rect(sw*.5f+(quit?7:-395),sh*.5f+44,388,67);
-        void DrawConfirm()
-        {
-            Box(0,0,sw,sh,new Color(0,0,0,.84f));
-            Text(0,sh/2-127,sw,117,"ВЫЙТИ ИЗ ИГРЫ?",71,Gold,true,TextAnchor.MiddleCenter);
-            Box(sw/2-397,sh/2+7,793,2,Ivory);
-            ActionButton(DialogButton(false),"Остаться",!confirm);
-            ActionButton(DialogButton(true),"Выйти",confirm);
-        }
         void DrawPlan(Rect r,bool large)
         {
             if(!map||!player)return;
@@ -1042,6 +1093,7 @@ namespace ABQ
             lastMapSize=size;
             lastMapLarge=large;
             DrawNavigationOverlay(r,large,size);
+            DrawMissionPin(r,large,size);
             float s=large?57:37;
             float heading=car.Occupied?car.Heading:player.eulerAngles.y;
             if(TryMapMarkerAnchor(r,point,s,heading,scale,out Vector2 anchor))
@@ -1104,6 +1156,7 @@ namespace ABQ
                 if(car.Seated)DrawDashboard();
                 return;
             }
+            DrawCargo();
             if(CabinActive || Rv?.ByDoor==true || StoryVisible)return;
             bool arrival=enteredAt<=0;
             float a=Mathf.Clamp01((1-(timeInRoom-enteredAt)/(arrival?8:3))*3);
@@ -1120,7 +1173,7 @@ namespace ABQ
             Text(x-494,y-23,497,38,subtitle,24,Opacity(Color.black,a),true,TextAnchor.MiddleRight);
             Text(x-496,y-26,496,38,subtitle,24,Opacity(Gold,a),true,TextAnchor.MiddleRight);
             a=Mathf.Clamp01((1-timeInRoom/8)*3);
-            if(a<=0 || Phone.Comms.Alert || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy || Cash.InHand || Cash.Busy)return;
+            if(a<=0 || CargoVehicle?.CargoControls==true || Phone.Comms.Alert || UsingHatch || HandsBusy || Keys.InHand || Keys.Busy || Cash.InHand || Cash.Busy)return;
             if (gun.Drawn)
             {
                 if (gun.Raised > 0) return;

@@ -22,7 +22,7 @@ namespace ABQ
         string folder,phase="none";
         readonly StringBuilder rows=new StringBuilder("phase,game_time,wall_time,rpm,speed_mps,gear,running,cranking,stand,exh_voices,max_volume,high_load_gain,coast_gain,fx_playing,listener_peak,captured_samples,clips\n");
         readonly StringBuilder fmodRows=new StringBuilder("phase,wall_time,rpm,speed,gear,backend,loop,transition,kind,sample,rpm_target,rpm_final,load_target,load_final,loop_gain,transition_gain,native_instances,native_listeners,legacy_engine_voices,master_paused,master_volume,start_events,stop_events,shift_events,limiter_events,shift_from,shift_to,spatial_verified,emitter_error_m,listener_error_m\n");
-        bool nativeSeen,duplicateLegacy,invalidNativeListener;
+        bool nativeSeen,duplicateLegacy,invalidNativeListener,recordedSeen,recordedShift;
         int nativeMaxInstances,nativeShiftCount;
         bool nativeSpatial;
         float nativeEmitterError,nativeListenerError;
@@ -120,22 +120,24 @@ namespace ABQ
                 if(!s.clip)continue;
                 var name=s.clip.name;
                 if(name.StartsWith("exh_",StringComparison.Ordinal)||name.StartsWith("mech_",StringComparison.Ordinal)||name.StartsWith("intake_",StringComparison.Ordinal))legacyEngineVoices++;
-                if(!name.StartsWith("exh_",StringComparison.Ordinal))continue;
+                if(name.StartsWith("Shift",StringComparison.Ordinal)){recordedShift=fx=true;continue;}
+                bool idle=name=="Ducati_Idle_Free";
+                if(!idle && !name.StartsWith("Ducati_",StringComparison.Ordinal))continue;
+                recordedSeen=true;
                 voices++;maxVol=Mathf.Max(maxVol,s.volume);
-                var p=name.Split('_');
-                if(p.Length==3&&int.TryParse(p[1],out var anchor)&&int.TryParse(p[2],out var load))
-                {
-                    if(load>=3)wotGain+=s.volume;
-                    if(load<=1)coastGain+=s.volume;
-                    if(Mathf.Abs(s.pitch*anchor-rpm)<Mathf.Max(350,rpm*.18f))validPitch=true;
-                }
+                int anchor=1300;
+                if(idle || name.EndsWith("_COAST",StringComparison.Ordinal))coastGain+=s.volume;
+                if(name.EndsWith("_WOT",StringComparison.Ordinal))wotGain+=s.volume;
+                if((idle || name.Length>=12 && int.TryParse(name.AsSpan(7,5),out anchor)) &&
+                    Mathf.Abs(s.pitch*anchor-rpm)<Mathf.Max(350,rpm*.18f))validPitch=true;
                 if(row)clips.Append(name).Append(':').Append(s.volume.ToString("F3",CultureInfo.InvariantCulture)).Append('@').Append(s.pitch.ToString("F3",CultureInfo.InvariantCulture)).Append(';');
             }
+            duplicateLegacy|=legacyEngineVoices>0;
             var native=bike.NativeAudioState;
             if(native.Enabled)
             {
                 nativeSeen=true;
-                duplicateLegacy|=legacyEngineVoices>0;
+                duplicateLegacy|=legacyEngineVoices>0 || recordedSeen;
                 invalidNativeListener|=native.ListenerCount!=1;
                 nativeMaxInstances=Mathf.Max(nativeMaxInstances,native.NativeInstances);
                 nativeShiftCount=Mathf.Max(nativeShiftCount,native.ShiftEvents);
@@ -204,11 +206,16 @@ namespace ABQ
             check(seenCoast,"Ducati actual closed/low-throttle exhaust bank under deceleration");
             check(seenGearChange&&seenShift,"Ducati actual gear transition engine transient observed; changes="+shiftEvents);
             check(seenParked,"Ducati parking stops every vehicle loop");
+#if ABQ_FMOD
             check(nativeSeen&&!duplicateLegacy,"Ducati FMOD native backend active, no synthetic exhaust/mechanical/intake overlap");
             check(nativeSeen&&!invalidNativeListener&&nativeMaxInstances<=2,"Ducati FMOD one native listener and at most two owned engine/transition instances, max="+nativeMaxInstances);
             check(nativeSpatial&&nativeEmitterError<8&&nativeListenerError<8,
                 "Ducati FMOD actual native 3D attributes follow exhaust/camera: max emitter="+nativeEmitterError.ToString("F2")+"m listener="+nativeListenerError.ToString("F2")+"m");
             check(nativeSeen&&nativeShiftCount>0,"Ducati FMOD genuine recorded upshift instance(s) activated: "+nativeShiftCount);
+#else
+            check(recordedSeen&&!nativeSeen&&!duplicateLegacy,"R6 Unity engine without overlapping synthetic or native engine");
+            check(recordedShift,"R6 recorded upshift transient observed");
+#endif
             check(activeVoiceMax<=8&&activeExhaustMax>.005f&&observed>0,
                 "Ducati exhaust voice budget and nonzero source envelope peak="+activeExhaustMax.ToString("F3")+" max voices="+activeVoiceMax);
             try

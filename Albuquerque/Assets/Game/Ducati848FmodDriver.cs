@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+#if ABQ_FMOD
 using FMODUnity;
 using UnityObject = UnityEngine.Object;
 
@@ -133,6 +134,10 @@ namespace ABQ
         }
     }
 
+#else
+namespace ABQ
+{
+#endif
     internal struct Ducati848FmodState
     {
         internal bool Enabled,LoopPlaying,TransitionPlaying,MasterPaused,SpatialVerified;
@@ -142,7 +147,20 @@ namespace ABQ
         internal int Gear,ShiftFrom,ShiftTo;
     }
 
-    internal sealed class Ducati848FmodVoice : IDisposable
+    internal interface IDucatiFmodVoice : IDisposable
+    {
+        bool Available { get; }
+        bool StartEngine();
+        bool CancelStart();
+        bool StopEngine(bool running);
+        void Suspend();
+        bool Drive(float rpm,float throttle,float speed,int gear,float clutch,bool running,bool limiting,
+            float dt,float direction,float distance,float cutoff);
+        Ducati848FmodState Snapshot();
+    }
+
+#if ABQ_FMOD
+    internal sealed class Ducati848FmodVoice : IDucatiFmodVoice
     {
         const string Base="event:/Ducati848/";
         // Local bike trim only: the FMOD master still follows the game's master slider 1:1.
@@ -219,7 +237,7 @@ namespace ABQ
             try{loop.Release(true);trans.Release(true);}catch(Exception){}
             Debug.LogWarning("ABQ Ducati FMOD fallback to preserved Unity engine audio: "+reason);
         }
-        internal bool Available
+        public bool Available
         {
             get
             {
@@ -273,7 +291,7 @@ namespace ABQ
             transitionCancel=-1;samplePath=path;transitionGain=0;
             return true;
         }
-        internal bool StartEngine()
+        public bool StartEngine()
         {
             if(!Available)return false;
             try
@@ -285,12 +303,12 @@ namespace ABQ
             }
             catch(Exception e){Fail(e.Message);return false;}
         }
-        internal bool CancelStart()
+        public bool CancelStart()
         {
             if(!Available)return false;
             trans.Release(true);transitionKind="";samplePath="";transitionGain=0;return true;
         }
-        internal bool StopEngine(bool running)
+        public bool StopEngine(bool running)
         {
             if(!Available)return false;
             try
@@ -342,7 +360,7 @@ namespace ABQ
             // Downshifts are represented by the real RPM/Load trajectory, rather than a false reversed upshift recording.
             previousGear=gear;
         }
-        internal bool Drive(float rpm,float throttle,float speed,int gear,float clutch,bool running,bool limiting,
+        public bool Drive(float rpm,float throttle,float speed,int gear,float clutch,bool running,bool limiting,
             float dt,float direction,float distance,float cutoff)
         {
             if(!Available)return false;
@@ -416,11 +434,11 @@ namespace ABQ
             }
             catch(Exception e){Fail(e.Message);return false;}
         }
-        internal void Suspend()
+        public void Suspend()
         {
             loop.Release(true);trans.Release(true);transitionKind="";samplePath="";loopGain=transitionGain=0;hadRunning=false;previousGear=0;
         }
-        internal Ducati848FmodState Snapshot()
+        public Ducati848FmodState Snapshot()
         {
             float finalRpm=lastRpm,finalLoad=lastLoad,actualLoopGain=loopGain,actualTransGain=transitionGain,emitterError=0,listenerError=0;
             bool spatialVerified=false;
@@ -453,4 +471,5 @@ namespace ABQ
             try{loop.Release(true);trans.Release(true);}finally{Ducati848FmodDriver.Release(driver);}
         }
     }
+#endif
 }

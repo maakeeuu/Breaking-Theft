@@ -5,7 +5,7 @@ namespace ABQ
 {
     internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet, Kit, Pills, Samples }
 
-    internal sealed class InventoryWheel
+    internal sealed partial class InventoryWheel
     {
         // Slots run clockwise from the top. Each character keeps a separate loadout.
         sealed class Loadout

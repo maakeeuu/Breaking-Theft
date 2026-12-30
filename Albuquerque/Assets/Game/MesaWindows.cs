@@ -44,7 +44,7 @@ namespace ABQ
 
     // Only the nine independently audited glass sections are breakable. Other rendered
     // triangles still occlude them, including the seats, posts, closed body and moving door.
-    internal sealed class MesaWindows : System.IDisposable
+    internal sealed partial class MesaWindows : System.IDisposable
     {
         static readonly string[] Names = { "MesaGlass/FrontWindshield","MesaGlass/FrontPassenger",
             "MesaGlass/FrontDriver","MesaGlass/RearSideLeft","MesaGlass/RearSideRight",
@@ -175,7 +175,14 @@ namespace ABQ
             get
             {
                 float sum=0;int count=0;
-                for(int i=0;i<names.Length;i++)if(films[i]!=null){sum+=films[i].Fraction;count++;}
+                for(int i=0;i<names.Length;i++)
+                {
+                    var pane=films[i];
+                    if(pane==null)continue;
+                    // A cracked pane can retain its entire physical area.
+                    sum+=pane.Stress?.55f:pane.Fraction;
+                    count++;
+                }
                 return count==0?1:sum/count;
             }
         }
@@ -185,6 +192,7 @@ namespace ABQ
             foreach(var film in films)film?.Restore();
             foreach(var p in parts)
             {
+                if(p.PerFace==null)continue; // glass service never replaces dented bodywork
                 if(p.Filter)p.Filter.sharedMesh=p.Original;
                 if(p.BrokenCopy)Object.Destroy(p.BrokenCopy);
                 p.BrokenCopy=null;p.PrivateSolid=null;p.LastVersion=0;
@@ -213,7 +221,8 @@ namespace ABQ
             if(!(key=="Body__Windshield" && faces==207 && vertices==141
               || key=="Door__Windshield" && faces==15 && vertices==16
               || key=="Body__DarkGlass" && faces==24 && vertices==26
-              || key=="Body__RearGlass" && faces==264 && vertices==201))return false;
+              || key=="Body__RearGlass" && faces==24 && vertices==26
+              || key=="Liftglass__RearGlass" && faces==240 && vertices==175))return false;
             var parent=new int[vertices];for(int i=0;i<vertices;i++)parent[i]=i;
             int RootOf(int a) {while(parent[a]!=a){parent[a]=parent[parent[a]];a=parent[a];}return a;}
             for(int i=0;i<data.Index.Length;i+=3)
@@ -232,12 +241,13 @@ namespace ABQ
                 if(key=="Body__Windshield")id=f==192 && v==125?0:f==15 && v==16 && x>.6f?1:-1;
                 if(key=="Door__Windshield" && f==15 && v==16)id=2;
                 if(key=="Body__DarkGlass" && f==12 && v==13 && Mathf.Abs(x)>.6f)id=x<0?3:4;
-                if(key=="Body__RearGlass")
+                if(key is "Body__RearGlass" or "Liftglass__RearGlass")
                     id=f==144 && v==100?7:f==96 && v==75?8:f==12 && v==13 && Mathf.Abs(x)>.6f?(x<0?5:6):-1;
                 if(id<0 || (mask&(1<<id))!=0)return false;
                 mask|=1<<id;idOf[j]=id;
             }
-            int expected = key=="Body__Windshield"?3:key=="Door__Windshield"?4:key=="Body__DarkGlass"?24:480;
+            int expected = key=="Body__Windshield"?3:key=="Door__Windshield"?4:key=="Body__DarkGlass"?24:
+                key=="Body__RearGlass"?96:384;
             if(mask!=expected)return false;
             faceIds=new int[faces];
             for(int i=0;i<faces;i++)faceIds[i]=idOf[RootOf(data.Index[i*3])];
@@ -291,6 +301,12 @@ namespace ABQ
                     {
                         if(p.PrivateSolid!=live){p.PrivateSolid=live;p.Geometry=new Data(live);p.LastVersion=damageVersion;}
                         else if(p.LastVersion!=damageVersion){p.Geometry.Refit(live);p.LastVersion=damageVersion;}
+                    }
+                    else if(live && !ReferenceEquals(p.PrivateSolid,null))
+                    {
+                        // Body repair restored the authored triangles. The former
+                        // dent mesh can already be a destroyed Unity object.
+                        p.PrivateSolid=null;p.Geometry=new Data(live);
                     }
                 }
                 var inverse=p.Pose.worldToLocalMatrix;
@@ -347,6 +363,44 @@ namespace ABQ
             return true; // includes a previously shattered windshield
         }
 
+        // Only the frame on the loaded side receives the blow. Use the actual rim
+        // distance so a long hood or pickup bed absorbs more than a door strike.
+        internal void Crash(Vector3 point,Vector3 inward,Vector3 carry,float dose)
+        {
+            if(dose<6.6f || !root)return;
+            var load=root.InverseTransformDirection(inward).normalized;
+            float threshold=float.PositiveInfinity;
+            int id=-1;
+            Vector3 rim=default;
+            for(int i=0;i<names.Length;i++)
+            {
+                var pane=films[i];
+                if(pane==null)continue;
+                var pose=byPane[i].Pose;
+                if(!pose || !pose.gameObject.activeInHierarchy)continue;
+                bool rear=names==ElCaminoNames?i==3:i>=7;
+                float side=Mathf.Sign(root.InverseTransformPoint(pose.TransformPoint(pane.Center)).x);
+                float alignment=i==0?-load.z:rear?load.z:-side*load.x;
+                if(alignment<.30f)continue;
+                var local=pane.NearestRim(pose.InverseTransformPoint(point));
+                float distance=Vector3.Distance(point,pose.TransformPoint(local));
+                float limit=6.6f+2.5f*distance+3f*(1-alignment);
+                if(limit>=threshold)continue;
+                threshold=limit;id=i;rim=local;
+            }
+            // A missing window cannot pass subsequent hits through to its neighbour.
+            if(id<0 || dose<threshold || (removed&(1<<id))!=0)return;
+            var film=films[id];
+            // The laminated windshield stays in its frame until a physical crossing
+            // or projectile tears it. Tempered panes can shed on the first hard hit.
+            if(id!=0 && (film.Impacts!=0 || dose>=threshold+4.5f))
+            {
+                var hit=new MesaSurface{Pane=id,Point=byPane[id].Pose.TransformPoint(rim)};
+                Release(hit,inward,carry);
+            }
+            else if(film.Impacts==0)film.Puncture(rim,stress:true);
+        }
+
         internal void Shatter(MesaSurface hit,Vector3 incoming,Vector3 carry)
         {
             int id=hit.Pane;
@@ -375,9 +429,10 @@ namespace ABQ
 
         void Refresh(Part p)
         {
-            int hidden=removed;
+            int hidden=0;
             for(int id=0;id<films.Length;id++)
-                if(byPane[id]==p && Impacts(id)>0)hidden|=1<<id;
+                if(byPane[id]==p && Impacts(id)>0 && !films[id].Stress)hidden|=1<<id;
+            if(hidden==0)return;
             var original=p.Geometry.Index;var remaining=new List<int>(original.Length);
             for(int i=0;i<original.Length;i+=3)
                 if((hidden&(1<<p.PerFace[i/3]))==0){remaining.Add(original[i]);remaining.Add(original[i+1]);remaining.Add(original[i+2]);}

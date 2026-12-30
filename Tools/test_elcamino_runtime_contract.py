@@ -3,6 +3,10 @@ from pathlib import Path
 import math
 import re
 import unittest
+try:
+    from .vehicle_weight_contracts import run
+except ImportError:
+    from vehicle_weight_contracts import run
 
 GAME = Path(__file__).resolve().parents[1] / 'Albuquerque/Assets/Game'
 
@@ -14,36 +18,8 @@ def src(name):
 
 class ElCaminoRuntime(unittest.TestCase):
     def test_limit_is_reached_under_power_at_multiple_frame_rates(self):
-        code = src('CarDynamics')
-        self.assertIn('ElCaminoLimit=250f/3.6f', code)
-        self.assertIn('IsJesse?ElCaminoLimit:ForwardLimit', code)
-        self.assertIn('IsJesse?ElCaminoDrag:HighwayDrag', code)
-        values = {k:float(re.search(r'\b'+k+r'=([\d.]+)f', code)[1])
-                  for k in ('ElCaminoDrag','ElCaminoTaper','ElCaminoDrive','ElCaminoForce')}
-        for fps in (10,30,60,144):
-            v=gas=wait=elapsed=dist=0.
-            gear=1
-            ratios=(0,2.92,1.57,1,.71)
-            first=None
-            for frame in range(fps*95):
-                dt=1/fps; steps=max(math.ceil(dt*120),math.ceil(dt*v/.30)); h=dt/steps
-                for _ in range(steps):
-                    wait=max(0.,wait-h);gas=min(1.,gas+3.2*h)
-                    city=min(12,v); highway=v-city
-                    resistance=.34+.043*city+.00143*city*city+values['ElCaminoDrag']*highway*(v+city)
-                    effort=min(values['ElCaminoDrive'],values['ElCaminoForce']/(city+6+values['ElCaminoTaper']*highway))
-                    v=max(0,min(250/3.6,v+(gas*effort*(.43 if wait>0 else 1)-resistance)*h))
-                    if wait<=0:
-                        old=gear;rpm=v*83.5*ratios[gear]
-                        if rpm>2650+(4900-2650)*gas and gear<4:gear+=1
-                        elif gear>1 and rpm<1150+(2010-1150)*gas:gear-=1
-                        if gear!=old:wait=.24
-                    dist+=v*h;elapsed+=h
-                    if first is None and v>=250/3.6-1e-5:first=elapsed
-            self.assertAlmostEqual(v*3.6,250.,places=4)
-            self.assertIsNotNone(first)
-            self.assertLess(first,85)
-            self.assertLess(dist,6500)
+        self.assertIn('ElCaminoLimit=250f/3.6f',src('CarDynamics'))
+        self.assertIn('POWER/BRAKES PASS',run('drive'))  # real production C# under 10/30/60/144 fps render cadences
 
     def test_two_vehicles_have_independent_instances_and_geometry(self):
         car=src('Car');model=src('Mesa');el=src('ElCaminoModel')
@@ -74,15 +50,17 @@ class ElCaminoRuntime(unittest.TestCase):
             self.assertTrue((bank / (name+'.wav')).is_file())
             self.assertTrue((bank / (name+'.wav.meta')).is_file())
 
-    def test_jesse_tuning_retains_legacy_mesa_values_and_uses_shorter_sweeps(self):
+    def test_distinct_steering_tuning_and_short_collision_sweeps(self):
         code=src('CarDynamics')
-        for line in ('ForwardLimit=50f','UrbanRange=12f','HighwayDrag=.00023f','RoadGrip=8.45f','AssistedGrip=17.6f'):
-            self.assertIn(line,code)
-        self.assertIn('Mathf.CeilToInt(dt*Mathf.Abs(speed)/.30f)',code)
-        for k,base in [('ElCaminoGrip',8.45),('ElCaminoAssist',17.6),('ElCaminoTurn',1.65),('ElCaminoCounter',1.6),('ElCaminoCentre',1.5)]:
-            self.assertGreater(float(re.search(r'\b'+k+r'=([\d.]+)f',code)[1]),base)
+        self.assertIn('ForwardLimit=50f',code)
+        self.assertIn('Mathf.CeilToInt(dt*(Airborne?airVelocity.magnitude:Mathf.Abs(speed))/.25f)',code)
         self.assertIn('model.Wheelbase',code)
         self.assertIn('model.HalfTrack',code)
+        result=run('corner')
+        turns=[float(x.replace(',','.')) for x in re.findall(r'ROAD [0-2] steer60=([\d.,]+)',result)]
+        self.assertEqual(len(turns),3)
+        self.assertGreater(turns[1],turns[0]+1.0) # pickup still rotates more at matched 60 km/h
+        self.assertGreater(turns[0],turns[2]*1.35) # coach must not out-turn a passenger car
 
     def test_player_probe_measures_speed_and_car_specific_physical_states(self):
         probe=src('ElCaminoVehicleProbe')
@@ -100,7 +78,9 @@ class ElCaminoRuntime(unittest.TestCase):
         self.assertIn('out var hitVehicle)',code)
         self.assertIn('pairCooldown>0 || other.pairCooldown>0',code)
         self.assertIn('other.ReceiveVehicleContact',code)
-        self.assertIn('other.StopAfterVehicleContact()',code)
+        self.assertIn('walk.RoadImpact(Root,hitVehicle,hitPoint,hitNormal,travel/h)',code)
+        self.assertIn('VehicleMass.ContactImpulse(a,b,armA,armB,closing)',src('ChassisSlide'))
+        self.assertIn('CORNERS/CONTACT PASS',run('corner'))
         self.assertIn('pairCooldown=Mathf.Max(0,pairCooldown-dt)',car)
         # A simultaneous duplicate contact feeds only one reciprocal event, and
         # a later real collision may apply new damage after the independent timer.

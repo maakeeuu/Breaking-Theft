@@ -27,10 +27,14 @@ namespace ABQ
             yield return Place(4.09f,-16.3f,0,4.65f);
             walker.SetOrbit(0,12,1.65f);
             yield return Hold(Vector2.zero,.88f);
-            int afterFall=h.Hp;
-            Check(afterFall>0 && h.Injury>0,$"ground impact and limp hp={afterFall}");
+            Check(h.Hp>0 && h.Injury>0,$"ground impact and limp hp={h.Hp}");
             yield return Shot("HealthHit");
-            cast.SwitchTo(true);
+            // The physical landing can deliver more than one injury. Wait for
+            // the actual stand-up and sample HP only after control is restored.
+            for(float t=0;t<15 && walker.Fall.Active && !h.Dead;t+=Step)yield return null;
+            int afterFall=h.Hp;
+            Check(!walker.Fall.Active && !h.Dead && cast.SwitchTo(true),"recover from fall before switching");
+            if(failed){Application.Quit(1);yield break;}
             yield return null;
             Check(h.Hp==115 && h.Injury==0,"separate health");
             h.Land(9.8f);

@@ -44,13 +44,50 @@ namespace ABQ
                 if(consumed)storyActionFrame=Time.frameCount;
                 return consumed;
             }
+            IEnumerator Gate(Car vehicle,bool open)
+            {
+                string label=vehicle.DisplayName+(open?" open":" closed");
+                Require(vehicle.AtTrunk && vehicle.ToggleTrunk(),"toggle "+label);
+                if(failed)yield break;
+                Require(!vehicle.TrunkOpen && !vehicle.TrunkClosed,"gate moves before "+label);
+                yield return Until(()=>open?vehicle.TrunkOpen:vehicle.TrunkClosed,3,label);
+                yield return null;
+            }
+            void ReloadStory(Job expected)
+            {
+                var data=JsonUtility.FromJson<StoryState>(JsonUtility.ToJson(CaptureStory()));
+                Require(data.Valid() && data.phase==expected,"valid story save "+expected);
+                if(failed)return;
+                props.HideBox();
+                film.HidePartner();
+                job=Job.Bill;
+                RestoreStory(data);
+                Require(job==expected,"restore "+expected);
+            }
             IEnumerator Cut(Shot expected)
             {
                 yield return Until(()=>scene==expected,3,"entered "+expected);
                 if(scene!=expected)yield break;
                 yield return Until(()=>filmTime>.45f,3,"skip available in "+expected);
                 if(expected==Shot.Inspect)yield return save("00_Case_Inspect");
-                if(scene.HasValue)AdvanceScene(.01f,true);
+                if (expected==Shot.Bill && scene.HasValue)
+                {
+                    float held=filmTime;
+                    TestPhoneKey=KeyCode.Escape;
+                    yield return null;
+                    Require(Paused && Time.timeScale==0 && filmTime==held && scene==expected,
+                        "Escape pauses the actual chapter without advancing a line");
+                    if(failed)yield break;
+                    yield return null;
+                    TestPhoneKey=KeyCode.Escape;
+                    yield return null;
+                    Require(!Paused && Time.timeScale>0 && scene==expected,"Escape resumes the same chapter shot");
+                    if(failed)yield break;
+                    TestPhoneKey=KeyCode.Space;
+                    yield return null;
+                    Require(sceneOut>0 && scene==expected,"Space starts the skip fade");
+                }
+                else if(scene.HasValue)AdvanceScene(.01f,true);
                 yield return Until(()=>!scene.HasValue,4,"exited "+expected);
                 yield return null;
             }
@@ -93,8 +130,13 @@ namespace ABQ
             yield return Approach(JesseAtLot+Vector3.back*2.95f,Shot.Meet);
             if(failed)yield break;
             yield return At(Tailgate);
+            Require(!PressF() && job==Job.Inspect,"closed tailgate blocks inspection");
+            yield return Gate(Camino,true);
+            if(failed)yield break;
             Require(PressF(),"F inspects container");
             yield return Cut(Shot.Inspect);
+            Require(job==Job.CloseTruck,"inspection waits for the tailgate");
+            yield return Gate(Camino,false);
             Require(job==Job.Trailer && navigationHasTarget && navigationRawTarget==jobRoute,"GPS to RV");
             if(failed)yield break;
 
@@ -225,13 +267,33 @@ namespace ABQ
             yield return Use();
             Require(!Rv.Inside && HasCase && Near(Rv.Entrance,1.3f),"E exits with case at new RV position");
             if(failed)yield break;
-            yield return At(Trunk+Vector3.back*.6f);
-            Require(PressF() && job==Job.Deliver,"F loads Mesa");
+            yield return At(Trunk);
+            Require(!PressF() && HasCase,"closed hatch blocks loading");
+            yield return Gate(Mesa,true);
+            if(failed)yield break;
+            Require(PressF() && job==Job.Secure && !HasCase,"F loads Mesa");
+            ReloadStory(Job.Secure);
+            Require((props.Box-Mesa.CaseAnchor.position).sqrMagnitude<.0001f,"one restored case at cargo anchor");
+            if(failed)yield break;
+            yield return save("07_Mesa_Loaded");
+            Require(PressF() && HasCase,"take case back before departure");
+            Require(PressF() && job==Job.Secure,"repack case before departure");
+            yield return Gate(Mesa,false);
+            Require(job==Job.Deliver,"close hatch to start delivery");
+            ReloadStory(Job.Deliver);
             Require(navigationHasTarget && navigationRawTarget==jobRoute,"GPS to handoff");
             MoveCar(DeliverySpace);
-            yield return At(Trunk+Vector3.back*.48f);
+            yield return At(Trunk);
+            Require(!PressF() && !HasCase,"closed hatch blocks collection");
+            yield return Gate(Mesa,true);
+            if(failed)yield break;
             Require(PressF() && job==Job.Carry,"F unloads Mesa");
+            ReloadStory(Job.Carry);
+            Require(HasCase && (props.Box-player.position).sqrMagnitude<2,"case restored in hands");
+            yield return Gate(Mesa,false);
+            if(failed)yield break;
             yield return Approach(JesseAtDrop+Vector3.back*2.30f,Shot.Deal);
+            ReloadStory(Job.Home);
             Require(job==Job.Home && Ledger.For(false).Cash==balance+600,"one cash payment");
             if(failed)yield break;
             SuspendStory(null);
@@ -241,9 +303,49 @@ namespace ABQ
             yield return null;
             Require(PressF(),"F puts down money");
             yield return Cut(Shot.Home);
+            ReloadStory(Job.Done);
             Require(navigationRawTarget==previous,"waypoint restored after final scene");
             Require(job==Job.Done && !OnJob && !PressF() && Ledger.For(false).Cash==balance+600 &&
                 !parkedTruck && !HasCase && !Phone.AwaitJesseCall,"free roam, no duplicate reward");
+            if(failed || Array.IndexOf(Environment.GetCommandLineArgs(),"-abqQuickLesson")<0)yield break;
+            Require(!SchoolActive && SchoolAvailable && schoolProps.Ready && !jobRoute.HasValue &&
+                navigationRawTarget==previous && !showSchoolHours,
+                "first chapter leaves the player in free roam with the original waypoint");
+            if(failed)yield break;
+            var morning=Clock.Now.Date.AddDays(1).AddHours(6);
+            Clock.SkipTo(morning.AddMinutes(-1));
+            Ledger.Advance();Phone.Comms.SleepThrough();
+            yield return At(schoolProps.Exterior.position);
+            Require(SchoolAvailable && !SchoolActive && showSchoolHours && !AdvanceSchool(0,true),
+                "05:59 shows opening hours at the school and leaves F free");
+            Clock.SkipTo(morning);
+            yield return Until(()=>SchoolActive,3,"06:00 walk-up begins the shift at the entrance");
+            if(failed)yield break;
+            Clock.SkipTo(morning.AddMinutes(151));
+            Ledger.Advance();Phone.Comms.SleepThrough();
+            yield return At(schoolProps.PrepStand.position);
+            Require(schoolPhase==SchoolPhase.AtDesk && !showSchoolHours,"08:31 keeps the accepted shift active");
+            if(failed)yield break;
+            TestPhoneKey=KeyCode.F;yield return null;yield return null;
+            Require(schoolPhase==SchoolPhase.TeachLesson,"F prepares notes");
+            yield return At(schoolProps.BoardStand.position);
+            if(failed)yield break;
+            var bell=morning.Date.AddHours(15);
+            Ledger.Advance();Phone.Comms.SleepThrough();
+            int before=Ledger.For(false).Cash,bank=Ledger.For(false).Bank;
+            TestPhoneKey=KeyCode.F;yield return null;yield return null;
+            Require(schoolWorking && lessonEnd==bell,"morning lesson targets today's 15:00 bell");
+            if(failed)yield break;
+            yield return Until(()=>schoolPhase==SchoolPhase.Completed,12,"school shift completes");
+            var after=CaptureSchool();
+            int scheduled=(morning.DayOfWeek==DayOfWeek.Wednesday?180:0)+(morning.Day==1?940:0);
+            Require(after.Valid() && after.payReceived && after.lastShiftClockTicks==bell.Ticks &&
+                Ledger.For(false).Cash==before+SchoolPay && Ledger.For(false).Bank==Math.Max(0,bank-scheduled),
+                "morning shift pays once and ends on the same day");
+            RestoreSchool(JsonUtility.FromJson<SchoolState>(JsonUtility.ToJson(after)));
+            TestPhoneKey=KeyCode.F;yield return null;yield return null;
+            Require(!SchoolActive && !SchoolWorking && Ledger.For(false).Cash==before+SchoolPay,
+                "restored lesson cannot be paid twice");
         }
 
         // Exercise the real session with keyboard inputs, without waiting between ticks.

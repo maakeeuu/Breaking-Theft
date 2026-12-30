@@ -3,7 +3,7 @@ using System;
 namespace ABQ
 {
     // One session timeline shared by the two actors, independent of the selected phone.
-    internal sealed class GameClock
+    internal sealed partial class GameClock
     {
         static readonly DateTime FirstDawn = new DateTime(2009, 6, 9, 6, 0, 0);
         const double Day = 96 * 60, Night = 24 * 60, Cycle = Day + Night;

@@ -134,6 +134,8 @@ namespace ABQ
             if (!TryGetComponent<Cast>(out actorCast)) actorCast=gameObject.AddComponent<Cast>();
             motion=GetComponent<WalterMotion>();
             groundCast=GetComponent<Cast>();
+            var variants=Resources.Load<ShaderVariantCollection>("ABQ/StreetVariants");
+            if(variants && !variants.isWarmedUp)variants.WarmUp();
             Weapon = new Revolver(this,motion);
             Keys = new HouseKeys(this,motion);
             Cash = new CashCarry(this,motion,menu.Ledger);
@@ -164,7 +166,7 @@ namespace ABQ
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
-            if(!Probe.Active || PauseMenu.StoryTest)Rv=new Motorhome(this);
+            if(!Probe.Active || PauseMenu.StoryTest || Probe.MeasureVehicles)Rv=new Motorhome(this);
             ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
@@ -461,6 +463,8 @@ namespace ABQ
                 ambienceActive=true;
                 MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
+                foreach(var vehicle in vehicles)vehicle.AdvanceSlide(elapsed);
+                Rv?.Drive.AdvanceSlide(elapsed);
                 Cash.AdvanceWorld(elapsed);
                 Vending.AdvanceWorld(elapsed);
                 Keys.AdvanceWorld(elapsed);
@@ -492,11 +496,14 @@ namespace ABQ
             if(WorldTraversalActive && (Health.Dead || Fall.Active || Pool.Wet || Car.Occupied))CancelWorldTraversal();
             if(Health.Dead)
             {
-                if(menu.Paused)return;
-                if(Health.DeathFrame(Time.unscaledDeltaTime))Revive();
+                // The defeat screen owns its clock. Let the body finish its
+                // initial reaction without advancing the free-roam respawn.
+                if(menu.Paused && (!menu.MissionFailed || elapsed<=0))return;
+                if(!menu.MissionFailed && Health.DeathFrame(Time.unscaledDeltaTime))Revive();
                 else if(!Fall.Active)
                 {
-                    if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,Health.Elapsed/.92f);
+                    float age=menu.MissionFailed?menu.FailureElapsed:Health.Elapsed;
+                    if(!Pool.Wet)motion.Crouch=Mathf.SmoothStep(0,1,age/.92f);
                     motion.Drive(0,elapsed);
                 }
                 return;
@@ -884,6 +891,9 @@ namespace ABQ
             bool flying=SwitchFlightRunning;
             if(menu.HasCase && !menu.Paused)motion.HoldCase();
             if(!menu.StoryView())UpdateView();
+            // The switch flight owns its temporary zoom and restores the saved camera.
+            if(!flying && view.farClipPlane!=menu.DrawDistance)
+                view.farClipPlane=menu.DrawDistance;
             MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,flying);
         }
 
@@ -893,6 +903,11 @@ namespace ABQ
             {
                 flight.Advance(Time.unscaledDeltaTime);
                 if(!flight.Running)flightReleaseFrame=Time.frameCount;
+                return;
+            }
+            if(menu.MissionFailed && Health.Dead && Fall.Active && Time.deltaTime>0)
+            {
+                Fall.Display(Time.deltaTime);
                 return;
             }
             if(menu.Paused || menu.Choosing)return;

@@ -2,25 +2,39 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal sealed partial class Car
+    // The outlet must still be able to reach this exact filler when the
+    // payment commits. The parked vehicle's pivot can be several metres away.
+    internal interface IFuelReceiver
+    {
+        Transform Root {get;}
+        Vector3 FuelPort {get;}
+        double FuelLitres {get;}
+        bool PumpReady {get;}
+        FuelTank.Offer PumpQuote();
+        bool PumpPurchase(FuelTank.Offer offer,FuelStations.Outlet hose);
+    }
+
+    internal sealed partial class Car : IFuelReceiver
     {
         readonly FuelTank tank=new();
-        internal double FuelLitres=>tank.Litres;
+        public double FuelLitres=>tank.Litres;
+        Transform IFuelReceiver.Root=>Root;
         internal bool OutOfFuel=>tank.Empty;
         internal bool AtPump {get; private set;}
         internal FuelTank.Offer FuelOffer {get; private set;}
         internal float FuelProgress {get; private set;}
         int lastOfferFrame=-1;
 
-        internal bool PumpReady=>!Occupied && OwnsActor && !unattended && !Airborne && !Cranking &&
-            !Running && Mathf.Abs(speed)<.08f && FuelStations.NearPump(Position);
-        internal Vector3 FuelPort=>model.Body.TransformPoint(IsJesse?
+        public bool PumpReady=>!Occupied && OwnsActor && !unattended && !Slide.Active && !Airborne && !OnSide && !Cranking &&
+            !Running && Mathf.Abs(speed)<.08f;
+        public Vector3 FuelPort=>model.Body.TransformPoint(IsJesse?
             new Vector3(-.924f,.79f,-2.03f):new Vector3(-.919f,.89f,-1.85f));
 
         // The on-foot pump sequence uses the same atomic quote and purchase
         // validation as the vehicle HUD without exposing the tank itself.
-        internal FuelTank.Offer PumpQuote()=>tank.Quote(walk.menu.Ledger.For(actorCast.IsJesse),true);
-        internal bool PumpPurchase(FuelTank.Offer offer)=>PumpReady && !offer.Delivery && tank.Purchase(walk.menu.Ledger,actorCast.IsJesse,offer);
+        public FuelTank.Offer PumpQuote()=>tank.Quote(walk.menu.Ledger.For(actorCast.IsJesse),true);
+        public bool PumpPurchase(FuelTank.Offer offer,FuelStations.Outlet hose)=>!offer.Delivery &&
+            hose!=null && hose.Accepts(this) && tank.Purchase(walk.menu.Ledger,actorCast.IsJesse,offer);
 
         void ConsumeFuel(float elapsed)
         {
@@ -51,9 +65,10 @@ namespace ABQ
                 FuelProgress=0;
                 return;
             }
-            AtPump=FuelStations.NearPump(Position);
+            bool reachable=World.Stations.CanReach(this);
+            AtPump=reachable || FuelStations.NearPump(Position);
             // The roadside truck is the only service available from the seat.
-            if(!tank.Empty || AtPump && World.Stations.CanReach(this))
+            if(!tank.Empty || reachable)
             {
                 FuelProgress=0;
                 return;

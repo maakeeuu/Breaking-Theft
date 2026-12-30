@@ -4,7 +4,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace ABQ
 {
     // Rev2 metre coordinates. The coach, doorway, workbench and cockpit all travel together.
-    internal sealed class Motorhome : System.IDisposable
+    internal sealed partial class Motorhome : System.IDisposable
     {
         enum State { Outside, Boarding, Aisle, Driver, Leaving }
         readonly Walk walk;
@@ -267,7 +267,7 @@ namespace ABQ
             TestUse=false;
             if(state==State.Outside)
             {
-                if(!use || !ByDoor || !allowBoard)return false;
+                if(!use || Drive.Slide.Active || !ByDoor || !allowBoard)return false;
                 if(walk.menu.HasCase){Warn("Положите кейс в багажник Mesa");return false;}
                 OpenDoor(true);
             }
@@ -284,11 +284,14 @@ namespace ABQ
                 }
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.F))
                 {
-                    if(Drive.FuelLitres<=.001)Warn(Drive.RequestFuel()?"Топливо доставлено":"Остановитесь для заправки");
+                    if(Drive.FuelLitres<=0)Warn(Drive.AtPump?"Выйдите к колонке":
+                        Drive.RequestFuel()?"Топливо доставлено":"Остановитесь для заправки");
                     else Drive.ToggleEngine();
                 }
                 if(!Probe.Active && Input.GetKeyDown(KeyCode.L))Drive.ToggleLights();
-                Drive.Tick(dt,axes,!Probe.Active && Input.GetKey(KeyCode.Space),!Probe.Active && Input.GetKey(KeyCode.B));
+                bool hand=!Probe.Active && Input.GetKey(KeyCode.Space);
+                float pitch=AirControls.ReadPitch();
+                Drive.Tick(dt,axes,hand,!Probe.Active && Input.GetKey(KeyCode.B),pitch);
                 DriverPose(axes.y,dt);
                 return true;
             }

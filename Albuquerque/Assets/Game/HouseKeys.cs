@@ -4,7 +4,7 @@ using Object = UnityEngine.Object;
 namespace ABQ
 {
     // One physical ring. An inventory entry exists only while a hero owns it.
-    internal sealed class HouseKeys : System.IDisposable
+    internal sealed partial class HouseKeys : System.IDisposable
     {
         enum State { Resting, Held, Pocket, Flying, Lost, Ignition }
         enum Gesture { None, Take, Place, Toss }

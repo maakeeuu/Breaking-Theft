@@ -22,6 +22,39 @@ namespace ABQ
         }
     }
 
+    // After opaque lighting and height fog, before windscreens and particles.
+    // The alpha pass reads the existing depth pyramid and blends in place.
+    [Serializable]
+    sealed class ValleyMist : CustomPass
+    {
+        readonly SandiaSky sky;
+        Material material;
+
+        internal ValleyMist(SandiaSky settings)
+        {
+            name="Valley mist";
+            sky=settings;
+            targetColorBuffer=TargetBuffer.Camera;
+            targetDepthBuffer=TargetBuffer.None;
+        }
+
+        protected override void Setup(ScriptableRenderContext context,CommandBuffer cmd)
+        {
+            material=CoreUtils.CreateEngineMaterial(Resources.Load<Shader>("NM/SandiaSky"));
+        }
+
+        protected override void Execute(CustomPassContext ctx)
+        {
+            var props=ctx.propertyBlock;
+            props.SetMatrix("_PixelCoordToViewDirWS",ctx.hdCamera.mainViewConstants.pixelCoordToViewDirWS);
+            props.SetVector("_AbqSun",sky.solar.value);
+            props.SetVector("_AbqClimate",sky.climate.value);
+            CoreUtils.DrawFullScreen(ctx.cmd,material,props,2);
+        }
+
+        protected override void Cleanup()=>CoreUtils.Destroy(material);
+    }
+
     [Preserve]
     public sealed class SandiaRenderer : SkyRenderer
     {
@@ -48,6 +81,7 @@ namespace ABQ
             noise.SetPixelData(pixels,0);
             noise.Apply(true,true);
             material.SetTexture("_AbqNoise",noise);
+            material.SetTexture("_AbqRelief",Resources.Load<Texture2D>("NM/Sandia"));
         }
 
         public override void Cleanup()
