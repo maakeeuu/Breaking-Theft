@@ -49,7 +49,9 @@ namespace ABQ
         {
             data??=new BloodCargoState();
             if(!data.Valid())data=new BloodCargoState();
-            bloodPhase=JesseUnlocked?data.phase:BloodPhase.Locked;
+            // Saves written before this mission have no state field. Once the
+            // school chapter is complete, migrate them to the invitation.
+            bloodPhase=JesseUnlocked?(data.phase==BloodPhase.Locked?BloodPhase.RingPending:data.phase):BloodPhase.Locked;
             bloodPride=data.pride;bloodBatOwned=data.batOwned;bloodBatModified=data.batModified;bloodGuardKilled=data.guardKilled;bloodProductTaken=data.productTaken;
             bloodCallTime=0;bloodCallLine=0;bloodCallFinal=false;
             bloodProps?.ShowShopBat(bloodPhase==BloodPhase.NeedBat);
@@ -98,7 +100,8 @@ namespace ABQ
             }
             if(bloodPhase==BloodPhase.Yard)
             {
-                if(use&&bloodBatModified&&bloodProps.Enforcer&&!bloodProps.EnforcerDead &&
+                bool attack=use||!Probe.Active&&Input.GetMouseButtonDown(0);
+                if(attack&&bloodBatModified&&bloodProps.Enforcer&&!bloodProps.EnforcerDead &&
                     (player.position-bloodProps.GuardPoint).sqrMagnitude<3.2f*3.2f)
                 {bloodGuardKilled=true;bloodPride=Mathf.Clamp(bloodPride+1,-1,1);bloodProps.KillGuard();bloodProps.ShowGuard(true);StoryNotice("Заберите товар");RequestAutosave();return true;}
                 if(use&&bloodProps.Product&&(player.position-bloodProps.ProductPoint).sqrMagnitude<2.1f*2.1f &&
