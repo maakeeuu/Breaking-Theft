@@ -246,6 +246,46 @@ for i in range(16):
  tattoo([(.53+h/.052*cos(a+k),1.054+h*sin(a+k)) for h,k in [(.038,0),(.016,-.19),(.005,0),(.016,.19),(.038,0)]],.0014)
 for i in range(5):
  tattoo([(.53+.08*k+.15*sin(k*.52+i),.963+i*.008+.006*cos(k*.73+i)) for k in range(-9,10)])
+# Facial hair pass. The source brow atlas can read as pale under a bright HDRP
+# key, so add physically dark, raised fibre rows that follow the skin surface.
+def face_path(points, radius, material, bone=head):
+ pts=[]
+ for x,z in points:
+  p=hit(face,x,z,-.00075)
+  if p is not None: pts.append(p+V((0,-.00075,0)))
+ if len(pts)>1: detail.tube(pts,radius,material,bone,6)
+for side in (-1,1):
+ # Two short rows create an irregular, trimmed moustache with a centre break.
+ for row in range(2):
+  pts=[]
+  for i in range(11):
+   t=i/10
+   x=side*(.006+.056*t)
+   z=1.675-row*.004 + .006*sin(t*pi) - .004*t
+   pts.append((x,z))
+  face_path(pts,.00125 if row==0 else .0009,coal)
+# Compact soul patch and cheek transitions connect to the existing chin fibres.
+face_path([(0,1.624),(0,1.616),(0,1.608),(0,1.600)],.00145,coal)
+for side in (-1,1):
+ face_path([(side*(.035+.010*i),1.622-.007*i) for i in range(5)],.00085,bronze)
+# Dark eyebrow relief. It sits on the authored brow surface with a slight arch.
+for side in (-1,1):
+ face_path([(side*(.015+.052*i/10),1.754+.009*sin(pi*i/10)-.002*i/10) for i in range(11)],.00155,coal)
+# Garment top-stitching is geometry, not a painted oval. It follows the front cloth
+# BVH and is bound to the chest so seams remain stable during animation.
+def cloth_path(points, radius=.00075):
+ pts=[]
+ for x,z in points:
+  p=hit(tee,x,z,.0012)
+  if p is not None: pts.append(p+V((0,-.0012,0)))
+ if len(pts)>1: detail.tube(pts,radius,bronze,chest,4)
+# Twin placket seams, pocket edge and shoulder/cuff accents.
+for side in (-1,1):
+ cloth_path([(side*(.020+.006*j/8),1.165+.030*j) for j in range(9)],.00065)
+cloth_path([(x,1.395+.006*sin((x+.08)*20)) for x in [(-.12+.24*j/16) for j in range(17)]],.0007)
+cloth_path([(side*(.100+.095*j/10),1.355+.004*sin(pi*j/10)) for j in range(11)],.00065)
+for side in (-1,1):
+ cloth_path([(side*(.205+.035*j/8),1.055+.004*sin(pi*j/8)) for j in range(9)],.0007)
 detail.finish('BC_Engraving')
 # A single atlas for small trim uses the original project's calibrated
 # material responses. No second copy of the large civilian skin or cloth maps.
@@ -306,3 +346,6 @@ bpy.ops.export_scene.fbx(filepath=str(folder/'Custodian.fbx'),use_selection=True
 if '--working-copy' in sys.argv:
  tmp=Path(sys.argv[sys.argv.index('--working-copy')+1])
  bpy.ops.wm.save_as_mainfile(filepath=str(tmp),compress=True,copy=True)
+
+
+
