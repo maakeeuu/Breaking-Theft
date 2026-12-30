@@ -32,6 +32,7 @@ sealed class TestPhone {
     public bool CheckAlarm()=>Alarm.Trigger(Clock.Now);
 }
 enum SchoolPhase { Locked, GoToSchool, AtDesk, Completed, TeachLesson }
+/*BLOOD_PHASE*/
 sealed class Host {
     const int SchoolPay=180;
     readonly GameClock Clock=new();
@@ -41,6 +42,7 @@ sealed class Host {
     DateTime lessonEnd;
     bool schoolPayReceived, schoolWorking=true, snapshot;
     SchoolPhase schoolPhase=SchoolPhase.TeachLesson;
+    BloodPhase bloodPhase=BloodPhase.Locked;
     Host(){Ledger=new Finances(Clock);Phone=new TestPhone(Clock);}
     void StoryNotice(string s) {}
     void ClearMissionHistory() {}
@@ -65,8 +67,10 @@ sealed class Host {
         if(late.Clock.Now!=day.AddHours(17).AddMinutes(49) || !late.snapshot ||
            profile.Cash!=227 || profile.Bank!=1842 || inbox.Threads.Sum(t=>t.Count)!=3 ||
            inbox.Missed!=1 || !late.Phone.Alarm.Due.HasValue)return 11;
+        if(late.bloodPhase!=BloodPhase.RingPending)return 15;
+        late.bloodPhase=BloodPhase.FirstCall;
         late.FinishSchoolShift();
-        if(profile.Cash!=227 || inbox.Threads.Sum(t=>t.Count)!=3)return 12;
+        if(profile.Cash!=227 || inbox.Threads.Sum(t=>t.Count)!=3 || late.bloodPhase!=BloodPhase.FirstCall)return 12;
         var evening=new Host();
         evening.Clock.SkipTo(day.AddHours(18).AddMinutes(30));
         evening.Ledger.Advance();evening.Phone.Comms.SleepThrough();
@@ -119,7 +123,11 @@ class SchoolShiftSnapshot(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="abq-shift-") as tmp:
             temp = Path(tmp)
             gate = src[src.index("static bool SchoolOpen("):src.index("void StartSchool()")]
-            (temp/"Host.cs").write_text(HOST.replace("/*FINISH*/", gate + src[start:end]), encoding="utf-8")
+            blood = (ASSETS/"Interface/BloodCargo.cs").read_text(encoding="utf-8-sig")
+            phase = re.search(r"internal enum BloodPhase\s*:\s*byte\s*\{[^}]+\}", blood)
+            self.assertIsNotNone(phase, "Blood Cargo phase enum missing")
+            host = HOST.replace("/*BLOOD_PHASE*/", phase.group(0))
+            (temp/"Host.cs").write_text(host.replace("/*FINISH*/", gate + src[start:end]), encoding="utf-8")
             files = [ASSETS/f for f in ("Game/GameClock.cs", "Game/Finances.cs", "Game/FuelTank.cs",
                      "Game/PhoneBook.cs", "Interface/Mobile.cs", "Interface/PhoneAlarm.cs")]
             includes = "".join(f'<Compile Include="{escape(str(f))}"/>' for f in files)
