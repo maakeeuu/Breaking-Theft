@@ -84,7 +84,7 @@ namespace ABQ
         void SpawnEnforcer()
         {
             var asset=Resources.Load<GameObject>("NM/Custodian");
-            if(asset){Enforcer=Object.Instantiate(asset,GuardPoint,Quaternion.Euler(0,215,0));Enforcer.name="BloodCargo Enforcer";var def=Enforcer.GetComponent<NpcRigDefinition>();var motion=Enforcer.GetComponent<WalterMotion>()??Enforcer.AddComponent<WalterMotion>();motion.ConfigureSandboxRig(def);motion.Drive(0,.01f);var c=Enforcer.GetComponent<Collider>()??Enforcer.AddComponent<CapsuleCollider>();c.isTrigger=false;}
+            if(asset){Enforcer=Object.Instantiate(asset,GuardPoint,Quaternion.Euler(0,215,0));Enforcer.name="BloodCargo Enforcer";foreach(var t in Enforcer.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("WW_",StringComparison.Ordinal))t.name="NPC_"+t.name;var def=Enforcer.GetComponent<NpcRigDefinition>();var motion=Enforcer.GetComponent<WalterMotion>()??Enforcer.AddComponent<WalterMotion>();motion.ConfigureSandboxRig(def);motion.Drive(0,.01f);var c=Enforcer.GetComponent<Collider>()??Enforcer.AddComponent<CapsuleCollider>();c.isTrigger=false;}
             else Enforcer=Cube("BloodCargo Enforcer",GuardPoint+Vector3.up,new Vector3(.7f,2f,.5f),skin);
             Enforcer.SetActive(false);
         }
