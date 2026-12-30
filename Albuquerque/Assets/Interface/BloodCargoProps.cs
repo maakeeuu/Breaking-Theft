@@ -90,6 +90,7 @@ namespace ABQ
         }
         internal void ShowShopBat(bool visible){if(Bat)Bat.gameObject.SetActive(visible);if(Nails)Nails.gameObject.SetActive(visible);}
         internal void ShowGuard(bool visible){if(Enforcer)Enforcer.SetActive(visible);if(Product)Product.gameObject.SetActive(visible);}
+        internal void PlaceProductAtGarage(){if(Product){Product.position=GarageBench+new Vector3(.18f,.24f,.08f);Product.gameObject.SetActive(true);}}
         internal void KillGuard(){EnforcerDead=true;if(Enforcer){var c=Enforcer.GetComponent<Collider>();if(c)c.enabled=false;var m=Enforcer.GetComponent<WalterMotion>();if(m)m.enabled=false;Enforcer.transform.Rotate(0,0,82);}}
         internal void ShowModifiedBat(bool visible){if(ModifiedBat)ModifiedBat.gameObject.SetActive(visible);}
         public void Dispose(){if(root)Object.Destroy(root);foreach(var o in owned)if(o)Object.Destroy(o);owned.Clear();}

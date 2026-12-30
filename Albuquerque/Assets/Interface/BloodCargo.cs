@@ -111,7 +111,7 @@ namespace ABQ
             }
             if(bloodPhase==BloodPhase.ReturnHome)
             {
-                if(use&&Near(bloodProps.GarageBench,4.2f)){bloodPhase=BloodPhase.FinalCall;BeginBloodCall(true);return true;}
+                if(use&&Near(bloodProps.GarageBench,4.2f)){bloodProps.PlaceProductAtGarage();bloodPhase=BloodPhase.FinalCall;BeginBloodCall(true);return true;}
                 return false;
             }
             return false;
