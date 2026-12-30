@@ -1,0 +1,666 @@
+{
+  "origin": "Derived entirely from supplied project Steps recordings and original deterministic foley; no external source or asserted license.",
+  "outputCount": 56,
+  "output": [
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_concrete_0.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_0.wav",
+        "Steps/asphalt_1.wav"
+      ],
+      "samples": 9263,
+      "sampleRate": 48000,
+      "sha256": "7eee55e9c0822529674f3460a499bbc6704b6f8aca531d36ae1dda9f0abbe375",
+      "peak": 0.57,
+      "rms": 0.0749
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_concrete_0.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_0.wav",
+        "Steps/asphalt_1.wav"
+      ],
+      "samples": 11850,
+      "sampleRate": 48000,
+      "sha256": "7ab4d18e72c9d0261d7d2b70478d111ec80a5f51a6b80fdbf83231140b7b2f70",
+      "peak": 0.62,
+      "rms": 0.0745
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_concrete_1.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_1.wav",
+        "Steps/asphalt_2.wav"
+      ],
+      "samples": 10174,
+      "sampleRate": 48000,
+      "sha256": "ea23ec91226e020f919c2d47df0c871c54c38dd833e2e5ef10b3e9cc7bdcedb5",
+      "peak": 0.57,
+      "rms": 0.0603
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_concrete_1.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_1.wav",
+        "Steps/asphalt_2.wav"
+      ],
+      "samples": 11757,
+      "sampleRate": 48000,
+      "sha256": "2372376d169db20f6756eb3e7ee548ae5261492301213bb8ee093ffac2a3b6ed",
+      "peak": 0.62,
+      "rms": 0.0649
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_concrete_2.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_2.wav",
+        "Steps/asphalt_3.wav"
+      ],
+      "samples": 10282,
+      "sampleRate": 48000,
+      "sha256": "033c3e914076b0464f182739d8b322853b3590638261d5bd447177f1f777a367",
+      "peak": 0.57,
+      "rms": 0.0539
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_concrete_2.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_2.wav",
+        "Steps/asphalt_3.wav"
+      ],
+      "samples": 13427,
+      "sampleRate": 48000,
+      "sha256": "8ca319586474d841f22be08eda05d23415bd07cc62d8b9580e7841961d7cb6ae",
+      "peak": 0.62,
+      "rms": 0.0545
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_concrete_3.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_3.wav",
+        "Steps/asphalt_0.wav"
+      ],
+      "samples": 8870,
+      "sampleRate": 48000,
+      "sha256": "39c563efadb5d1e7d72aeb3658d9521e9a8b4e4c0e7a47a50c41b8e678098830",
+      "peak": 0.57,
+      "rms": 0.0501
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_concrete_3.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_3.wav",
+        "Steps/asphalt_0.wav"
+      ],
+      "samples": 13187,
+      "sampleRate": 48000,
+      "sha256": "48b007b4370e838d7fa218533413c3a76293d40b35da310e0835b6a70d494947",
+      "peak": 0.62,
+      "rms": 0.0451
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_brick_0.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_0.wav",
+        "Steps/gravel_1.wav"
+      ],
+      "samples": 9319,
+      "sampleRate": 48000,
+      "sha256": "d0878a6479d184e0e6eda0044e88a11a744a51bdc6f17c66c1f36bf1af460392",
+      "peak": 0.57,
+      "rms": 0.0719
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_brick_0.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_0.wav",
+        "Steps/gravel_1.wav"
+      ],
+      "samples": 13262,
+      "sampleRate": 48000,
+      "sha256": "75569c3ab1edab4f96e47b17598b6b11654dc48924f5b5d2dc6657c4d3873bb0",
+      "peak": 0.62,
+      "rms": 0.0702
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_brick_1.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_1.wav",
+        "Steps/gravel_2.wav"
+      ],
+      "samples": 9406,
+      "sampleRate": 48000,
+      "sha256": "be39e46e12cf222e63895b607b5a91cf42bfc86ed22a79a0f0d3c882efe6e7ac",
+      "peak": 0.57,
+      "rms": 0.0666
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_brick_1.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_1.wav",
+        "Steps/gravel_2.wav"
+      ],
+      "samples": 13097,
+      "sampleRate": 48000,
+      "sha256": "578f3fd24205f8f840032ec0ac784f658fe1916ed6b87426d5171cf674671cef",
+      "peak": 0.62,
+      "rms": 0.0647
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_brick_2.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_2.wav",
+        "Steps/gravel_3.wav"
+      ],
+      "samples": 9726,
+      "sampleRate": 48000,
+      "sha256": "d55c9e839c4f93d950985874ba5d67578f4115a0423a59f5b1e05262c3ce8a73",
+      "peak": 0.57,
+      "rms": 0.0493
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_brick_2.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_2.wav",
+        "Steps/gravel_3.wav"
+      ],
+      "samples": 12623,
+      "sampleRate": 48000,
+      "sha256": "70a2703201c0ad9a8ccb7fff4e48ffc6075e3765f2cd4808f0df8f1afed826b0",
+      "peak": 0.62,
+      "rms": 0.0556
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_brick_3.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_3.wav",
+        "Steps/gravel_0.wav"
+      ],
+      "samples": 9976,
+      "sampleRate": 48000,
+      "sha256": "563411322e41bf8da5c601cdd7b881f6c1b711ce9016a2d4b745654927bd4065",
+      "peak": 0.57,
+      "rms": 0.0517
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_brick_3.wav",
+      "sourceProjectClips": [
+        "Steps/concrete_3.wav",
+        "Steps/gravel_0.wav"
+      ],
+      "samples": 12625,
+      "sampleRate": 48000,
+      "sha256": "f4aa1cd421319a49d64b6ddaa76879acaf9cf8fa94871a3cb1843ab4edc8f589",
+      "peak": 0.62,
+      "rms": 0.057
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_stone_0.wav",
+      "sourceProjectClips": [
+        "Steps/tile_0.wav",
+        "Steps/concrete_1.wav"
+      ],
+      "samples": 9976,
+      "sampleRate": 48000,
+      "sha256": "cd4ffc99ab29db143451304082a04198f47a74e5cc647962afcf9138bbf3a663",
+      "peak": 0.57,
+      "rms": 0.0781
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_stone_0.wav",
+      "sourceProjectClips": [
+        "Steps/tile_0.wav",
+        "Steps/concrete_1.wav"
+      ],
+      "samples": 12023,
+      "sampleRate": 48000,
+      "sha256": "c4254b9d94e500156804d955c0a157bf0ba82706cf9e39d9e646aedd15a6f02d",
+      "peak": 0.62,
+      "rms": 0.088
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_stone_1.wav",
+      "sourceProjectClips": [
+        "Steps/tile_1.wav",
+        "Steps/concrete_2.wav"
+      ],
+      "samples": 9597,
+      "sampleRate": 48000,
+      "sha256": "5586b44599981bbcf3cea8f1a523a7ac1347068b1277e07d769d516c1db704f0",
+      "peak": 0.57,
+      "rms": 0.0598
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_stone_1.wav",
+      "sourceProjectClips": [
+        "Steps/tile_1.wav",
+        "Steps/concrete_2.wav"
+      ],
+      "samples": 12675,
+      "sampleRate": 48000,
+      "sha256": "962db44088b776fa21de153c3a232316c03717a305af8869a79f153a9a919d69",
+      "peak": 0.62,
+      "rms": 0.0641
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_stone_2.wav",
+      "sourceProjectClips": [
+        "Steps/tile_2.wav",
+        "Steps/concrete_3.wav"
+      ],
+      "samples": 9257,
+      "sampleRate": 48000,
+      "sha256": "eade6f00b79e84cb7684cc7e89f1a69396ea69c6f07b1b6c005340113bde54dc",
+      "peak": 0.57,
+      "rms": 0.0638
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_stone_2.wav",
+      "sourceProjectClips": [
+        "Steps/tile_2.wav",
+        "Steps/concrete_3.wav"
+      ],
+      "samples": 12016,
+      "sampleRate": 48000,
+      "sha256": "64582cd1d1e026d612e62b9f10af34e55865ddd8565dfe5e17d1957aca912431",
+      "peak": 0.62,
+      "rms": 0.0734
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_stone_3.wav",
+      "sourceProjectClips": [
+        "Steps/tile_3.wav",
+        "Steps/concrete_0.wav"
+      ],
+      "samples": 8582,
+      "sampleRate": 48000,
+      "sha256": "00e4a2b4dde4a4765761d6d7756c5ec4c1d6542a155750ddb4ddc4eac8381566",
+      "peak": 0.57,
+      "rms": 0.1032
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_stone_3.wav",
+      "sourceProjectClips": [
+        "Steps/tile_3.wav",
+        "Steps/concrete_0.wav"
+      ],
+      "samples": 12136,
+      "sampleRate": 48000,
+      "sha256": "a001d70b8dd289fdbb051191fd9562263358b73b5b9ad56026abcc756f0f4221",
+      "peak": 0.62,
+      "rms": 0.0961
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_metal_0.wav",
+      "sourceProjectClips": [
+        "Steps/metal_0.wav",
+        "Steps/metal_1.wav"
+      ],
+      "samples": 9929,
+      "sampleRate": 48000,
+      "sha256": "80e37d14d160bf6060cbbaf01618735b1f1068336220958167d1bc0167f8171b",
+      "peak": 0.57,
+      "rms": 0.055
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_metal_0.wav",
+      "sourceProjectClips": [
+        "Steps/metal_0.wav",
+        "Steps/metal_1.wav"
+      ],
+      "samples": 12425,
+      "sampleRate": 48000,
+      "sha256": "8e0250765cb95247cddf1d64a6d86772dfcc4209d8791e5e6dece47cb2c217a6",
+      "peak": 0.62,
+      "rms": 0.0702
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_metal_1.wav",
+      "sourceProjectClips": [
+        "Steps/metal_1.wav",
+        "Steps/metal_2.wav"
+      ],
+      "samples": 8645,
+      "sampleRate": 48000,
+      "sha256": "c344fff95600cd61f41d95b33165a85545a0e59ce51e790f39942c6038d64b78",
+      "peak": 0.57,
+      "rms": 0.0537
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_metal_1.wav",
+      "sourceProjectClips": [
+        "Steps/metal_1.wav",
+        "Steps/metal_2.wav"
+      ],
+      "samples": 12663,
+      "sampleRate": 48000,
+      "sha256": "4f56055998114d97f310feeac8d8e0876fabdf0fc6de3070acce5dc302b32a48",
+      "peak": 0.62,
+      "rms": 0.063
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_metal_2.wav",
+      "sourceProjectClips": [
+        "Steps/metal_2.wav",
+        "Steps/metal_3.wav"
+      ],
+      "samples": 9324,
+      "sampleRate": 48000,
+      "sha256": "8c3c39792e38d5f9e31f97a1a2d56d89023ea0e0989f0359b63ed28b70c2b2ed",
+      "peak": 0.57,
+      "rms": 0.0667
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_metal_2.wav",
+      "sourceProjectClips": [
+        "Steps/metal_2.wav",
+        "Steps/metal_3.wav"
+      ],
+      "samples": 12541,
+      "sampleRate": 48000,
+      "sha256": "0a4e83c0bdaef94e4b570fc4e6647900373b9a44128af9e2e384b176fc8fe50e",
+      "peak": 0.62,
+      "rms": 0.0771
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_metal_3.wav",
+      "sourceProjectClips": [
+        "Steps/metal_3.wav",
+        "Steps/metal_0.wav"
+      ],
+      "samples": 9990,
+      "sampleRate": 48000,
+      "sha256": "fcf53568d235b46c6b6ce0b50a03f704e4a005e07ef1ea6f92ebd050c2df56ae",
+      "peak": 0.57,
+      "rms": 0.0595
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_metal_3.wav",
+      "sourceProjectClips": [
+        "Steps/metal_3.wav",
+        "Steps/metal_0.wav"
+      ],
+      "samples": 11730,
+      "sampleRate": 48000,
+      "sha256": "d4b2fdbdfd4db00d8f170a8e1dc14d9f624aaf2cc7d4d0926f68ea52bb770480",
+      "peak": 0.62,
+      "rms": 0.0655
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_wood_0.wav",
+      "sourceProjectClips": [
+        "Steps/wood_0.wav",
+        "Steps/wood_1.wav"
+      ],
+      "samples": 9864,
+      "sampleRate": 48000,
+      "sha256": "7e842cd2b69dfe9c05fef12c0fba338cb732586ded0b8bccc251e0fa25fb48ff",
+      "peak": 0.57,
+      "rms": 0.0689
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_wood_0.wav",
+      "sourceProjectClips": [
+        "Steps/wood_0.wav",
+        "Steps/wood_1.wav"
+      ],
+      "samples": 12146,
+      "sampleRate": 48000,
+      "sha256": "66b83d1b4b0fdab558ff334b41d7f1f402dbba6704a36aa03112735310085aa3",
+      "peak": 0.62,
+      "rms": 0.0784
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_wood_1.wav",
+      "sourceProjectClips": [
+        "Steps/wood_1.wav",
+        "Steps/wood_2.wav"
+      ],
+      "samples": 8639,
+      "sampleRate": 48000,
+      "sha256": "feeb792f4732ac85aa1e88de696735425d353ffb14f9ffb2eee4b1666966fd5a",
+      "peak": 0.57,
+      "rms": 0.0773
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_wood_1.wav",
+      "sourceProjectClips": [
+        "Steps/wood_1.wav",
+        "Steps/wood_2.wav"
+      ],
+      "samples": 12289,
+      "sampleRate": 48000,
+      "sha256": "dc9cd586c47f46f68566704982ef9e618955b949098f989b654ef05fe31c291b",
+      "peak": 0.62,
+      "rms": 0.0802
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_wood_2.wav",
+      "sourceProjectClips": [
+        "Steps/wood_2.wav",
+        "Steps/wood_3.wav"
+      ],
+      "samples": 10336,
+      "sampleRate": 48000,
+      "sha256": "b4562da9339b48f0f8bc2027d58cbb5f0d7f5d8adcb9606db822e9369ba99e3b",
+      "peak": 0.57,
+      "rms": 0.0518
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_wood_2.wav",
+      "sourceProjectClips": [
+        "Steps/wood_2.wav",
+        "Steps/wood_3.wav"
+      ],
+      "samples": 12964,
+      "sampleRate": 48000,
+      "sha256": "ff096dde55db09d674296b1431a45a4f12188244335a6ee961f5d84bb8d3a2f4",
+      "peak": 0.62,
+      "rms": 0.051
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_wood_3.wav",
+      "sourceProjectClips": [
+        "Steps/wood_3.wav",
+        "Steps/wood_0.wav"
+      ],
+      "samples": 10133,
+      "sampleRate": 48000,
+      "sha256": "fb8b2c9e9a834523bbff8eda5537d5d1631b3d793b5e54305b6f0794b5bbeb2b",
+      "peak": 0.57,
+      "rms": 0.0561
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_wood_3.wav",
+      "sourceProjectClips": [
+        "Steps/wood_3.wav",
+        "Steps/wood_0.wav"
+      ],
+      "samples": 13258,
+      "sampleRate": 48000,
+      "sha256": "ea44cd257ab99da53858004c55e31791196f16baa2bc8a5ab2c8cf17365d67f3",
+      "peak": 0.62,
+      "rms": 0.0606
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_earth_0.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_0.wav",
+        "Steps/grass_1.wav"
+      ],
+      "samples": 8512,
+      "sampleRate": 48000,
+      "sha256": "0aefe145c5fa96aff61223b629f83a8711c9e3829a6b90a9f7c8fd1420424412",
+      "peak": 0.57,
+      "rms": 0.0578
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_earth_0.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_0.wav",
+        "Steps/grass_1.wav"
+      ],
+      "samples": 11776,
+      "sampleRate": 48000,
+      "sha256": "86d003ebc9fdb77298047fa9c9971c785ff0af45a5a5ece659b3c13c33421d08",
+      "peak": 0.62,
+      "rms": 0.0714
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_earth_1.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_1.wav",
+        "Steps/grass_2.wav"
+      ],
+      "samples": 8971,
+      "sampleRate": 48000,
+      "sha256": "d18ca904b5a6d3dce51ecbd4f69afd088fccd2fdd15f83f5120a6136e25af4eb",
+      "peak": 0.57,
+      "rms": 0.0581
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_earth_1.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_1.wav",
+        "Steps/grass_2.wav"
+      ],
+      "samples": 12897,
+      "sampleRate": 48000,
+      "sha256": "5d1eeb97cfae3a4900bb5a8d204576d1776f6c230cb2c85af4f27fb1b70f51e2",
+      "peak": 0.62,
+      "rms": 0.0589
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_earth_2.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_2.wav",
+        "Steps/grass_3.wav"
+      ],
+      "samples": 9204,
+      "sampleRate": 48000,
+      "sha256": "b5ac77fb2de8a3317893f81dcfbbf5ce16acfd1b8cacdf327d9e86fc56e6e305",
+      "peak": 0.57,
+      "rms": 0.0524
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_earth_2.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_2.wav",
+        "Steps/grass_3.wav"
+      ],
+      "samples": 12320,
+      "sampleRate": 48000,
+      "sha256": "e9ba2a8bc2f171db2b812c9ff711eb40658b43b8b7c69f2ad2c650e10b82f71e",
+      "peak": 0.62,
+      "rms": 0.0534
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/palm_earth_3.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_3.wav",
+        "Steps/grass_0.wav"
+      ],
+      "samples": 9461,
+      "sampleRate": 48000,
+      "sha256": "0a81e0db3111b99b19f6b48687ecbbe66c2d8c183f7cfb42d4e9fdc321454e9b",
+      "peak": 0.57,
+      "rms": 0.0756
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/brace_earth_3.wav",
+      "sourceProjectClips": [
+        "Steps/gravel_3.wav",
+        "Steps/grass_0.wav"
+      ],
+      "samples": 12223,
+      "sampleRate": 48000,
+      "sha256": "00f372eb84454d493a4b8639e005350fdfcfd1bb5842a1f92379d82ec4b2e958",
+      "peak": 0.62,
+      "rms": 0.0819
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/cloth_0.wav",
+      "sourceProjectClips": [
+        "Steps/carpet_0.wav",
+        "Steps/grass_1.wav"
+      ],
+      "samples": 15840,
+      "sampleRate": 48000,
+      "sha256": "25abae9ddbba1d7657242258908f52bbc0a37a787e15d802c0f35e014553bf37",
+      "peak": 0.39,
+      "rms": 0.0609
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/effort_0.wav",
+      "sourceProjectClips": [],
+      "samples": 16320,
+      "sampleRate": 48000,
+      "sha256": "a6aa494cfceeb72b84af31a87d930d6025062b5685b9797dcc18921e697fd305",
+      "peak": 0.36,
+      "rms": 0.0707
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/cloth_1.wav",
+      "sourceProjectClips": [
+        "Steps/carpet_1.wav",
+        "Steps/grass_2.wav"
+      ],
+      "samples": 16944,
+      "sampleRate": 48000,
+      "sha256": "2213d5f76b16ad00fc1d176254f8456cdbdbee814cbbc4a553869e52f691e889",
+      "peak": 0.39,
+      "rms": 0.0851
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/effort_1.wav",
+      "sourceProjectClips": [],
+      "samples": 18000,
+      "sampleRate": 48000,
+      "sha256": "1099db4999ca59b3325bce720b2be38984befa0e86e2020e77da4f4c484a9f7e",
+      "peak": 0.36,
+      "rms": 0.0738
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/cloth_2.wav",
+      "sourceProjectClips": [
+        "Steps/carpet_2.wav",
+        "Steps/grass_3.wav"
+      ],
+      "samples": 18048,
+      "sampleRate": 48000,
+      "sha256": "8fba3c55af306cb7c8fae7542707992349e5cd89b4b2534a0a6145d9ec86476b",
+      "peak": 0.39,
+      "rms": 0.0801
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/effort_2.wav",
+      "sourceProjectClips": [],
+      "samples": 19680,
+      "sampleRate": 48000,
+      "sha256": "8535a2485a206cf418d711c526d58942f45b04e34f924b0bec3d130b6748e079",
+      "peak": 0.36,
+      "rms": 0.0696
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/cloth_3.wav",
+      "sourceProjectClips": [
+        "Steps/carpet_3.wav",
+        "Steps/grass_0.wav"
+      ],
+      "samples": 19152,
+      "sampleRate": 48000,
+      "sha256": "449b914b28fb1a7021eea640746df5a5b5b96b17de40b33d46c0f3f90ba8c674",
+      "peak": 0.39,
+      "rms": 0.0605
+    },
+    {
+      "file": "Albuquerque/Assets/Game/Resources/TraversalAudio/effort_3.wav",
+      "sourceProjectClips": [],
+      "samples": 21360,
+      "sampleRate": 48000,
+      "sha256": "419aeb37cdf56de22204dc6a5d0726d27e94b6c9a85c70e3954e88189f4f2acb",
+      "peak": 0.36,
+      "rms": 0.0705
+    }
+  ]
+}

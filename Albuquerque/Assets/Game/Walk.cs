@@ -47,11 +47,12 @@ namespace ABQ
         internal Car MesaCar { get; private set; }
         internal Car JesseCar { get; private set; }
         internal FuelInteraction Fuel {get; private set;}
+        internal DrinkVending Vending {get; private set;}
         internal System.Collections.Generic.IReadOnlyList<Car> Vehicles => vehicles;
         internal Car Car => driver ?? (actorCast && actorCast.IsJesse?JesseCar:MesaCar);
-        internal bool CanSwitchHero => !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
+        internal bool CanSwitchHero => !DucatiOccupied && !NpcSandbox && !menu.AppearanceMenuOpen && !SwitchInputLocked && body && body.enabled && (driver==null || !driver.Occupied) &&
             Fall!=null && !Fall.Active && !Health.Dead && !Jumping && !Pool.Wet && !access.Moving &&
-            !menu.Paused && !menu.SleepBusy && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
+            !menu.Paused && !menu.SleepBusy && !WorldTraversalActive && !menu.HandsBusy && !menu.Phone.Open && !menu.Phone.Visible &&
             !menu.Wheel.Active && !Keys.Busy && !Cash.Busy;
         internal HeroCheckpoint CurrentCheckpoint => new(transform.position,transform.rotation,yaw,pitch,distance,access.Below);
         internal Car NearbyVehicle(float range)
@@ -159,7 +160,9 @@ namespace ABQ
             JesseCar=new Car(this,motion,body,MesaCar.World,VehicleWorldPolicy.JesseParking,
                 Quaternion.Euler(0,VehicleWorldPolicy.JesseParkingHeading,0));
             vehicles=new[]{MesaCar,JesseCar};
+            SpawnDucati();
             Fuel=new FuelInteraction(this,motion);
+            Vending=new DrinkVending(this,motion,MesaCar.World.VendingMachines);
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
@@ -173,14 +176,18 @@ namespace ABQ
 
         void OnDisable()
         {
+            AbortDucati();
             AbortSwitchFlight();
+            if(WorldTraversalActive)CancelWorldTraversal();
             ambience?.Reset();
             Fuel?.Cancel();
+            Vending?.Interrupt();
             if(windowActive)EndWindowVault(false);
         }
 
         void OnDestroy()
         {
+            DisposeTraversalAudio();
             Dynamics?.Dispose();
             flight?.Dispose();
             Fall?.Dispose();
@@ -190,6 +197,8 @@ namespace ABQ
                 motion.OnStep-=dust.Step;
                 dust.Dispose();
             }
+            Vending?.Dispose();
+            DisposeDucati();
             Rv?.Dispose();
             JesseCar?.Dispose();
             MesaCar?.Dispose();
@@ -345,6 +354,7 @@ namespace ABQ
 
         void Revive()
         {
+            AbortDucati();
             Rv?.Abort();
             Fall?.Clear();
             if(driver!=null){driver.AbortForRespawn();driver=null;}
@@ -381,8 +391,8 @@ namespace ABQ
         {
             get
             {
-                if(Car.Occupied || Rv?.Inside==true)return "Сначала выйдите из автомобиля.";
-                if(Fuel.Active || Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
+                if(DucatiOccupied || Car.Occupied || Rv?.Inside==true)return "Сначала выйдите из автомобиля.";
+                if(Vending.HandBusy || Fuel.Active || Health.Dead || Fall.Active || WorldTraversalActive || WorldSeatActive || Jumping || Pool.Wet || access.Moving || access.Below ||
                     !body.enabled || !body.isGrounded || menu.SleepBusy || menu.Choosing ||
                     Keys.Busy || Cash.Busy || Weapon.Reloading || Weapon.Aiming)
                     return "Телепортация доступна, когда персонаж стоит на ногах.";
@@ -444,6 +454,7 @@ namespace ABQ
             // one driver reference until the next complete on-foot frame.
             if(driver!=null && !driver.Occupied && !Fall.Active)driver=null;
             float elapsed=Time.deltaTime;
+            if(NpcSandbox){AdvanceNpcSandbox(elapsed);return;}
             bool active=!menu.Paused && !menu.Choosing && elapsed>0;
             Weapon.AdvanceDrop(active?elapsed:0f);
             if(active)
@@ -455,6 +466,7 @@ namespace ABQ
                 foreach(var vehicle in vehicles)vehicle.AdvanceSlide(elapsed);
                 Rv?.Drive.AdvanceSlide(elapsed);
                 Cash.AdvanceWorld(elapsed);
+                Vending.AdvanceWorld(elapsed);
                 Keys.AdvanceWorld(elapsed);
             }
             try
@@ -471,6 +483,7 @@ namespace ABQ
         {
             if(menu.FilmPlaying)
             {
+                if(WorldTraversalActive)CancelWorldTraversal();
                 velocity=Vector3.zero;
                 vertical=turnRate=jumpGather=0;
                 ground.Rest();
@@ -478,7 +491,9 @@ namespace ABQ
                 return;
             }
             if(Fuel.Active && (Health.Dead || Fall.Active))Fuel.Cancel();
+            if(Vending.HandBusy && (Health.Dead || Fall.Active || Pool.Wet || Car.Occupied))Vending.Interrupt();
             if(windowActive && (Health.Dead || Fall.Active))EndWindowVault(false);
+            if(WorldTraversalActive && (Health.Dead || Fall.Active || Pool.Wet || Car.Occupied))CancelWorldTraversal();
             if(Health.Dead)
             {
                 // The defeat screen owns its clock. Let the body finish its
@@ -519,6 +534,13 @@ namespace ABQ
                 }
                 return;
             }
+            // Traversal owns input and controller motion until a supported landing or safe abort.
+            if(WorldTraversalActive)
+            {
+                if(!menu.Paused && !menu.Choosing && elapsed>0)
+                {Health.Advance(elapsed,false);AdvanceWorldTraversal(elapsed);}
+                return;
+            }
             if(menu.SleepBusy)
             {
                 velocity=Vector3.zero;
@@ -530,6 +552,7 @@ namespace ABQ
                 else motion.Drive(0,elapsed);
                 return;
             }
+            if(AdvanceDucati(elapsed))return;
             if(Car.Occupied)
             {
                 if(menu.Paused || menu.Choosing || elapsed<=0)return;
@@ -545,12 +568,12 @@ namespace ABQ
                     if(Rv.Inside)return;
                 }
                 else if(Rv.Advance(elapsed,CanSwitchHero && body.isGrounded && !menu.StoryInputUsed &&
-                    !WorldSeatActive && !WorldTraversalActive && !Fuel.Active && !Weapon.Reloading && !Weapon.Aiming))
+                    !WorldSeatActive && !WorldTraversalActive && !Vending.HandBusy && !Fuel.Active && !Weapon.Reloading && !Weapon.Aiming))
                     return;
             }
             if (Keys.InHand && (!Keys.Owned || menu.Phone.Open || menu.Wheel.Equipped)) Keys.Pocket();
             if (Cash.InHand && (menu.Phone.Open || menu.Wheel.Equipped)) Cash.Pocket();
-            Weapon.Show(!Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
+            Weapon.Show(!menu.HasCase && !Vending.HandBusy && !Keys.InHand && !Keys.Busy && !Cash.InHand && !Cash.Busy && menu.Wheel.Equipped && !menu.Phone.Open && !menu.Phone.Visible &&
                 !Jumping && !Pool.Wet && motion.Swim <= 0 && !access.Moving && !access.Below);
             if (menu.Choosing)
             {
@@ -566,7 +589,7 @@ namespace ABQ
             float dt=elapsed/steps;
             for(int i=0;i<steps;i++)
             {
-                if(Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active || windowActive)break;
+                if(DucatiOccupied || Car.Occupied || menu.SleepBusy || Health.Dead || Fall.Active || windowActive)break;
                 StepWalking(dt,i==0,elapsed);
             }
         }
@@ -579,7 +602,7 @@ namespace ABQ
             motion.Injury=Health.Injury;
             if(AdvanceWorldTraversal(dt))return;
             var position=transform.position;
-            bool free = !menu.StoryInputUsed && !menu.HasCase && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
+            bool free = !Vending.HandBusy && !menu.StoryInputUsed && !menu.HasCase && !Fuel.Active && !Pool.Wet && !Jumping && !access.Moving && !menu.Phone.Open && !menu.Phone.Visible;
             Cash.Advance(dt,free && !Keys.Busy && !Keys.InHand && !access.Below,edges);
             Keys.Advance(dt,free && !Cash.Busy && !Cash.InHand && !Cash.CanTake,edges);
             // F/G already belong to cash or keys when one of those controls is active.
@@ -639,7 +662,15 @@ namespace ABQ
             }
             if(Fuel.OwnsInput)canEnter=false;
             if(Fuel.Active)toggle=jump=false;
+            if(Vending.Tick(dt,edges,use,canEnter && !Keys.InHand && !Cash.InHand && !menu.HandsBusy,false))
+            {
+                ground.Rest();velocity=Vector3.zero;turnRate=jumpGather=0;
+                menu.Quiet=quiet=false;return;
+            }
+            if(Vending.OwnsInput)canEnter=false;
+            if(Vending.HandBusy)toggle=jump=false;
             if(canEnter && edges && TryWindowVault(jump))return;
+            if(canEnter && !WorldSeatActive && !WorldTraversalActive && ApproachDucati(use))return;
             int approach=canEnter?VehicleWorldPolicy.PickApproach(MesaCar.ApproachPriority(position),
                 JesseCar.ApproachPriority(position),actorCast.IsJesse):-1;
             if(approach>=0 && vehicles[approach].Approach(canEnter,dt,edges))
@@ -694,6 +725,8 @@ namespace ABQ
                 RequestedGait=ReadGait(elapsed);
             }
             Vector3 desired=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(input.x,0,input.y),1);
+            // Keep the actual button direction; locomotion attenuation can become zero while turning away.
+            Vector3 traversalIntent=desired;
             if (Weapon.Aiming || Weapon.Raised > 0)
             {
                 float facing = Mathf.MoveTowardsAngle(transform.eulerAngles.y, yaw, 1000f*dt);
@@ -725,6 +758,8 @@ namespace ABQ
             // Only a supported outdoor stance can initiate a jump. Preserve
             // momentum in flight, with limited steering and no second takeoff.
             bool canLaunch=Interior.At(position)==InteriorKind.Outside && !access.Below && !Jumping && body.isGrounded;
+            // A deliberate Space edge (or its existing gather window) alone can start contextual traversal.
+            if((jump || jumpGather>0f) && canLaunch && canEnter && !quiet && TryBeginWorldTraversal(traversalIntent,dt))return;
             if(jump && canLaunch && jumpGather<=0f)jumpGather=.075f;
             bool launch=jumpGather>0 && jumpGather<=dt && canLaunch;
             jumpPose=jumpGather>0 && canLaunch?Mathf.Sin(Mathf.PI*.7f*(1-jumpGather/.075f)):
@@ -750,13 +785,13 @@ namespace ABQ
             if(!access.Below)
             {
                 bool nearBoard=position.x>13 && position.x<15.62f && Mathf.Abs(position.z-12.475f)<.78f;
-                float step=Jumping?0:nearBoard?.39f:groundStep;
+                float step=Jumping||PollosSite.FlatBoHDoorAisle(position)?0:nearBoard?.39f:groundStep;
                 if(body.stepOffset!=step)body.stepOffset=step;
             }
             if(!Jumping)
             {
                 // Swimming, ladders, vehicles, interactions and ragdoll retain their existing root owners.
-                bool restricted=menu.HasCase || Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
+                bool restricted=Vending.HandBusy || menu.HasCase || Fuel.Active || Weapon.Raised>.01f || Weapon.Aiming || menu.Phone.Visible || access.Below || quiet;
                 if(restricted)RequestedGait=GroundGait.Walk;
                 float speed=GroundLocomotion.Speed(RequestedGait,groundCast && groundCast.IsJesse);
                 speed=ground.Pace(desired.sqrMagnitude>.0001f?speed:0,dt);
@@ -826,7 +861,7 @@ namespace ABQ
                 vertical=-1.5f;
             }
             motion.Air=Jumping?Mathf.Clamp01(.5f-.5f*vertical/launchSpeed):-1;
-            menu.HandsBusy=Jumping || Fuel.Active;
+            menu.HandsBusy=Jumping || Fuel.Active || Vending.HandBusy;
             var delta=transform.position-position;
             delta.y=0;
             float oldSpeed=GroundActualVelocity.magnitude;
@@ -877,10 +912,12 @@ namespace ABQ
             }
             if(menu.Paused || menu.Choosing)return;
             if(Rv?.Inside==true && !Health.Dead){Rv.View(Time.deltaTime);return;}
+            if(NpcSandbox){DisplayOrbit(Time.deltaTime);return;}
             using(AnimationLabCost.Open(1))Dynamics.CaptureFinalPose(Time.deltaTime);
-            dust?.Tick(Mathf.Min(.05f,Time.deltaTime));
+            dust?.Tick(Time.deltaTime);
             if(Fall.Active){Fall.Display(Time.unscaledDeltaTime);return;}
             if(Health.Dead)return;
+            if(DucatiOccupied){ViewDucati(Time.deltaTime);return;}
             if(Car.Occupied)
             {
                 Car.View(Time.deltaTime);
@@ -910,26 +947,34 @@ namespace ABQ
         void DisplayOrbit(float dt)
         {
             // Merge the shoulder camera with the lower stance and waterline.
-            float raised=Mathf.SmoothStep(0,1,Weapon.Raised);
-            float elevation=Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
+            float raised=NpcSandbox?0:Mathf.SmoothStep(0,1,Weapon.Raised);
+            float elevation=NpcSandbox?pitch:Pool.Wet ? Mathf.Max(6,pitch) : pitch-Weapon.Recoil*1.8f;
             var rot=Quaternion.Euler(elevation,yaw,0);
-            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:1.48f+.055f*raised);
-            pivot.y-=motion.Sneak*.14f+motion.VisualLandingImpact*.067f;
+            var pose=NpcSandbox && actorCast.NpcMotion?actorCast.NpcMotion:motion;
+            float cameraHeight=NpcSandbox?Mathf.Clamp(actorCast.NpcHeight*.84f,1.20f,1.55f):1.48f+.055f*raised;
+            Vector3 pivot=transform.position+Vector3.up*(access.Below?.79f:cameraHeight);
+            pivot.y-=pose.Sneak*.14f+(NpcSandbox?pose.Land:pose.VisualLandingImpact)*.067f;
             if(Pool.Wet)pivot.y=Mathf.Max(pivot.y,.23f);
             if(windowActive)pivot=WindowPivot(pivot);
+            if(!windowActive&&!NpcSandbox)pivot=TraversalOrbitPivot(pivot,dt);
+            else ResetTraversalOrbit();
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
-            float reach=ray.magnitude;
+            float desiredReach=ray.magnitude;
+            float reach=desiredReach;
             if(windowActive)reach=WindowCameraReach(pivot,ray.normalized,reach);
             else if(Physics.SphereCast(pivot,.133f,ray.normalized,out RaycastHit hit,reach,World,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(.048f,hit.distance-.034f);
-            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,reach,dt*3.3f));
-            view.transform.SetPositionAndRotation(pivot+ray.normalized*boom,rot);
+            float boomTarget=TraversalOrbitReach(pivot,ray.normalized,reach,desiredReach,dt);
+            float boomSpeed=(WorldTraversalActive||traversalOrbitFollowing||traversalCameraSettling)&&boomTarget<boom?4.8f:3.3f;
+            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,boomTarget,dt*boomSpeed));
+            Vector3 cameraPosition=TraversalSafeCameraPosition(pivot,pivot+ray.normalized*boom,dt);
+            view.transform.SetPositionAndRotation(cameraPosition,rot);
             view.cullingMask=boom<.45f?~(1<<8):~0;
         }
         public void SetOrbit(float horizontal,float vertical,float range)
         {
-            yaw=horizontal;pitch=vertical;distance=range;boom=range;
+            yaw=horizontal;pitch=vertical;distance=range;boom=range;ResetTraversalOrbit();
         }
     }
 }

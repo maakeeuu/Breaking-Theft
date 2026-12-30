@@ -14,18 +14,18 @@ class DriverPhoneUI(unittest.TestCase):
     def test_actual_permission_expression(self):
         src = (UI/'PauseMenu.cs').read_text()
         expr = src.split('bool CanUsePhone =>', 1)[1].split(';', 1)[0].strip()
-        names = ('Paused','UsingHatch','Choosing','Keys.Busy','Cash.Busy','car.Seated','car.Occupied','HandsBusy','FurniturePhoneAllowed')
+        names = ('AppearanceControlLocked','Paused','UsingHatch','Choosing','Keys.Busy','Cash.Busy','car.Seated','car.Occupied','HandsBusy','FurniturePhoneAllowed')
         # Substitute all identifiers before evaluating this restricted boolean expression.
         parts = re.findall(r'&&|\|\||!|\(|\)|[\w.]+', expr)
         self.assertEqual(''.join(parts), re.sub(r'\s','',expr))
         for state in ('parked','entering','driving','leaving'):
-            for flags in itertools.product((False,True),repeat=7):
-                paused,hatch,choosing,keys,cash,hands,furniture=flags
-                data=dict(zip(names,(paused,hatch,choosing,keys,cash,state=='driving',state!='parked',hands,furniture)))
+            for flags in itertools.product((False,True),repeat=8):
+                appearance,paused,hatch,choosing,keys,cash,hands,furniture=flags
+                data=dict(zip(names,(appearance,paused,hatch,choosing,keys,cash,state=='driving',state!='parked',hands,furniture)))
                 operators={'!':'not','&&':'and','||':'or','(':'(',')':')'}
                 python=' '.join(operators[k] if k in operators else str(data[k]) for k in parts)
                 permitted=eval(python,{'__builtins__':{}},{})
-                expected=not (paused or hatch or choosing or keys or cash) and (state=='driving' or (state=='parked' and (not hands or furniture)))
+                expected=not (appearance or paused or hatch or choosing or keys or cash) and (state=='driving' or (state=='parked' and (not hands or furniture)))
                 self.assertEqual(permitted,expected,(state,flags))
 
     def test_production_menu_routes_handset_before_pause_without_equipping(self):

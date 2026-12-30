@@ -76,14 +76,13 @@ namespace ABQ
             _=new RoadNetwork();
             Physics.SyncTransforms();
             var roads=GameObject.Find("Open road network");
-            Expect(roads.GetComponentsInChildren<MeshCollider>().Length==0,"no duplicate lane collider");
+            Expect(roads.GetComponentsInChildren<Collider>().Length==0,"roads reuse the world ground without duplicate colliders");
             int checkedPoints=0;
             foreach(var segment in RoadNetwork.Segments())
             {
                 float mid=(segment.start+segment.end)*.5f;
                 var origin=segment.vertical?new Vector3(segment.coordinate,1,mid):new Vector3(mid,1,segment.coordinate);
-                Expect(Physics.Raycast(origin,Vector3.down,out var hit,2,1) && hit.collider is BoxCollider &&
-                    hit.collider.name=="Road collision" && Mathf.Abs(hit.point.y+.045f)<.0002f,"lane at "+origin);
+                Expect(RoadNetwork.TryHeight(origin,out var height) && Mathf.Abs(height+.05f)<.0002f,"shared lane height at "+origin);
                 checkedPoints++;
             }
             int tiles=roads.GetComponentsInChildren<MeshRenderer>().Length;

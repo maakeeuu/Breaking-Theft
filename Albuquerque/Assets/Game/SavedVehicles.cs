@@ -5,6 +5,17 @@ using UnityEngine;
 namespace ABQ
 {
     [Serializable]
+    internal struct SavedDucati
+    {
+        public bool present,locked,turbo;
+        public SavedPose pose;
+        public double fuel;
+        public int engine,brakes,suspension;
+        internal bool Valid()=>!present || pose.Valid() && fuel>=0 && fuel<=FuelTank.Capacity &&
+            (uint)engine<=3 && (uint)brakes<=3 && (uint)suspension<=3;
+    }
+
+    [Serializable]
     internal sealed class SavedCar
     {
         [Serializable]

@@ -18,6 +18,15 @@ namespace ABQ
             torque=coach?new Vector3(19300,18400,4500):new Vector3(7350,5430,2790*halfTrack);
         }
 
+        // The bike already has measured principal moments on its Rigidbody.
+        // Use the car input envelope, scaled for the leverage of a seated rider.
+        internal AirControls(Vector3 moments,Vector3 riderTorque)
+        {
+            lever=used=Vector3.zero;
+            inertia=moments;
+            torque=riderTorque;
+        }
+
         internal static float ReadPitch()
         {
             if(Probe.Active)return 0;
@@ -47,10 +56,10 @@ namespace ABQ
 
         internal void Release()=>lever=used=Vector3.zero;
 
-        internal void Drive(ref Vector3 local,float steer,float pitch,bool turn,float h)
+        internal void Drive(ref Vector3 local,float steer,float pitch,bool turn,float h,float pitchLimit=2.85f)
         {
             var command=Vector3.ClampMagnitude(new Vector3(pitch,turn?steer:0,turn?0:-steer),1);
-            local.x=Axis(local.x,command.x,torque.x/inertia.x,2.85f,h,ref lever.x,ref used.x);
+            local.x=Axis(local.x,command.x,torque.x/inertia.x,pitchLimit,h,ref lever.x,ref used.x);
             local.y=Axis(local.y,command.y,torque.y/inertia.y,2.25f,h,ref lever.y,ref used.y);
             local.z=Axis(local.z,command.z,torque.z/inertia.z,3.35f,h,ref lever.z,ref used.z);
         }

@@ -11,6 +11,7 @@ namespace ABQ
         readonly GameObject root = new("Albuquerque landmarks");
         internal Transform Root => root.transform;
         internal readonly FuelStations Stations;
+        internal readonly List<VendingMachine> VendingMachines=new();
         readonly List<GameObject> generated = new();
         readonly List<Material> materials = new();
         readonly Material wall, roof, glass, asphalt, pavement, accent;
@@ -20,20 +21,21 @@ namespace ABQ
         // School frontage sits beside the verified east/west road slice at Z=320.
         // The imported school prefab keeps its authored interior and entrance anchors.
         // Imported front asphalt Y=-.695; its local +35 m end butts the existing road shoulder at Z=314.9.
-        internal static readonly Vector3 SchoolCentre = new(240f, .652f, 279.9f);
+        internal static readonly Vector3 SchoolCentre = new(560f, .652f, 279.9f);
         Mesh schoolVerge;
         // North of Z=-11150, facade facing south across the parking lot.
         // 34 m lot: its near edge meets the road's 5.1 m asphalt shoulder.
         internal static readonly Vector3 LosPollosCentre = new(-12260f, 0, -11127.9f);
         const float LosPollosWidth = 46f;
         const float LosPollosDepth = 34f;
+        const float LosPollosRear = 27.8f; // Rear service and drive-thru pavement; frontage remains fixed.
         // Just above the desert (-.05) and level with the asphalt shoulder.
         const float ParkingTop = -.043f;
         const float ParkingThickness = .06f;
 
         internal static bool LosPollosParking(Vector3 point) =>
             Within(point, LosPollosCentre, -LosPollosWidth * .5f, LosPollosWidth * .5f,
-                -LosPollosDepth * .5f, LosPollosDepth * .5f);
+                -LosPollosDepth * .5f, LosPollosRear);
 
         internal static bool CarWashLot(Vector3 point) =>
             Within(point, CarWashCentre, -38f, 38f, -19f, 19f);
@@ -74,6 +76,7 @@ namespace ABQ
             LosPollos(LosPollosCentre);
             School(SchoolCentre);
             Stations=new FuelStations(root.transform);
+            VendingMachines.AddRange(Stations.DrinkMachines);
         }
 
         static Material Find(string name)
@@ -110,6 +113,9 @@ namespace ABQ
             var site = Object.Instantiate(asset, root.transform, false);
             site.name = "A1A Car Wash site";
             site.transform.localPosition = centre;
+            // Existing Lobby_SodaVend is on the west wall, facing east.
+            // Match its narrower fascia; do not move or duplicate its cabinet.
+            VendingMachines.Add(new VendingMachine(site.transform,new Vector3(-22.974f,.064f,-.90f),-90f,.78f));
         }
 
         void SaulOffice(Vector3 centre)
@@ -156,12 +162,7 @@ namespace ABQ
 
         void LosPollos(Vector3 centre)
         {
-            var site = Site("Los Pollos Hermanos", centre, new Vector3(LosPollosWidth, .04f, LosPollosDepth), pavement);
-            Block(site, "Los Pollos restaurant", new Vector3(0, 3.2f, 3), new Vector3(38, 6.4f, 18), wall);
-            Block(site, "Los Pollos roof", new Vector3(0, 6.6f, 3), new Vector3(40, .5f, 20), roof);
-            Block(site, "Los Pollos windows", new Vector3(0, 3.1f, -6.1f), new Vector3(28, 2.8f, .18f), glass);
-            Sign(site, "LOS POLLOS", new Vector3(0, 7.3f, -6.4f), new Color(.92f, .78f, .18f), .8f);
-            Sign(site, "HERMANOS", new Vector3(0, 6.55f, -6.4f), Color.white, .58f);
+            PollosSite.Install(root.transform,centre);
         }
 
         GameObject Site(string name, Vector3 centre, Vector3 size, Material material)

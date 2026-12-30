@@ -29,18 +29,36 @@ namespace ABQ
 
         // Exact critically damped steering rack. A quick tap can trim the line
         // without applying full lock. The rack retains its velocity on release.
-        void SteerTowards(float input,float frequency,float h)
+        internal static float SteerTowards(float input,float speed,bool correcting,float baseFrequency,
+            float responseScale,float h,ref float steer,ref float velocity)
         {
-            float offset=Steer-input;
-            float response=steerVelocity+frequency*offset;
+            float highway=Mathf.SmoothStep(0,1,Mathf.InverseLerp(15,46,Mathf.Abs(speed)));
+            float frequency=Mathf.Lerp(baseFrequency,21,highway);
+            if(input==0)frequency+=9;
+            else if(correcting || input*steer<0)frequency+=14;
+            frequency*=responseScale;
+            float offset=steer-input;
+            float response=velocity+frequency*offset;
             float decay=Mathf.Exp(-frequency*h);
-            Steer=Mathf.Clamp(input+(offset+response*h)*decay,-1,1);
-            steerVelocity=(steerVelocity-frequency*response*h)*decay;
-            if(Mathf.Abs(Steer-input)<.0001f && Mathf.Abs(steerVelocity)<.002f)
+            steer=Mathf.Clamp(input+(offset+response*h)*decay,-1,1);
+            velocity=(velocity-frequency*response*h)*decay;
+            if(Mathf.Abs(steer-input)<.0001f && Mathf.Abs(velocity)<.002f)
             {
-                Steer=input;
-                steerVelocity=0;
+                steer=input;
+                velocity=0;
             }
+            float centre=Mathf.Lerp(.74f,.40f,highway);
+            return steer*Mathf.Lerp(centre,1,steer*steer);
+        }
+
+        // Smoothly spend the remaining friction budget at high steering demand.
+        internal static float LimitYaw(float requested,float limit)
+        {
+            if(limit<=0)return 0;
+            float ratio=Mathf.Abs(requested)/limit;
+            float shoulder=Mathf.Max(0,ratio-.78f);
+            float saturation=ratio<=.78f?ratio:1-.22f*Mathf.Exp(-shoulder/.22f);
+            return Mathf.Sign(requested)*saturation*limit;
         }
 
         // Positive drive points towards the nose. Brakes always oppose travel.
@@ -90,18 +108,13 @@ namespace ABQ
             float road=unattended || speed<0 ? 0 : Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,15.2f,v));
             bool correcting=angle*input>0 && Mathf.Abs(angle)>.065f;
             float highway=Mathf.SmoothStep(0,1,Mathf.InverseLerp(15,46,v));
-            float frequency=Mathf.Lerp(pickup?33:32,21,highway);
-            if(input==0)frequency+=9;
-            else if(correcting || input*Steer<0)frequency+=14;
-            SteerTowards(input,frequency*(coach?.70f:handling),h);
+            float rack=SteerTowards(input,v,correcting,pickup?33:32,coach?.70f:handling,h,ref Steer,ref steerVelocity);
             // The rack feeds the tyre forces AND the Ackermann wheel meshes.
             // Keep parking lock and useful travel at road speed. The softer
             // centre lets a short A/D tap trim the heading on the highway.
             float lockDegrees=coach?35:pickup?40:39;
             float reduction=coach?.00365f:pickup?.00272f:.00290f;
             float range=lockDegrees*steeringTravel*Mathf.Deg2Rad/(1+reduction*v*v);
-            float centre=Mathf.Lerp(.74f,.40f,highway);
-            float rack=Steer*Mathf.Lerp(centre,1,Steer*Steer);
             WheelAngle=range*(rack+Mathf.Clamp(pull,-.042f,.042f));
             if(speed==0)
             {
@@ -155,11 +168,7 @@ namespace ABQ
             float bodyYawLimit=hand && !coach?freeYaw*(1+.57f*rolling+.44f*loose):yawLimit;
             bodyYawLimit*=authority;
             float requested=demand*(1+.38f*kick)*authority+splitYaw*Mathf.InverseLerp(1,8,v);
-            // Round the shoulder of the slip curve instead of snapping to a limiter.
-            float ratio=Mathf.Abs(requested)/bodyYawLimit;
-            float shoulder=Mathf.Max(0,ratio-.78f);
-            float saturation=ratio<=.78f?ratio:1-.22f*Mathf.Exp(-shoulder/.22f);
-            float yaw=Mathf.Sign(requested)*saturation*bodyYawLimit*(1+.29f*kick);
+            float yaw=LimitYaw(requested,bodyYawLimit)*(1+.29f*kick);
             float response=(correcting?20:Mathf.Lerp(16.2f,8.2f,breakaway))*(coach?.68f:1);
             // Rearward load under power softens turn-in. Braking loads the steering axle.
             response*=1+frontTransfer*.78f;

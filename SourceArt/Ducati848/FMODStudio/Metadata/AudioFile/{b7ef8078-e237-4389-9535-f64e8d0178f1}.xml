@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.04.00">
+	<object class="AudioFile" id="{b7ef8078-e237-4389-9535-f64e8d0178f1}">
+		<property name="assetPath">
+			<value>Transition_09_LoadSweep_2000_6000.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>7</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{850d35a9-da70-4c18-bf88-5bd146332cc3}</destination>
+		</relationship>
+	</object>
+</objects>

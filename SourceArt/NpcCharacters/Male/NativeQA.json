@@ -1,0 +1,229 @@
+{
+  "readOnly": true,
+  "blender": "5.3.1",
+  "packedTextures": {
+    "NPM_Boots_Base.png": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Boots_Mask.png": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Boots_Normal.png": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Denim_Base.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Denim_Mask.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Denim_Normal.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Eye_Base.png": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Eye_Mask.png": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Eye_Normal.png": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Fade_Base.png": {
+      "resolution": [
+        1024,
+        512
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Fade_Mask.png": {
+      "resolution": [
+        1024,
+        512
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Fade_Normal.png": {
+      "resolution": [
+        1024,
+        512
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Fibers_Base.png": {
+      "resolution": [
+        1024,
+        512
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Fibers_Mask.png": {
+      "resolution": [
+        1024,
+        512
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Fibers_Normal.png": {
+      "resolution": [
+        1024,
+        512
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Henley_Base.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Henley_Mask.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Henley_Normal.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Skin_Base.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "sRGB"
+    },
+    "NPM_Skin_Mask.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    },
+    "NPM_Skin_Normal.png": {
+      "resolution": [
+        2048,
+        2048
+      ],
+      "embedded": true,
+      "colorSpace": "Non-Color"
+    }
+  },
+  "weights": {},
+  "neutralRig": {
+    "WW_Hips": 0.0,
+    "WW_Spine": 0.0,
+    "WW_Chest": 0.0,
+    "WW_Neck": 0.0,
+    "WW_Head": 0.0,
+    "WW_ArmR": 0.0,
+    "WW_ElbowR": 0.0,
+    "WW_HandR": 0.0,
+    "WW_ArmL": 0.0,
+    "WW_ElbowL": 0.0,
+    "WW_HandL": 0.0,
+    "WW_ThighR": 0.0,
+    "WW_KneeR": 0.0,
+    "WW_FootR": 0.0,
+    "WW_ThighL": 0.0,
+    "WW_KneeL": 0.0,
+    "WW_FootL": 0.0
+  },
+  "assetPoseAssets": [
+    "01 | Neutral bind",
+    "02 | Tailor A-pose",
+    "03 | Walking step",
+    "04 | Driving fit"
+  ],
+  "controlsAtRest": {
+    "NPC_Waist": 0.0,
+    "NPC_Shoulders": 0.0,
+    "NPC_Jaw": 0.0,
+    "NPC_Cheek": 0.0,
+    "NPC_Nose": 0.0,
+    "NPC_Smile": 0.0,
+    "NPC_Blink": 0.0,
+    "NPC_Grip": 0.0
+  },
+  "nativeDeformMeshes": 46,
+  "runtimeShapeControls": [
+    "NPC_Blink",
+    "NPC_Cheek",
+    "NPC_Grip",
+    "NPC_Jaw",
+    "NPC_Nose",
+    "NPC_Shoulders",
+    "NPC_Smile",
+    "NPC_Waist"
+  ],
+  "hiddenSkin": [
+    "NPM_01_CoveredByFootwear",
+    "NPM_01_CoveredByPants",
+    "NPM_01_CoveredByShirt"
+  ],
+  "activeAnimation": null,
+  "AposeRestHandDistanceMeters": 0.50941,
+  "AposeFittedHandDistanceMeters": 1.04573
+}

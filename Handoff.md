@@ -2,6 +2,52 @@
 
 **Рабочая ветка друга — [astra/dev](https://github.com/maakeeuu/Breaking-Theft/tree/astra/dev).** Ветка `main` принадлежит владельцу и его основной команде. Все изменения друга, включая изменения от Unity и агента, должны оставаться в отдельной ветке. Решение о слиянии принимает владелец.
 
+## 30 декабря 2026 года · интеграция в main
+
+Владелец свёл `a8e1d83` и `5adb5d6`. Последний включает опубликованные на момент сборки изменения `astra/dev`, `dev-optimization-alpha-test` и `agent/carwash-materials-palette`. Для продолжения берите актуальную `main`. Камера автомобилей и автодома осталась из основной ветки. Мотоцикл использует тот же `DriveCamera`. Старые инструкции по отдельной камере VEX к этой версии не относятся.
+
+У дома появился Ducati 848. Заправка Sol Mesa стоит на северном выезде из Пирмонта, школа дальше по той же дороге за офисом Сола. В старых сохранениях при загрузке переносятся точки внутри прежних участков заправки, школы и трамплина. Для припаркованного мотоцикла сохраняются положение, блокировка, бензин, уровни улучшений и турбина. Перед сохранением сойдите с него.
+
+Чистая копия проекта открывается в Unity 6000.7.1f1. По умолчанию двигатель использует записи Engine Simulator R6 в Unity Audio. Исходный проект, банки и код для лицензированной интеграции FMOD сохранены. Порядок локального подключения описан в [LocalPackages](Albuquerque/LocalPackages/README.md).
+
+## Пирмонт · кровля, ограды, растительность и материалы · 29.12.2026, 20:24
+
+Локальная `astra/dev` от `a94142b732097946f6bc14e25cc61f4e41b1c155`. Слияний и отправки на GitHub не было. Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `33491b94c2284e8a992c0f606b266fcc`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [16 пар снимков](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Compare.html>) · [60 ракурсов и производительность](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/index.html>).
+
+Устранены отдельные скаты трёх гаражей. Высота навесов учитывает свес дома. 4 793 окна на каждом уровне, троек близких проёмов одного размера и высоты по геометрии стекла стало 9 вместо 633. Ограды с боковыми стенками достигли 8 939,8 м. В 229 дворах 6 069 растений, помимо растительности по съёмке. У листвы обновлены ветви и рассеивание света. Пять комплектов карт Poly Haven подключены через PiermontFinishes. Непрозрачные сетки теней объединены для совместимых материалов без изменения глобальных настроек.
+
+30 декабря пройдены 46 автономных тестов и 103 проверки Player с записью, сверены 726 секций. В скрытом окне на RX 580 в 1080p при работающей Dying Light среднее в движении 50,44 FPS, p95 31,28 мс. По пяти наружным точкам за две серии прежний билд дал 52,30 FPS, новый 52,97. Цель 60 FPS остаётся открытой. У 14 концов оград нет очевидного продолжения, вблизи в листве видны плоскости. Внешность большинства соседних домов и дворов в 2009 году известна частично.
+
+При переносе сохранить все карты с метаданными, атлас PiermontBoughs, ресурсы PiermontFinishes, пакет района, скрипты Unity, редакторские инструменты и исходники SourceArt/Albuquerque. [Изменённые файлы](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/ChangedFiles.txt>) · [Контрольные суммы](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Review/Build.json>) · [Исходники района](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Sources.zip>) · [Отчёты](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Reports.zip>) · [Запись](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Seams/Release/Piermont-Videos.zip>).
+
+## Пирмонт · локальная astra/dev · 29.12.2026, 14:38
+
+Windows x64 1.0, `Windows/Breaking Theft.exe`, GUID `a180674bc2604bfe93f770571e36742d`. Сборка и запуск успешны. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) · [Проверки](Testing.md) · [Сравнение с 8bfaec0b](<C:/Users/Walter/Documents/Codex/2026-12-18/https-github-com-maakeeuu-breaking-theft/outputs/Piermont/Canopy/Release/Review/Compare.html>) · [Материалы](SourceArt/Albuquerque/Reports/CaptureGuide.md). Каталог `outputs/Piermont/Canopy/Release`.
+
+405 деревьев получили группы листьев с четырьмя вариантами ветвей из Blender. Уточнены развилки, добавлены стебли кустарников и продольные посадки в 144 местах у оград. На 229 дворах 5 050 растений в 989 группах. На 24 фасадах уточнено место входа, изменены 92 гаражных проёма без переноса въездов. Восемь вариантов окон. Крупные сетки ближних деталей разделены для отсечения. Две лампы сохраняют тени в пустой комнате. Новая геометрия, материалы, поведение при сборке и проверки входят в ветку.
+
+Пройдены 34 автономных теста и 97 проверок в игре с записью. Проверены 726 секций и 4 791 окно на каждом уровне. На RX 580 в 1080p в движении 49,98 FPS. По двум сериям снаружи 50,28 FPS у старой сборки и 46,97 у новой при работающей Dying Light. Требование 60 FPS не выполнено. Остались тёмные плоскости внутри крон, редкие посадки у части стен и повторы окон. Для неподтверждённых дворов использована оценка по местным ориентирам и замерам.
+
+[Передача ветки](Astra-Handoff.md). Исторические записи ниже описывают предыдущие сборки.
+
+## Дворы на Piermont · локальная astra/dev · 28.12.2026, 20:39
+
+Windows `8bfaec0be5b64bf5b0849bebde7f4b4e`. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) и [результаты замеров](SourceArt/Albuquerque/Reports/PerformanceReport.md). При переносе использовать согласованные Piermont.bytes, PiermontFinishes, PiermontDistrict и исходные материалы листьев JesseHouse. Версия ABQ1 сохранена. Данные и журнал съёмки находятся в `outputs/Piermont/Gardens/Release`. Порядок запуска в [Testing.md](Testing.md).
+
+На 229 дворах размещены 1 000 групп посадок, 619 бордюров и 87 дополнительных патио. 382 линии оград шести видов с боковыми стенками образуют 7,49 км. 121 калитка открыта и неподвижна. Фасады 253 оболочек используют шесть вариантов оформления окон, разные ворота, решётки и козырьки. В четырёх случаях сверены отдельные признаки по фотографиям. Оценочные участки не подтверждены на июнь 2009 года.
+
+27 автономных тестов и 94 игровые проверки прошли, журнал движения содержит 5 265 отрисованных кадров. На RX 580 в 1080p в движении среднее 43,72 FPS. В пяти уличных видах в последовательном замере 31,20 → 31,96 FPS. Параллельно работала Dying Light. Стабильных 60 FPS нет. Местами повторяются фасады, видны резкие края грунта, пустые зоны, угловатые кроны и открытые края застройки.
+
+## Piermont Drive NE · локальная astra/dev · 28.12.2026
+
+Сборка Windows `a5b8daa600434111b7b79c8c501e3200` использует проёмы с откосами, обновлённые покрытия, ограды, растительность и новую раскладку неподвижных групп у ламп. [Отчёт](SourceArt/Albuquerque/Reports/FinalReport.ru.md) и [порядок экспорта](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md). При переносе использовать согласованные версии Piermont.bytes, PiermontFinishes и WorldCells. Контрольные материалы `Courts/Matched` и `Courts/Paired`. Проверены 83 пункта маршрута. Точность всех дворов на 2009 год и стабильные 60 FPS остаются открытыми.
+
+## Piermont Drive NE · локальная astra/dev · 27.12.2026
+
+Сборка с уточнёнными крышами, окнами и дворами имеет GUID `acc2946f643449d6afa9a3ea4901bfc7`. [Отчёт по Пирмонту](SourceArt/Albuquerque/Reports/FinalReport.ru.md) содержит данные контрольного запуска. Хранить ресурсы PiermontFinishes вместе с .meta и обновлять реестр после bake.py. Новые покрытия и расчётные границы не указывают на подтверждённый облик каждого двора 2009 года. В Windows разбиение растительности и кэш ламп применяются к копии сцены на этапе сборки.
+
+Окружение загружается в WhiteResidence через Street. Не дублировать дом Уайтов и его навес при повторном экспорте. Исходники и конфигурация в [SourceArt/Albuquerque](SourceArt/Albuquerque). Перед изменением исходных данных сверить [систему координат](SourceArt/Albuquerque/Reports/GeospatialArchitecture.md), [профили](SourceArt/Albuquerque/Reports/BuildingRegistry.md), [условия передачи](SourceArt/Albuquerque/Reports/DataLicenses.md) и [границы проверки](SourceArt/Albuquerque/Reports/KnownLimitations.md). Инструмент редактора доступен через ABQ → Geography → District inspector. В игре управление и пять пунктов F6 сохранены.
+
 ## Cernado Mesa
 
 У машины своя [сцена Blender](SourceArt/Mesa.blend). Для повторной генерации запустите из корня репозитория в PowerShell
@@ -286,6 +332,18 @@ Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `sta
 - `RoadNetwork` оставляет один слой асфальта и прежние прямоугольные коллайдеры. После загрузки на видеокарту статические сетки дорог и пустыни нельзя читать через Mesh.vertices. Для запросов высоты используйте Street и RoadNetwork.
 - Выхлоп обновляет сетку перед отсечением HDRP. При изменении эффекта сохраняйте отписку от beginCameraRendering. `MenuTexture` асинхронно готовит портреты и атлас колеса. Заимствованный фон меню возвращается в пул при закрытии.
 
+## 2026-12-27 | Los Pollos integration gate (VEX)
+
+Authoring: `SourceArt/LosPollosHermanos/`, runtime art `Albuquerque/Assets/Art/LosPollos/`. `PollosBake.Bake` imports the three FBX files into a resource prefab with HDRP material mapping, original independent glazing, shared physical swing hinges, seats, local audio and fixtures. `CityBuildings.LosPollos` uses `PollosSite.Install`; retain world anchor and F6, no extra shallow collider across parking (continuous world support). Test-only `-abqTest -abqPollos -pollosPass <pass> -pollosOutput <fresh dir>` runs in separately identified QA build; use actual player captures and `SourceArt/LosPollosHermanos/QA/Acceptance.md`. All critical checks passed in QA02; ordinary Windows build and actual release smoke subsequently passed. No branch merges. Preexisting standalone map/road harnesses omit the current FuelStations/FuelTank dependencies and cannot compile at baseline; current native road regression remains the relevant physical test.
+## 2026-12-27 | Sol Mesa single vending cabinet
+
+VendingCycle owns the transaction state; DrinkVending owns interaction and grip; VendingMachine owns original cabinet retrofit and bounded discarded cans. FuelStations installs one machine, at the first right cabinet only. Wallet uses existing CashCarry, not bank; E and G integrate with existing Walk hand ownership. Opt-in QA: -abqTest -abqVending -abqOutput <fresh directory>. QA02 ran 48/48 actual checks; do not activate other cabinets without explicit scope change. Existing legal latch effect only; additional sound design deferred to Astra.
+
+
+## 2026-12-27 | Automatic multi-cabinet vending
+
+Supersedes single-cabinet scope: activate existing cabinets only. CityBuildings and FuelStations register the existing nine at their fitted fronts; Street exposes that read-only list. Each VendingMachine owns its own VendingCycle; DrinkVending selects the nearest reachable cabinet, locks input throughout a single transaction, then releases automatically. Paid interrupted products remain on their respective trays. No manual carry or drink key. Uses existing hand rig with local can/pull-tab grips only. QA03 actual 137/137, both protagonists at Sol Mesa and A1A, all eight station cabinets and A1A tested. Evidence in QA/VendingAuto03-player.log and twelve native frames under QA/VendingAuto03-player.
+
 ### 2026-12-26 | Service Bay
 
 `CarService.cs` хранит сессионные уровни двигателя, тормозов и подвески. `WorkshopMenu.cs` рисует F1-меню через существующий IMGUI-путь `PauseMenu`. Ремонт возвращает двигатель, кузов, отдельные детали, шины и стёкла к исходной геометрии, сбрасывает развал и отключает накопленный пар из-под капота. Тюнинг доступен только при полном здоровье и стоит 0 $.
@@ -420,3 +478,11 @@ Sol Mesa редактируется в `SourceArt/SolMesa/Station.blend` и `sta
 
 MesaDents деформирует зарегистрированные внешние панели по одной мировой точке контакта. Радиус сильного удара расширен до соседней кузовной зоны. Материал Red добавлен к окрашенным панелям, чтобы полосы и основной кузов получали общую деформацию и царапины. Стёкла и светотехника не деформируются как металл.
 
+
+## VEX — contextual traversal (2026-12-27 UTC)
+
+Space-to-traversal re-enabled on explicit user approval: seven measured obstruction classes with one swept motor, original hero-specific runtime animation/IK, contact sounds, editable settings and F7 diagnostics. QA05 Windows player: 375/375 checks, 54 trials, both characters to 2.4 m, four real-world passes; 131 geometry checks. See [acceptance report](Tools/TraversalAcceptance.md) for proof, residual hand/sleeve contact and differences from the requested Animator/Blender workflow. No claim of GTA V parity. Existing walk/run, scene, doors, windows and graphics remain outside the requested change.
+
+## VEX — traversal presentation polish (2026-12-27 UTC)
+
+QA09 follows user feedback on abrupt camera and crest transfer. Reworked staggered lead/trailing limbs, continuity of exact IK candidates, coherent root descent, damped torso release, and traversal-only collision-aware camera inertia. 483/483 actual QA checks, 66 trials, all 18 gait/rate combinations, four actual map passages, 25 source regressions, 22 real film takes. H09 camera vertical spikes 26.38/23.08 to 3.17/3.17 m/s, H12 1.45/1.58 m/s. See [visual polish acceptance](Tools/TraversalPolishAcceptance.md) and [full metrics](Tools/TraversalPolishResults.csv). Remaining mesh witness up to ~4.2 cm (sleeve) and brief collision-induced close framing; not a claim of flawless motion or GTA V equivalence.

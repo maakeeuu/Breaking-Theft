@@ -26,13 +26,14 @@ namespace ABQ
         {
             var probe=TestKey;TestKey=KeyCode.None;
             bool toggle=Hit(KeyCode.F7,probe);
-            if(!clock.Visible&&!toggle)return;
+            if(!clock.Visible&&!toggle){TraversalSurvey.DebugEnabled=false;return;}
             bool blocked=Blocked;
             bool paused=walk && walk.menu!=null && walk.menu.Paused;
             float actual=Time.timeScale;
             float next=clock.Tick(Time.frameCount,actual,blocked,paused,toggle,
                 Hit(KeyCode.F8,probe),Hit(KeyCode.F9,probe),Hit(KeyCode.F10,probe));
             if(!Mathf.Approximately(next,actual))Time.timeScale=next;
+            TraversalSurvey.DebugEnabled=clock.Visible;
             if(!clock.Visible){metrics?.Reset();continuity?.Reset();sampledFrame=-1;return;}
             if(Hit(KeyCode.F11,probe))skeleton=!skeleton;
             if(Hit(KeyCode.F12,probe))history=!history;
@@ -44,6 +45,7 @@ namespace ABQ
         }
         void OnDisable()
         {
+            TraversalSurvey.DebugEnabled=clock.Visible;
             if(!clock.Visible){metrics?.Reset();continuity?.Reset();sampledFrame=-1;return;}
             bool paused=walk && walk.menu!=null && walk.menu.Paused;
             float next=clock.Close(Time.timeScale,paused);
@@ -64,9 +66,9 @@ namespace ABQ
             if(sampledFrame!=Time.frameCount){var sample=metrics.Sample(walk.Dynamics);continuity.Record(sample);sampledFrame=Time.frameCount;}
             var measured=metrics.Value;
             var dyn=walk.Dynamics;var support=motion.FootSupport;
-            if(skeleton && walk.view){DrawSkeleton(walk.view);DrawContacts(walk.view,support,dyn);DrawPoles(walk.view);}
+            if(skeleton && walk.view){DrawSkeleton(walk.view);DrawContacts(walk.view,support,dyn);DrawPoles(walk.view);if(walk.WorldTraversalActive)DrawTraversal(walk.view);}
             float left=Mathf.Max(16f,UnityEngine.Screen.width-459f);var prior=GUI.color;GUI.color=new Color(.025f,.045f,.052f,.97f);
-            GUI.DrawTexture(new Rect(left,16,443,590),Texture2D.whiteTexture);GUI.color=Accent;
+            GUI.DrawTexture(new Rect(left,16,443,650),Texture2D.whiteTexture);GUI.color=Accent;
             GUI.DrawTexture(new Rect(left,16,443,3),Texture2D.whiteTexture);GUI.color=Color.white;
             float x=left+12,y=24;GUI.Label(new Rect(x,y,420,23),"ANIMATION DEBUG                                      F7",header);y+=26;
             string row=walk.Fall.Active?"PHYSICAL":walk.Car.Occupied?"VEHICLE":walk.WorldSeatActive?"SEAT":walk.WorldTraversalActive?"TRAVERSAL":motion.Swim>0?"SWIM":walk.Jumping?"AIR":body.isGrounded?"GROUND":"UNSUPPORTED";
@@ -115,6 +117,9 @@ namespace ABQ
                 Row(x,ref y,$"Twist {a.MaxAxialTwist:F1}deg | stretch {a.PeakStretch:F3} | reversal {a.KneeReversal:F2}deg");
             }
             else {Row(x,ref y,"Anatomical validator unavailable");y+=19;}
+            Row(x,ref y,$"Traversal {walk.LastTraversalKind} / {walk.TraversalPhase} | {walk.TraversalProgress:F2}");
+            Row(x,ref y,$"Height {walk.TraversalMeasuredHeight:F2}m / depth {walk.TraversalMeasuredDepth:F2}m | {walk.TraversalSurveyMs:F2}/{walk.TraversalMotorMs:F2}ms");
+            Row(x,ref y,string.IsNullOrEmpty(walk.TraversalDenial)?"Traversal survey accepted":walk.TraversalDenial);
             Row(x,ref y,$"Player full detail | frame {Time.unscaledDeltaTime*1000f:F1} ms | time {Time.timeScale:F2} ({clock.Mode})");
             GUI.Label(new Rect(x,y+3,420,20),"F8 slow  F9 freeze  F10 step  F11 bones  F12 history",text);GUI.color=prior;
             if(history && UnityEngine.Screen.width>=900 && UnityEngine.Screen.height>=650)DrawContinuity(walk.view);
@@ -199,6 +204,19 @@ namespace ABQ
             GUI.DrawTexture(new Rect(s.x-size*.5f,s.y-size*.5f,size,size),Texture2D.whiteTexture);GUI.color=old;
         }
         static bool IsBone(Transform t)=>t.name.StartsWith("WW_",System.StringComparison.Ordinal)||t.name.StartsWith("DEF_",System.StringComparison.Ordinal);
+        void DrawTraversal(Camera cam)
+        {
+            Vector3 lip=walk.TraversalLip,goal=walk.TraversalGoal,dir=walk.TraversalDirection;
+            Point(cam,lip,Warning,9);Point(cam,goal,Accent,9);WorldLine(cam,lip,lip-dir*.35f,Warning,2.4f);
+            Vector3 prior=walk.TraversalPathAt(0);for(int i=1;i<=32;i++){Vector3 q=walk.TraversalPathAt(i/32f);WorldLine(cam,prior,q,Contact,1.8f);prior=q;}
+            if(walk.TraversalLeftContact)Point(cam,walk.TraversalLeftPalm,Contact,9);
+            if(walk.TraversalRightContact)Point(cam,walk.TraversalRightPalm,Contact,9);
+            if(walk.TraversalWallContact)Point(cam,walk.TraversalWallFoot,Accent,8);
+            Vector3 centre=transform.TransformPoint(body.center);float half=Mathf.Max(0,body.height*.5f-body.radius);
+            Vector3 low=centre-Vector3.up*half,high=centre+Vector3.up*half,right=cam.transform.right*body.radius;
+            WorldLine(cam,low-right,high-right,Warning);WorldLine(cam,low+right,high+right,Warning);
+            WorldLine(cam,low-right,low+right,Warning);WorldLine(cam,high-right,high+right,Warning);
+        }
         void DrawSkeleton(Camera cam)
         {
             if(bones!=null)foreach(var b in bones)

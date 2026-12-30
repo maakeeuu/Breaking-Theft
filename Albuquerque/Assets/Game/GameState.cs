@@ -8,6 +8,8 @@ namespace ABQ
     internal sealed class GameState
     {
         public bool jesse;
+        public int mapRevision;
+        public SavedDucati ducati;
         public double activeSeconds;
         public long clockTicks;
         public int cash,bank;
@@ -32,7 +34,7 @@ namespace ABQ
                 !active.Valid() || hasOther && !other.Valid() ||
                 !walterHealth.Valid(100) || !jesseHealth.Valid(115) ||
                 walterMoney==null || !walterMoney.Valid() || jesseMoney==null || !jesseMoney.Valid() ||
-                mesa==null || !mesa.Valid() || camino==null || !camino.Valid() || !coach.Valid() ||
+                !ducati.Valid() || mesa==null || !mesa.Valid() || camino==null || !camino.Valid() || !coach.Valid() ||
                 items==null || !items.Valid(mesa.trunk,camino.trunk) ||
                 phones==null || phones.Length!=2 || phones[0]==null || !phones[0].Valid(PhoneBook.Walter.Length) ||
                 phones[1]==null || !phones[1].Valid(PhoneBook.Jesse.Length) ||
@@ -41,6 +43,43 @@ namespace ABQ
             return cash==account.cash && bank==account.bank && (!camino.seated || jesse) &&
                 (!mesa.running || HouseKeys.IgnitionSaved(items)) && (!camino.running || camino.jesseIgnition) &&
                 !(mesa.seated && camino.seated || coach.inside && (mesa.seated || camino.seated));
+        }
+
+        // A checkpoint is a separate GameState and passes through this same
+        // migration on restore. Do not shift the surrounding city or the roads.
+        internal const int PiermontLayout=1;
+        internal static Vector3 FromOldLayout(Vector3 p)
+        {
+            var school=p+CityBuildings.SchoolCentre-new Vector3(240f,.652f,279.9f);
+            if(SchoolGround.OnLot(school))return school;
+            var lot=p-new Vector3(110,-.039f,-.7f);
+            if(Mathf.Abs(lot.x)<=FuelStations.LotHalfWidth && Mathf.Abs(lot.z)<=FuelStations.LotHalfDepth)
+                return FuelStations.CentreAt(0)+lot;
+            if(p.x>=165 && p.x<=185 && Mathf.Abs(p.z+27.1f)<=Street.LaunchHalfWidth)
+                return p+new Vector3(Street.LaunchStart-165,0,Street.LaunchZ+27.1f);
+            return p;
+        }
+
+        internal void RestoreLayout()
+        {
+            if(mapRevision>=PiermontLayout)return;
+            static void Move(ref SavedPose pose)=>pose.position=FromOldLayout(pose.position);
+            static void MovePin(ref Vector2 pin)
+            {
+                var point=FromOldLayout(new Vector3(pin.x,0,pin.y));
+                pin=new Vector2(point.x,point.z);
+            }
+            Move(ref active.pose);
+            if(hasOther)Move(ref other.pose);
+            Move(ref mesa.pose);Move(ref camino.pose);Move(ref coach.pose);
+            Move(ref items.keyPose);Move(ref items.gunPose);
+            for(int i=0;i<items.loose.Length;i++)Move(ref items.loose[i].pose);
+            Move(ref story.truckOrigin);
+            if(story.hasTarget)MovePin(ref story.target);
+            if(story.hasPrior)MovePin(ref story.prior);
+            if(story.hasJobRoute)MovePin(ref story.jobRoute);
+            if(story.otherHasTarget)MovePin(ref story.otherTarget);
+            mapRevision=PiermontLayout;
         }
 
         internal static bool TimeValid(long ticks)=>ticks>0 && ticks<=DateTime.MaxValue.Ticks;
@@ -140,6 +179,8 @@ namespace ABQ
             var wallet=Ledger.For(cast.IsJesse);
             var data=new GameState
             {
+                mapRevision=GameState.PiermontLayout,
+                ducati=walker.Ducati?walker.Ducati.CaptureParked():default,
                 jesse=cast.IsJesse,activeSeconds=Clock.ActiveSeconds,clockTicks=Clock.Now.Ticks,
                 cash=wallet.Cash,bank=wallet.Bank,objective=SaveObjective,
                 walterMoney=Ledger.For(false).Capture(),jesseMoney=Ledger.For(true).Capture(),
@@ -162,12 +203,14 @@ namespace ABQ
             if(data!=null && data.school==null)data.school=new SchoolState();
             if(data==null || !data.Valid())throw new ArgumentException("Повреждены данные сохранения");
             if(walker.Rv==null)throw new InvalidOperationException("Сцена ещё загружается");
+            data.RestoreLayout();
             Clock.Restore(data.activeSeconds);
             Ledger.Restore(data.walterMoney,data.jesseMoney);
             Health.Restore(data.walterHealth,data.jesseHealth);
             walker.MesaCar.RestoreCar(data.mesa);
             walker.JesseCar.RestoreCar(data.camino);
             walker.Rv.RestoreCoach(data.coach);
+            if(walker.Ducati && data.ducati.present)walker.Ducati.RestoreParked(data.ducati);
             Physics.SyncTransforms();
             walker.RestoreHeroes(data);
             // ApplyPrepared resets the new actor's passive healing delay on a normal switch.

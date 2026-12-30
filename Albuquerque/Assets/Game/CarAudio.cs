@@ -10,7 +10,9 @@ namespace ABQ
         readonly AudioSource motor, cruise, intake, road, gravel, wind, tyres, horn, effects, starter, bodySlide;
         readonly AudioClip opening, shutting, locking, start, relayOn, relayOff, shift, land, crash;
         readonly bool v8;
-        readonly AudioLowPassFilter cabinFilter;
+        readonly AudioLowPassFilter cabinFilter, windFilter;
+        readonly GameObject windRoot;
+        VehicleWind.Mix windMix=VehicleWind.Evaluate(0,0,false);
         float revs = 760, throttle, cabin, dirt, shiftCut, rubTime, rubSpeed;
         int previousGear;
         bool relay, disposed, loopsSilent = true;
@@ -25,9 +27,9 @@ namespace ABQ
         internal CarAudio(GameObject host, bool elCamino = false)
         {
             v8 = elCamino;
-            AudioSource Source(string loop = null)
+            AudioSource Source(string loop = null, GameObject target = null)
             {
-                var s = host.AddComponent<AudioSource>();
+                var s = (target?target:host).AddComponent<AudioSource>();
                 s.playOnAwake = false;
                 s.bypassReverbZones = true;
                 s.spatialBlend = 1;
@@ -49,7 +51,13 @@ namespace ABQ
             intake = Source(v8 ? "el_high" : "engine_high");
             road = Source("road_exterior");
             gravel = Source("loose");
-            wind = Source("wind");
+            // Put the wind filter on its own emitter; do not filter the motor or gearbox.
+            windRoot = new GameObject("Vehicle Aerodynamic Wind");
+            windRoot.transform.SetParent(host.transform,false);
+            wind = Source("wind", windRoot);
+            windFilter = windRoot.AddComponent<AudioLowPassFilter>();
+            windFilter.lowpassResonanceQ = 1;
+            windFilter.cutoffFrequency = windMix.Cutoff;
             tyres = Source("scrub");
             bodySlide = Source("body_slide");
             horn = Source(v8 ? "el_horn" : "horn");
@@ -170,13 +178,15 @@ namespace ABQ
             float scrub = ScrubLevel(speed,wheels);
             float grind = Mathf.InverseLerp(1.5f,14,rubSpeed)*Mathf.Clamp01(rubTime/.055f);
             rubTime = Mathf.Max(0,rubTime-dt);
+            windMix=VehicleWind.Smooth(windMix,VehicleWind.Evaluate(speed,cabin,false),dt);
+            windFilter.cutoffFrequency=windMix.Cutoff;
             // Every voice must advance, including a fade to silence after a shutdown.
             loopsSilent = Mix(motor, gain*Mathf.Sqrt(1-a), Mathf.Clamp(revs/830,.82f,1.63f), dt)
                         & Mix(cruise, gain*Mathf.Sqrt(a-b), midPitch, dt)
                         & Mix(intake, gain*Mathf.Sqrt(b), topPitch, dt)
                         & Mix(road, .148f*roll*Mathf.Sqrt(1-dirt), .77f+.51f*ride, dt)
                         & Mix(gravel, (.31f*roll+.17f*scrub)*Mathf.Sqrt(dirt), .76f+.55f*ride, dt)
-                        & Mix(wind, (.145f-.076f*cabin)*Mathf.InverseLerp(9,53,speed), .83f+.36f*ride, dt)
+                        & Mix(wind, windMix.Gain, windMix.Pitch, dt)
                         & Mix(tyres, (.285f-.10f*cabin)*scrub*(1-dirt), .88f+.19f*ride, dt)
                         & Mix(bodySlide, (.33f-.12f*cabin)*grind, .73f+.57f*Mathf.Clamp01(rubSpeed/25), dt);
         }
@@ -192,6 +202,7 @@ namespace ABQ
                 Object.Destroy(s);
             }
             if (cabinFilter) Object.Destroy(cabinFilter);
+            if (windRoot) Object.Destroy(windRoot);
         }
     }
 }

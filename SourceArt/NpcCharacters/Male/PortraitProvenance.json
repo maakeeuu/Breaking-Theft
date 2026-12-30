@@ -1,0 +1,13 @@
+{
+  "source": "E:\\Breaking-Theft-67\\dot-npc-artwork\\male\\Renders\\FINAL\\Rio_02_Portrait.png",
+  "sourceSha256": "2954dc41d2376de03d46cbff2934b34394e59ed72e8b70d055cea617fb9aab0f",
+  "sourceKind": "actual Cycles render, Blender 5.3.1",
+  "sourceBlendSha256": "d7515b72c2b1ed8842080979924dd7901b0c486a2b4078e47a66e98a4e1c3a39",
+  "file": "Portrait.png",
+  "size": [
+    640,
+    800
+  ],
+  "sha256": "08bce5a78119f077c87de929d4d1a00846e7f7f53f2070ff8d2827b6834d9dc8",
+  "transform": "aspect-fit center crop to 4:5 then Lanczos downscale; no paintover or generated content"
+}

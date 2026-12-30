@@ -7,6 +7,22 @@ namespace ABQ
         bool workshopOpen;
         int workshopTab,workshopFocus;
         Car workshopVehicle;
+        Ducati848Vehicle workshopBike;
+
+        Ducati848Vehicle FindWorkshopBike()
+        {
+            if(!walker||!walker.Ducati)return null;
+            var bike=walker.Ducati;
+            if(workshopOpen)return workshopBike==bike&&bike.CanService?bike:null;
+            if(walker.DucatiOccupied)return walker.DucatiRiding&&bike.CanService?bike:null;
+            if(car!=null&&car.Occupied)return null;
+            if(!bike.CanService)return null;
+            float distance=Vector3.Distance(bike.transform.position,player.position);
+            var nearby=walker.NearbyVehicle(5f);
+            return distance<=5f&&(nearby==null||!nearby.CanService||distance<Vector3.Distance(nearby.Position,player.position))?bike:null;
+        }
+        Ducati848Vehicle WorkshopBikeTarget=>FindWorkshopBike();
+
         string workshopRepairNote;
         static readonly (ServicePart part,string label)[] TuneRows=
         {
@@ -30,22 +46,23 @@ namespace ABQ
         void OpenWorkshop()
         {
             // On foot, Walk.Car is the hero's default vehicle regardless of distance.
+            var bike=FindWorkshopBike();
             var active=car;
-            bool occupied=active!=null && active.Occupied;
-            var target=occupied?active:walker?.NearbyVehicle(5f);
-            if(target==null || !target.CanService)
+            bool occupied=walker.DucatiOccupied || active!=null && active.Occupied;
+            var target=bike || walker.DucatiOccupied ? null : occupied ? active : walker?.NearbyVehicle(5f);
+            if(!bike && (target==null || !target.CanService))
             {
                 StoryNotice(occupied?"Полностью остановите машину":"Подойдите к стоящей машине на расстояние до 5 м");
                 return;
             }
-            workshopVehicle=target;workshopRepairNote=null;
+            workshopVehicle=target;workshopBike=bike;workshopRepairNote=null;
             workshopTab=0;workshopFocus=0;workshopOpen=true;
             SetPaused(true);
         }
 
         void CloseWorkshop()
         {
-            workshopOpen=false;workshopVehicle=null;
+            workshopOpen=false;workshopVehicle=null;workshopBike=null;
             if(Paused)SetPaused(false);
         }
 
@@ -58,11 +75,17 @@ namespace ABQ
             int horizontal=Hit(KeyCode.A)?-1:Hit(KeyCode.D)?1:0;
             if(move!=0)
             {
-                int count=workshopTab==0?1:TuneRows.Length;
+                int count=workshopTab==0?1:WorkshopBikeTarget?4:TuneRows.Length;
                 workshopFocus=(workshopFocus+move+count)%count;cues.Tick();return;
             }
             bool apply=Hit(KeyCode.Return)||Hit(KeyCode.KeypadEnter)||Hit(KeyCode.Space);
             if(!apply && (workshopTab==0 || horizontal==0))return;
+            var bike=WorkshopBikeTarget;
+            if(bike)
+            {
+                if(workshopTab==1 && TuneBikeRow(bike,horizontal==0?1:horizontal,apply))cues.Accept();
+                return;
+            }
             var vehicle=WorkshopTarget;if(vehicle==null)return;
             if(workshopTab==0)
             {
@@ -82,6 +105,29 @@ namespace ABQ
             if(vehicle.Tune(part,level+(horizontal==0?1:horizontal)))cues.Accept();
         }
 
+        // The automated player may exercise the same F1 menu/row route without hardware keys.
+        internal bool OpenDucatiWorkshopForProbe()
+        {
+            if(!Probe.Active||Paused||workshopOpen)return false;
+            OpenWorkshop();
+            if(workshopOpen&&WorkshopBikeTarget){workshopTab=1;workshopFocus=3;return true;}
+            if(workshopOpen)CloseWorkshop();return false;
+        }
+        internal bool ToggleDucatiTurboForProbe()
+        {
+            var bike=WorkshopBikeTarget;
+            return Probe.Active&&workshopOpen&&bike&&workshopTab==1&&workshopFocus==3&&TuneBikeRow(bike,1,true);
+        }
+        internal void CloseDucatiWorkshopForProbe(){if(Probe.Active&&workshopOpen)CloseWorkshop();}
+
+        bool TuneBikeRow(Ducati848Vehicle bike,int direction,bool submit)
+        {
+            if(workshopFocus==3)return bike.SetTurboInstalled(submit?!bike.TurboInstalled:direction>0);
+            int current=workshopFocus==0?bike.EngineLevel:workshopFocus==1?bike.BrakeLevel:bike.SuspensionLevel;
+            return bike.Tune(workshopFocus==0?ServicePart.Engine:workshopFocus==1?ServicePart.Tires:ServicePart.Body,
+                Mathf.Clamp(current+direction,0,3));
+        }
+
         void DrawWorkshop()
         {
             Measure();
@@ -90,8 +136,9 @@ namespace ABQ
             float x=left,y=top+35,w=span*.66f,r=x+w+22,rw=span-w-22;
             Box(x,y,span,86,Black);Box(x,y,6,86,Lime);
             Text(x+26,y+6,w-30,43,"SERVICE BAY",35,Ivory,true);
+            var bike=WorkshopBikeTarget;
             var vehicle=WorkshopTarget;
-            Text(x+28,y+48,w-32,26,vehicle==null?"Машина недоступна":vehicle.DisplayName,18,Gold,true);
+            Text(x+28,y+48,w-32,26,bike?"Ducati 848":vehicle==null?"Машина недоступна":vehicle.DisplayName,18,Gold,true);
             Text(r,y+10,rw-20,31,"ЦЕНА ОПЕРАЦИИ",17,Muted);
             Text(r,y+35,rw-20,42,"0 $",31,Lime,true,TextAnchor.MiddleRight);
 
@@ -104,13 +151,18 @@ namespace ABQ
 
             float panelY=bodyY+98;
             Box(x,panelY,w,550,Black);Box(x,panelY,w,5,workshopTab==0?Lime:Gold);
-            if(vehicle==null)
+            if(!bike&&vehicle==null)
             {
                 Text(x+26,panelY+30,w-52,70,"Нужна остановленная машина",28,Ivory,true);
                 Text(x+26,panelY+103,w-52,58,"Сядьте за руль или подойдите к припаркованной машине",20,Muted);
                 return;
             }
-            if(workshopTab==0)DrawRepairPanel(vehicle,x,panelY,w);
+            if(bike)
+            {
+                if(workshopTab==0)DrawBikeRepairPanel(x,panelY,w);
+                else DrawBikeTunePanel(bike,x,panelY,w);
+            }
+            else if(workshopTab==0)DrawRepairPanel(vehicle,x,panelY,w);
             else DrawTunePanel(vehicle,x,panelY,w);
 
             Box(x,sh-105,span,62,Black);
@@ -180,5 +232,38 @@ namespace ABQ
             else if(TuneRows[workshopFocus].part==ServicePart.Handling)
                 Text(x+25,summaryY+85,w-50,52,HandlingHint,19,Muted);
         }
+
+        void DrawBikeRepairPanel(float x,float y,float w)
+        {
+            Text(x+25,y+18,w-50,36,"Состояние Ducati",21,Ivory,true);
+            Text(x+25,y+74,w-50,54,"Мотоцикл исправен",24,Lime,true);
+            Text(x+25,y+140,w-50,50,"Поступность тюнинга: Q / E",18,Muted);
+        }
+
+        void DrawBikeTunePanel(Ducati848Vehicle bike,float x,float y,float w)
+        {
+            Text(x+25,y+18,w-50,36,"Тюнинг Ducati 848",21,Ivory,true);
+            string[] labels={"Двигатель","Тормоза","Подвеска","Турбокомпрессор"};
+            int[] levels={bike.EngineLevel,bike.BrakeLevel,bike.SuspensionLevel,bike.TurboInstalled?1:0};
+            for(int i=0;i<4;i++)
+            {
+                float py=y+72+i*68;
+                Box(x+25,py,w-50,1,Rule);
+                Text(x+25,py+5,w-190,35,labels[i],21,Ivory,i==workshopFocus);
+                string value=i==3?(bike.TurboInstalled?"Есть":"Нет"):levels[i]+" / 3";
+                Text(x+w-160,py+5,135,35,value,22,i==workshopFocus?Lime:Ivory,true,TextAnchor.MiddleRight);
+                int count=i==3?1:3;
+                for(int n=0;n<count;n++)Box(x+25+n*30,py+46,i==3?82:22,6,n<levels[i]?Gold:Rule);
+            }
+            // Turbo remains a plain binary installed/not-installed choice.
+            if(workshopFocus!=3)
+            {
+                Box(x+25,y+365,w-50,95,Opacity(Lime,.12f));
+                string perk=workshopFocus==0?"+6% тяги / уровень":workshopFocus==1?"+8% к усилию тормозов / уровень":"Жёстче и плотнее подвеска";
+                Text(x+40,y+375,w-80,70,perk,20,Gold,true,TextAnchor.MiddleCenter);
+            }
+        }
+
+        static Color Ivo => new Color32(249,246,228,255);
     }
 }

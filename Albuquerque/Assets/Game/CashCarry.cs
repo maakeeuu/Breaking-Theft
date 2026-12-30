@@ -40,6 +40,8 @@ namespace ABQ
         internal int Amount => held?.Value ?? nearby?.Value ?? 0;
         internal int LooseCount => loose.Count;
         internal Texture2D Icon => art.WalletIcon;
+        internal Transform MakeBillVisual()=>art.Create(1);
+
         // A cutscene prop uses the same mesh and print, without changing either wallet.
         internal Transform CreateDisplayBundle(int amount) => art.Create(amount);
         internal Vector3 Marker => walk.view.WorldToViewportPoint(

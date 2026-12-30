@@ -15,6 +15,7 @@ namespace ABQ
         float seatClock,seatFrame,seatQuery,seatDepth,seatRiseMix;
         bool rising;
         internal bool WorldSeatActive { get; private set; }
+        internal BoxCollider WorldSeatCollider => seatFurniture;
 
         // Seat proxies in Jesse's house enclose the backrest too. Use the real
         // cushion heights from the source model, not the top of the proxy.
@@ -51,29 +52,63 @@ namespace ABQ
             float best=1.13f,chosenDepth=0;BoxCollider selected=null;Vector3 at=default,fwd=default,stand=default;
             for(int i=0;i<n;i++)
             {
-                if(seatHits[i] is not BoxCollider seat ||
-                    !SeatHeight(seat.name,out float h,out float depth,out var local))continue;
-                // The assembler's proxy has an FBX pre-rotation; its parent is
-                // the landmark coordinate frame. Do not treat proxy.forward as front.
-                var facing=seat.transform.parent.TransformDirection(local);
-                facing=Vector3.ProjectOnPlane(facing,Vector3.up).normalized;
-                var b=seat.bounds;var cushion=b.center;
-                cushion.y=b.min.y+h;cushion+=facing*.027f;
+                if(seatHits[i] is not BoxCollider seat)continue;
+                float h,depth; Vector3 facing,cushion;
+                var b=seat.bounds;
+                if(seat.TryGetComponent<PollosSeat>(out var marker))
+                {
+                    cushion=marker.Cushion; facing=marker.Direction; depth=marker.Depth;
+                    h=cushion.y-b.min.y;
+                }
+                else
+                {
+                    if(!SeatHeight(seat.name,out h,out depth,out var local))continue;
+                    // Legacy seat proxies have an FBX pre-rotation; their
+                    // parent, not the proxy itself, defines the facing axis.
+                    facing=seat.transform.parent.TransformDirection(local);
+                    facing=Vector3.ProjectOnPlane(facing,Vector3.up).normalized;
+                    cushion=b.center;cushion.y=b.min.y+h;cushion+=facing*.027f;
+                }
                 Vector3 side=Vector3.Cross(Vector3.up,facing);
                 Vector3 delta=feet-cushion;delta.y=0;
-                if(Vector3.Dot(delta,facing)<depth*.39f)continue;
+                float frontal=Vector3.Dot(delta,facing);
                 float width=Mathf.Abs(side.x)*b.extents.x+Mathf.Abs(side.z)*b.extents.z;
-                cushion+=side*Mathf.Clamp(Vector3.Dot(delta,side),-Mathf.Max(0,width-.34f),Mathf.Max(0,width-.34f));
-                var stance=cushion+facing*(depth*.5f+body.radius+.058f);
-                if(!SurfaceAt(stance+Vector3.up*.23f,h+.46f,out var floor) || floor.collider==seat ||
-                    Mathf.Abs(floor.point.y-feet.y)>.16f)continue;
-                stance.y=floor.point.y+.02f;
-                // Refuse a trapped/tucked-in chair instead of moving a solid table or player.
-                if(Physics.CheckCapsule(stance+Vector3.up*(body.radius+.035f),
-                    stance+Vector3.up*(body.height-body.radius),Mathf.Max(.08f,body.radius-.02f),
-                    World,QueryTriggerInteraction.Ignore) || !ClearTraverseSegment(feet,stance))continue;
+                float lateral=Vector3.Dot(delta,side);
+                if(delta.sqrMagnitude>2.1f || (!marker && frontal<depth*.39f))continue;
+                // At a restaurant the tabletop is in front of the chair; the person
+                // approaches and rises into a free aisle BESIDE the seat. Never move
+                // or disable a table, force the controller through it, or move an old
+                // Jesse chair into this branch. Real feet still require real ground.
+                if(marker && frontal< -depth*.43f && Mathf.Abs(lateral)<width+.08f)continue;
+                float cushionTravel=Mathf.Max(0,width-(marker?.28f:.34f));
+                cushion+=side*Mathf.Clamp(lateral,-cushionTravel,cushionTravel);
+                bool SampleStance(Vector3 spot,out Vector3 safe)
+                {
+                    safe=spot;
+                    if(!SurfaceAt(spot+Vector3.up*.23f,h+.46f,out var floor) || floor.collider==seat ||
+                        Mathf.Abs(floor.point.y-feet.y)>.16f)return false;
+                    safe.y=floor.point.y+.02f;
+                    return !Physics.CheckCapsule(safe+Vector3.up*(body.radius+.035f),
+                        safe+Vector3.up*(body.height-body.radius),Mathf.Max(.08f,body.radius-.02f),
+                        World,QueryTriggerInteraction.Ignore) && ClearTraverseSegment(feet,safe);
+                }
+                var front=cushion+facing*(depth*.5f+body.radius+.058f);
+                Vector3 stance=default;
+                bool ok=frontal>=depth*.39f && SampleStance(front,out stance);
+                if(!ok && marker)
+                {
+                    float sign=lateral>=0?1f:-1f;
+                    float seatCentreOffset=Vector3.Dot(cushion-b.center,side);
+                    for(int candidate=0;candidate<4 && !ok;candidate++){
+                        float towards=candidate<2?sign:-sign,extra=(candidate%2)*.17f;
+                        float t=width-towards*seatCentreOffset+body.radius+.065f+extra;
+                        var aisle=cushion+side*(towards*t)+facing*Mathf.Min(.065f,depth*.16f);
+                        ok=SampleStance(aisle,out stance);
+                    }
+                }
+                if(!ok)continue;
                 float d=Vector3.Distance(feet,stance);
-                if(d>best || d>.85f || delta.sqrMagnitude>2.1f)continue;
+                if(d>best || d>.85f)continue;
                 best=d;selected=seat;at=cushion;fwd=facing;stand=stance;chosenDepth=depth;
             }
             if(!selected)return false;

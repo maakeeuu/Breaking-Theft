@@ -1,0 +1,519 @@
+{
+  "native": {
+    "path": "E:\\Breaking-Theft-67\\dot-npc-artwork\\male\\NPCMale.blend",
+    "sha256": "d7515b72c2b1ed8842080979924dd7901b0c486a2b4078e47a66e98a4e1c3a39"
+  },
+  "runtime": [
+    {
+      "file": "NPCMale.fbx",
+      "sha256": "bdbdfd599fbbbd8de6d7c09084d345e7f55ad619131f25958dcbf03c73c56707",
+      "trianglesTotal": 83319,
+      "trianglesDefaultVisible": 73367,
+      "defaultVisibleModules": 9,
+      "maxInfluences": 4,
+      "neutralMorphChannels": 23
+    },
+    {
+      "file": "LODs\\NPCMale_LOD1.fbx",
+      "sha256": "2448413ea1f2f591f12408e760eb3e0c0b18ae0b47a9cb4ed2dd6bb878728597",
+      "trianglesTotal": 37115,
+      "trianglesDefaultVisible": 32343,
+      "defaultVisibleModules": 9,
+      "maxInfluences": 4,
+      "neutralMorphChannels": 22
+    },
+    {
+      "file": "LODs\\NPCMale_LOD2.fbx",
+      "sha256": "ae8289f0a286642d0f6ff696ebc6b354289f1b08dcb391081da37d1201d1fe02",
+      "trianglesTotal": 12212,
+      "trianglesDefaultVisible": 10622,
+      "defaultVisibleModules": 9,
+      "maxInfluences": 4,
+      "neutralMorphChannels": 18
+    }
+  ],
+  "materials": [
+    {
+      "name": "NPM_Boots",
+      "alphaCutoff": null,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Boots_Base.png",
+          "sha256": "5a49fa58119134d8ed426a2721e6b11b6b0e5d6dff352a55af9395571be27fd7",
+          "width": 1024,
+          "height": 1024,
+          "format": "RGBA"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Boots_Normal.png",
+          "sha256": "4b172e872d11bba5ff96dc966347a1d917a7b820c3eca4a523012d843774827f",
+          "width": 1024,
+          "height": 1024,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Boots_Mask.png",
+          "sha256": "5092161830f5d8f33766817cfd5bdeb26baa8b184e3169a7393693884d17a6c4",
+          "width": 1024,
+          "height": 1024,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Denim",
+      "alphaCutoff": null,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Denim_Base.png",
+          "sha256": "f5a856708e15ba9ff977c57b8d7b3865c969d6ca6511ba29d1b930fd11c8696e",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGB"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Denim_Normal.png",
+          "sha256": "6d8cdcceb393aad6184a58a782620e2d0a16a58d919dd4f375805833c8e0ef3a",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Denim_Mask.png",
+          "sha256": "530bfd21ffd9243a42317c4ec8a23c4fe64c9e6dae3ba1bcb11470e39bbc1f21",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Eye",
+      "alphaCutoff": null,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Eye_Base.png",
+          "sha256": "c24f9084113b664897fdc16ee7741e857a80d5e69def346b04636005458a1a44",
+          "width": 1024,
+          "height": 1024,
+          "format": "RGB"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Eye_Normal.png",
+          "sha256": "40d9eb4b10f47d745f6c532b778c963a4dc72c42e787abc8c9dbadc4a254871d",
+          "width": 1024,
+          "height": 1024,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Eye_Mask.png",
+          "sha256": "d322625628ca33a3862b075a0f9e6c424543b0d95fdb98984d0a82bbea1aca08",
+          "width": 1024,
+          "height": 1024,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Fade",
+      "alphaCutoff": 0.28,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Fade_Base.png",
+          "sha256": "894eeadfdb6f91693df375a574ffc5b2484fefa8df213567aac31c5c5d73da3d",
+          "width": 1024,
+          "height": 512,
+          "format": "RGBA"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Fade_Normal.png",
+          "sha256": "88461839630ea5cb173323f7e2d76a7762e6b657f7f5da962ef49e511feb9950",
+          "width": 1024,
+          "height": 512,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Fade_Mask.png",
+          "sha256": "0e5d7f48e8e863e558949d52db2534ea428c7f69773ea4ee807cc06ab6e582f6",
+          "width": 1024,
+          "height": 512,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Fibers",
+      "alphaCutoff": 0.28,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Fibers_Base.png",
+          "sha256": "b7f6554d69ac2b06a9554472ed9e5bee7bc206b9412b786cd7ef9cb7b5ee25fe",
+          "width": 1024,
+          "height": 512,
+          "format": "RGBA"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Fibers_Normal.png",
+          "sha256": "09666dc0b15080908e7c9fd858f1e6e4ec52cd9e592ea96b84bae6b4e5a9e630",
+          "width": 1024,
+          "height": 512,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Fibers_Mask.png",
+          "sha256": "4ca481c34e9e6c2c1163f6faf4667714ae477e5484335b3b5eda1fa3ff27cdd4",
+          "width": 1024,
+          "height": 512,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Henley",
+      "alphaCutoff": null,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Henley_Base.png",
+          "sha256": "3e47c6f253ff92583fd303a8eb95e1891df189a71464b2ea3d27a8c0924dc0c1",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGB"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Henley_Normal.png",
+          "sha256": "8cda1ccbe21f20751f4c55a0db5f5d2032bbb223bcad60964e1776d9ed08a315",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Henley_Mask.png",
+          "sha256": "0e512a27d043fe30d9ec02d1685661f918f7747355f0c90b9ddb8eda42e473dd",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Skin",
+      "alphaCutoff": null,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Skin_Base.png",
+          "sha256": "d824e608d9f08ad93ec06b2d3e838e0324c0f3e295bb1e7e4d77c621b86f98a1",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGB"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Skin_Normal.png",
+          "sha256": "f74cae9dcd4bd4aaac4ec9337287faf6e93cb5e75dcae0a1015dde93f2c033a9",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Skin_Mask.png",
+          "sha256": "9c14b6b2c3a0a73facdef92e1456b335500ab29b117dc5fd0406a2e013a10b6d",
+          "width": 2048,
+          "height": 2048,
+          "format": "RGBA"
+        }
+      ]
+    },
+    {
+      "name": "NPM_Details",
+      "alphaCutoff": null,
+      "maps": [
+        {
+          "role": "texture",
+          "file": "Textures/NPM_Details_Base.png",
+          "sha256": "5b789ff18937ed71593928dc98019721863f64461f29f9e0dfd5f100b457e200",
+          "width": 320,
+          "height": 320,
+          "format": "RGB"
+        },
+        {
+          "role": "normal",
+          "file": "Textures/NPM_Details_Normal.png",
+          "sha256": "e7e165acbc8141fed4ea84dec13a58317055049d37cc962401e3521746fb94d5",
+          "width": 320,
+          "height": 320,
+          "format": "RGB"
+        },
+        {
+          "role": "mask",
+          "file": "Textures/NPM_Details_Mask.png",
+          "sha256": "6eb808af9e6545565f7d592590f54d3bbfcfce499d90dbdb0bbb077270230c93",
+          "width": 320,
+          "height": 320,
+          "format": "RGBA"
+        }
+      ]
+    }
+  ],
+  "nativeQASummary": {
+    "readOnly": true,
+    "blender": "5.3.1",
+    "packedTextures": {
+      "NPM_Boots_Base.png": {
+        "resolution": [
+          1024,
+          1024
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Boots_Mask.png": {
+        "resolution": [
+          1024,
+          1024
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Boots_Normal.png": {
+        "resolution": [
+          1024,
+          1024
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Denim_Base.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Denim_Mask.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Denim_Normal.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Eye_Base.png": {
+        "resolution": [
+          1024,
+          1024
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Eye_Mask.png": {
+        "resolution": [
+          1024,
+          1024
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Eye_Normal.png": {
+        "resolution": [
+          1024,
+          1024
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Fade_Base.png": {
+        "resolution": [
+          1024,
+          512
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Fade_Mask.png": {
+        "resolution": [
+          1024,
+          512
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Fade_Normal.png": {
+        "resolution": [
+          1024,
+          512
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Fibers_Base.png": {
+        "resolution": [
+          1024,
+          512
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Fibers_Mask.png": {
+        "resolution": [
+          1024,
+          512
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Fibers_Normal.png": {
+        "resolution": [
+          1024,
+          512
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Henley_Base.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Henley_Mask.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Henley_Normal.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Skin_Base.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "sRGB"
+      },
+      "NPM_Skin_Mask.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      },
+      "NPM_Skin_Normal.png": {
+        "resolution": [
+          2048,
+          2048
+        ],
+        "embedded": true,
+        "colorSpace": "Non-Color"
+      }
+    },
+    "weights": {},
+    "neutralRig": {
+      "WW_Hips": 0.0,
+      "WW_Spine": 0.0,
+      "WW_Chest": 0.0,
+      "WW_Neck": 0.0,
+      "WW_Head": 0.0,
+      "WW_ArmR": 0.0,
+      "WW_ElbowR": 0.0,
+      "WW_HandR": 0.0,
+      "WW_ArmL": 0.0,
+      "WW_ElbowL": 0.0,
+      "WW_HandL": 0.0,
+      "WW_ThighR": 0.0,
+      "WW_KneeR": 0.0,
+      "WW_FootR": 0.0,
+      "WW_ThighL": 0.0,
+      "WW_KneeL": 0.0,
+      "WW_FootL": 0.0
+    },
+    "assetPoseAssets": [
+      "01 | Neutral bind",
+      "02 | Tailor A-pose",
+      "03 | Walking step",
+      "04 | Driving fit"
+    ],
+    "controlsAtRest": {
+      "NPC_Waist": 0.0,
+      "NPC_Shoulders": 0.0,
+      "NPC_Jaw": 0.0,
+      "NPC_Cheek": 0.0,
+      "NPC_Nose": 0.0,
+      "NPC_Smile": 0.0,
+      "NPC_Blink": 0.0,
+      "NPC_Grip": 0.0
+    },
+    "nativeDeformMeshes": 46,
+    "runtimeShapeControls": [
+      "NPC_Blink",
+      "NPC_Cheek",
+      "NPC_Grip",
+      "NPC_Jaw",
+      "NPC_Nose",
+      "NPC_Shoulders",
+      "NPC_Smile",
+      "NPC_Waist"
+    ],
+    "hiddenSkin": [
+      "NPM_01_CoveredByFootwear",
+      "NPM_01_CoveredByPants",
+      "NPM_01_CoveredByShirt"
+    ],
+    "activeAnimation": null,
+    "AposeRestHandDistanceMeters": 0.50941,
+    "AposeFittedHandDistanceMeters": 1.04573
+  },
+  "portrait": {
+    "source": "E:\\Breaking-Theft-67\\dot-npc-artwork\\male\\Renders\\FINAL\\Rio_02_Portrait.png",
+    "sourceSha256": "2954dc41d2376de03d46cbff2934b34394e59ed72e8b70d055cea617fb9aab0f",
+    "sourceKind": "actual Cycles render, Blender 5.3.1",
+    "sourceBlendSha256": "d7515b72c2b1ed8842080979924dd7901b0c486a2b4078e47a66e98a4e1c3a39",
+    "file": "Portrait.png",
+    "size": [
+      640,
+      800
+    ],
+    "sha256": "08bce5a78119f077c87de929d4d1a00846e7f7f53f2070ff8d2827b6834d9dc8",
+    "transform": "aspect-fit center crop to 4:5 then Lanczos downscale; no paintover or generated content"
+  }
+}

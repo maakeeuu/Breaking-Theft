@@ -1,0 +1,158 @@
+{
+  "grid": 5,
+  "tileSize": 64,
+  "tiles": [
+    {
+      "name": "NPM_Brow",
+      "color": "#392920",
+      "smoothness": 0.23,
+      "metallic": 0,
+      "x": 0,
+      "yFromBottom": 0
+    },
+    {
+      "name": "NPM_ButtonHorn",
+      "color": "#56493c",
+      "smoothness": 0.54,
+      "metallic": 0,
+      "x": 1,
+      "yFromBottom": 0
+    },
+    {
+      "name": "NPM_Caruncle",
+      "color": "#a56b60",
+      "smoothness": 0.7,
+      "metallic": 0,
+      "x": 2,
+      "yFromBottom": 0
+    },
+    {
+      "name": "NPM_Eyelet",
+      "color": "#3d3228",
+      "smoothness": 0.26,
+      "metallic": 0,
+      "x": 3,
+      "yFromBottom": 0
+    },
+    {
+      "name": "NPM_Grommet",
+      "color": "#776449",
+      "smoothness": 0.53,
+      "metallic": 0.36,
+      "x": 4,
+      "yFromBottom": 0
+    },
+    {
+      "name": "NPM_Inseam",
+      "color": "#756955",
+      "smoothness": 0.14,
+      "metallic": 0,
+      "x": 0,
+      "yFromBottom": 1
+    },
+    {
+      "name": "NPM_Label",
+      "color": "#945f3a",
+      "smoothness": 0.3,
+      "metallic": 0,
+      "x": 1,
+      "yFromBottom": 1
+    },
+    {
+      "name": "NPM_Lace",
+      "color": "#59483a",
+      "smoothness": 0.16,
+      "metallic": 0.0,
+      "x": 2,
+      "yFromBottom": 1
+    },
+    {
+      "name": "NPM_LashRoot",
+      "color": "#352c25",
+      "smoothness": 0.3,
+      "metallic": 0,
+      "x": 3,
+      "yFromBottom": 1
+    },
+    {
+      "name": "NPM_Nail",
+      "color": "#bd917d",
+      "smoothness": 0.53,
+      "metallic": 0,
+      "x": 4,
+      "yFromBottom": 1
+    },
+    {
+      "name": "NPM_NailEdge",
+      "color": "#c5a491",
+      "smoothness": 0.56,
+      "metallic": 0,
+      "x": 0,
+      "yFromBottom": 2
+    },
+    {
+      "name": "NPM_NailLunula",
+      "color": "#bf9988",
+      "smoothness": 0.48,
+      "metallic": 0,
+      "x": 1,
+      "yFromBottom": 2
+    },
+    {
+      "name": "NPM_Placket",
+      "color": "#485e58",
+      "smoothness": 0.15,
+      "metallic": 0,
+      "x": 2,
+      "yFromBottom": 2
+    },
+    {
+      "name": "NPM_Rib",
+      "color": "#465c57",
+      "smoothness": 0.14,
+      "metallic": 0,
+      "x": 3,
+      "yFromBottom": 2
+    },
+    {
+      "name": "NPM_Seam",
+      "color": "#748882",
+      "smoothness": 0.09,
+      "metallic": 0,
+      "x": 4,
+      "yFromBottom": 2
+    },
+    {
+      "name": "NPM_Sole",
+      "color": "#33302b",
+      "smoothness": 0.21,
+      "metallic": 0,
+      "x": 0,
+      "yFromBottom": 3
+    },
+    {
+      "name": "NPM_StitchBoot",
+      "color": "#8c7763",
+      "smoothness": 0.18,
+      "metallic": 0.0,
+      "x": 1,
+      "yFromBottom": 3
+    },
+    {
+      "name": "NPM_Welt",
+      "color": "#51483c",
+      "smoothness": 0.24,
+      "metallic": 0,
+      "x": 2,
+      "yFromBottom": 3
+    },
+    {
+      "name": "NPM_Wetline",
+      "color": "#a87a70",
+      "smoothness": 0.7,
+      "metallic": 0,
+      "x": 3,
+      "yFromBottom": 3
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.04.00">
+	<object class="AudioFile" id="{34a2f0c8-e0ef-45ce-8d63-85639f8f1c20}">
+		<property name="assetPath">
+			<value>Transition_01_Shutdown.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>5</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{850d35a9-da70-4c18-bf88-5bd146332cc3}</destination>
+		</relationship>
+	</object>
+</objects>

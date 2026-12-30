@@ -1,0 +1,174 @@
+// Ducati 848 MY2008, standard Testastretta Evoluzione / Engine Simulator CE 0.1.14a
+// Standalone: select this .mr using Load Script. No additional downloads or main.mr edit.
+// Reconstructs mechanical pulse timing; neither factory dyno calibration nor a recorded exhaust.
+// Workshop data: 94 x 61.2 mm, 12.0:1, four valves per cylinder, 90-degree shared pin.
+// See accompanying README for estimated inputs and game targets (not forced dynamometer output).
+import "engine_sim.mr"
+
+units units()
+constants constants()
+impulse_response_library ir()
+
+private node du_wires {
+    output front: ignition_wire();
+    output rear: ignition_wire();
+}
+
+// Stock harmonic profiles checked against the installed 0.1.14a API.
+// Factory phases are at 1 mm; estimated durations at .050 in are ~245/254 crank degrees.
+private node du_head {
+    input in_cam;
+    input ex_cam;
+    input flip: false;
+    alias output __out: head;
+    // Effective combined flows for two 39.5 mm inlet and two 32.0 mm exhaust valves.
+    // These are estimated CFM at 28 inH2O, not measured flow-bench traces.
+    function inf(1 * units.mm)
+    inf
+      .add_sample(0 * units.mm, k_28inH2O(0.0))
+      .add_sample(1 * units.mm, k_28inH2O(26.0))
+      .add_sample(2 * units.mm, k_28inH2O(52.0))
+      .add_sample(3 * units.mm, k_28inH2O(77.0))
+      .add_sample(4 * units.mm, k_28inH2O(101.0))
+      .add_sample(5 * units.mm, k_28inH2O(123.0))
+      .add_sample(6 * units.mm, k_28inH2O(142.0))
+      .add_sample(7 * units.mm, k_28inH2O(160.0))
+      .add_sample(8 * units.mm, k_28inH2O(174.0))
+      .add_sample(9 * units.mm, k_28inH2O(187.0))
+      .add_sample(10 * units.mm, k_28inH2O(198.0))
+      .add_sample(11 * units.mm, k_28inH2O(206.0))
+      .add_sample(12 * units.mm, k_28inH2O(212.0))
+      .add_sample(13 * units.mm, k_28inH2O(214.0))
+    function exf(1 * units.mm)
+    exf
+      .add_sample(0 * units.mm, k_28inH2O(0.0))
+      .add_sample(1 * units.mm, k_28inH2O(22.0))
+      .add_sample(2 * units.mm, k_28inH2O(43.0))
+      .add_sample(3 * units.mm, k_28inH2O(64.0))
+      .add_sample(4 * units.mm, k_28inH2O(82.0))
+      .add_sample(5 * units.mm, k_28inH2O(99.0))
+      .add_sample(6 * units.mm, k_28inH2O(114.0))
+      .add_sample(7 * units.mm, k_28inH2O(126.0))
+      .add_sample(8 * units.mm, k_28inH2O(137.0))
+      .add_sample(9 * units.mm, k_28inH2O(145.0))
+      .add_sample(10 * units.mm, k_28inH2O(151.0))
+      .add_sample(11 * units.mm, k_28inH2O(154.0))
+      .add_sample(12 * units.mm, k_28inH2O(156.0))
+    cylinder_head head(
+        chamber_volume: (constants.pi / 4.0) * (94 * units.mm) * (94 * units.mm) * (61.2 * units.mm) / 11.0 - (constants.pi / 4.0) * (94 * units.mm) * (94 * units.mm) * (0.8 * units.mm),
+        intake_runner_volume: 117 * units.cc,
+        intake_runner_cross_section_area: 11.8 * units.cm2,
+        exhaust_runner_volume: 91 * units.cc,
+        exhaust_runner_cross_section_area: 9.0 * units.cm2,
+        intake_port_flow: inf, exhaust_port_flow: exf,
+        intake_camshaft: in_cam, exhaust_camshaft: ex_cam, flip_display: flip
+    )
+}
+
+private node du_throttle_body {
+    alias output __out: intake(
+        // Split effective airbox, one body per cylinder; equivalent circular area of 56 mm.
+        plenum_volume: 2.8 * units.L, plenum_cross_section_area: 24.63 * units.cm2,
+        intake_flow_rate: k_carb(320.0), runner_flow_rate: k_carb(245.0),
+        runner_length: 115 * units.mm, throttle_gamma: 1.0,
+        idle_flow_rate: k_carb(0.0), idle_throttle_plate_position: 0.9991,
+        velocity_decay: 0.48
+    );
+}
+
+public node ducati_848_my2008 {
+    alias output __out: motor;
+    engine motor(
+        name: "Ducati 848 MY2008 | limiter trial R6",
+        starter_speed: 650 * units.rpm, starter_torque: 180 * units.Nm,
+        redline: 10800 * units.rpm,
+        dyno_min_speed: 1000 * units.rpm, dyno_max_speed: 10800 * units.rpm,
+        dyno_hold_step: 100 * units.rpm,
+        throttle_gamma: 3.0, simulation_frequency: 26000, hf_gain: 0.012, jitter: 0.075, noise: 0.125
+    )
+
+    du_wires spark()
+    label stroke(61.2 * units.mm)
+    label bore(94 * units.mm)
+    label rod_len(124 * units.mm) // estimated
+    label pin_height(25.0 * units.mm) // estimated
+    crankshaft crank(
+        throw: stroke / 2.0, flywheel_mass: 2.15 * units.kg, mass: 5.2 * units.kg,
+        friction_torque: 1.75 * units.Nm, moment_of_inertia: 0.048,
+        position_x: 0.0, position_y: 0.0, tdc: 45 * units.deg
+    )
+    rod_journal pin(angle: 0 * units.deg)
+    crank.add_rod_journal(pin)
+    piston_parameters pist(mass: 348 * units.g, compression_height: pin_height,
+                           wrist_pin_position: 0.0, displacement: 0.0)
+    connecting_rod_parameters conrod(mass: 438 * units.g,
+        moment_of_inertia: rod_moment_of_inertia(mass: 438 * units.g, length: rod_len),
+        center_of_mass: 0.0, length: rod_len)
+    cylinder_bank_parameters banks(bore: bore, deck_height: stroke / 2.0 + rod_len + pin_height + 0.8 * units.mm)
+
+    // One communicating collector, two physical silencers represented as one effective outlet.
+    // A front/rear header length difference is maintained; no artificial second firing event.
+    exhaust_system collector(
+        length: 460 * units.mm, collector_cross_section_area: 25.0 * units.cm2,
+        primary_tube_length: 395 * units.mm, primary_flow_rate: k_carb(240.0),
+        outlet_flow_rate: k_carb(360.0), velocity_decay: 0.76,
+        audio_volume: 0.72, impulse_response: ir.default_0
+    )
+    cylinder_bank front(banks, angle: -45 * units.deg, display_depth: 0.50)
+    cylinder_bank rear(banks, angle: 45 * units.deg, display_depth: 0.54)
+    front.add_cylinder(
+        piston: piston(pist, blowby: k_28inH2O(0.10)), connecting_rod: connecting_rod(conrod),
+        rod_journal: pin, intake: du_throttle_body(), exhaust_system: collector,
+        ignition_wire: spark.front, primary_length: 245 * units.mm)
+    rear.add_cylinder(
+        piston: piston(pist, blowby: k_28inH2O(0.10)), connecting_rod: connecting_rod(conrod),
+        rod_journal: pin, intake: du_throttle_body(), exhaust_system: collector,
+        ignition_wire: spark.rear, primary_length: 180 * units.mm)
+    motor.add_cylinder_bank(front).add_cylinder_bank(rear)
+    motor.add_crankshaft(crank)
+
+    harmonic_cam_lobe il(duration_at_50_thou: 245 * units.deg, gamma: 1.0, lift: 11.6 * units.mm, steps: 100)
+    harmonic_cam_lobe el(duration_at_50_thou: 253 * units.deg, gamma: 1.0, lift: 10.7 * units.mm, steps: 100)
+    vtwin_camshaft_builder cams(
+        lobe_profile: il, intake_lobe_profile: il, exhaust_lobe_profile: el,
+        intake_lobe_center: 105.5 * units.deg, exhaust_lobe_center: 110 * units.deg,
+        advance: 0 * units.deg, base_radius: 14.5 * units.mm, angle: 270 * units.deg)
+    front.set_cylinder_head(du_head(in_cam: cams.intake_cam_0, ex_cam: cams.exhaust_cam_0))
+    rear.set_cylinder_head(du_head(in_cam: cams.intake_cam_1, ex_cam: cams.exhaust_cam_1, flip: true))
+
+    // Spark advance approximation; uneven intervals are geometric, not baked audio.
+    function timing(1000 * units.rpm)
+    timing
+      .add_sample(0 * units.rpm, 5 * units.deg)
+      .add_sample(1000 * units.rpm, 9 * units.deg)
+      .add_sample(2000 * units.rpm, 16 * units.deg)
+      .add_sample(3000 * units.rpm, 22 * units.deg)
+      .add_sample(4000 * units.rpm, 27 * units.deg)
+      .add_sample(5000 * units.rpm, 30 * units.deg)
+      .add_sample(6000 * units.rpm, 32 * units.deg)
+      .add_sample(7000 * units.rpm, 33 * units.deg)
+      .add_sample(8000 * units.rpm, 33 * units.deg)
+      .add_sample(9000 * units.rpm, 32 * units.deg)
+      .add_sample(10000 * units.rpm, 31 * units.deg)
+      .add_sample(11000 * units.rpm, 30 * units.deg)
+    ignition_module ignition(timing_curve: timing, rev_limit: 10800 * units.rpm,
+                             limiter_duration: 0.018 * units.sec)
+    ignition.connect_wire(spark.front, 0 * units.deg).connect_wire(spark.rear, 270 * units.deg)
+    motor.add_ignition_module(ignition)
+}
+
+private node du_gearbox {
+    alias output __out:
+        transmission(max_clutch_torque: 168 * units.Nm)
+        .add_gear(37.0/15.0).add_gear(30.0/17.0).add_gear(28.0/20.0)
+        .add_gear(26.0/22.0).add_gear(24.0/23.0).add_gear(23.0/24.0);
+}
+private node du_bike_and_rider {
+    alias output __out:
+        vehicle(mass: 265 * units.kg, drag_coefficient: 0.63,
+            cross_sectional_area: 0.50 * units.m2,
+            diff_ratio: (61.0/33.0) * (39.0/15.0), tire_radius: 311 * units.mm,
+            wheel_base: 1430 * units.mm, rolling_resistance: 37 * units.N);
+}
+
+run(engine: ducati_848_my2008(), vehicle: du_bike_and_rider(), transmission: du_gearbox())

@@ -67,6 +67,18 @@ namespace ABQ
             var hull = new[] { box };
             Physics.SyncTransforms();
             var deck = GameObject.Find("Launch ramp deck").GetComponent<MeshCollider>();
+            var pump = new Vector3(267, -.039f, 338);
+            if (!FuelStations.OnLot(pump) || !FuelStations.NearPump(pump) ||
+                Mathf.Abs(Street.WheelHeight(pump)-pump.y)>.005f ||
+                PiermontDistrict.Sample(pump,out _,out _) || !RoadNetwork.IsPaved(pump+Vector3.back*13))
+                throw new Exception("Sol Mesa approach or fuel interaction is disconnected");
+            foreach (float x in new[]{ Street.LaunchStart-1, Street.LaunchEnd+15 })
+            {
+                var point = new Vector3(x,0,Street.LaunchZ);
+                if (PiermontDistrict.Sample(point,out _,out _) ||
+                    !RoadNetwork.TryHeight(point,out float road) || Mathf.Abs(Street.WheelHeight(point)-road)>.005f)
+                    throw new Exception("Ramp is disconnected from the frontage road at "+point);
+            }
             for (int i=0; i<=38; ++i)
             {
                 var point = new Vector3(Street.LaunchStart+.25f+.5f*i, 0, Street.LaunchZ);
@@ -93,8 +105,8 @@ namespace ABQ
                         before=after;
                     }
                 }
-                Sweep(new Vector3(82,0,Street.LaunchZ),Vector3.right*.2f,515,90);
-                Sweep(new Vector3(200,0,Street.LaunchZ),Vector3.right*.25f,276,90);
+                Sweep(new Vector3(Street.LaunchStart-83,0,Street.LaunchZ),Vector3.right*.2f,515,90);
+                Sweep(new Vector3(Street.LaunchEnd+15,0,Street.LaunchZ),Vector3.right*.25f,276,90);
                 Sweep(new Vector3(16,0,-22),Vector3.forward*.05f,100,0);
             }
             foreach (var group in new[]{("Vehicle",22),("Steps",32),("LCR",7)})

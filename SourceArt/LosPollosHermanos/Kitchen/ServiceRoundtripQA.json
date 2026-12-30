@@ -1,0 +1,22 @@
+{
+  "check": "FBX round trip, worker asset only",
+  "route_samples": 362,
+  "walk_radius_m": 0.245,
+  "hinge_to_tip_m": 0.9890003226986505,
+  "fixed_box_count": 20,
+  "F6_tested": false,
+  "unity_runtime_tested": false,
+  "route_markers": [
+    "QA_WALK_30_BOH_THRESHOLD",
+    "QA_WALK_31_BOH_CLEAR",
+    "QA_WALK_32_KITCHEN_AISLE",
+    "QA_WALK_33_LINE_AISLE",
+    "QA_WALK_34_COOKLINE",
+    "QA_WALK_35_BACK_AISLE",
+    "QA_WALK_36_OFFICE_APPROACH_RETURN",
+    "QA_WALK_37_OFFICE_FRONT",
+    "QA_WALK_38_OFFICE_THRESHOLD",
+    "QA_WALK_39_OFFICE_INSIDE"
+  ],
+  "control_facing_x_world": -6.025999943415324
+}

@@ -1,0 +1,211 @@
+{
+  "filename": "NPCFemale.fbx",
+  "bone_count": 17,
+  "mesh_count": 15,
+  "modules": {
+    "NPF_Head": {
+      "verts": 4348,
+      "tris": 8644,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_Skin"
+      ],
+      "shapes": [
+        "Basis",
+        "Cheek_Plane",
+        "Jaw_Breadth",
+        "Nose_Tip",
+        "Cupid_Arch",
+        "Lip_Volume",
+        "Rest_Smile",
+        "Blink_L",
+        "Blink_R",
+        "BrowRaise_L",
+        "BrowRaise_R",
+        "MouthSmile",
+        "MouthOpen"
+      ]
+    },
+    "NPF_BodyVisible": {
+      "verts": 4252,
+      "tris": 8368,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_Skin"
+      ],
+      "shapes": [
+        "Basis",
+        "Grip_L",
+        "Point_L",
+        "Grip_R",
+        "Point_R",
+        "Fit_Waist",
+        "Fit_Upper"
+      ]
+    },
+    "NPF_CoveredByShirt": {
+      "verts": 1340,
+      "tris": 2548,
+      "hidden_by_default": true,
+      "mats": [
+        "NPF_Skin"
+      ],
+      "shapes": [
+        "Basis",
+        "Fit_Waist",
+        "Fit_Upper",
+        "Fit_Hip"
+      ]
+    },
+    "NPF_CoveredByPants": {
+      "verts": 1340,
+      "tris": 2588,
+      "hidden_by_default": true,
+      "mats": [
+        "NPF_Skin"
+      ],
+      "shapes": [
+        "Basis",
+        "Fit_Waist",
+        "Fit_Hip"
+      ]
+    },
+    "NPF_CoveredByFootwear": {
+      "verts": 2326,
+      "tris": 4608,
+      "hidden_by_default": true,
+      "mats": [
+        "NPF_Skin"
+      ],
+      "shapes": [
+        "Basis"
+      ]
+    },
+    "NPF_StraightDenim": {
+      "verts": 1030,
+      "tris": 2000,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_CharcoalDenim"
+      ],
+      "shapes": [
+        "Basis",
+        "Fit_Waist",
+        "Fit_Hip"
+      ]
+    },
+    "NPF_OxideBoots": {
+      "verts": 2014,
+      "tris": 3880,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_OxideBoot",
+        "NPF_UtilityTrim"
+      ],
+      "shapes": [
+        "Basis"
+      ]
+    },
+    "NPF_MesaBraid": {
+      "verts": 11770,
+      "tris": 14546,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_GroomAtlas",
+        "NPF_UtilityTrim"
+      ],
+      "shapes": []
+    },
+    "NPF_FacialHair": {
+      "verts": 2574,
+      "tris": 2320,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_Follicles"
+      ],
+      "shapes": [
+        "Basis",
+        "BrowRaise_L",
+        "BrowRaise_R",
+        "Blink_L",
+        "Blink_R"
+      ]
+    },
+    "NPF_Oral": {
+      "verts": 1122,
+      "tris": 2128,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_Oral",
+        "NPF_UtilityTrim"
+      ],
+      "shapes": [
+        "Basis",
+        "MouthOpen"
+      ]
+    },
+    "NPF_Eyes": {
+      "verts": 1254,
+      "tris": 2160,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_Eyes"
+      ],
+      "shapes": []
+    },
+    "NPF_SagePocketTee": {
+      "verts": 2262,
+      "tris": 3838,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_UtilityTrim",
+        "NPF_SageKnit"
+      ],
+      "shapes": [
+        "Basis",
+        "Fit_Waist",
+        "Fit_Upper",
+        "Fit_Hip"
+      ]
+    },
+    "NPF_ClayChoreVest": {
+      "verts": 4620,
+      "tris": 8454,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_ClayCanvas",
+        "NPF_UtilityTrim",
+        "NPF_CorduroyCollar"
+      ],
+      "shapes": [
+        "Basis",
+        "Fit_Waist",
+        "Fit_Upper",
+        "Fit_Hip"
+      ]
+    },
+    "NPF_SageTee_CoveredByVest": {
+      "verts": 457,
+      "tris": 798,
+      "hidden_by_default": true,
+      "mats": [
+        "NPF_SageKnit"
+      ],
+      "shapes": [
+        "Basis",
+        "Fit_Waist",
+        "Fit_Upper",
+        "Fit_Hip"
+      ]
+    },
+    "NPF_SmallHoops": {
+      "verts": 120,
+      "tris": 240,
+      "hidden_by_default": false,
+      "mats": [
+        "NPF_UtilityTrim"
+      ],
+      "shapes": []
+    }
+  }
+}

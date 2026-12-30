@@ -41,6 +41,7 @@ namespace ABQ
         int gear=1;
         FlightView flightView;
         DriveCamera driveCamera;
+        internal DriveCamera CameraState=>driveCamera;
         CrashDebris crashDebris;
         float follow,orbit,look,lookDelay,reach,takeoffYaw,savedFov,savedNear;
         int savedMask;

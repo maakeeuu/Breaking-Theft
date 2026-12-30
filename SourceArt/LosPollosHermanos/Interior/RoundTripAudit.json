@@ -1,0 +1,86 @@
+{
+  "fbxSha256": "82f92f23c60ad69dc5e107f912c215b1890470e9d2a730f6b37e8193b2eea72c",
+  "sourceBlendSha256": "29427d9cb5ad7d3e8fea891c054f41c4c6c9e42e4d1751983d0270900b7cea61",
+  "blender": "5.3.1",
+  "registrationAnchors": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "roundTripMarkers": 89,
+  "markerWorstError_m": 0.0,
+  "visibleTriangles": 83925,
+  "minimumTriArea_m2": 2.0700213116459784e-07,
+  "smallFacesAtAreaUnder1Em10": 0,
+  "tinyDetails": [],
+  "UVLoopCoords": 251775,
+  "seatMarkerFacingColliderSets": 20,
+  "proxyCount": 76,
+  "doorRegistered": true,
+  "materials": 44,
+  "missingInputs": [],
+  "clearanceLimitations": "Dining-module solids only. Eight walk stops surveyed in 1.5 cm increments. Exterior leaf, parking, full controller, accessibility, and actual frame timing require Unity.",
+  "walkRouteTest": [
+    {
+      "segment": "QA_WALK_11_DINING_INNERRETURNR to QA_WALK_12_DINING_TURNA",
+      "samples": 73,
+      "nearestSolid": "COL_DIN_Back_DINBC0",
+      "axisDistance_m": 0.6225,
+      "clearAfterRadius030_m": 0.3225
+    },
+    {
+      "segment": "QA_WALK_12_DINING_TURNA to QA_WALK_13_DINING_TURNB",
+      "samples": 125,
+      "nearestSolid": "COL_DIN_Back_DINBC0",
+      "axisDistance_m": 0.6225,
+      "clearAfterRadius030_m": 0.3225
+    },
+    {
+      "segment": "QA_WALK_13_DINING_TURNB to QA_WALK_14_DINING_PUBLICAISLE",
+      "samples": 219,
+      "nearestSolid": "COL_DIN_Back_DINBD0",
+      "axisDistance_m": 1.684999,
+      "clearAfterRadius030_m": 1.384999
+    },
+    {
+      "segment": "QA_WALK_14_DINING_PUBLICAISLE to QA_WALK_15_DINING_QUEUERIGHT",
+      "samples": 350,
+      "nearestSolid": "COL_DIN_ServingCounter",
+      "axisDistance_m": 1.051456,
+      "clearAfterRadius030_m": 0.751456
+    },
+    {
+      "segment": "QA_WALK_15_DINING_QUEUERIGHT to QA_WALK_16_COUNTER",
+      "samples": 172,
+      "nearestSolid": "COL_DIN_ServingCounter",
+      "axisDistance_m": 0.9355,
+      "clearAfterRadius030_m": 0.6355
+    },
+    {
+      "segment": "QA_WALK_16_COUNTER to QA_WALK_17_COUNTER_TURN",
+      "samples": 207,
+      "nearestSolid": "COL_DIN_ServingCounter",
+      "axisDistance_m": 0.9355,
+      "clearAfterRadius030_m": 0.6355
+    },
+    {
+      "segment": "QA_WALK_17_COUNTER_TURN to QA_WALK_18_DINING_STAFFAPPROACH",
+      "samples": 217,
+      "nearestSolid": "COL_DOOR_BOHENTRY_Leaf",
+      "axisDistance_m": 0.8065,
+      "clearAfterRadius030_m": 0.5065
+    }
+  ]
+}

@@ -8,7 +8,7 @@ namespace ABQ
     {
         static readonly Vector3[] sites =
         {
-            new(110, -.039f, -.7f),          // East of the White residence
+            new(267, -.039f, 342f),          // North of Piermont, west of Saul on the existing frontage
             new(-10730, -.039f, -3830f),     // Across the road and west of Jesse
             new(-1410, -.039f, -1775f),      // Menaul, west of A1A
             new(-12118, -.039f, -11128f)     // East of Los Pollos
@@ -18,6 +18,7 @@ namespace ABQ
         internal static int SiteCount=>sites.Length;
         internal static Vector3 CentreAt(int i)=>sites[i];
         readonly Market[] shops=new Market[sites.Length];
+        internal readonly System.Collections.Generic.List<VendingMachine> DrinkMachines=new();
 
         internal FuelStations(Transform parent)
         {
@@ -29,6 +30,8 @@ namespace ABQ
                 station.name="Sol Mesa";
                 station.transform.localPosition=sites[i];
                 shops[i]=new Market(station.transform);
+                DrinkMachines.Add(new VendingMachine(station.transform,10.854f));
+                DrinkMachines.Add(new VendingMachine(station.transform,-10.854f));
             }
         }
 

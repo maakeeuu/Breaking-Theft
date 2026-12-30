@@ -246,19 +246,17 @@ namespace ABQ
             navigationGraphBuilt = true;
             for (int i = 0; i < MapRoads.Length; i++)
             {
-                AddNavigationNode(MapRoads[i].vertical
-                    ? new Vector2(MapRoads[i].coordinate, MapRoads[i].start)
-                    : new Vector2(MapRoads[i].start, MapRoads[i].coordinate));
-                AddNavigationNode(MapRoads[i].vertical
-                    ? new Vector2(MapRoads[i].coordinate, MapRoads[i].end)
-                    : new Vector2(MapRoads[i].end, MapRoads[i].coordinate));
+                var road=MapRoads[i];
+                int first=AddNavigationNode(road.a), last=AddNavigationNode(road.b);
+                // Surveyed segments already share OSM vertices at junctions.
+                if(road.surveyed)AddNavigationEdge(first,last);
             }
             for (int h = 0; h < MapRoads.Length; h++)
             {
-                if (MapRoads[h].vertical) continue;
+                if (MapRoads[h].surveyed || MapRoads[h].vertical) continue;
                 for (int v = 0; v < MapRoads.Length; v++)
                 {
-                    if (!MapRoads[v].vertical) continue;
+                    if (MapRoads[v].surveyed || !MapRoads[v].vertical) continue;
                     if (MapRoads[v].coordinate < MapRoads[h].start || MapRoads[v].coordinate > MapRoads[h].end) continue;
                     if (MapRoads[h].coordinate < MapRoads[v].start || MapRoads[h].coordinate > MapRoads[v].end) continue;
                     AddNavigationNode(new Vector2(MapRoads[v].coordinate, MapRoads[h].coordinate));
@@ -266,6 +264,7 @@ namespace ABQ
             }
             for (int i = 0; i < MapRoads.Length; i++)
             {
+                if(MapRoads[i].surveyed)continue;
                 var onLine = new List<int>();
                 for (int n = 0; n < navigationNodes.Count; n++)
                 {
@@ -298,6 +297,12 @@ namespace ABQ
 
         static bool RoadContains(MapRoad road,Vector2 point)
         {
+            if(road.surveyed)
+            {
+                var edge=road.b-road.a;
+                float t=Mathf.Clamp01(Vector2.Dot(point-road.a,edge)/Mathf.Max(edge.sqrMagnitude,.000001f));
+                return (point-(road.a+t*edge)).sqrMagnitude<.000004f;
+            }
             float cross=road.vertical?point.x:point.y;
             float along=road.vertical?point.y:point.x;
             return Mathf.Abs(cross-road.coordinate)<.2f && along>=road.start-.2f && along<=road.end+.2f;
@@ -373,8 +378,7 @@ namespace ABQ
             for (int i = 0; i < MapRoads.Length; i++)
             {
                 var road = MapRoads[i];
-                Vector2 a = road.vertical ? new Vector2(road.coordinate, road.start) : new Vector2(road.start, road.coordinate);
-                Vector2 b = road.vertical ? new Vector2(road.coordinate, road.end) : new Vector2(road.end, road.coordinate);
+                Vector2 a=road.a,b=road.b;
                 Vector2 delta = b - a;
                 float t = delta.sqrMagnitude < .001f ? 0f : Mathf.Clamp01(Vector2.Dot(point - a, delta) / delta.sqrMagnitude);
                 Vector2 projected = Vector2.Lerp(a, b, t);

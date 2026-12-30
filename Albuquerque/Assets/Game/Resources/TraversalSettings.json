@@ -1,0 +1,22 @@
+{
+  "walterReachExtra": 0.61,
+  "jesseReachExtra": 0.7,
+  "walterAbsoluteReach": 2.43,
+  "jesseAbsoluteReach": 2.54,
+  "walterTimeScale": 1.08,
+  "jesseTimeScale": 0.94,
+  "clearanceMargin": 0.075,
+  "crestClearance": 0.075,
+  "stepClearance": 0.045,
+  "highCrossingExtra": 0.32,
+  "maximumDuration": 4.15,
+  "duration": [
+    0.67,
+    0.92,
+    1.18,
+    1.82,
+    2.28,
+    2.88,
+    3.36
+  ]
+}

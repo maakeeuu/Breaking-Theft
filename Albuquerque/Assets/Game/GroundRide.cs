@@ -32,25 +32,30 @@ namespace ABQ
 
         static float Mean(Vector4 v)=>(v.x+v.y+v.z+v.w)*.25f;
 
-        // Values relative to clean pavement, extra rolling loss in m/s².
+        // Shared by car tyres and both motorcycle contact patches. Relative
+        // friction, rolling deceleration (m/s²) and local ground yield (m).
+        internal static (float grip,float resistance,float depth) SurfaceAt(RoadCompound surface,Vector3 p)
+        {
+            float grip,loss,softness;
+            switch(surface)
+            {
+                case RoadCompound.Gravel: grip=.76f;loss=.32f;softness=.007f;break;
+                case RoadCompound.Sand: grip=.53f;loss=.78f;softness=.016f;break;
+                case RoadCompound.Grass: grip=.64f;loss=.53f;softness=.011f;break;
+                default: return (1,0,0);
+            }
+            return (grip,loss,softness*Mathf.Clamp01(1.7f*Mathf.PerlinNoise(p.x*.58f,p.z*.58f)-.35f));
+        }
+
         void Surface(int i,Vector3 p)
         {
-            float softness;
             var surface=Street.TyreSurface(p);
             int bit=1<<i;
             if(surface==RoadCompound.Pavement)looseMask&=~bit;else looseMask|=bit;
             if(surface==RoadCompound.Sand || surface==RoadCompound.Gravel && Street.IsDustSurface(p))dustMask|=bit;
             else dustMask&=~bit;
-            switch(surface)
-            {
-                case RoadCompound.Gravel: compound[i]=.76f;resistance[i]=.32f;softness=.007f;break;
-                case RoadCompound.Sand: compound[i]=.53f;resistance[i]=.78f;softness=.016f;break;
-                case RoadCompound.Grass: compound[i]=.64f;resistance[i]=.53f;softness=.011f;break;
-                default: compound[i]=1;resistance[i]=soil[i]=0;return;
-            }
-            // Soft ground yields a few millimetres. Axles crossing the same
-            // spot encounter the same surface, including when reversing.
-            soil[i]=softness*Mathf.Clamp01(1.7f*Mathf.PerlinNoise(p.x*.58f,p.z*.58f)-.35f);
+            var patch=SurfaceAt(surface,p);
+            compound[i]=patch.grip;resistance[i]=patch.resistance;soil[i]=patch.depth;
         }
 
         // Axle midpoints invalidate the cache under both translation and rotation.

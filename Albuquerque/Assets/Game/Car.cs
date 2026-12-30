@@ -56,6 +56,7 @@ namespace ABQ
         Pose start,viewStart;
         FlightView flightView;
         DriveCamera driveCamera;
+        internal DriveCamera CameraState=>driveCamera;
         CrashDebris crashDebris;
         float phase,releasedDoor,flash,blink,notice,orbit,lookPitch,lookDelay,followYaw,reach;
         string message;

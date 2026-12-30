@@ -136,7 +136,14 @@ class GameplayStateRegressions(unittest.TestCase):
 
     def test_dust_counts_follow_requested_rate_not_render_frequency(self):
         late = body(source("Walk"), "void LateUpdate()")
-        self.assertIn("dust?.Tick(Time.deltaTime)", late)
+        # LateUpdate ages the pedestrian pool. Vehicle emission instead uses
+        # the full frame duration through WorldFeedback, including at 10 fps.
+        self.assertIn("dust?.Tick(Mathf.Min(.05f,Time.deltaTime))", late)
+        self.assertIn("vehicle.WorldFeedback(elapsed)", body(source("Walk"), "void Update()"))
+        car = source("Car")
+        self.assertIn("Feedback(dt);", body(car, "internal void WorldFeedback("))
+        self.assertIn("dust.Vehicle(speed,slip,Running,Handbrake,brake>.08f,dt);",
+                      body(car, "void Feedback("))
         self.assertIn("Car.View(Time.deltaTime)", late)
         vehicle = body(source("DesertDust"), "internal void Vehicle(")
         self.assertIn("wheelBudget[i] += dt * target;", vehicle)

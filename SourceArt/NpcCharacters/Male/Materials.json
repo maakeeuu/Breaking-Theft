@@ -1,0 +1,83 @@
+{
+  "materials": [
+    {
+      "name": "NPM_Boots",
+      "color": "#ffffff",
+      "smoothness": 0.38,
+      "metallic": 0,
+      "texture": "Textures/NPM_Boots_Base.png",
+      "normal": "Textures/NPM_Boots_Normal.png",
+      "mask": "Textures/NPM_Boots_Mask.png"
+    },
+    {
+      "name": "NPM_Denim",
+      "color": "#ffffff",
+      "smoothness": 0.26,
+      "metallic": 0,
+      "texture": "Textures/NPM_Denim_Base.png",
+      "normal": "Textures/NPM_Denim_Normal.png",
+      "mask": "Textures/NPM_Denim_Mask.png"
+    },
+    {
+      "name": "NPM_Eye",
+      "color": "#ffffff",
+      "smoothness": 0.74,
+      "metallic": 0,
+      "texture": "Textures/NPM_Eye_Base.png",
+      "normal": "Textures/NPM_Eye_Normal.png",
+      "mask": "Textures/NPM_Eye_Mask.png"
+    },
+    {
+      "name": "NPM_Fade",
+      "color": "#ffffff",
+      "smoothness": 0.28,
+      "metallic": 0,
+      "texture": "Textures/NPM_Fade_Base.png",
+      "normal": "Textures/NPM_Fade_Normal.png",
+      "mask": "Textures/NPM_Fade_Mask.png",
+      "alphaClip": true,
+      "cutoff": 0.28,
+      "doubleSided": true
+    },
+    {
+      "name": "NPM_Fibers",
+      "color": "#ffffff",
+      "smoothness": 0.42,
+      "metallic": 0,
+      "texture": "Textures/NPM_Fibers_Base.png",
+      "normal": "Textures/NPM_Fibers_Normal.png",
+      "mask": "Textures/NPM_Fibers_Mask.png",
+      "alphaClip": true,
+      "cutoff": 0.28,
+      "doubleSided": true
+    },
+    {
+      "name": "NPM_Henley",
+      "color": "#ffffff",
+      "smoothness": 0.21,
+      "metallic": 0,
+      "texture": "Textures/NPM_Henley_Base.png",
+      "normal": "Textures/NPM_Henley_Normal.png",
+      "mask": "Textures/NPM_Henley_Mask.png"
+    },
+    {
+      "name": "NPM_Skin",
+      "color": "#ffffff",
+      "smoothness": 0.39,
+      "metallic": 0,
+      "texture": "Textures/NPM_Skin_Base.png",
+      "normal": "Textures/NPM_Skin_Normal.png",
+      "mask": "Textures/NPM_Skin_Mask.png"
+    },
+    {
+      "name": "NPM_Details",
+      "color": "#ffffff",
+      "texture": "Textures/NPM_Details_Base.png",
+      "normal": "Textures/NPM_Details_Normal.png",
+      "mask": "Textures/NPM_Details_Mask.png",
+      "smoothness": 0.32,
+      "metallic": 0,
+      "doubleSided": true
+    }
+  ]
+}

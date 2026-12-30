@@ -279,6 +279,13 @@ namespace ABQ
                 TakeTiming(ft.gpuFrameTime,gpu,ref gn);
             }
             Array.Sort(ms,0,n);
+            if(FrameMetrics)
+            {
+                int tail=Mathf.CeilToInt(n*.01f);
+                float slow=0;
+                for(int i=n-tail;i<n;i++)slow+=ms[i];
+                Debug.Log(FormattableString.Invariant($"PIERMONT SAMPLE {name} p50={ms[n/2]:F3} p99={ms[Mathf.CeilToInt(.99f*n)-1]:F3} low1={1000*tail/slow:F2} worst={ms[n-1]:F3}"));
+            }
             Debug.Log(FormattableString.Invariant($"ABQ TEST frames {name} quality={walker.menu.GraphicsLevel} DXR={walker.menu.RayTracing} n={n} mean={sum/n:F2}ms p95={ms[Mathf.CeilToInt(.95f*n)-1]:F2}ms elapsed={sum:F0}ms"));
             if(FrameMetrics)
             {
@@ -335,7 +342,9 @@ namespace ABQ
                     yield return new WaitForSecondsRealtime(2.5f);
                     yield return CaptureActualCamera(station.name);
                     yield return new WaitForSecondsRealtime(1.5f);
-                    yield return SampleFrames(station.name,8000f,6000);
+                    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-piermontRender")>=0)
+                        yield return RenderStation(station.name);
+                    else yield return SampleFrames(station.name,8000f,6000);
                 }
             }
             finally
@@ -1117,6 +1126,33 @@ namespace ABQ
                 Application.Quit(failed?1:0);
                 yield break;
             }
+            if(Array.IndexOf(args,"-abqMainRide")>=0)
+            {
+                yield return MainRide();
+                Debug.Log($"ABQ MAIN RIDE complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);yield break;
+            }
+            int speedFeel=Array.IndexOf(args,"-abqSpeedFeel");
+            if(speedFeel>=0 && speedFeel+1<args.Length)
+            {
+                yield return SpeedFeelTest(args[speedFeel+1]);
+                Debug.Log($"ABQ SPEED FEEL complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);yield break;
+            }
+            int mixComparison=Array.IndexOf(args,"-abqDucatiMix");
+            if(mixComparison>=0 && mixComparison+1<args.Length)
+            {
+                yield return DucatiMixComparison(args[mixComparison+1]);
+                Debug.Log($"ABQ DUCATI MIX complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);yield break;
+            }
+            if(Array.IndexOf(args,"-abqDucati")>=0)
+            {
+                yield return DucatiTest();
+                Debug.Log($"ABQ DUCATI complete. Passed = {!failed}; evidence={folder}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
             if(Array.IndexOf(args,"-abqOldFriend")>=0)
             {
                 yield return menu.CheckOldFriend(Check,CaptureActualCamera);
@@ -1131,6 +1167,7 @@ namespace ABQ
                 Check(seeded,"recovery marker seeded only in isolated QA profile");
                 Application.Quit(failed?1:0);yield break;
             }
+            if(Array.IndexOf(args,"-abqPiermont")>=0){yield return PiermontTour();yield break;}
             if(Array.IndexOf(args,"-abqPerfFixed")>=0)
             {
                 yield return FixedPerformance();
@@ -1143,6 +1180,8 @@ namespace ABQ
                 yield return MapRuntimeOnly();
                 yield break;
             }
+            if(Array.IndexOf(args,"-abqNpcAppearances")>=0)
+            {yield return NpcAppearancesOnly();yield break;}
             if(Array.IndexOf(args,"-abqCinematicSwitch")>=0)
             {yield return CinematicSwitchOnly();yield break;}
             if(Array.IndexOf(args,"-abqHeroSession")>=0)
@@ -1203,6 +1242,10 @@ namespace ABQ
                 yield return A1ACarWashOnly();
                 yield break;
             }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqRoadWalk")>=0){yield return RoadWalkOnly();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqTraversal")>=0){yield return TraversalOnly();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqVending")>=0){yield return VendingOnly();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPollos")>=0){yield return PollosOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqBirds")>=0){yield return BirdsOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqPhysicalDoors")>=0){yield return PhysicalDoorsOnly();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(), "-abqSaulOffice")>=0)

@@ -11,6 +11,7 @@ namespace ABQ
         const float Limit = 12500f;
         const float Tile = 2500f;
         const float Surface = -.045f;
+        const float GroundHeight = -.05f;
         const float ShoulderExtraWidth = 2.2f;
         const float PaintWidth = .075f;
         const int DashesPerSector = 32; // 512 m along one road
@@ -86,12 +87,12 @@ namespace ABQ
             if (!vertical)
             {
                 // Piermont / Comanche / Menaul style east-west collectors.
-                Add(-22.7f, 60f, 330f, 8f, false);       // connect the test street to Eubank
+                Add(-34.506f, 300f, 330f, 10.1f, false); // transition outside the surveyed core
                 Add(-1800f, -2500f, 330f, 14f, true);    // Menaul approach to A1A
                 Add(-3855f, -12200f, -2500f, 14f, true); // south valley approach
                 Add(-11150f, -12450f, -11900f, 8f, false); // Los Pollos frontage
                 Add(-3855f, -10850f, -10200f, 8f, false);  // Jesse frontage
-                Add(320f, 170f, 520f, 8f, false);        // Saul office frontage
+                Add(320f, 170f, 620f, 8f, false);        // Sol Mesa, Saul and school frontage
             }
             else
             {
@@ -136,7 +137,7 @@ namespace ABQ
 
         internal static bool TryHeight(Vector3 point, out float height)
         {
-            height = Surface;
+            height = GroundHeight;
             return Covers(point, 0f);
         }
 
@@ -179,44 +180,33 @@ namespace ABQ
             var roadIndices = new List<int>();
             var paint = new List<Vector3>();
             var paintIndices = new List<int>();
-            var colliders = new List<(bool vertical, float coordinate, float start, float end, float width)>();
 
             foreach (var line in Horizontal)
             {
-                // Own shared tile borders once to avoid duplicate meshes and
-                // colliders at every 2.5 km seam.
+                // Own shared tile borders once to avoid duplicate meshes or
+                // overdraw at every 2.5 km seam.
                 if (line.coordinate < z0 || line.coordinate > z1 ||
                     (line.coordinate == z1 && iz != 9)) continue;
                 float start = Mathf.Max(x0, line.start), end = Mathf.Min(x1, line.end);
-                if (end > start) AddParts(false, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices, colliders);
+                if (end > start) AddParts(false, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices);
             }
             foreach (var line in Vertical)
             {
                 if (line.coordinate < x0 || line.coordinate > x1 ||
                     (line.coordinate == x1 && ix != 9)) continue;
                 float start = Mathf.Max(z0, line.start), end = Mathf.Min(z1, line.end);
-                if (end > start) AddParts(true, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices, colliders);
+                if (end > start) AddParts(true, line.coordinate, start, end, line, road, roadIndices, paint, paintIndices);
             }
 
             CreateSurface($"Road asphalt {ix},{iz}", road, roadIndices, asphalt);
-            foreach (var segment in colliders)
-            {
-                var obj = new GameObject("Road collision");
-                obj.transform.SetParent(root.transform, false);
-                var box = obj.AddComponent<BoxCollider>();
-                box.center = segment.vertical
-                    ? new Vector3(segment.coordinate, Surface - .25f, (segment.start + segment.end) * .5f)
-                    : new Vector3((segment.start + segment.end) * .5f, Surface - .25f, segment.coordinate);
-                box.size = segment.vertical
-                    ? new Vector3(segment.width, .5f, segment.end - segment.start)
-                    : new Vector3(segment.end - segment.start, .5f, segment.width);
-            }
         }
 
+        // A wider parallel road already supplies the same asphalt. This list
+        // tracks visual coverage only. Ground comes from Street and Piermont.
+        readonly List<(bool vertical,float coordinate,float start,float end,float width)> laid=new();
         void AddParts(bool vertical, float coordinate, float start, float end, Line line,
                       List<Vector3> road, List<int> roadIndices,
-                      List<Vector3> paint, List<int> paintIndices,
-                      List<(bool vertical, float coordinate, float start, float end, float width)> colliders)
+                      List<Vector3> paint, List<int> paintIndices)
         {
             var ranges = new List<Vector2> { new(start, end) };
             // The authored street owns this strip. Leave it intact so its
@@ -231,9 +221,9 @@ namespace ABQ
                 Split(ranges, BlockMinZ, BlockMaxZ);
             // Road shoulders have the same material and world-space UVs.
             // The Jesse and Saul access lanes partly overlap wider roads.
-            // Omit their covered asphalt while retaining all gameplay boxes.
+            // Omit their covered asphalt across tile boundaries.
             var visible = new List<Vector2>(ranges);
-            foreach (var prior in colliders)
+            foreach (var prior in laid)
                 if (prior.vertical == vertical && prior.coordinate == coordinate && prior.width >= line.width)
                     Split(visible, prior.start, prior.end);
             foreach (var piece in visible)
@@ -242,7 +232,7 @@ namespace ABQ
             foreach (var range in ranges)
             {
                 if (range.y - range.x < 2f) continue;
-                colliders.Add((vertical, coordinate, range.x, range.y, line.width));
+                laid.Add((vertical, coordinate, range.x, range.y, line.width));
                 if (!line.major || !marking) continue;
                 float cursor = range.x + 8f;
                 while (cursor < range.y - 3f)

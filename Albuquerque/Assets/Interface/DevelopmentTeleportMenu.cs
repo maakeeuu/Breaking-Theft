@@ -35,7 +35,7 @@ namespace ABQ
             new("Офис Сола Гудмана","Главный вход","Saul Goodman office site",new Vector3(-4.88f,.10f,-7.55f)),
             new("Автомойка A1A","Вход в клиентскую зону","A1A Car Wash site",new Vector3(-21.65f,-.04f,-8.25f)),
             new("Дом Джесси Пинкмана","Дорожка перед домом","Jesse Pinkman house site",new Vector3(-9,-.04f,-9)),
-            new("Los Pollos Hermanos","Перед фасадом","Los Pollos Hermanos site",new Vector3(0,0,-11))
+            new("Los Pollos Hermanos","Главный вход ресторана","Los Pollos Hermanos site",new Vector3(0,0,-11))
         };
 
         bool developmentTeleportOpen;
