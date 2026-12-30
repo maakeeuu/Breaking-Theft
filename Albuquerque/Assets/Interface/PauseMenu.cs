@@ -520,6 +520,8 @@ namespace ABQ
         void Update()
         {
             AdvanceFps(Time.unscaledDeltaTime);
+            // Both actors use this overlay, including frames consumed by phone or mission input.
+            if(!Paused && sceneReturn>0)sceneReturn=Mathf.Max(0,sceneReturn-Time.unscaledDeltaTime);
             if(UpdateFrontEnd())return;
             var probeKey=TestPhoneKey;
             TestPhoneKey=KeyCode.None;
@@ -753,7 +755,7 @@ namespace ABQ
                 if(!Phone.Visible && HudVisible)DrawRvHud();
                 if (Phone.Visible) Phone.Draw();
                 if(BloodPhone)DrawPete();
-                if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
+                if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/ReturnDuration));
             }
             if(front==Front.Hidden && !MissionFailed && !Health.Dead)
             {

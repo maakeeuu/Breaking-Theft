@@ -11,7 +11,10 @@ namespace ABQ
         IEnumerator BloodCargoHarness()
         {
             var pending=new Stack<IEnumerator>();
-            pending.Push(walker.menu.InspectChapter(Check,CaptureActualCamera));
+            var args=Environment.GetCommandLineArgs();
+            bool captureUi=Array.IndexOf(args,"-abqAuditCapture")>=0;
+            bool skipFilms=Array.IndexOf(args,"-abqBloodSkip")>=0;
+            pending.Push(walker.menu.InspectChapter(Check,CaptureActualCamera,captureUi?SaveFrame:null,skipFilms));
             while(pending.Count>0)
             {
                 IEnumerator step=pending.Peek();
@@ -30,7 +33,8 @@ namespace ABQ
     {
         // Explicit test switch only. Staging skips long commutes. Prompts, ownership,
         // checkout, cameras, contact detection and inventory use the player code.
-        internal IEnumerator InspectChapter(Action<bool,string> check,Func<string,IEnumerator> snap)
+        internal IEnumerator InspectChapter(Action<bool,string> check,Func<string,IEnumerator> snap,
+            Action<string> screen,bool skipFilms)
         {
             if(!Probe.Active)yield break;
             IEnumerator At(Vector3 mark,float heading,int frames=5)
@@ -52,6 +56,27 @@ namespace ABQ
                 if(!ok)throw new InvalidOperationException($"{label} phase={bloodPhase} standing={Standing} state={SaveBlockedReason} phone={Phone.Comms.State} interior={walker.Interior.At(player.position)} armed={bloodArmedExit} hero={cast.IsJesse} pos={player.position}");
                 check(true,label);
             }
+            IEnumerator ReturnToPlay(string label)
+            {
+                if(skipFilms)
+                {
+                    yield return Until(()=>cutAge>.65f);
+                    yield return Key(KeyCode.Space);
+                    Expect(fadeAge>0 && cutAge<2,label+" skip accepted");
+                }
+                yield return Until(()=>!BloodFilm,8);
+                Expect(!FilmPlaying && sceneReturn>0,label+" return started");
+                yield return Until(()=>sceneReturn<=0,1.5f);
+                Expect(sceneReturn==0 && !FilmPlaying && !FilmReleased && !Paused &&
+                    walker.view.isActiveAndEnabled && walker.view.cullingMask==oldMask,label+" screen clear");
+                yield return new WaitForEndOfFrame();
+                screen?.Invoke(label+"_HUD");
+                var start=player.position;
+                Probe.InputVector=Vector2.down;
+                yield return Until(()=>(player.position-start).sqrMagnitude>.04f,1.5f);
+                Probe.InputVector=Vector2.zero;
+                Expect((player.position-start).sqrMagnitude>.04f,label+" walking input restored");
+            }
             void Equip(Gear kind)
             {
                 Wheel.Begin();
@@ -68,6 +93,12 @@ namespace ABQ
                 yield return Until(()=>!Phone.Visible && !BloodPhone);
                 Expect(!Phone.Comms.PeteCall && Phone.Comms.State==Mobile.Line.Idle,"Pete hung up");
             }
+            void ExpectCase(Vector3 target,string label)
+            {
+                var crate=GameObject.Find("TransitCase");
+                Expect(crate && crate.TryGetComponent<Renderer>(out var mesh) && mesh.enabled &&
+                    (props.Box-target).sqrMagnitude<.0001f && (crate.transform.position-target).sqrMagnitude<.0001f,label);
+            }
             IEnumerator BringHome(bool violent)
             {
                 yield return At(Site.GarageBench,180);
@@ -77,8 +108,18 @@ namespace ABQ
                 yield return PhoneEnd();
                 Expect(bloodPhase==BloodPhase.Done && bloodPride==(violent?1:-1) &&
                     !TryMissionPin(out _,false) && !HasCase && !BloodActive,"completed outcome "+violent);
+                var returned=Site.Bench+Vector3.up*.146f;
+                ExpectCase(returned,"case rests on workbench");
                 var save=CaptureGame();
                 Expect(save.Valid() && save.blood.guardKilled==violent && save.blood.finalCallSeen,"completed save");
+                RestoreGame(JsonUtility.FromJson<GameState>(JsonUtility.ToJson(save)));
+                yield return At(Site.GarageBench+Vector3.right*.85f,180);
+                walker.SetOrbit(180,17,1.28f);
+                yield return null;
+                Expect(bloodPhase==BloodPhase.Done && bloodGuardKilled==violent && bloodPride==(violent?1:-1)
+                    && !BloodActive && !HasCase && !TryMissionPin(out _,false),"restored outcome "+violent);
+                ExpectCase(returned,"case on mat after restore "+violent);
+                if(!violent)yield return snap("14_ReturnedCase");
             }
 
             Expect(bloodProps!=null && !JesseUnlocked && !BloodActive && !cast.SwitchTo(true),"pre-school lock");
@@ -123,11 +164,26 @@ namespace ABQ
             Expect(Wheel.BatEquipped && AtGarageBench,"equipped bat at real workbench");
             yield return Key(KeyCode.F);
             Expect(BloodFilm,"workbench film started");
-            yield return Until(()=>cutAge>1.12f);
-            yield return snap("05_Tools");
-            yield return Until(()=>cutAge>2.91f);
-            yield return snap("06_Bench");
-            yield return Until(()=>!BloodFilm,9);
+            if(!skipFilms)
+            {
+                yield return Until(()=>cutAge>1.12f);
+                yield return snap("05_Tools");
+                yield return Until(()=>cutAge>2.91f);
+                yield return snap("06_Bench");
+                yield return Until(()=>cutAge>4.59f);
+                foreach(float sample in new[]{4.64f,5.15f,5.72f})
+                {
+                    yield return Until(()=>cutAge>=sample);
+                    yield return new WaitForEndOfFrame();
+                    var lens=walker.view.transform.position;
+                    Expect(lastShot==3 && BloodFilm && lens.z<Site.Bench.z+.26f &&
+                        Vector3.Distance(lens,chapterMotion.ProbeHeadCentre)>.24f,
+                        "final lens clear of actor "+sample);
+                    if(screen!=null)screen("06_Detail_"+Mathf.RoundToInt(sample*100));
+                    else if(sample==5.15f)yield return snap("06_Finish");
+                }
+            }
+            yield return ReturnToPlay("06_Free");
             Expect(bloodPhase==BloodPhase.Yard && bloodBatModified && !Wheel.BatEquipped,"modified bat stowed");
             check(navigationHasTarget && !navigationNoPath,"GPS to yard");
             yield return At(Site.YardGate-Vector3.forward*18,0);
@@ -136,12 +192,15 @@ namespace ABQ
             yield return snap("08_Scrap");
             yield return At(Site.YardCover,0);
             Expect(BloodFilm,"watch from cover");
-            yield return snap("09_Watch");
-            yield return Until(()=>cutAge>2.57f);
-            yield return snap("10_Guard");
-            yield return Until(()=>cutAge>4.67f);
-            yield return snap("11_Package");
-            yield return Until(()=>!BloodFilm,8);
+            if(!skipFilms)
+            {
+                yield return snap("09_Watch");
+                yield return Until(()=>cutAge>2.57f);
+                yield return snap("10_Guard");
+                yield return Until(()=>cutAge>4.67f);
+                yield return snap("11_Package");
+            }
+            yield return ReturnToPlay("11_Free");
             yield return Until(()=>CanCaptureGame && !checkpointRequested);
             Expect(bloodPhase==BloodPhase.Observe && !bloodCombat.Alert && !bloodCombat.Dead,"safe at lookout");
             GameState checkpoint=CaptureGame();
@@ -149,7 +208,7 @@ namespace ABQ
                 ReadMissionPoint(checkpoint.missionStep,false,false,true)!=null,"two restorable chapter snapshots");
             yield return At(Site.Yard+new Vector3(-6.34f,0,-4),0);
             yield return new WaitForSeconds(.58f);
-            check(!bloodCombat.Alert,"container occludes patrol");
+            check(!bloodCombat.Alert,"quiet approach from the west");
             yield return At(Site.Collection,0,2);
             yield return Key(KeyCode.F);
             Expect(CarryingRecovery && !bloodCombat.Alert && !bloodGuardKilled,"silent recovery");
@@ -164,7 +223,12 @@ namespace ABQ
             yield return Until(()=>Camino.TrunkOpen);
             yield return Key(KeyCode.F);
             Expect(bloodPhase==BloodPhase.InTrunk && !HasCase && RecoveryCar==Camino,"El Camino accepts case");
+            yield return At(Camino.TrunkStand-Camino.Root.right*.91f,0);
+            walker.SetOrbit(14,21,1.38f);
+            yield return null;
+            ExpectCase(Camino.CaseAnchor.position,"case seated in open bed");
             yield return snap("12_Tailgate");
+            yield return At(Camino.TrunkStand,0);
             Expect(Camino.ToggleTrunk(),"secure cargo");
             yield return Until(()=>Camino.TrunkClosed);
             yield return Until(()=>CanCaptureGame);
@@ -174,6 +238,7 @@ namespace ABQ
             yield return At(Camino.TrunkStand,0);
             Expect(RecoveryCar==Camino && bloodPhase==BloodPhase.InTrunk && Camino.ToggleTrunk(),"loaded cargo after restore");
             yield return Until(()=>Camino.TrunkOpen);
+            ExpectCase(Camino.CaseAnchor.position,"case retained at cargo anchor after restore");
             yield return Key(KeyCode.F);
             Expect(CarryingRecovery && Camino.ToggleTrunk(),"unload into both hands");
             yield return Until(()=>Camino.TrunkClosed);
@@ -182,10 +247,29 @@ namespace ABQ
             yield return At(Site.YardCover,0);
             Expect(bloodPhase==BloodPhase.Observe && bloodPride==0 && !bloodGuardKilled,"independent second attempt");
             Equip(Gear.SpikedBat);
+            float guardBefore=bloodCombat.Hp;
+            yield return Key(KeyCode.Mouse0);
+            Expect(bloodCombat.Swinging,"bat swing out of reach");
+            yield return Until(()=>!bloodCombat.Swinging,2);
+            Expect(!bloodCombat.Swinging && bloodCombat.Hp==guardBefore,"miss deals zero damage");
+            yield return At(Site.Yard+new Vector3(3.54f,0,-15.55f),0);
+            var eye=bloodCombat.Position+Vector3.up*1.7f;
+            var chest=player.position+Vector3.up*1.18f;
+            Expect(Physics.Linecast(eye,chest,BloodWorld,QueryTriggerInteraction.Ignore) &&
+                Physics.Linecast(eye,chest+Vector3.up*.39f,BloodWorld,QueryTriggerInteraction.Ignore),
+                "stack blocks both sightlines");
+            yield return new WaitForSeconds(.65f);
+            Expect(!bloodCombat.Alert && bloodCombat.Suspicion==0,"no detection through wrecks");
+            walker.SetOrbit(100,49,1.26f);
+            yield return null;
+            yield return snap("08_Debris");
+            float beforeAttack=Health.Hp;
             yield return At(bloodCombat.Position-Vector3.forward*4.3f,0);
             yield return Until(()=>bloodCombat.Alert,2.7f);
-            check(bloodCombat.Alert,"line of sight starts pursuit");
-            yield return Until(()=>(bloodCombat.Position-player.position).magnitude<1.46f,3);
+            Expect(bloodCombat.Alert,"line of sight starts pursuit");
+            yield return Until(()=>Health.Hp<beforeAttack,5);
+            Expect(Health.Hp<beforeAttack && !Health.Dead,"guard closes and lands a punch");
+            yield return Until(()=>!bloodCombat.Stunned,2);
             int hits=0;
             for(int i=0;i<9 && !bloodCombat.Dead && !Health.Dead;i++)
             {
@@ -208,5 +292,10 @@ namespace ABQ
             Expect(CarryingRecovery,"recovery after combat");
             yield return BringHome(true);
         }
+    }
+
+    public sealed partial class WalterMotion
+    {
+        internal Vector3 ProbeHeadCentre=>transform.TransformPoint(head.Position);
     }
 }

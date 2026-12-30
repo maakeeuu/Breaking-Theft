@@ -50,8 +50,8 @@ namespace ABQ
             cam.nearClipPlane=oldNear;cam.fieldOfView=oldLens;cam.cullingMask=oldMask;
             HDCamera.GetOrCreate(cam).Reset();
             bloodProps.HideTools();
-            BloodFilm=false;releaseFrame=Time.frameCount;
-            sceneReturn=.28f;
+            BloodFilm=false;
+            ReleaseFilm();
             walker.SetOrbit(atBench?180:0,atBench?13:7,1.9f);
             FinishBloodFilm(atBench);
         }
@@ -61,10 +61,10 @@ namespace ABQ
             if(Paused)return true;
             if(!chapterMotion)chapterMotion=walker.GetComponent<WalterMotion>();
             var cam=walker.view;
-            void ShotAt(int id,Vector3 eye,Vector3 target,float fov)
+            void ShotAt(int id,Vector3 eye,Vector3 target,float fov,Vector3? up=null)
             {
                 cam.fieldOfView=fov;
-                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
+                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye,up??Vector3.up));
                 if(lastShot!=id){lastShot=id;HDCamera.GetOrCreate(cam).Reset();}
             }
             float t=cutAge;
@@ -94,18 +94,25 @@ namespace ABQ
                 else if(t<4.59f)
                 {
                     Vector3 eyes=player.position+Vector3.up*1.478f;
-                    ShotAt(2,desk+new Vector3(1.036f,.774f,.055f),eyes+new Vector3(0,-.093f+shock,-.146f),34);
+                    ShotAt(2,desk+new Vector3(1.11f,.774f,.055f),eyes+new Vector3(0,-.063f+shock,-.146f),36);
                 }
-                else ShotAt(3,focus+new Vector3(.06f-(t-4.59f)*.104f,.65f,.412f),focus+Vector3.down*.068f,37);
+                else
+                {
+                    // Track along the bat from directly above the mat. Keep the lens on
+                    // the wall side of the player's head throughout the recovery pose.
+                    float x=Mathf.SmoothStep(-.133f,-.246f,(t-4.59f)/1.23f);
+                    ShotAt(3,desk+new Vector3(x,.773f,.213f),desk+new Vector3(x,.061f,.148f),27,Vector3.back);
+                }
             }
             else
             {
                 var yard=BloodCargoProps.Yard;
                 var guard=bloodCombat.Position;
                 var table=BloodCargoProps.ProductPoint;
-                if(t<2.29f)ShotAt(4,yard+new Vector3(.43f+.089f*t,1.51f,-20.4f+t*.255f),
+                if(t<2.29f)ShotAt(4,yard+new Vector3(.37f+.075f*t,1.63f,-20.4f+t*.255f),
                     table+new Vector3(1.27f,.207f,0),27-2.7f*t);
-                else if(t<4.47f)ShotAt(5,guard+new Vector3(-1.84f+.097f*t,1.41f,-2.36f),guard+Vector3.up*1.455f,32);
+                else if(t<4.47f)ShotAt(5,guard+new Vector3(-.86f+.13f*t,1.49f,-2.43f),
+                    guard+new Vector3(.128f,1.49f,0),30);
                 else ShotAt(6,table+new Vector3(-1.09f+(t-4.47f)*.126f,.512f,-1.23f),table+Vector3.up*.015f,31);
             }
             return true;
@@ -149,7 +156,7 @@ namespace ABQ
             var right=first.Side>0?first:second;
             var left=first.Side>0?second:first;
             Vector3 spot=transform.InverseTransformPoint(desk+Vector3.forward*.195f);
-            var batAxis=Quaternion.Euler(0,7,-90);
+            var batAxis=Quaternion.Euler(0,Mathf.Lerp(7,-6,rest),-90);
             Vector3 start=spot+new Vector3(-.343f,.046f+shock+.107f*(1-settle),0);
             var support=left.BatGrip(start,batAxis,1,true);
             club.SetPositionAndRotation(transform.TransformPoint(Vector3.Lerp(support,start,settle)),poseRotation*batAxis);

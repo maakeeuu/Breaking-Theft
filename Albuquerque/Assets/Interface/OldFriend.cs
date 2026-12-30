@@ -34,6 +34,13 @@ namespace ABQ
         internal bool HasCase => CarryingRecovery || job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue || BloodFilm;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
+        const float ReturnDuration=.28f;
+
+        void ReleaseFilm()
+        {
+            releaseFrame=Time.frameCount;
+            sceneReturn=ReturnDuration;
+        }
         bool StoryVisible => props!=null && (showSchoolHours || (BloodActive || BloodBanner) && cast.IsJesse || !cast.IsJesse &&
             (OnJob || SchoolActive || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12)));
         bool Standing => !walker.DucatiOccupied && !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
@@ -220,8 +227,7 @@ namespace ABQ
             Shot shot=scene.Value;
             film.End();
             scene=null;
-            releaseFrame=Time.frameCount;
-            sceneReturn=.28f;
+            ReleaseFilm();
             switch(shot)
             {
                 case Shot.Bill:
@@ -416,7 +422,6 @@ namespace ABQ
             if(props==null || Paused || Choosing || WalletOpen || SleepBusy)return false;
             if(cast.IsJesse)return false;
             bannerTime=Mathf.Max(0,bannerTime-dt);
-            sceneReturn=Mathf.Max(0,sceneReturn-dt);
             if(action && CabinActive && !OnJob)return StoryAction();
             if(job==Job.Done)
             {
