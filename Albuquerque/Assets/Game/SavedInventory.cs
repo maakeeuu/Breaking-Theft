@@ -104,7 +104,7 @@ namespace ABQ
             public int value;
         }
         public int keyState,gunLocation,loaded,reserve;
-        public bool keyJesse,walterArmed,jesseArmed;
+        public bool keyJesse,walterArmed,jesseArmed,jesseBat;
         public SavedPose keyPose,gunPose;
         public Bundle[] loose;
         public int[] samples;
@@ -123,7 +123,7 @@ namespace ABQ
         {
             var data=new SavedItems
             {
-                walterArmed=walter.Weapon==1,jesseArmed=jesse.Weapon==1,
+                walterArmed=walter.Weapon==1,jesseArmed=jesse.Weapon==1,jesseBat=jesse.Weapon==0,
                 loose=menu.Cash.CaptureLoose(),samples=new int[samples.Count]
             };
             for(int i=0;i<samples.Count;i++)data.samples[i]=samples[i].Quality;
@@ -138,7 +138,7 @@ namespace ABQ
             menu.Cash.RestoreLoose(data.loose);
             weapon.RestoreGun(data);
             walter.Weapon=data.walterArmed?1:2;
-            jesse.Weapon=data.jesseArmed?1:2;
+            jesse.Weapon=data.jesseArmed?1:data.jesseBat?0:2;
             SyncWeapon(false);
             if(samples.Count>0)
             {

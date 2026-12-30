@@ -90,6 +90,7 @@ namespace ABQ
                 Add(-34.506f, 300f, 330f, 10.1f, false); // transition outside the surveyed core
                 Add(-1800f, -2500f, 330f, 14f, true);    // Menaul approach to A1A
                 Add(-3855f, -12200f, -2500f, 14f, true); // south valley approach
+                Add(-7900f, -12200f, -11240f, 11f, false); // South Valley salvage access
                 Add(-11150f, -12450f, -11900f, 8f, false); // Los Pollos frontage
                 Add(-3855f, -10850f, -10200f, 8f, false);  // Jesse frontage
                 Add(320f, 170f, 620f, 8f, false);        // Sol Mesa, Saul and school frontage
@@ -101,6 +102,7 @@ namespace ABQ
                 Add(330f, -1800f, 430f, 14f, true);
                 Add(-2500f, -3855f, -1800f, 14f, true);
                 Add(-10200f, -10550f, -3855f, 14f, true);
+                Add(-11240f, -7900f, -7845f, 11f, false);
                 Add(-12200f, -11150f, -3855f, 14f, true);
                 Add(75f, -2080f, -1650f, 8f, true);     // A1A access loop
                 Add(330f, 120f, 520f, 8f, false);       // Saul access loop

@@ -8,6 +8,7 @@ namespace ABQ
             "Продолжить с контрольной точки","Начать заново","Выйти из миссии"
         };
         internal bool MissionFailed=>failureDetail!=null;
+        bool ActiveMissionHero=>cast && (cast.IsJesse?BloodActive:OnJob || SchoolActive);
         internal float FailureElapsed=>failureElapsed;
         string failureDetail;
         float failureElapsed,failureFade,failureFov;
@@ -15,8 +16,8 @@ namespace ABQ
 
         void FailMission(string reason)
         {
-            if(MissionFailed || !OnJob && !SchoolActive)return;
-            string title=SchoolActive?SchoolTitle:JobTitle;
+            if(MissionFailed || !ActiveMissionHero)return;
+            string title=BloodActive?"Кровный товар":SchoolActive?SchoolTitle:JobTitle;
             failureDetail=string.IsNullOrEmpty(reason)?title:title+"   /   "+reason;
             failureElapsed=failureFade=0;
             failureFov=walker.view.fieldOfView;

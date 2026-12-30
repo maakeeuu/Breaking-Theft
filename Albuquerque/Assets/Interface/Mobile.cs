@@ -173,6 +173,20 @@ namespace ABQ
             return true;
         }
 
+        internal bool PeteCall { get; private set; }
+
+        internal void BeginPeteCall(bool incomingCall)
+        {
+            if(!Star || State!=Line.Idle)return;
+            PeteCall=true;
+            BeginCall(3,incomingCall);
+        }
+
+        internal void AnswerPete()
+        {
+            if(PeteCall && State is Line.Ringing or Line.Dialing)Connect();
+        }
+
         void BeginCall(int id,bool inbound)
         {
             caller=id;
@@ -203,7 +217,7 @@ namespace ABQ
             if(caller==0 && State==Line.Talking)
                 phones[1-owner].Calls.Insert(0,(0,incoming?"Исходящий":"Входящий",clock.Now));
             State=Line.Idle;
-            JesseCall=false;
+            JesseCall=PeteCall=false;
             if(missed)
             {
                 audio.Stop();
@@ -272,7 +286,7 @@ namespace ABQ
             Dispatch(false);
             if(State==Line.Ringing && Seconds>=16)HangUp(true);
             else if(State==Line.Dialing && Seconds>=2)Connect();
-            else if(State==Line.Talking && Seconds>=20 && !JesseCall)HangUp();
+            else if(State==Line.Talking && Seconds>=20 && !JesseCall && !PeteCall)HangUp();
         }
 
         void Push(View screen,int id=0)

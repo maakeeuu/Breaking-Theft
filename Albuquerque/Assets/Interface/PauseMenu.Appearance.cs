@@ -31,7 +31,7 @@ namespace ABQ
 
         bool OpenAppearanceMenu()
         {
-            if(!walker || Paused || CabinActive || OnJob || FilmPlaying || HasCase || !walker.MayOpenAppearanceMenu)
+            if(!walker || Paused || CabinActive || OnJob || SchoolActive || BloodActive || FilmPlaying || HasCase || !walker.MayOpenAppearanceMenu)
             {
                 if(!Paused)appearanceDeniedUntil=Time.unscaledTime+2f;
                 return false;
@@ -45,6 +45,10 @@ namespace ABQ
 
         void ConfirmAppearance(CharacterAppearance selected)
         {
+            if(selected==CharacterAppearance.Jesse && !JesseUnlocked)
+            {
+                StoryNotice("Джесси станет доступен после школьной смены");cues.Back();return;
+            }
             if(!cast.HasAppearance(selected))
             {
                 appearanceDeniedUntil=Time.unscaledTime+2f;

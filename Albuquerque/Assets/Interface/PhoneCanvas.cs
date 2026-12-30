@@ -338,7 +338,7 @@ namespace ABQ
         void Call(Mobile m)
         {
             bool ringing=m.State==Mobile.Line.Ringing, talking=m.State==Mobile.Line.Talking;
-            bool greeting=talking && !m.JesseCall;
+            bool greeting=talking && !m.JesseCall && !m.PeteCall;
             Header(talking?$"Разговор   {m.Seconds/60:00}:{m.Seconds%60:00}":ringing?"Входящий вызов":"Набор номера");
             if(star || !greeting)
             {

@@ -31,10 +31,10 @@ namespace ABQ
         internal static readonly bool StoryTest = Probe.Active &&
             System.Array.Exists(System.Environment.GetCommandLineArgs(), a=>a is "-abqOldFriend" or "-abqState" or "-abqCargo" or "-abqTitle" or "-abqSchoolRepair");
         bool OnJob => (job!=Job.Bill && job!=Job.Done) || scene.HasValue;
-        internal bool HasCase => job is Job.Carry or Job.Load && !scene.HasValue;
-        internal bool FilmPlaying => scene.HasValue;
+        internal bool HasCase => CarryingRecovery || job is Job.Carry or Job.Load && !scene.HasValue;
+        internal bool FilmPlaying => scene.HasValue || BloodFilm;
         internal bool FilmReleased => releaseFrame==Time.frameCount;
-        bool StoryVisible => props!=null && (showSchoolHours || BloodActive || !cast.IsJesse &&
+        bool StoryVisible => props!=null && (showSchoolHours || (BloodActive || BloodBanner) && cast.IsJesse || !cast.IsJesse &&
             (OnJob || SchoolActive || bannerTime>0 || job==Job.Bill && Near(props.BillStand,12)));
         bool Standing => !walker.DucatiOccupied && !car.Occupied && Rv?.Driving!=true && Rv?.MovingThroughDoor!=true &&
             !walker.WorldTraversalActive && !walker.WorldSeatActive &&
@@ -47,6 +47,8 @@ namespace ABQ
         Vector3 Trunk => Mesa.TrunkStand;
         Vector3 Tailgate => Camino.TrunkStand;
         internal bool StoryTrunkAccess(Car target) =>
+            cast.IsJesse && (CarryingRecovery && (target==Camino || target==Mesa) ||
+                bloodPhase==BloodPhase.InTrunk && target==RecoveryCar) ||
             target==Camino && job is Job.Inspect or Job.CloseTruck ||
             target==Mesa && job is Job.Load or Job.Secure or Job.Deliver or Job.Carry;
         Vector3 Greeting => Camino.Root.TransformPoint(new Vector3(-1.35f,0,-2.9f));
@@ -272,6 +274,8 @@ namespace ABQ
 
         internal bool StoryView()
         {
+            if(BloodFilm)return BloodView();
+            ShopCarryPose();
             if(film==null)return false;
             if(!scene.HasValue)
             {

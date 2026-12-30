@@ -40,6 +40,14 @@ namespace ABQ
                 phones==null || phones.Length!=2 || phones[0]==null || !phones[0].Valid(PhoneBook.Walter.Length) ||
                 phones[1]==null || !phones[1].Valid(PhoneBook.Jesse.Length) ||
                 story==null || !story.Valid() || school!=null && !school.Valid() || blood!=null && !blood.Valid() || jesse && story.RequiresWalter)return false;
+            // Invitations belong to the world. Once accepted only Jesse can
+            // occupy this chapter, and neither of the other jobs may be live.
+            if(blood!=null && blood.phase is not (BloodPhase.Locked or BloodPhase.RingPending or BloodPhase.Done))
+            {
+                if(!jesse || story.phase!=PauseMenu.Job.Done || story.suspended ||
+                    school?.phase!=SchoolPhase.Completed)return false;
+                if(blood.version>=1 && blood.phase is (BloodPhase.FirstCall or BloodPhase.FinalCall))return false;
+            }
             var account=jesse?jesseMoney:walterMoney;
             return cash==account.cash && bank==account.bank && (!camino.seated || jesse) &&
                 (!mesa.running || HouseKeys.IgnitionSaved(items)) && (!camino.running || camino.jesseIgnition) &&
@@ -128,6 +136,15 @@ namespace ABQ
 
     public sealed partial class Walk
     {
+        internal SavedHero BloodHomeCheckpoint()
+        {
+            // The house can be streamed out while the player is at the yard.
+            // Keep the surveyed upstairs landing as a fallback in that case.
+            var home=FindHome(true) ?? new HeroCheckpoint(
+                JesseHouseSite.Centre+new Vector3(.4f,.336f,-.92f),JesseHouseSite.Facing,180,9,1.86f,false);
+            return new SavedHero(home);
+        }
+
         internal bool UnsafeSavePosition=>Fall.Active || WorldSeatActive || WorldTraversalActive || Jumping ||
             Pool.Wet || access.Moving || windowActive || SwitchInputLocked ||
             (!body.enabled && !Car.Seated && Rv?.Driving!=true);
@@ -162,7 +179,9 @@ namespace ABQ
                 if(!walker || Wheel==null || walker.Rv==null)return "Дождитесь загрузки игры";
                 if(Health.Dead || walker.Fall.Active)return "Дождитесь восстановления";
                 if(SleepBusy || UsingHatch || Choosing || walker.UnsafeSavePosition)return "Завершите действие";
-                if(Phone.Comms.State!=Mobile.Line.Idle)return "Завершите звонок";
+                if(BloodPhone || Phone.Comms.State!=Mobile.Line.Idle)return "Завершите звонок";
+                if(bloodCombat!=null && (bloodCombat.Alert || bloodCombat.Swinging || bloodCombat.Stunned))
+                    return "Выйдите из боя";
                 if(walker.Fuel.Active || walker.Car.FuelProgress>0)return "Завершите заправку";
                 if(!Keys.StableForSave || !Cash.StableForSave || !gun.StableForSave)return "Дождитесь конца действия";
                 if(!walker.MesaCar.StableForSave || !walker.JesseCar.StableForSave ||
@@ -191,7 +210,7 @@ namespace ABQ
                 coach=walker.Rv.CaptureCoach(),story=CaptureStory(),school=CaptureSchool(),blood=CaptureBlood()
             };
             walker.RememberHeroes(data);
-            if(includeMission && (OnJob || SchoolActive || suspended))
+            if(includeMission && (OnJob || SchoolActive || BloodActive || suspended))
             {
                 data.missionOrigin=missionOrigin;
                 data.missionStep=missionStep;

@@ -270,6 +270,7 @@ public static class NpcAppearanceBake
     static void Bake(string variant,string name,string prefix,string output=null)
     {
         string folder=Root+variant+"/", fbxPath=folder+name+".fbx";
+        if(variant=="Custodian")fbxPath="Assets/Art/BloodCargo/Custodian.fbx";
         var importer=AssetImporter.GetAtPath(fbxPath) as ModelImporter;
         Require(importer!=null,"missing original FBX "+fbxPath);
         importer.animationType=ModelImporterAnimationType.Generic;
@@ -282,7 +283,7 @@ public static class NpcAppearanceBake
         importer.importNormals=ModelImporterNormals.Import;importer.importTangents=ModelImporterTangents.CalculateMikk;
         importer.isReadable=true;importer.maxBonesPerVertex=4;
         importer.SaveAndReimport();
-        var materials=Materials(folder,prefix);
+        var materials=variant=="Custodian"?BloodCargoBake.GuardMaterials():Materials(folder,prefix);
         var asset=AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);Require(asset,"model did not import "+fbxPath);
         var model=(GameObject)PrefabUtility.InstantiatePrefab(asset);
         Require(model,"could not instantiate "+name);
@@ -362,7 +363,6 @@ public static class NpcAppearanceBake
                     weighted++;
                 }
                 skin.sharedMaterials=skin.sharedMaterials.Select(m=>m && materials.TryGetValue(m.name,out var found)?found:
-                    m && m.name.StartsWith("BC_",StringComparison.Ordinal)?m:
                     throw new InvalidDataException("Unmapped authored material on "+skin.name+": "+(m?m.name:"null"))).ToArray();
                 var sample=new Mesh();
                 try
@@ -404,7 +404,6 @@ public static class NpcAppearanceBake
                     if(t.name.StartsWith("WW_",StringComparison.Ordinal)){attached=true;break;}
                 Require(attached,"rigid mesh has no anatomical bone parent "+renderer.name);
                 renderer.sharedMaterials=renderer.sharedMaterials.Select(m=>m && materials.TryGetValue(m.name,out var found)?found:
-                    m && m.name.StartsWith("BC_",StringComparison.Ordinal)?m:
                     throw new InvalidDataException("Unmapped rigid material on "+renderer.name)).ToArray();
             }
             Require(blinkTargets>0,"authored eyelid blend shapes missing from "+name);

@@ -1126,6 +1126,13 @@ namespace ABQ
                 Application.Quit(failed?1:0);
                 yield break;
             }
+            if(Array.IndexOf(args,"-abqBloodCargo")>=0)
+            {
+                yield return BloodCargoHarness();
+                Debug.Log($"ABQ BLOOD PLAY {(!failed?"PASS":"FAIL")}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
             if(Array.IndexOf(args,"-abqMainRide")>=0)
             {
                 yield return MainRide();

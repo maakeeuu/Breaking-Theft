@@ -286,7 +286,7 @@ namespace ABQ
             CheckAlarm();
             // Most probes suppress unsolicited messages and calls. CharacterActing explicitly
             // exercises a real connected call, so its Mobile clock must advance normally too.
-            if (!Probe.Active || Probe.Comms || Probe.CharacterActing || AwaitJesseCall) Comms.Advance();
+            if (!Probe.Active || Probe.Comms || Probe.CharacterActing || AwaitJesseCall || Comms.PeteCall) Comms.Advance();
             reading=Mathf.MoveTowards(reading,(Comms.InApp || Alarm.Editing) && Open?1:0,dt*6);
             actor.PhonePose = Mathf.MoveTowards(actor.PhonePose, Open ? 1f : 0f, dt / (Open ? .58f : .45f));
             bool call=Open && (Comms.State==Mobile.Line.Talking || Comms.State==Mobile.Line.Dialing);

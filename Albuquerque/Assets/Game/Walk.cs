@@ -294,7 +294,7 @@ namespace ABQ
         internal bool PrepareHeroSwitch(out HeroCheckpoint incoming)
         {
             incoming=default;
-            if(!CanSwitchHero || Rv?.Inside==true)return false;
+            if(!CanSwitchHero || Rv?.Inside==true || menu.BloodActive || !actorCast.IsJesse && !menu.JesseUnlocked)return false;
             Physics.SyncTransforms();
             if(!heroSession.TrySwitch(actorCast.IsJesse,CurrentCheckpoint,SupportedCheckpoint,FindHome,out incoming))return false;
             // Stow the old hero's hand props before changing ownership. The

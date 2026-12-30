@@ -65,10 +65,14 @@ namespace ABQ
             OutlinedLine(speech.Text,null,null,y,width,alpha);
         }
 
+        string visibleObjective;
+        float objectiveSince;
         void Objective(string text,string highlight,string color=Amber)
         {
             bool raised=Time.unscaledTime<noticeUntil || MovementHint!=null || HatchHint!=null;
-            OutlinedLine(text,highlight,color,sh-(raised?173:91),sw-738);
+            if(visibleObjective!=text){visibleObjective=text;objectiveSince=Time.time;}
+            float alpha=color==Coral || leaveTime>0?1:Mathf.Clamp01(13f-(Time.time-objectiveSince));
+            if(alpha>0)OutlinedLine(text,highlight,color,sh-(raised?173:91),sw-738,alpha);
         }
 
         // Separate help from the destination. Keep the keyboard glyph inside

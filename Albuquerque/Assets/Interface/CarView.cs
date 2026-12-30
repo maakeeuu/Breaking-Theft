@@ -70,6 +70,8 @@ namespace ABQ
         static MapBuilding[] BuildMapBuildings()
         {
             var sites=new List<MapBuilding>{
+            new(BloodCargoProps.Shop.x,BloodCargoProps.Shop.z+12,46,24,"Good Sport Dick"),
+            new(BloodCargoProps.Yard.x,BloodCargoProps.Yard.z,210,170,"South Valley Auto Salvage"),
             new(CityBuildings.CarWashCentre.x,CityBuildings.CarWashCentre.z,74,46,"A1A Car Wash"),
             // One icon for the main building; the outdoor campus location uses the real lot below.
             new(CityBuildings.SchoolCentre.x,CityBuildings.SchoolCentre.z-9f,35.4f,17.4f,SchoolMapLabel),

@@ -46,6 +46,7 @@ namespace ABQ
         // These are the existing landmark pavement bounds, not building
         // trigger volumes. Shared with the surface/dust classification.
         internal static bool IsPavedLandmark(Vector3 point) =>
+            Within(point,BloodCargoProps.Shop,-39,39,-32,32) ||
             FuelStations.OnLot(point) ||
             LosPollosParking(point) ||
             CarWashLot(point) ||

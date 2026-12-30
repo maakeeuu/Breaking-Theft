@@ -527,7 +527,7 @@ namespace ABQ
             if(Health.Dead && !Paused)
             {
                 if(walker.SwitchInputLocked)walker.AbortSwitchFlight();
-                if((OnJob || SchoolActive) && !cast.IsJesse)FailMission(null);
+                if(ActiveMissionHero)FailMission(null);
                 else Phone.Advance(Time.unscaledDeltaTime);
                 return;
             }
@@ -546,6 +546,12 @@ namespace ABQ
                 return;
             }
             bool FrameKey(KeyCode key)=>Probe.Active ? probeKey==key : Hit(key);
+            if(!Paused && BloodFilm)
+            {
+                if(FrameKey(KeyCode.Escape))SetPaused(true);
+                else AdvanceBloodFilm(Time.deltaTime,FrameKey(KeyCode.Space));
+                return;
+            }
             if(!Paused && FilmPlaying && AdvanceScene(Time.deltaTime,FrameKey(KeyCode.Space),FrameKey(KeyCode.Escape)))return;
             Wheel.Focus.Advance();
             Selector.Advance();
@@ -565,7 +571,7 @@ namespace ABQ
                     return;
                 }
                 bool useBlood=Probe.Active ? probeKey==KeyCode.F : Hit(KeyCode.F);
-                if(AdvanceBlood(Time.deltaTime,useBlood))
+                if(AdvanceBlood(Time.deltaTime,useBlood,probeKey))
                 {
                     if(useBlood)storyActionFrame=Time.frameCount;
                     return;
@@ -587,7 +593,7 @@ namespace ABQ
             }
             if (!probe && !Paused && !CabinActive && !UsingHatch && !car.Occupied && !HandsBusy && !Keys.Busy && !Cash.Busy)
             {
-                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && (!SchoolActive || cast.IsJesse) && Selector.HandleKeys())) return;
+                if ((!HasCase && Wheel.HandleKeys()) || (!OnJob && !BloodActive && (!SchoolActive || cast.IsJesse) && Selector.HandleKeys())) return;
             }
             if (CanUsePhone && Phone.HandleKeys(probe ? probeKey : KeyCode.None)) return;
             if (!Paused && !probe && !CabinActive && Hit(KeyCode.F1)) { OpenWorkshop(); return; }
@@ -728,6 +734,7 @@ namespace ABQ
             else if (Paused && workshopOpen) DrawWorkshop();
             else if (Paused) DrawPause();
             else if (Health.Dead) DrawDeath();
+            else if (BloodFilm) DrawBloodFilm();
             else if (FilmPlaying) DrawScene();
             else if (SleepBusy) DrawSleep();
             else if (WalletOpen) DrawWallet();
@@ -742,9 +749,10 @@ namespace ABQ
                     Text(sw*.5f-175,sh-121,350,55,MovementHint,22,Ivory,true,Centre);
                 }
                 if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
-                if(StoryVisible && !Phone.Visible)DrawStory();
+                if(StoryVisible && !Phone.Visible && !BloodPhone)DrawStory();
                 if(!Phone.Visible && HudVisible)DrawRvHud();
                 if (Phone.Visible) Phone.Draw();
+                if(BloodPhone)DrawPete();
                 if(sceneReturn>0)Box(0,0,sw,sh,Opacity(Color.black,sceneReturn/.28f));
             }
             if(front==Front.Hidden && !MissionFailed && !Health.Dead)
@@ -814,7 +822,7 @@ namespace ABQ
             }
             const float x=63,y=62;
             bool ready=CanUsePhone && !Phone.Open;
-            string action=call?"Enter   Ответить      Backspace   Отклонить":
+            string action=mobile.PeteCall?"Enter   Ответить":call?"Enter   Ответить      Backspace   Отклонить":
                 mobile.CanRead?"Enter   Прочитать":"Enter   Вызовы";
             Box(x,y,446,ready?141:96,Black);
             float vibration=call?Mathf.Round(1.7f*Mathf.Sin(Time.time*92)):0;

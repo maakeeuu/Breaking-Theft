@@ -36,11 +36,23 @@ namespace ABQ
 
     public sealed partial class PauseMenu
     {
-        internal bool StoryCanSave=>!FilmPlaying && !storyTable;
+        internal bool StoryCanSave=>!FilmPlaying && !BloodFilm && !storyTable;
         internal string SaveObjective
         {
             get
             {
+                if(bloodPhase==BloodPhase.Done)return "Глава 03 пройдена";
+                if(BloodActive)return bloodPhase switch
+                {
+                    BloodPhase.NeedBat=>"Кровный товар · спортивный магазин",
+                    BloodPhase.Checkout=>"Кровный товар · касса",
+                    BloodPhase.NeedModify=>"Кровный товар · верстак Джесси",
+                    BloodPhase.Yard=>"Кровный товар · свалка",
+                    BloodPhase.Observe=>"Кровный товар · наблюдение",
+                    BloodPhase.Dropped=>"Кровный товар · забрать коробку",
+                    BloodPhase.InTrunk or BloodPhase.ReturnHome=>"Кровный товар · домой",
+                    _=>"Кровный товар"
+                };
                 var school=SchoolObjectiveOrNull();
                 if(school!=null)return school;
                 return job switch

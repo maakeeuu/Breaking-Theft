@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet, Kit, Pills, Samples }
+    internal enum Gear { None, Hands, Lcr, Vela, Star, Keys, Wallet, Kit, Pills, Samples, Bat, SpikedBat }
 
     internal sealed partial class InventoryWheel
     {
@@ -32,7 +32,7 @@ namespace ABQ
         readonly MenuAudio cues;
         readonly Cast cast;
         internal readonly FocusBackdrop Focus;
-        readonly Texture2D[] icons = new Texture2D[(int)Gear.Samples+1];
+        readonly Texture2D[] icons = new Texture2D[(int)Gear.SpikedBat+1];
         readonly List<MixingSample> samples = new();
         int sampleIndex;
         internal int SampleCount => samples.Count;
@@ -61,6 +61,8 @@ namespace ABQ
             SyncWeapon(false);
             Focus = new FocusBackdrop(menu);
             void Load(Gear id, string name) => icons[(int)id] = Resources.Load<Texture2D>("NM/" + name);
+            icons[(int)Gear.Bat]=Resources.Load<Texture2D>("BloodCargo/Club");
+            icons[(int)Gear.SpikedBat]=Resources.Load<Texture2D>("BloodCargo/ClubIron");
             Load(Gear.Lcr,"LCR");
             Load(Gear.Hands,"WheelFist");
             Load(Gear.Vela,"Vela");
@@ -78,6 +80,13 @@ namespace ABQ
             if (walter.Weapons[1]==Gear.None && walter.Weapon==1) walter.Weapon=2;
             if (jesse.Weapons[1]==Gear.None && jesse.Weapon==1) jesse.Weapon=2;
             if (equip && Owner.Weapons[1]==Gear.Lcr) Owner.Weapon=1;
+        }
+
+        internal bool BatEquipped => Owner.Weapons[Owner.Weapon] is Gear.Bat or Gear.SpikedBat;
+        internal void SyncBat(bool owned,bool modified)
+        {
+            jesse.Weapons[0]=!owned?Gear.None:modified?Gear.SpikedBat:Gear.Bat;
+            if(!owned && jesse.Weapon==0)jesse.Weapon=2;
         }
 
         internal void FreeHand() => Owner.Weapon = 2;

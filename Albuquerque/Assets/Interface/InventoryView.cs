@@ -35,6 +35,8 @@ namespace ABQ
 
         static string GearName(Gear gear) => gear switch
         {
+            Gear.Bat => "БЕЙСБОЛЬНАЯ БИТА",
+            Gear.SpikedBat => "БИТА С ГВОЗДЯМИ",
             Gear.Lcr => "RUGER LCR",
             Gear.Hands => "БЕЗ ОРУЖИЯ",
             Gear.Vela => "VELA",
@@ -50,6 +52,7 @@ namespace ABQ
         static string GearType(Gear gear) => gear switch
         {
             Gear.Lcr => "РЕВОЛЬВЕР",
+            Gear.Bat or Gear.SpikedBat => "БЛИЖНИЙ БОЙ",
             Gear.Hands => "КУЛАКИ",
             Gear.Vela or Gear.Star => "ТЕЛЕФОН",
             Gear.Kit or Gear.Pills => "ЛЕЧЕНИЕ",
@@ -103,7 +106,7 @@ namespace ABQ
                 KeyCap(width-824,y,99,"КОЛЕСО");
                 Strong(width-710,y-3,105,38,"ВЫБОР",22,Ivory);
                 KeyCap(width-591,y,56,"TAB");
-                string action=gear switch { Gear.Kit or Gear.Pills=>Health.Usable(gear==Gear.Pills)?"ПРИМЕНИТЬ":"ЗАКРЫТЬ", Gear.Lcr=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star or Gear.Wallet=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
+                string action=gear switch { Gear.Kit or Gear.Pills=>Health.Usable(gear==Gear.Pills)?"ПРИМЕНИТЬ":"ЗАКРЫТЬ", Gear.Lcr or Gear.Bat or Gear.SpikedBat=>"ВЗЯТЬ",Gear.Hands=>"УБРАТЬ", Gear.Keys=>Keys.InHand?"УБРАТЬ":"ДОСТАТЬ", Gear.Vela or Gear.Star or Gear.Wallet=>"ОТКРЫТЬ",_=>"ЗАКРЫТЬ" };
                 Strong(width-522,y-3,255,38,"ОТПУСТИТЬ · "+action,22,Ivory);
                 KeyCap(width-244,y,56,"ESC");
                 Strong(width-175,y-3,120,38,"ОТМЕНА",22,Ivory);
@@ -192,6 +195,8 @@ namespace ABQ
             }
             string type=gear switch
             {
+                Gear.Bat=>"БЛИЖНИЙ БОЙ   /   ЯСЕНЬ",
+                Gear.SpikedBat=>"БЛИЖНИЙ БОЙ   /   УСИЛЕННАЯ",
                 Gear.Lcr=>"РЕВОЛЬВЕР   /   .38 SPECIAL",
                 Gear.Star=>"GT-S5230   /   HELLO KITTY EDITION",
                 Gear.Vela=>"МОБИЛЬНЫЙ ТЕЛЕФОН",
@@ -211,6 +216,7 @@ namespace ABQ
             {
                 string detail=gear switch
                 {
+                    Gear.Bat or Gear.SpikedBat=>"ЛКМ    Удар        ПКМ    Блок",
                     Gear.Kit or Gear.Pills=>Treatment(gear==Gear.Pills),
                     Gear.Wallet=>"Банковский счёт    "+Dollars(Current.Bank),
                     Gear.Keys=>Keys.InHand?"Убрать в карман":"Достать из кармана",

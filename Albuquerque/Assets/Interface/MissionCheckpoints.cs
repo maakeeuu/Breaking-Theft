@@ -6,7 +6,7 @@ namespace ABQ
 {
     public sealed partial class PauseMenu
     {
-        enum MissionReturn { None, Continue, RestartStory, RestartSchool, Exit }
+        enum MissionReturn { None, Continue, RestartStory, RestartSchool, Exit, RestartBlood }
         static MissionReturn pendingMission;
         string missionOrigin,missionStep;
         bool checkpointRequested,paidBeforeStart;
@@ -33,7 +33,7 @@ namespace ABQ
         {
             // A cutscene, vehicle door or call can still own the actor on the
             // frame the script advances. Keep the previous safe point until done.
-            if(!OnJob && !SchoolActive || cast.IsJesse || awayTime>0 || leaveTime>0 ||
+            if(!ActiveMissionHero || !BloodActive && (awayTime>0 || leaveTime>0) ||
                 !CanCaptureGame || walker.Pool.Wet)return;
             if(job is Job.Parking or Job.Inspect or Job.CloseTruck &&
                 (!Within(Camino.Position,Stall,5) || Camino.OnSide || Camino.Condition<=0))return;
@@ -46,15 +46,23 @@ namespace ABQ
 
         // Decode only a flat, validated snapshot from this chapter. A broken or
         // absent optional history never makes the parent save unreadable.
-        static GameState ReadMissionPoint(string json,bool school,bool start)
+        static GameState ReadMissionPoint(string json,bool school,bool start,bool blood=false)
         {
             if(string.IsNullOrEmpty(json))return null;
             try
             {
                 var data=JsonUtility.FromJson<GameState>(json);
-                if(data==null || data.jesse || !data.Valid() || data.story.suspended ||
+                if(data==null || data.jesse!=blood || !data.Valid() || data.story.suspended ||
                     !string.IsNullOrEmpty(data.missionOrigin) || !string.IsNullOrEmpty(data.missionStep))return null;
-                if(school)
+                if(blood)
+                {
+                    if(school || data.story.phase!=Job.Done || data.school?.phase!=SchoolPhase.Completed ||
+                        data.blood==null || data.blood.version!=1)return null;
+                    if(start ? data.blood.phase!=BloodPhase.RingPending :
+                        data.blood.phase is BloodPhase.Locked or BloodPhase.RingPending or BloodPhase.Done
+                            or BloodPhase.FirstCall or BloodPhase.FinalCall)return null;
+                }
+                else if(school)
                 {
                     if(data.story.phase!=Job.Done || data.school==null || data.school.payReceived)return null;
                     if(start?data.school.phase!=SchoolPhase.GoToSchool:
@@ -69,26 +77,26 @@ namespace ABQ
         void RestoreMissionHistory(GameState data)
         {
             ClearMissionHistory();
-            if(pendingMission is MissionReturn.RestartSchool or MissionReturn.RestartStory)
+            if(pendingMission is MissionReturn.RestartSchool or MissionReturn.RestartStory or MissionReturn.RestartBlood)
             {
                 missionOrigin=JsonUtility.ToJson(data);
                 return;
             }
-            if(!OnJob && !SchoolActive && !suspended)return;
-            bool school=SchoolActive;
-            missionOrigin=ReadMissionPoint(data.missionOrigin,school,true)!=null?
-                data.missionOrigin:LegacyMissionOrigin(data,school);
-            if(ReadMissionPoint(data.missionStep,school,false)!=null)missionStep=data.missionStep;
+            if(!OnJob && !SchoolActive && !BloodActive && !suspended)return;
+            bool school=SchoolActive,blood=BloodActive;
+            missionOrigin=ReadMissionPoint(data.missionOrigin,school,true,blood)!=null?
+                data.missionOrigin:LegacyMissionOrigin(data,school,blood);
+            if(ReadMissionPoint(data.missionStep,school,false,blood)!=null)missionStep=data.missionStep;
             else checkpointRequested=!suspended;
         }
 
         // Pre-checkpoint saves have no "before" image. Keep the player's funds,
         // upgrades and items. Recreate an idle actor at the corresponding start.
-        string LegacyMissionOrigin(GameState source,bool school)
+        string LegacyMissionOrigin(GameState source,bool school,bool blood=false)
         {
             var data=JsonUtility.FromJson<GameState>(JsonUtility.ToJson(source));
             data.missionOrigin=data.missionStep=null;
-            if(data.jesse)
+            if(data.jesse && !blood)
             {
                 data.other=data.active;
                 data.hasOther=true;
@@ -100,6 +108,20 @@ namespace ABQ
             data.mesa.inside=data.mesa.seated=data.mesa.running=false;
             data.camino.inside=data.camino.seated=data.camino.running=false;
             var old=data.story;
+            if(blood)
+            {
+                // There is no pre-call snapshot in legacy saves. Retain the
+                // player's garage, wallet and previous hero, and clear only
+                // this mission's temporary state and automatic destination.
+                data.blood=new BloodCargoState{version=1,phase=BloodPhase.RingPending};
+                if(!old.manual)old.hasTarget=old.hasPrior;
+                if(!old.manual && old.hasPrior)old.target=old.prior;
+                old.hasJobRoute=old.hasPrior=false;
+                data.active=new SavedHero(new HeroCheckpoint(VehicleWorldPolicy.JesseRespawn,
+                    JesseHouseSite.Facing,VehicleWorldPolicy.JesseRespawnHeading,9,1.86f,false));
+                data.objective="Глава 02 пройдена";
+                return JsonUtility.ToJson(data);
+            }
             if(old.parkedTruck)data.camino.pose=old.truckOrigin;
             if(school)
             {
@@ -128,8 +150,8 @@ namespace ABQ
 
         void ApplyMissionChoice(int choice)
         {
-            bool school=SchoolActive;
-            var data=choice==0?ReadMissionPoint(missionStep,school,false):null;
+            bool school=SchoolActive,blood=BloodActive;
+            var data=choice==0?ReadMissionPoint(missionStep,school,false,blood):null;
             MissionReturn action;
             if(data!=null)
             {
@@ -139,14 +161,15 @@ namespace ABQ
             }
             else
             {
-                data=ReadMissionPoint(missionOrigin,school,true);
+                data=ReadMissionPoint(missionOrigin,school,true,blood);
                 if(data==null){FailureLoadError();return;}
                 if(choice==2)
                 {
                     if(school)data.school.waitForExit=true;
+                    if(blood)data.active=walker.BloodHomeCheckpoint();
                     action=MissionReturn.Exit;
                 }
-                else action=school?MissionReturn.RestartSchool:MissionReturn.RestartStory;
+                else action=blood?MissionReturn.RestartBlood:school?MissionReturn.RestartSchool:MissionReturn.RestartStory;
             }
             ReloadScene(data,action);
         }
@@ -156,7 +179,8 @@ namespace ABQ
             var action=pendingMission;
             pendingMission=MissionReturn.None;
             if(action==MissionReturn.None)return;
-            if(action is MissionReturn.RestartSchool or MissionReturn.RestartStory)
+            if(action==MissionReturn.RestartBlood)BeginBloodCall(false);
+            else if(action is MissionReturn.RestartSchool or MissionReturn.RestartStory)
             {
                 // Restart the accepted shift even if the actor crossed the
                 // entrance at the very last instant of 08:30.

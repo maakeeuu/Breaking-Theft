@@ -73,6 +73,8 @@ namespace ABQ
 
         internal void Carry(Transform actor) => Attach(actor, new Vector3(0, 1.04f, .385f), Quaternion.identity);
 
+        internal void PlaceRecovered(Vector3 centre,Quaternion orientation)=>Attach(null,centre,orientation);
+
         internal void PutDown(Vector3 point, Quaternion heading)
         {
             Attach(null, point + heading * (Vector3.up * .14f), heading);
