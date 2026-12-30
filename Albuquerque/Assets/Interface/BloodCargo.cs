@@ -21,6 +21,7 @@ namespace ABQ
         int bloodPride;
         bool bloodBatOwned,bloodBatModified,bloodGuardKilled,bloodProductTaken;
         float bloodCallTime;
+        float bloodExitTime;
         int bloodCallLine;
         bool bloodCallFinal;
         internal bool BloodActive => bloodPhase is >= BloodPhase.RingPending and < BloodPhase.Done;
@@ -53,7 +54,7 @@ namespace ABQ
             // school chapter is complete, migrate them to the invitation.
             bloodPhase=JesseUnlocked?(data.phase==BloodPhase.Locked?BloodPhase.RingPending:data.phase):BloodPhase.Locked;
             bloodPride=data.pride;bloodBatOwned=data.batOwned;bloodBatModified=data.batModified;bloodGuardKilled=data.guardKilled;bloodProductTaken=data.productTaken;
-            bloodCallTime=0;bloodCallLine=0;bloodCallFinal=false;
+            bloodCallTime=0;bloodExitTime=0;bloodCallLine=0;bloodCallFinal=false;
             bloodProps?.ShowShopBat(bloodPhase==BloodPhase.NeedBat);
             bloodProps?.ShowGuard(bloodPhase==BloodPhase.Yard);
             bloodProps?.ShowModifiedBat(bloodBatModified&&bloodPhase>=BloodPhase.Yard&&bloodPhase< BloodPhase.Done);
@@ -79,7 +80,12 @@ namespace ABQ
             if(bloodPhase==BloodPhase.RingPending)
             {
                 var inside=walker.Interior.At(player.position)==InteriorKind.Jesse;
-                if(!inside&&!JesseHouseSite.AuthoredParcel(player.position)){BeginBloodCall(false);return true;}
+                if(!inside)
+                {
+                    bloodExitTime+=dt;
+                    if(bloodExitTime>=1.8f){BeginBloodCall(false);return true;}
+                }
+                else bloodExitTime=0;
                 return false;
             }
             if(bloodPhase==BloodPhase.NeedBat)
