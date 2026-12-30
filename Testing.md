@@ -680,3 +680,5 @@ Windows03: Production.Build завершён с errors: 0. Однократны�
 Windows03: Production.Build завершён с errors: 0. Однократный запуск -abqTest -abqOldFriend в 1920x1080 D3D12 создал QA OUTPUT и не показал ошибок привязки WalterMotion, исключений, FAIL или NullReference. Ручное прохождение третьей миссии не выполнялось.
 
 Windows04: Production.Build errors: 0. Повторный запуск -abqTest -abqOldFriend в 1920x1080 D3D12 завершён с QA OUTPUT, ошибок WalterMotion/Custodian и исключений нет. Полный ручной маршрут миссии остаётся за личной проверкой пользователя.
+
+Windows05: Production.Build errors: 0. Запуск BloodCargo05 в 1920x1080 D3D12 создал QA OUTPUT, ошибок рига и исключений нет. Логика задержки выхода проверена компиляцией, ручное прохождение остаётся за пользователем.
