@@ -22,6 +22,7 @@ namespace ABQ
         public SavedCar mesa,camino;
         public SavedCoach coach;
         public SavedPhone[] phones;
+        public SavedTelevision[] televisions;
         public StoryState story;
         public SchoolState school;
         public BloodCargoState blood;
@@ -206,6 +207,7 @@ namespace ABQ
                 walterMoney=Ledger.For(false).Capture(),jesseMoney=Ledger.For(true).Capture(),
                 walterHealth=Health.Capture(false),jesseHealth=Health.Capture(true),
                 items=Wheel.CaptureItems(),phones=Phone.CapturePhones(),
+                televisions=walker.Televisions.Capture(),
                 mesa=walker.MesaCar.CaptureCar(),camino=walker.JesseCar.CaptureCar(),
                 coach=walker.Rv.CaptureCoach(),story=CaptureStory(),school=CaptureSchool(),blood=CaptureBlood()
             };
@@ -237,6 +239,7 @@ namespace ABQ
             // ApplyPrepared resets the new actor's passive healing delay on a normal switch.
             Health.RestoreRest((data.jesse?data.jesseHealth:data.walterHealth).rest);
             Phone.RestorePhones(data.phones);
+            walker.Televisions.Restore(data.televisions);
             Wheel.RestoreItems(data.items,walker.MesaCar.CabinFrame);
             walker.MesaCar.RestoreTrunk(data.mesa.trunk);
             walker.JesseCar.RestoreTrunk(data.camino.trunk);

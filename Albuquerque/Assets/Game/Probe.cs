@@ -1055,6 +1055,14 @@ namespace ABQ
                 $"{Screen.width}x{Screen.height} vSync={QualitySettings.vSyncCount}");
             // Wait out the player splash fade, even when the first frames are very fast.
             yield return new WaitForSecondsRealtime(1f);
+            if(Array.IndexOf(args,"-abqTV")>=0)
+            {
+                yield return CheckTelevisions();
+                Debug.Log($"ABQ TV complete. Passed = {!failed}");
+                Application.Quit(failed?1:0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-abqLighting")>=0){yield return LightingOnly();yield break;}
             if(MeasureVehicles)
             {
                 yield return VehicleMassOnly();

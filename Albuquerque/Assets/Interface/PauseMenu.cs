@@ -139,6 +139,7 @@ namespace ABQ
             shade.Apply(false, true);
             pointer = MakePointer();
             map=Resources.Load<Texture2D>("NM/Plan");
+            PrepareAtlas();
             wing=HousePlan.Build();
             script=Resources.Load<Font>("NM/MarckScript");
             cues=new MenuAudio(gameObject);
@@ -358,6 +359,7 @@ namespace ABQ
             cues?.Dispose(); Destroy(pointer);
             Destroy(wing);
             HousePlan.Release();
+            ReleaseAtlas();
             Destroy(shade);
             if (navigationLineMaterial) Destroy(navigationLineMaterial);
             if(speedBlurController)Destroy(speedBlurController);
@@ -652,6 +654,7 @@ namespace ABQ
             if(tab==0)
             {
                 Rect mapRect=MapViewportRect();
+                if(ChoosePlace(mapRect,mouse,click,Input.GetMouseButtonDown(1),Hit(KeyCode.G)))return;
                 if(Hit(KeyCode.R) && SelectMissionPin(mapRect,mouse,true))return;
                 float zoomDelta=mapRect.Contains(mouse)?Input.mouseScrollDelta.y:0f;
                 if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp))zoomDelta+=1f;
@@ -744,7 +747,7 @@ namespace ABQ
             else if (Selector.Visible) DrawSelector();
             else
             {
-                if (HudVisible) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); DrawWakeNote(); }
+                if (HudVisible && walker?.Televisions?.Watching!=true) { DrawHud(); DrawWeapon(); DrawKeys(); DrawBalance(); DrawPhoneAlert(); DrawWakeNote(); }
                 if(!HudVisible && hose && MovementHint!=null)
                 {
                     Box(sw*.5f-175,sh-121,350,55,Opacity(Color.black,.76f));
@@ -926,14 +929,7 @@ namespace ABQ
                 for(int i=1;i<10;i++)Box(x,y+i*65,region.width,1.3f,Opacity(Muted,.125f));
                 DrawPlan(region,true);
                 Box(x,y+651,span-5,66,Black);
-                if(!DrawMissionLegend(region))
-                {
-                    bool distant=player && BeyondNeighborhood(player.position);
-                    string landmark=player?MapBuildingAt(player.position):null;
-                    Text(x+23,y+651,330,66,landmark??(distant?"ПУСТЫНЯ":"ДОМ УАЙТОВ"),29,Ivory,true);
-                    Text(x+365,y+653,Mathf.Max(80,span-795),64,distant?"Окрестности Альбукерке":"308 Negra Arroyo Lane",21,Muted);
-                    Text(right-410,y+652,377,64,player?Location:"Дом Уайтов",23,Lime,true,TextAnchor.MiddleRight);
-                }
+                DrawAtlasLegend(region);
             }
             else
             {
@@ -993,8 +989,8 @@ namespace ABQ
             if(tab==0)
             {
                 Box(left,by,span-5,48,Black);
-                Text(left+14,by,span-210,24,"WASD или мышь — сдвиг     Колесо или +/− — масштаб     Enter — метка     Del — убрать",17,Ivory);
-                Text(left+14,by+24,span-210,24,"F — город / план дома     C — к игроку     Q / E — вкладки",16,Muted);
+                Text(left+14,by,span-210,24,"WASD / ЛКМ   Сдвиг      Колесо   Масштаб      ПКМ   Метка под курсором      Enter   В центре      Del   Убрать",17,Ivory);
+                Text(left+14,by+24,span-210,24,"G   Места      ЛКМ по названию   Проложить путь      F   Весь город / план дома      C   К игроку      Q / E   Вкладки",16,Muted);
                 Text(right-185,by,170,48,"Esc   В игру",20,Lime,false,TextAnchor.MiddleRight);
             }
             else
@@ -1105,7 +1101,7 @@ namespace ABQ
             DrawNavigationOverlay(r,large,size);
             DrawMissionPin(r,large,size);
             float s=large?57:37;
-            float heading=car.Occupied?car.Heading:player.eulerAngles.y;
+            float heading=MapHeading;
             if(TryMapMarkerAnchor(r,point,s,heading,scale,out Vector2 anchor))
             {
                 // Rotate only after bounding the marker in unrotated screen
@@ -1123,9 +1119,11 @@ namespace ABQ
                 string zoomText=mapOverview?"Весь город":(100f*zoom).ToString(zoom<.1f?"0.##":"0",CultureInfo.InvariantCulture)+" %";
                 Text(right-201,r.y+21,164,42,zoomText,23,Ivory,true,TextAnchor.MiddleRight);
                 float metres=MapScaleBarMeters(size);
+                if(placeIndex)lx=PlaceRow(r,0).xMax+18;
                 Box(lx,r.yMax-34,size*metres,3,Ivory);
                 string distance=metres>=1000f?(metres/1000f).ToString("0.##",CultureInfo.InvariantCulture)+" км":metres.ToString("0.##",CultureInfo.InvariantCulture)+" м";
                 Text(lx,r.yMax-76,128,40,distance,20,Ivory);
+                DrawPlaceIndex(r);
             }
         }
         void DrawHud()
@@ -1134,6 +1132,7 @@ namespace ABQ
             Rect mini=new Rect(63,sh-264,291,168);
             Box(mini,new Color(.015f,.033f,.027f,.59f));
             DrawPlan(mini,false);
+            if(!Quiet && !Phone.Visible)DrawTurnCue(mini);
             DrawVitals(mini);
             // Keep the progress strip inside the minimap card; never spill into HUD.
             Box(mini.x+1,mini.yMax-5,mini.width-2,4,Black);

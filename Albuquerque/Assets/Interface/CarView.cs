@@ -23,7 +23,7 @@ namespace ABQ
         static bool BeyondPlot(Vector3 p)=>p.x< -6.25f || p.x>21.8f || p.z< -18f || p.z>20.75f;
         static bool BeyondNeighborhood(Vector3 p)=>!PiermontBounds.Contains(new Vector2(p.x,p.z));
         static bool UsesStreetMap(Vector3 p,bool occupied)=>occupied || BeyondPlot(p) || p.y>-.5f && p.z< -7.5f;
-        bool StreetMap=>UsesStreetMap(player.position,walker.DucatiOccupied || car!=null && car.Occupied);
+        bool StreetMap=>UsesStreetMap(MapPlayerPosition,MapDriving);
 
         readonly struct MapRoad
         {
@@ -56,40 +56,56 @@ namespace ABQ
             roads.Add(new MapRoad(-34.506f,284f,300f,10.1f,false,false));
             return roads.ToArray();
         }
+        // World-space placements are shared with the landmark spawners. The
+        // parcel is for names and framing only. Surfaces use full plan geometry.
+        enum PlaceKind { Home, School, Fuel, Service, Law, Diner, Sport, Salvage, Ramp }
         readonly struct MapBuilding
         {
-            internal readonly Vector2 centre,size;
-            internal readonly string label;
-            internal MapBuilding(float x,float z,float w,float h,string label)
-            {centre=new Vector2(x,z);size=new Vector2(w,h);this.label=label;}
+            internal readonly Vector2 centre,size,anchor,entry;
+            internal readonly string label,layer;
+            internal readonly PlaceKind kind;
+            internal readonly float sheet;
+            internal MapBuilding(Vector3 site,PlaceKind kind,string label,string layer,float sheet,
+                float w,float h,float x,float z,float dx=0,float dz=0)
+            {
+                anchor=new Vector2(site.x,site.z);
+                centre=anchor+new Vector2(dx,dz);entry=anchor+new Vector2(x,z);
+                this.kind=kind;this.sheet=sheet;this.label=label;this.layer=layer;
+                size=new Vector2(w,h);
+            }
             internal bool Contains(Vector3 p)=>Mathf.Abs(p.x-centre.x)<=size.x*.5f && Mathf.Abs(p.z-centre.y)<=size.y*.5f;
         }
         const string SchoolMapLabel="Школа Уолтера";
-        // Existing CityBuildings sites, used only as map footprints.
         static readonly MapBuilding[] MapBuildings=BuildMapBuildings();
         static MapBuilding[] BuildMapBuildings()
         {
             var sites=new List<MapBuilding>{
-            new(BloodCargoProps.Shop.x,BloodCargoProps.Shop.z+12,46,24,"Good Sport Dick"),
-            new(BloodCargoProps.Yard.x,BloodCargoProps.Yard.z,210,170,"South Valley Auto Salvage"),
-            new(CityBuildings.CarWashCentre.x,CityBuildings.CarWashCentre.z,74,46,"A1A Car Wash"),
-            // One icon for the main building; the outdoor campus location uses the real lot below.
-            new(CityBuildings.SchoolCentre.x,CityBuildings.SchoolCentre.z-9f,35.4f,17.4f,SchoolMapLabel),
-            new(CityBuildings.SaulOfficeCentre.x,CityBuildings.SaulOfficeCentre.z,52,40,"Офис Сола"),
-            new(JesseHouseSite.Centre.x,JesseHouseSite.Centre.z,38,30,"Дом Джесси"),
-            new(CityBuildings.LosPollosCentre.x,CityBuildings.LosPollosCentre.z,46,34,"Los Pollos Hermanos")
+                new(Vector3.zero,PlaceKind.Home,"Дом Уайтов",null,0,27.25f,36.15f,7.3f,-15,7.775f,2.425f),
+                new(JesseHouseSite.Centre,PlaceKind.Home,"Дом Джесси","JesseHouse",64,37,27,-15,10,-5,-1.5f),
+                new(CityBuildings.SchoolCentre,PlaceKind.School,SchoolMapLabel,"WalterSchool",128,79,96.8f,0,32.5f,3.5f,-13.4f),
+                new(CityBuildings.CarWashCentre,PlaceKind.Service,"A1A Car Wash","A1ACarWash",96,76,38,-8,-14),
+                new(CityBuildings.SaulOfficeCentre,PlaceKind.Law,"Офис Сола","SaulOffice",64,41.8f,30.7f,11,-14,0,-3.55f),
+                new(CityBuildings.LosPollosCentre,PlaceKind.Diner,"Los Pollos Hermanos","LosPollos",64,46,44.8f,0,-14,0,5.4f),
+                new(BloodCargoProps.Shop,PlaceKind.Sport,"Good Sport Dick","Sports",96,78,64,0,-31),
+                new(BloodCargoProps.Yard,PlaceKind.Salvage,"South Valley Auto Salvage","Salvage",256,210,170,0,-85),
+                new(new Vector3(Street.LaunchStart,0,Street.LaunchZ),PlaceKind.Ramp,"Трамплин",null,0,
+                    Street.LaunchEnd-Street.LaunchStart,2*Street.LaunchHalfWidth,-7,0,(Street.LaunchEnd-Street.LaunchStart)/2)
             };
             for(int i=0;i<FuelStations.SiteCount;i++)
             {
-                var centre=FuelStations.CentreAt(i);
-                sites.Add(new MapBuilding(centre.x,centre.z,FuelStations.LotHalfWidth*2f,FuelStations.LotHalfDepth*2f,"Sol Mesa"));
+                sites.Add(new MapBuilding(FuelStations.CentreAt(i),PlaceKind.Fuel,"Sol Mesa","SolMesa",64,
+                    FuelStations.LotHalfWidth*2f,FuelStations.LotHalfDepth*2f,0,-6));
             }
             return sites.ToArray();
         }
         static string MapBuildingAt(Vector3 p)
         {
             if(SchoolGround.OnLot(p))return SchoolMapLabel;
-            foreach(var building in MapBuildings)if(building.Contains(p))return building.label;
+            foreach(var building in MapBuildings)
+            {
+                if(building.kind==PlaceKind.School || building.anchor==Vector2.zero)continue;
+                if(building.Contains(p))return building.label;
+            }
             return null;
         }
         static string MapLocationAt(Vector3 p)
@@ -138,7 +154,7 @@ namespace ABQ
             // Leave room for marker clipping at the fitted city overview.
             return Rect.MinMaxRect(minX-12f,minZ-12f,maxX+12f,maxZ+12f);
         }
-        static float StreetHudHeight(bool occupied,float speed)=>occupied?Mathf.Lerp(70f,220f,Mathf.Clamp01(Mathf.Abs(speed)/25f)):19f;
+        static float StreetHudHeight(bool occupied,float speed)=>occupied?Mathf.Lerp(70f,220f,Mathf.Clamp01(Mathf.Abs(speed)/25f)):43f;
 
         static readonly (string action,string key)[] CarControls =
         {
@@ -206,8 +222,8 @@ namespace ABQ
             bool measure=mapPerfDrawTicks!=null && mapPerfSampleCount<mapPerfDrawTicks.Length;
             long started=measure?System.Diagnostics.Stopwatch.GetTimestamp():0;
             int dashCalls=0;
-            Vector3 p=car.Occupied ? car.Position : player.position;
-            size=large?Mathf.Min(r.width/101,r.height/52)*zoom:r.height/StreetHudHeight(walker.DucatiOccupied||car.Occupied,walker.DucatiOccupied?walker.Ducati.Speed:car.Speed);
+            Vector3 p=MapPlayerPosition;
+            size=large?Mathf.Min(r.width/101,r.height/52)*zoom:r.height/StreetHudHeight(MapDriving,MapVelocity);
             // The local atlas stays in world space. Keep the tracking arrow centered
             // outside the old test strip as well, even at the 12.5 km map edges.
             Vector2 point=r.size*.5f;
@@ -215,26 +231,12 @@ namespace ABQ
             Vector2 origin=point+new Vector2(-p.x+pan.x,p.z+pan.y)*size;
             var viewport=new Rect(Vector2.zero,r.size);
             GUI.BeginGroup(Pixels(r));
-            // Draw the same road skeleton and existing landmark footprints used
-            // by the world systems. This is intentionally a 2D projection only.
-            bool districtVisible=false;
+            // Use an axis-aligned UV crop for curved streets. The player
+            // marker and vehicles are the only rotated quads on this map.
+            Box(viewport,new Color32(30,44,41,large?(byte)245:(byte)224));
             foreach(var road in MapRoads)
             {
-                if(road.surveyed)
-                {
-                    var from=origin+new Vector2(road.a.x,-road.a.y)*size;
-                    var to=origin+new Vector2(road.b.x,-road.b.y)*size;
-                    float half=Mathf.Max(1f,road.width*size*.5f);
-                    if(Mathf.Min(from.x,to.x)>r.width+half || Mathf.Max(from.x,to.x)<-half ||
-                       Mathf.Min(from.y,to.y)>r.height+half || Mathf.Max(from.y,to.y)<-half)continue;
-                    districtVisible=true;
-                    var delta=to-from;
-                    var matrix=GUI.matrix;
-                    GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,from*scale);
-                    Box(from.x-half*.25f,from.y-half,delta.magnitude+half*.5f,half*2,new Color32(68,79,75,255));
-                    GUI.matrix=matrix;
-                    continue;
-                }
+                if(road.surveyed)continue;
                 Vector2 a,b;
                 if(road.vertical)
                 {
@@ -253,7 +255,7 @@ namespace ABQ
                 if(!road.vertical)minY-=stroke*.5f;
                 else minX-=stroke*.5f;
                 var rr=new Rect(minX,minY,width,height);
-                if(viewport.Overlaps(rr)) Box(rr,road.major?new Color32(68,79,75,240):new Color32(76,88,84,210));
+                if(viewport.Overlaps(rr)) Box(rr,road.major?new Color32(155,168,158,255):new Color32(142,158,150,255));
                 if(road.major && size>.12f)
                 {
                     float cross=road.vertical?a.x:a.y;
@@ -276,27 +278,24 @@ namespace ABQ
                     if(length>8f)GUI.color=dash;
                 }
             }
-            foreach(var building in MapBuildings)
+            bool districtVisible=DrawAtlasGround(viewport,origin,size);
+            if(size>.48f)
             {
-                Vector2 centre=origin+new Vector2(building.centre.x,-building.centre.y)*size;
-                float bw=Mathf.Max(8f,building.size.x*size),bh=Mathf.Max(8f,building.size.y*size);
-                var rr=new Rect(centre.x-bw*.5f,centre.y-bh*.5f,bw,bh);
-                if(viewport.Overlaps(rr))
-                {
-                    Box(rr,new Color32(126,139,128,220));
-                    Box(new Rect(rr.x+2,rr.y+2,Mathf.Max(1,rr.width-4),Mathf.Max(1,rr.height-4)),new Color32(35,47,42,240));
-                }
+                float x=origin.x+Street.LaunchStart*size, y=origin.y-Street.LaunchZ*size;
+                float length=(Street.LaunchEnd-Street.LaunchStart)*size;
+                Box(x,y-Street.LaunchHalfWidth*size,length,Street.LaunchHalfWidth*2*size,Muted);
+                for(int stripe=1;stripe<4;stripe++)
+                    Box(x+length*stripe/4,y-2*size,Mathf.Max(1f,size*.25f),4*size,Ink);
             }
-            var plot=new Rect(origin.x-6.25f*size,origin.y-20.75f*size,28.05f*size,38.75f*size);
-            if(viewport.Overlaps(plot))
+            float u=large?1.25f:.94f;
+            if(size>.46f)
             {
-                // House textures must not inherit the colour and alpha of a
-                // preceding road or (even invisible) lane marking.
-                GUI.color=large?Color.white:Opacity(Color.white,.89f);
-                HousePlan.Draw(plot,new Vector3(7,0,-12),size,scale,map,wing);
+                if(walker.Ducati && !walker.DucatiOccupied)
+                    DrawParkedVehicle(viewport,origin,size,u,walker.Ducati.transform,true);
+                if(Rv!=null && !Rv.Inside)
+                    DrawParkedVehicle(viewport,origin,size,u,Rv.Root,false);
             }
-            float u=large?1.45f:1;
-            for(int i=0;i<walker.Vehicles.Count;i++)
+            if(size>.46f)for(int i=0;i<walker.Vehicles.Count;i++)
             {
                 // Paint the current owner's marker last when two parked cars overlap.
                 Car vehicle=walker.Vehicles[cast.IsJesse?i:1-i];
@@ -311,11 +310,14 @@ namespace ABQ
                 Box(park.x-5*u,park.y+6*u,10*u,3*u,Ink);
                 GUI.matrix=saved;
             }
-            if(large)DrawMapLocationLabels(viewport,origin,size);
+            GUI.EndGroup();
+            DrawRouteStroke(r,origin,size,large);
+            GUI.BeginGroup(Pixels(r));
+            DrawMapPlaces(viewport,origin,size,large);
             if(large && districtVisible)
             {
-                Box(6,r.height-29,478,23,Opacity(Ink,.92f));
-                Text(12,r.height-29,466,23,"© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright",13,Ivory);
+                Box(r.width-490,r.height-29,478,23,Opacity(Ink,.92f));
+                Text(r.width-484,r.height-29,466,23,"© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright",13,Ivory);
             }
             // Return the player's actual projected point. When the map is
             // panned this moves the green triangle with the world instead of
@@ -333,58 +335,6 @@ namespace ABQ
         readonly Rect[] mapLabelRects=new Rect[MapBuildings.Length];
         readonly float[] mapLabelWidths=new float[MapBuildings.Length];
         float mapLabelMeasureScale=-1f;
-        static Rect MapLandmarkLabelRect(Rect viewport,Vector2 centre,float horizontal,float textWidth)
-        {
-            const float margin=4f,h=25f;
-            float w=Mathf.Min(viewport.width-margin*2f,Mathf.Max(156f,textWidth+12f));
-            float x=centre.x+horizontal;
-            if(x+w>viewport.xMax-margin)x=centre.x-horizontal-w;
-            return new Rect(Mathf.Clamp(x,viewport.xMin+margin,viewport.xMax-margin-w),
-                Mathf.Clamp(centre.y-h*.5f,viewport.yMin+margin,viewport.yMax-margin-h),w,h);
-        }
-        void DrawMapLocationLabels(Rect viewport,Vector2 origin,float size)
-        {
-            // The actual font and rounded GUI font size decide the width, not
-            // a guessed character count. Re-measure only on a display-scale change.
-            if(mapLabelMeasureScale!=scale)
-            {
-                style.font=sans;style.fontSize=Mathf.Max(9,Mathf.RoundToInt(15f*scale));
-                for(int i=0;i<MapBuildings.Length;i++)
-                    mapLabelWidths[i]=style.CalcSize(new GUIContent(MapBuildings[i].label)).x/scale;
-                mapLabelMeasureScale=scale;
-            }
-            System.Array.Clear(mapLabelRects,0,mapLabelRects.Length);
-            Rect missionArea=default;
-            if(TryMissionPin(out var pin) && !pin.Call)
-            {
-                var at=MissionAnchor(viewport,true,size,pin,out _);
-                missionArea=new Rect(at.x-30,at.y-30,60,60);
-            }
-            for(int buildingIndex=0;buildingIndex<MapBuildings.Length;buildingIndex++)
-            {
-                var building=MapBuildings[buildingIndex];
-                Vector2 c=origin+new Vector2(building.centre.x,-building.centre.y)*size;
-                if(!viewport.Contains(c))continue;
-                float horizontal=Mathf.Max(8,building.size.x*size*.5f+6);
-                Rect label=MapLandmarkLabelRect(viewport,c,horizontal,mapLabelWidths[buildingIndex]);
-                float initialY=label.y;
-                for(int attempt=0;attempt<5;attempt++)
-                {
-                    // Look above as well as below, especially near the bottom edge.
-                    if(attempt>0)label.y=Mathf.Clamp(initialY+((attempt%2==1)?1:-1)*((attempt+1)/2)*(label.height+3),4,viewport.height-label.height-4);
-                    bool overlap=missionArea.width>0 && missionArea.Overlaps(label);
-                    for(int i=0;i<buildingIndex;i++)if(mapLabelRects[i].width>0 && mapLabelRects[i].Overlaps(label)){overlap=true;break;}
-                    if(!overlap)
-                    {
-                        mapLabelRects[buildingIndex]=label;
-                        Box(label,Opacity(Ink,.88f));
-                        Text(label.x+5,label.y,label.width-10,label.height,building.label,15,Ivory);
-                        break;
-                    }
-                }
-            }
-        }
-
         int fuelTenths=-1;
         string fuelText;
 
@@ -528,4 +478,3 @@ namespace ABQ
         }
     }
 }
-

@@ -104,7 +104,7 @@ namespace ABQ
                 // Rotate around the axle midpoint (not the coach bumper midpoint).
                 to+=(rotation*Vector3.forward-next*Vector3.forward)*middle;
                 to.y+=Street.Height(to)-Street.Height(from);
-                bool hit=street.BlocksCar(hulls,wheelbase,track,from,rotation,to,next,out var point,out var normal,out var blocked,middle);
+                bool hit=street.BlocksCar(hulls,wheelbase,track,from,rotation,to,next,out var point,out var normal,out var blocked,middle,owner);
                 // The original partner is already separating. A different car
                 // or a wall can still catch the moving body during its skid.
                 if(hit && (!blocked || blocked!=partner))

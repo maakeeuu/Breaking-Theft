@@ -376,6 +376,7 @@ namespace ABQ
             roads=new RoadNetwork();
             buildings=new CityBuildings();
             district=PiermontDistrict.Create();
+            district.GetComponent<StreetDamage>().InstallCity(buildings.Root);
             CachePavement(buildings.Root);
             districts=new DistrictVisibility(buildings.Root);
             launch=new LaunchRamp(ground.transform);
@@ -527,7 +528,8 @@ namespace ABQ
         // and orientation), ignore the vehicle/player's own layers, and report a real obstacle contact.
         // No nonzero contact normal is invented for the world perimeter or unsupported water.
         internal bool BlocksCar(BoxCollider[] hulls,float wheelbase,float halfTrack,Vector3 from,Quaternion oldRotation,Vector3 to,Quaternion next,
-                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle,float axleMidpoint=0)
+                                out Vector3 hitPoint,out Vector3 hitNormal,out Transform hitVehicle,float axleMidpoint=0,
+                                ICrashBody mover=null)
         {
             hitPoint=to;hitNormal=Vector3.zero;hitVehicle=null;
             float halfWidth=.94f,halfLength=2.30f,top=1.75f;
@@ -554,6 +556,8 @@ namespace ABQ
             for(int i=0;i<count;i++)
             {
                 var other=candidates[i];
+                // Another hull can already have released a compound street prop.
+                if(!other.enabled)continue;
                 if(other.gameObject==ground || CanClimb(other.bounds,road) || other.TryGetComponent<PiermontGround>(out _))continue;
                 if(other==launch.Deck && !LaunchRamp.ApproachingWall(from,to))continue;
                 other.transform.GetPositionAndRotation(out var pos,out var rot);
@@ -562,10 +566,14 @@ namespace ABQ
                     if(!Physics.ComputePenetration(hull,to,next,other,pos,rot,out var normal,out float depth))continue;
                     if(Physics.ComputePenetration(hull,from,oldRotation,other,pos,rot,out _,out float oldDepth)
                         && depth<=oldDepth)continue; // allow backing out of contact
+                    if(mover!=null && Mathf.Abs(normal.y)>.72f && other is BoxCollider prop)
+                        normal=StreetDamage.EntryNormal(prop,hull,from,oldRotation,to,next,normal);
                     var mid=to+next*hull.center;
                     var near=other is MeshCollider mesh && !mesh.convex
                         ? other.ClosestPointOnBounds(mid):other.ClosestPoint(mid);
                     hitPoint=CrashProfile.Contact(mid,hull.size*.5f,next,normal,near);
+                    // Spawn/clearance probes deliberately pass no moving body.
+                    if(mover!=null && StreetDamage.Yield(other,hitPoint,normal,mover))break;
                     hitNormal=normal;
                     return true;
                 }

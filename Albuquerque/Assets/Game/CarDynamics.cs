@@ -288,7 +288,7 @@ namespace ABQ
             var travel=next*velocity*h;
             var point=Position+travel;
             if(onRamp)point.y=deck+Vector3.Dot(grade,point-Position);
-            if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle))
+            if(speed!=0 && street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,out var hitPoint,out var hitNormal,out var hitVehicle,mover:this))
             {
                 var contact=Impact(Position,rotation,point,next,hitPoint,hitNormal,h,hitVehicle,out var other);
                 if((other==null || !other.FreeContact) && Trip(Position,rotation,travel/h,hitNormal,contact))
@@ -368,7 +368,7 @@ namespace ABQ
             bool supported=edge.Support(ref point,ref airVelocity,ref verticalSpeed,next,
                 HalfLength,HalfWidth,h,Gravity,out var plane);
             if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,
-                out var hit,out var normal,out var vehicle))
+                out var hit,out var normal,out var vehicle,mover:this))
             {
                 var contact=Impact(Position,rotation,point,next,hit,normal,h,vehicle,out var other);
                 other?.StopAfterVehicleContact();

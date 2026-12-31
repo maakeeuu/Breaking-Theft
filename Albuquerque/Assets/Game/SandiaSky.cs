@@ -28,6 +28,7 @@ namespace ABQ
     sealed class ValleyMist : CustomPass
     {
         readonly SandiaSky sky;
+        [NonSerialized] internal Action<HDCamera> ObserveCamera;
         Material material;
 
         internal ValleyMist(SandiaSky settings)
@@ -45,6 +46,7 @@ namespace ABQ
 
         protected override void Execute(CustomPassContext ctx)
         {
+            ObserveCamera?.Invoke(ctx.hdCamera);
             var props=ctx.propertyBlock;
             props.SetMatrix("_PixelCoordToViewDirWS",ctx.hdCamera.mainViewConstants.pixelCoordToViewDirWS);
             props.SetVector("_AbqSun",sky.solar.value);

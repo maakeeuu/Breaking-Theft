@@ -23,9 +23,8 @@ namespace ABQ
         Vector2 navigationProgressLastPosition;
         bool navigationProgressValid;
         float navigationProgressDistance;
-        Vector3[] navigationScreenPoints = new Vector3[64];
+        float navigationFurthest;
         Material navigationLineMaterial;
-        int navigationScreenPointCount;
         bool mapCityOverride;
         bool mapOverview;
         readonly (bool active,Vector2 target)[] heroWaypoints=new (bool,Vector2)[2];
@@ -52,7 +51,6 @@ namespace ABQ
         }
 
         bool StreetMapFor(bool large)=>StreetMap || large && mapCityOverride;
-        Vector3 MapPlayerPosition=>car!=null && car.Occupied?car.Position:player.position;
         static float StreetBaseSize(Rect r)=>Mathf.Min(r.width/101f,r.height/52f);
         float MapViewSize(Rect r,bool street)=>street?StreetBaseSize(r)*zoom:HousePlan.Fit(r,player.position)*zoom;
         internal Rect MapViewportRect()=>new Rect(left,top+182,span-5,651);
@@ -135,12 +133,14 @@ namespace ABQ
         }
         void ResetMapViewport()
         {
+            placeIndex=false;
             viewingMissionRoute=false;
             zoom=1f;mapPan=Vector2.zero;mapDragging=false;lastMapSize=0;lastMapLarge=false;
             mapCityOverride=false;mapOverview=false;
         }
         void ToggleMapOverview(Rect r)
         {
+            placeIndex=false;
             viewingMissionRoute=false;
             // A paused indoor player may switch from their floor plan to the
             // complete city atlas without leaving the house. The HUD is local.
@@ -413,7 +413,7 @@ namespace ABQ
         }
         Vector2 MapWorldAtMouse(Rect mapRect,bool useMouse)
         {
-            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
+            Vector3 p=MapPlayerPosition;
             if(!useMouse || lastMapSize<=.001f)return new Vector2(p.x-mapPan.x,p.z+mapPan.y);
             Vector2 local=mouse-new Vector2(mapRect.x,mapRect.y),centre=mapRect.size*.5f;
             return new Vector2(
@@ -422,6 +422,7 @@ namespace ABQ
         }
         void ClearMapNavigation()
         {
+            selectedPlace=-1;
             navigationHasTarget=false;navigationNoPath=false;navigationArrived=false;
             navigationRoute=null;navigationRawTarget=navigationTarget=Vector2.zero;
             navigationProgressValid=false;navigationProgressDistance=0f;navigationProgressSegment=0;
@@ -434,11 +435,13 @@ namespace ABQ
             navigationNoPath=!navigationHasTarget;
             navigationProgressValid=false;navigationProgressDistance=0f;navigationProgressSegment=0;
             navigationProgressPoint=current;navigationProgressLastPosition=current;navigationRouteOrigin=current;
+            navigationFurthest=0;
         }
 
         void SetNavigationDestination(Vector2 current,Vector2 rawTarget)
         {
             viewingMissionRoute=false;
+            if(selectedPlace>=0 && MapBuildings[selectedPlace].entry!=rawTarget)selectedPlace=-1;
             navigationRawTarget=rawTarget;
             navigationTarget=NearestRoadPoint(rawTarget).point;
             navigationArrived=false;
@@ -450,8 +453,14 @@ namespace ABQ
         // The menu calls this even while HUD rendering is switched off.
         void AdvanceMapNavigation()
         {
-            if(!navigationHasTarget || !player)return;
-            Vector3 p=car!=null && car.Occupied?car.Position:player.position;
+            if((!navigationHasTarget && !navigationNoPath) || !player)return;
+            Vector3 p=MapPlayerPosition;
+            if(navigationNoPath)
+            {
+                var at=new Vector2(p.x,p.z);
+                if((at-navigationRouteOrigin).sqrMagnitude<100)return;
+                RebuildNavigationRoute(at);
+            }
             RefreshNavigationProgress(new Vector2(p.x,p.z));
         }
 
@@ -484,21 +493,23 @@ namespace ABQ
         {
             if(!navigationHasTarget)return;
             const float arrivalRadius=3f;
+            if((current-navigationRawTarget).sqrMagnitude<=arrivalRadius*arrivalRadius){ClearMapNavigation();return;}
             if(navigationArrived)
             {
                 // Keep the off-road marker without pulling a normally walking
                 // player back to the carriageway. A distant respawn/teleport
                 // is different: the remaining waypoint needs guidance again.
-                if((current-navigationRawTarget).sqrMagnitude<=arrivalRadius*arrivalRadius){ClearMapNavigation();return;}
                 float jump=(current-navigationProgressLastPosition).sqrMagnitude;
                 navigationProgressLastPosition=current;
-                if(jump<=80f*80f)return;
+                float away=(current-navigationTarget).sqrMagnitude;
+                float gap=(navigationRawTarget-navigationTarget).magnitude;
+                if(jump<=80f*80f && (!MapDriving || away<18*18 || (current-navigationRawTarget).sqrMagnitude<gap*gap))return;
                 navigationArrived=false;RebuildNavigationRoute(current);
             }
-            if((current-navigationTarget).sqrMagnitude<=arrivalRadius*arrivalRadius)
+            float nearRoad=MapDriving?6.5f:arrivalRadius;
+            if((current-navigationTarget).sqrMagnitude<=nearRoad*nearRoad)
             {
                 navigationArrived=true;navigationRoute=null;navigationProgressValid=false;navigationProgressLastPosition=current;
-                if((current-navigationRawTarget).sqrMagnitude<=arrivalRadius*arrivalRadius)ClearMapNavigation();
                 return;
             }
             if(navigationRoute==null || navigationRoute.Count==0)return;
@@ -510,84 +521,178 @@ namespace ABQ
             ProjectNavigationProgress(current,out float bestDistance,out float progress,out int segment,out Vector2 point);
             // Avoid recomputing every frame in open desert; recalc after real
             // movement away from the last route origin, or a clear backtrack.
-            bool offRoute=bestDistance>16f*16f && (current-navigationRouteOrigin).sqrMagnitude>16f*16f;
-            bool backtracking=navigationProgressValid && progress+6f<navigationProgressDistance;
+            bool offRoute=bestDistance>10f*10f && (current-navigationRouteOrigin).sqrMagnitude>10f*10f;
+            bool backtracking=navigationProgressValid && progress+8f<navigationFurthest;
             if(offRoute || backtracking)
             {
                 RebuildNavigationRoute(current);
                 if(!navigationHasTarget)return;
                 ProjectNavigationProgress(current,out bestDistance,out progress,out segment,out point);
             }
+            navigationFurthest=Mathf.Max(navigationFurthest,progress);
             navigationProgressValid=true;navigationProgressLastPosition=current;
             navigationProgressDistance=progress;navigationProgressSegment=segment;navigationProgressPoint=point;
         }
-        void DrawNavigationOverlay(Rect r, bool large, float size)
+        // Geometry is drawn in absolute physical pixels, after leaving the
+        // street group and before labels. A GUI transform cannot skew the clip.
+        void DrawRouteStroke(Rect r,Vector2 origin,float size,bool large)
         {
-            // Route/cursor are map-screen affordances. Do not leak them into
-            // the normal gameplay HUD after the map is closed.
-            if (!StreetMapFor(large)) return;
-            if (!large && !navigationHasTarget) return;
-            Vector3 p = car != null && car.Occupied ? car.Position : player.position;
-            Vector2 pan=large?mapPan:Vector2.zero;
-            Vector2 origin = r.size * .5f + new Vector2(-p.x + pan.x, p.z + pan.y) * size;
-            GUI.BeginGroup(Pixels(r));
-            if (large)
+            if(!navigationHasTarget)return;
+            if(!navigationLineMaterial)
             {
-                Vector2 c = r.size * .5f;
-                Color cursor = new Color32(246, 199, 99, 235);
-                Box(new Rect(c.x - 1, c.y - 17, 2, 34), cursor);
-                Box(new Rect(c.x - 17, c.y - 1, 34, 2), cursor);
+                var shader=Shader.Find("Hidden/Internal-Colored");
+                if(!shader)return;
+                navigationLineMaterial=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+                navigationLineMaterial.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                navigationLineMaterial.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                navigationLineMaterial.SetInt("_Cull",(int)UnityEngine.Rendering.CullMode.Off);
+                navigationLineMaterial.SetInt("_ZTest",(int)UnityEngine.Rendering.CompareFunction.Always);
+                navigationLineMaterial.SetInt("_ZWrite",0);
             }
-            if (navigationNoPath && large)
-                Text(22, r.height - 70, r.width - 44, 38, "Нет дорожного маршрута", 21, Gold, true, TextAnchor.MiddleCenter);
-            if (!navigationHasTarget) { GUI.EndGroup(); return; }
-            Vector2 current=new Vector2(p.x,p.z);
-            Vector2 progressPoint=navigationProgressPoint;
-            int progressSegment=navigationProgressSegment;
-
-            // A valid waypoint can be the world origin (0,0). Never replace the
-            // user's actual destination with the snapped road point.
-            Vector2 markerWorld = navigationRawTarget;
-            Vector2 target = origin + new Vector2(markerWorld.x, -markerWorld.y) * size;
-            Box(new Rect(target.x - 9, target.y - 9, 18, 18), new Color32(246, 199, 99, 255));
-            Box(new Rect(target.x - 5, target.y - 5, 10, 10), Ink);
-            GUI.EndGroup();
-            if(navigationRoute!=null && navigationRoute.Count>0)
-                DrawNavigationPolyline(r, origin, size, current, progressPoint, progressSegment);
+            Vector3 p=MapPlayerPosition;
+            var here=new Vector2(p.x,p.z);
+            Rect clip=Pixels(r);
+            Vector2 ScreenPoint(Vector2 at)=>clip.position+PlanPoint(origin,at,size)*scale;
+            if(!navigationLineMaterial.SetPass(0))return;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0,Screen.width,Screen.height,0);
+            GL.Begin(GL.TRIANGLES);
+            float width=Mathf.Max(1.35f,(large?3.2f:2.45f)*scale);
+            void Trace(float radius,Color colour)
+            {
+                GL.Color(colour);
+                // Inset the centreline by the radius so the entire round cap
+                // stays inside, even on an oblique cut through a corner.
+                Rect window=Rect.MinMaxRect(clip.xMin+radius,clip.yMin+radius,clip.xMax-radius,clip.yMax-radius);
+                void Mark(Vector2 point)
+                {
+                    Vector2 prev=point+new Vector2(radius,0);
+                    for(int i=1;i<=12;i++)
+                    {
+                        Vector2 next=point+routeDisc[i]*radius;
+                        GL.Vertex(point);GL.Vertex(prev);GL.Vertex(next);prev=next;
+                    }
+                }
+                void Part(Vector2 a,Vector2 b,bool dotted)
+                {
+                    if(!ClipSegment(a,b,window,out var start,out var end))return;
+                    Vector2 line=end-start;
+                    float length=line.magnitude;
+                    if(length<.1f)return;
+                    var dir=line/length;
+                    if(dotted)
+                    {
+                        float step=Mathf.Max(7,10*scale);
+                        for(float d=0;d<length;d+=step)Mark(start+dir*d);
+                        return;
+                    }
+                    var side=new Vector2(-dir.y,dir.x)*radius;
+                    GL.Vertex(start+side);GL.Vertex(start-side);GL.Vertex(end+side);
+                    GL.Vertex(end+side);GL.Vertex(start-side);GL.Vertex(end-side);
+                    Mark(start);Mark(end);
+                }
+                Vector2 prev=ScreenPoint(here);
+                if(navigationRoute!=null && navigationProgressValid)
+                {
+                    var current=ScreenPoint(navigationProgressPoint);
+                    Part(prev,current,(here-navigationProgressPoint).sqrMagnitude>100);
+                    prev=current;
+                    for(int i=navigationProgressSegment+1;i<navigationRoute.Count;i++)
+                    {
+                        var next=ScreenPoint(navigationRoute[i]);Part(prev,next,false);prev=next;
+                    }
+                }
+                Part(prev,ScreenPoint(navigationRawTarget),true);
+            }
+            Trace(width+Mathf.Max(1,1.65f*scale),new Color32(37,34,24,255));
+            Trace(width,new Color32(255,191,62,255));
+            GL.End();GL.PopMatrix();
         }
 
-        void DrawNavigationPolyline(Rect r, Vector2 origin, float size, Vector2 current, Vector2 progressPoint, int progressSegment)
+        static readonly Vector2[] routeDisc=DiscDirections();
+        static Vector2[] DiscDirections()
         {
-            if (navigationLineMaterial == null)
+            var v=new Vector2[13];
+            for(int i=0;i<v.Length;i++)v[i]=new Vector2(Mathf.Cos(i*Mathf.PI/6),Mathf.Sin(i*Mathf.PI/6));
+            return v;
+        }
+        void DrawNavigationOverlay(Rect r,bool large,float size)
+        {
+            if(!StreetMapFor(large) || !large && !navigationHasTarget)return;
+            var p=MapPlayerPosition;
+            var origin=r.size*.5f+(new Vector2(-p.x,p.z)+(large?mapPan:Vector2.zero))*size;
+            GUI.BeginGroup(Pixels(r));
+            if(navigationHasTarget || navigationNoPath)
             {
-                Shader shader = Shader.Find("Hidden/Internal-Colored");
-                if (!shader) return;
-                navigationLineMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                navigationLineMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                navigationLineMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                navigationLineMaterial.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-                navigationLineMaterial.SetInt("_ZWrite", 0);
+                var target=PlanPoint(origin,navigationRawTarget,size);
+                if(target.x>=0 && target.y>=0 && target.x<r.width && target.y<r.height)
+                {
+                    MissionDisc(target,10,Ink);MissionDisc(target,8,Gold);MissionDisc(target,4,Ink);
+                }
             }
-            navigationScreenPointCount = 0;
-            AddNavigationScreenPoint(r, origin, size, current);
-            AddNavigationScreenPoint(r, origin, size, progressPoint);
-            for (int i = progressSegment + 1; i < navigationRoute.Count; i++)
-                AddNavigationScreenPoint(r, origin, size, navigationRoute[i]);
-            if (navigationScreenPointCount < 2) return;
-            navigationLineMaterial.SetPass(0);
-            GL.PushMatrix();
-            GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
-            GL.Begin(GL.LINES);
-            GL.Color(new Color32(246, 199, 99, 235));
-            Rect clip = new Rect(r.x * scale, r.y * scale, r.width * scale, r.height * scale);
-            for (int i = 1; i < navigationScreenPointCount; i++)
+            if(large)
             {
-                Vector2 a = navigationScreenPoints[i - 1], b = navigationScreenPoints[i];
-                if (!ClipSegment(a, b, clip, out Vector2 ca, out Vector2 cb)) continue;
-                GL.Vertex(ca); GL.Vertex(cb);
+                Vector2 c=r.size*.5f;
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    float d=sign>0?7:-18;
+                    Box(c.x-2,c.y+d,4,11,Ink);Box(c.x+d,c.y-2,11,4,Ink);
+                    Box(c.x-1,c.y+d,2,11,Ivory);Box(c.x+d,c.y-1,11,2,Ivory);
+                }
+                if(navigationNoPath)
+                    Text(22,r.height-70,r.width-44,38,"Дороги не соединены",21,Gold,true,TextAnchor.MiddleCenter);
             }
-            GL.End();
-            GL.PopMatrix();
+            GUI.EndGroup();
+        }
+
+        int lastTurn=-1,lastTotal=-1;
+        string turnText,totalText;
+        int NextManeuver(Vector2 here,out float distance,out float total)
+        {
+            int move=0;
+            distance=total=(navigationRawTarget-here).magnitude;
+            if(navigationRoute==null || !navigationProgressValid)return move;
+            float approach=(navigationProgressPoint-here).magnitude;
+            total=approach;
+            if(approach>15){move=3;distance=approach;}
+            for(int i=navigationProgressSegment+1;i<navigationRoute.Count;i++)
+            {
+                var b=navigationRoute[i];var a=navigationRoute[i-1];
+                total+=(b-(i==navigationProgressSegment+1?navigationProgressPoint:a)).magnitude;
+                if(move!=0 || i+1==navigationRoute.Count || total<1.6f)continue;
+                float angle=Vector2.SignedAngle(b-a,navigationRoute[i+1]-b);
+                if(Mathf.Abs(angle)<36)continue;
+                int node=FindJunction(b);
+                // The street survey has control points on every bend.
+                // Announce junctions only, not the shape of the road.
+                if(node<0 || navigationEdges[node].Count<3)continue;
+                move=angle<0?1:2;distance=total;
+            }
+            float walk=(navigationRawTarget-navigationTarget).magnitude;
+            total+=walk;
+            if(move==0)distance=total;
+            return move;
+        }
+        static int FindJunction(Vector2 at)
+        {
+            for(int i=0;i<navigationNodes.Count;i++)if((navigationNodes[i]-at).sqrMagnitude<.04f)return i;
+            return -1;
+        }
+        void DrawTurnCue(Rect mini)
+        {
+            if(!navigationHasTarget || !StreetMap || !MapDriving)return;
+            Vector3 p=MapPlayerPosition;
+            int type=NextManeuver(new Vector2(p.x,p.z),out float next,out float total);
+            int Bucket(float d)=>d>1000?100*Mathf.RoundToInt(d/100):d>100?10*Mathf.RoundToInt(d/10):Mathf.RoundToInt(d);
+            int meters=Bucket(next),trip=Bucket(total);
+            if(lastTurn!=meters){lastTurn=meters;turnText=MapDistance(meters);}
+            if(lastTotal!=trip){lastTotal=trip;totalText=MapDistance(trip);}
+            float x=mini.x,y=mini.y-39;
+            Box(x,y,mini.width,36,Black);Box(x,y,4,36,Gold);
+            string title=type switch {1=>"Направо",2=>"Налево",3=>"До дороги",_=>"До цели"};
+            Text(x+13,y,110,36,title,18,Ivory,true);
+            Text(x+120,y,80,36,turnText,18,Gold,true);
+            if(type!=0)Text(x+200,y,80,36,totalText,16,Muted,false,Right);
         }
 
         static bool ClipSegment(Vector2 a, Vector2 b, Rect rect, out Vector2 ca, out Vector2 cb)
@@ -610,13 +715,5 @@ namespace ABQ
             return true;
         }
 
-        void AddNavigationScreenPoint(Rect r, Vector2 origin, float size, Vector2 world)
-        {
-            if(navigationScreenPointCount>=navigationScreenPoints.Length)
-                Array.Resize(ref navigationScreenPoints,navigationScreenPoints.Length*2);
-            Vector2 local = origin + new Vector2(world.x, -world.y) * size;
-            navigationScreenPoints[navigationScreenPointCount++] = new Vector3(r.x * scale + local.x * scale, r.y * scale + local.y * scale, 0f);
-        }
     }
 }
-

@@ -166,6 +166,7 @@ namespace ABQ
             Dynamics=new BodyDynamics(this,body);
             if(!TryGetComponent<AnimationDebugOverlay>(out _))gameObject.AddComponent<AnimationDebugOverlay>();
             Interior=new WorldInterior();
+            Televisions=new HouseTelevisions(this);
             if(!Probe.Active || PauseMenu.StoryTest || Probe.MeasureVehicles)Rv=new Motorhome(this);
             ambience=new CityAmbience();
             flight=new SwitchFlight(this,actorCast);
@@ -187,6 +188,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Televisions?.Dispose();
             DisposeTraversalAudio();
             Dynamics?.Dispose();
             flight?.Dispose();
@@ -445,6 +447,7 @@ namespace ABQ
         void Update()
         {
             Quality();
+            Televisions?.Advance();
             if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame || menu.BatchClosedThisFrame || menu.FilmReleased)
             {
                 if(ambienceActive){ambience.Reset();ambienceActive=false;}
@@ -698,7 +701,7 @@ namespace ABQ
             Vector2 input=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                 (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             bool aimHeld=Probe.Active ? TestAim : Input.GetMouseButton(1);
-            if(!Probe.Active || (edges && TestLook!=Vector2.zero))
+            if(Televisions?.Watching!=true && (!Probe.Active || (edges && TestLook!=Vector2.zero)))
             {
                 Vector2 look=edges ? (Probe.Active ? TestLook :
                     new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))) : Vector2.zero;
@@ -888,6 +891,7 @@ namespace ABQ
         }
         void LateUpdate()
         {
+            Televisions?.Interact();
             bool flying=SwitchFlightRunning;
             if(menu.HasCase && !menu.Paused)motion.HoldCase();
             if(!menu.StoryView())UpdateView();
@@ -942,6 +946,7 @@ namespace ABQ
             }
             DisplayOrbit(Time.deltaTime);
             Weapon.ResolveShot(view);
+            Televisions?.FramePicture();
         }
 
         void DisplayOrbit(float dt)

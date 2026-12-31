@@ -81,6 +81,15 @@ Shader "Hidden/ABQ/SandiaSky"
         return float3(10,11,12.5)*albedo*(.14+.86*light);
     }
 
+    // Narrow band of aerosol backscatter over the valley. The distant city
+    // glow follows the horizon, never the player's viewing direction.
+    float3 CityGlow(float3 ray,float night)
+    {
+        float streak=saturate(.5+.5*dot(ray.xz,float2(-.82,.572)));
+        float density=.18+.49*streak*streak+.14*abs(ray.z);
+        return float3(.94,.49,.204)*density*night*exp2(-abs(ray.y)*24);
+    }
+
     // The last visible terrain and the bottom of the sky share the same
     // scattering colour. Warm airborne dust below a cooler mountain ridge.
     float3 Valley(float3 v)
@@ -92,7 +101,7 @@ Shader "Hidden/ABQ/SandiaSky"
         tint+=day*lerp(float3(3,.6,-1.7),float3(11,2,-9),low);
         tint+=dusk*(float3(3.9,2.1,2.6)+float3(17,5,1.5)*warmth*warmth);
         tint+=day*float3(9,6.1,3.8)*pow(warmth,5);
-        return tint*(1-.28*dark*low);
+        return tint*(1-.28*dark*low)+CityGlow(v,dark);
     }
 
     float3 Radiance(float3 v,bool screen)
@@ -110,9 +119,15 @@ Shader "Hidden/ABQ/SandiaSky"
         float3 low=lerp(float3(.39,.54,.88),float3(43,58,77),day);
         float3 high=lerp(float3(.028,.067,.175),float3(3.0,14.4,47),day);
         float3 sky=lerp(low,high,1-pow(1-height,3));
-        float sunset=dusk*exp2(-height*6);
-        float3 afterglow=lerp(float3(4.8,2.1,3.4),float3(44,11.3,2.8),facing*facing);
-        sky+=sunset*afterglow+dusk*float3(1.45,1.5,4.2)*(1-height);
+        float sunset=dusk*exp2(-height*7.7);
+        float3 afterglow=lerp(float3(4.7,2.1,4.2),float3(48,12.6,2.35),facing*facing);
+        // The dust layer goes copper first. A cooler lilac band remains
+        // opposite the low sun while the high sky retains its blue colour.
+        float belt=height-(.104-.18*clamp(_AbqSun.y,-.2,.2));
+        float rose=dusk*exp2(-170*belt*belt);
+        sky+=sunset*afterglow+dusk*float3(.88,1.07,3.75)*(1-height);
+        sky+=rose*lerp(float3(3.83,1.1,2.03),float3(9,2.16,.5),facing);
+        sky+=CityGlow(v,dark);
         float3 sunlight=lerp(float3(1,.30,.055),float3(1,.89,.73),smoothstep(.025,.43,_AbqSun.y));
         sky+=sunlight*(_AbqSun.w*(12*exp2(-sd*4)+65*exp2(-sd*21)));
         sky+=float3(.56,.73,1)*_AbqMoon.w*(.76*exp2(-md*11)+1.2*exp2(-md*59));
@@ -128,7 +143,14 @@ Shader "Hidden/ABQ/SandiaSky"
         if(screen)
         {
             float edge=max(.00025,fwidth(sd));
-            float sunDisc=1-smoothstep(.012-edge,.012+edge,sd);
+            float disc=sd;
+            if(_AbqSun.y<.09)
+            {
+                float3 d=v-_AbqSun.xyz;
+                d.y*=1+.17*(1-smoothstep(.0,.09,_AbqSun.y));
+                disc=length(d);
+            }
+            float sunDisc=1-smoothstep(.012-edge,.012+edge,disc);
             sky+=sunDisc*sunlight*1600*_AbqSun.w;
             float moonEdge=max(.00025,fwidth(md));
             if(md<.022+moonEdge)
@@ -148,7 +170,11 @@ Shader "Hidden/ABQ/SandiaSky"
             cloud+=(_AbqClouds.z-.5)*.11;
             float alpha=smoothstep(.51,.82,cloud)*smoothstep(.015,.17,height);
             float3 shade=lerp(float3(.21,.26,.40),float3(49,56,66),day);
-            shade+=dusk*lerp(float3(6,2.3,2.7),float3(47,15,4.2),facing);
+            // Thick cloud cores turn slate while thin edges still transmit
+            // amber light. Use the existing noise so lighting follows wind.
+            float thin=1-smoothstep(.54,.80,cloud);
+            shade+=dusk*lerp(float3(3.6,2,4.1),float3(38,11,3.6),facing)*(.55+.84*thin);
+            shade+=rose*thin*float3(10,3.1,.85);
             shade+=float3(.7,.82,1)*_AbqMoon.w*exp2(-md*6);
             float rim=1-smoothstep(.49,.74,cloud);
             shade+=sunlight*(_AbqSun.w*(10+facing*42)*rim);
@@ -168,7 +194,7 @@ Shader "Hidden/ABQ/SandiaSky"
             float key=saturate(dot(horizontal,_AbqSun.xz)+slope.y*_AbqSun.y);
             float3 rock=lerp(float3(.105,.155,.245),float3(5.5,6.6,10),day);
             rock+=sunlight*key*_AbqSun.w*(17*day+5*dusk)*float3(1,.79,.69);
-            float3 dust=lerp(float3(.19,.26,.39),float3(34,39,49),day)+afterglow*dusk*.68;
+            float3 dust=lerp(float3(.19,.26,.39),float3(34,39,49),day)+afterglow*dusk*.68+CityGlow(v,dark);
             float veil=saturate(.07+.51*data.b+.48*exp2(-height*34));
             sky=lerp(sky,lerp(rock,dust,veil),ridge.a*smoothstep(-.025,-.002,v.y));
         }

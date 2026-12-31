@@ -415,11 +415,11 @@ def cart(x,y,a,tag):
             tube('Steel',[(xx,yy,.17),(xx,yy,.91)],.023,8)
             tube('Steel',[(xx,yy,.18),(xx,yy,.09)],.032,8)
             tube('Rubber',[(xx-.035,yy,.078),(xx+.035,yy,.078)],.064,12)
-    for zz in (.24,.59,.91):box('EquipmentGreen',0,0,zz,.92,.58,.067,.016)
+    for shelf in (.24,.59,.91):box('EquipmentGreen',0,0,shelf,.92,.58,.067,.016)
     tube('Steel',[(-.46,.24,.91),(-.46,.24,1.06),(-.46,-.24,1.06),(-.46,-.24,.91)],.027,8)
     for j in range(5):bottle(-.34+.16*j,.026,.949,.23+(j%3)*.035,['BottleBlue','BottleBlue','BottleAmber','BottleGreen','BottleBlue'][j])
     box('BrushIvory',-.22,-.12,.638,.30,.24,.035,.01)
-    move();collider('Cart_'+tag,x,y,zz+.55,.95,.62,1.07)
+    move();collider('Cart_'+tag,x,y,zz+.55,.62 if a else .95,.95 if a else .62,1.07)
 for j,(x,y,a) in enumerate([(-16.925,-7.13,0),(-4.675,-7.13,0),(15.7417,-7.13,0),(21.3,9.0,pi/2),(-10.2,9.0,pi/2),(26.0,-8.5,pi/2)]):cart(x,y,a,str(j))
 grp('Detail_UtilityDrums')
 for j,(x,y) in enumerate([(-13.95,7.52),(8.2,7.52),(22.5,-7.06)]):

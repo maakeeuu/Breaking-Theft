@@ -234,6 +234,7 @@ namespace ABQ
             if (body && !ClearSight(self.position + Vector3.up * 1.31f,point)) body = false;
             if (!body)
             {
+                if(player)StreetDamage.Hand(touched,point,impulse.sqrMagnitude>.000001f?impulse.normalized:self.forward,false,weapon);
                 play?.Invoke(weapon ? "BatObject" : "FistObject",point);
                 if (player && active && !Dead) Hear(actor.position,weapon ? 14 : 8);
                 return;

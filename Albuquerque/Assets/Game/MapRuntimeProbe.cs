@@ -11,6 +11,62 @@ namespace ABQ
     // keyboard, mouse and controller dispatcher. No test-only route algorithm.
     public sealed partial class PauseMenu
     {
+        internal IEnumerator AtlasChecks(Action<bool,string> check,Func<string,IEnumerator> snap)
+        {
+            Measure();
+            var r=MapViewportRect();
+            check(districtSheet && districtSheet.width==4096,"district atlas at source density");
+            var start=new Vector2(12.763f,-22.703f);
+            for(int i=0;i<MapBuildings.Length;i++)
+            {
+                var b=MapBuildings[i];
+                check(b.layer==null || atlasSheets[i],"map geometry "+b.label);
+                var route=BuildNavigationRoute(start,b.entry);
+                check(route!=null && route.Count>0 && (route[route.Count-1]-b.entry).magnitude<55,
+                    "street access "+b.label+" "+b.entry);
+            }
+            Rect hud=new(0,0,291,168);
+            int sampled=0;
+            foreach(var road in MapRoads)
+            {
+                if(!road.surveyed)continue;
+                foreach(float height in new[]{43f,70f,145f,220f})
+                {
+                    float s=hud.height/height;
+                    var origin=hud.center-new Vector2(road.a.x,-road.a.y)*s;
+                    check(CropSheet(hud,origin,600*s,out var crop,out var uv) &&
+                        crop.xMin>=0 && crop.yMin>=0 && crop.xMax<=hud.width && crop.yMax<=hud.height &&
+                        uv.xMin>-.00001f && uv.yMin>-.00001f && uv.xMax<1.00001f && uv.yMax<1.00001f,
+                        "survey bounds "+road.a);
+                    sampled++;
+                }
+            }
+            Debug.Log("ABQ ATLAS crops="+sampled+" sites="+MapBuildings.Length);
+            SetNavigationDestination(new Vector2(330,-200),new Vector2(560,320));
+            for(int i=0;i<30;i++)RefreshNavigationProgress(new Vector2(330,-200+i));
+            for(int i=0;i<12;i++)RefreshNavigationProgress(new Vector2(330,-171-i));
+            check(navigationRouteOrigin.y>-184 && navigationRouteOrigin.y< -178,"continuous backtrack resets route");
+            RefreshNavigationProgress(new Vector2(365,320));
+            check(navigationHasTarget && (navigationRouteOrigin-new Vector2(365,320)).sqrMagnitude<.1f,"detour resets route");
+            ClearMapNavigation();
+            MapProbeCommand(zoomDelta:-7);
+            yield return snap("District");
+            ChoosePlace(r,default,false,false,true);
+            yield return snap("Index");
+            check(ChoosePlace(r,CategoryButton(r,4).center,true,false,false) && placeGroup==4 &&
+                InGroup(PlaceKind.Fuel) && !InGroup(PlaceKind.Home),"fuel station filter");
+            ChoosePlace(r,CategoryButton(r,0).center,true,false,false);
+            check(ChoosePlace(r,PlaceRow(r,Array.IndexOf(placesByDistance,2)).center,true,false,false) && selectedPlace==2 &&
+                navigationHasTarget && navigationRawTarget==MapBuildings[2].entry,"school route from directory");
+            yield return snap("Campus");
+            FocusPlace(7,r);
+            yield return snap("Salvage");
+            Vector2 offset=new(33,81);
+            Vector2 goal=MapProbeCentre()+new Vector2(offset.x,-offset.y)/MapViewSize(r,true);
+            check(ChoosePlace(r,r.center+offset,false,true,false) && (navigationRawTarget-goal).magnitude<.01f,
+                "right mouse uses cursor metres");
+            FocusPlace(2,r);
+        }
         internal void MapPerfPrepare()
         {
             // No preferences or settings files: this opt-in process has a
@@ -68,20 +124,15 @@ namespace ABQ
         internal float MapProbeScale=>scale;
         internal (Rect marker,Rect label,float textWidth) MapProbeLosPollosPixels()
         {
-            Rect r=MapViewportRect();Vector3 p=MapPlayerPosition;
-            float size=MapViewSize(r,true);
             // Actual DrawStreet is inside GUI.BeginGroup(Pixels(r)). Round the
             // local marker/label independently and then translate by the
             // rounded group origin, exactly like the real draw calls. Rounding
             // one absolute rectangle can sample the background at small sizes.
-            Vector2 origin=r.size*.5f+new Vector2(-p.x+mapPan.x,p.z+mapPan.y)*size;
-            Vector2 groupOrigin=Pixels(r).position;
+            Vector2 groupOrigin=Pixels(MapViewportRect()).position;
             for(int i=0;i<MapBuildings.Length;i++)
             {
                 var site=MapBuildings[i];if(site.label!="Los Pollos Hermanos")continue;
-                Vector2 c=origin+new Vector2(site.centre.x,-site.centre.y)*size;
-                float w=Mathf.Max(8f,site.size.x*size),h=Mathf.Max(8f,site.size.y*size);
-                Rect marker=Pixels(new Rect(c.x-w*.5f,c.y-h*.5f,w,h));marker.position+=groupOrigin;
+                Rect marker=Pixels(siteHits[i]);marker.position+=groupOrigin;
                 Rect label=Pixels(mapLabelRects[i]);label.position+=groupOrigin;
                 return (marker,label,mapLabelWidths[i]*scale);
             }
@@ -154,9 +205,10 @@ namespace ABQ
                     new Vector2(site.marker.center.x,site.marker.yMin+scale),new Vector2(site.marker.center.x,site.marker.yMax-scale)})
                 {
                     int x=Mathf.Clamp(Mathf.FloorToInt(p.x),0,frame.width-1),y=Mathf.Clamp(Mathf.FloorToInt(p.y),0,frame.height-1);
-                    // The marker's sage outline must survive on all four sides.
+                    // Restaurant markers use warm ivory. Adjacent fuel markers
+                    // use teal, so an overlapping station must fail this check.
                     Color32 c=MapPixel(pixels,frame.width,frame.height,x,y);
-                    if(c.g>=95 && c.g<=180 && c.r>=80 && c.b>=75 && c.g>c.r && c.g>c.b)sides++;
+                    if(c.r>=155 && c.g>=145 && c.b>=130 && c.r>c.g && c.g>c.b+10)sides++;
                 }
                 int inkPixels=0;
                 // Sample the terminal part of the actual measured text line;
@@ -240,6 +292,14 @@ namespace ABQ
             var menu=walker.menu;
             Pose home=new Pose(transform.position,transform.rotation);
             menu.SetPaused(false);
+            yield return Place(12.76f,-22.7f,75,Street.Height(new Vector3(12.76f,0,-22.7f)));
+            menu.SetPaused(true);
+            yield return menu.AtlasChecks(Check,Snap);
+            menu.SetPaused(false);
+            yield return Snap("HomeMini");
+            yield return Place(209.2f,98.8f,132,Street.Height(new Vector3(209.2f,0,98.8f)));
+            yield return Snap("DiagonalMini");
+            menu.MapProbeCommand(clear:true);
             // Start at the end of the local survey, just before the legacy connector.
             yield return Place(284,-34.506f,90,Street.Height(new Vector3(284,0,-34.506f)));
             menu.SetPaused(true);

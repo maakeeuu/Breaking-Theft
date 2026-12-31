@@ -330,7 +330,7 @@ namespace ABQ
                 else next=rotation;
             }
 
-            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out var point,out var normal,out var vehicle,Middle))
+            if((to!=from || Airborne) && street.BlocksCar(hulls,Base,Track,from,rotation,to,next,out var point,out var normal,out var vehicle,Middle,this))
             {
                 CrashContact.Sweep(this,walk.CrashTarget(vehicle,out _),from,rotation,to,next,point,normal,h);
                 if(!vehicle && !Airborne && !Street.IsRamp(from) &&

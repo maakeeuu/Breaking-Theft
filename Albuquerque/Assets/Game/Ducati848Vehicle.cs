@@ -806,6 +806,7 @@ namespace ABQ
                 var other=c.otherCollider.attachedRigidbody;
                 Vector3 otherVelocity=other?other.GetPointVelocity(c.point):Vector3.zero;
                 Vector3 approach=preStepLinear+Vector3.Cross(preStepAngular,c.point-rb.worldCenterOfMass)-otherVelocity;
+                if(StreetDamage.Bike(c.otherCollider,c.point,c.normal,approach))continue;
                 reported=Mathf.Max(reported,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,c.normal)));
                 preImpact=Mathf.Max(preImpact,Mathf.Abs(Vector3.Dot(approach,c.normal)));
             }

@@ -244,7 +244,8 @@ namespace ABQ
                 {
                     LastSurface=hit.house.collider.name;
                     var direction = blocked ? arm.normalized : path.direction;
-                    if(!glass.TryBreak(hit.house))
+                    if(StreetDamage.Hand(hit.house.collider,hit.Point,direction,true,false))vehicleHits++;
+                    else if(!glass.TryBreak(hit.house))
                     {
                         // The shot proxy has empty bounds once Shatter disables it.
                         var pane=hit.house.collider;

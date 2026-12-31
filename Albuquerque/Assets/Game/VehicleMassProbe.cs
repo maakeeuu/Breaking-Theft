@@ -3,6 +3,17 @@ using UnityEngine;
 
 namespace ABQ
 {
+    public sealed partial class PauseMenu
+    {
+        internal void StageStationCustomers()
+        {
+            if(!Probe.Active || !Probe.MeasureVehicles)return;
+            job=Job.Done;
+            schoolPhase=SchoolPhase.Completed;
+            schoolPayReceived=true;
+        }
+    }
+
     // Only dispatched by the existing isolated -abqTest player harness.
     internal struct MassRun
     {
@@ -218,6 +229,7 @@ namespace ABQ
 
         IEnumerator StationRoute()
         {
+            walker.menu.StageStationCustomers();
             var origin=FuelStations.CentreAt(0);
             var station=walker.MesaCar.World.Stations;
             var actor=walker.GetComponent<Cast>();
@@ -288,7 +300,7 @@ namespace ABQ
                     walker.Sky.Advance(855,eye,1);
                     walker.MesaCar.World.UpdateDistricts(cam,eye,false,false);
                     UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
-                    yield return Snap(jesse?"CaminoFuel":vehicle is RvDrive?"RvFuel":"MesaFuel");
+                    yield return CaptureActualCamera(jesse?"CaminoFuel":vehicle is RvDrive?"RvFuel":"MesaFuel");
                 }
                 Tick(420);
                 Check(fuel.Carrying && vehicle.FuelLitres==50 && money-buyer.Cash-buyer.Bank==13 &&
@@ -370,6 +382,11 @@ namespace ABQ
                 yield break;
             }
             var args=System.Environment.GetCommandLineArgs();
+            if(System.Array.IndexOf(args,"-abqStreetDamage")>=0)
+            {
+                yield return TestStreetDamage();
+                yield break;
+            }
             if(System.Array.IndexOf(args,"-abqPiermontRide")>=0)
             {
                 foreach(var vehicle in cars)

@@ -7,7 +7,7 @@ namespace ABQ
 {
     // One shadow atlas for the active celestial light. Its contribution falls
     // to zero at the horizon, where direction can change without a shadow pop.
-    internal sealed class DayNight : System.IDisposable
+    internal sealed partial class DayNight : System.IDisposable
     {
         readonly Light key;
         readonly SandiaSky sky;
@@ -18,6 +18,7 @@ namespace ABQ
         readonly ColorAdjustments grade;
         readonly Fog haze;
         readonly CustomPassVolume distanceMist;
+        internal readonly ValleyMist MistPass;
         readonly float indoorEV;
         readonly List<(Light light,float intensity,Color color)> windows=new();
         readonly List<(Light light,float intensity)> fixtures=new();
@@ -35,6 +36,8 @@ namespace ABQ
 
         internal DayNight(Walk walk)
         {
+            player=walk;
+            active=this;
             key=walk.sun;
             var profile=walk.lighting.profile;
             profile.TryGet(out exposure);
@@ -47,7 +50,7 @@ namespace ABQ
             // Match the sky palette analytically. A cached daylight probe must
             // never turn the night horizon white during a skip or camera cut.
             haze.enabled.Override(true);
-            haze.enableVolumetricFog.Override(false);
+            ConfigureScattering(walk.menu.Budget);
             haze.colorMode.Override(FogColorMode.ConstantColor);
             haze.baseHeight.Override(5);
             haze.maximumHeight.Override(165);
@@ -65,14 +68,23 @@ namespace ABQ
             distanceMist=walk.view.gameObject.AddComponent<CustomPassVolume>();
             distanceMist.targetCamera=walk.view;
             distanceMist.injectionPoint=CustomPassInjectionPoint.BeforePreRefraction;
-            distanceMist.customPasses.Add(new ValleyMist(sky));
+            MistPass=new ValleyMist(sky);
+            distanceMist.customPasses.Add(MistPass);
 
             foreach(var l in Object.FindObjectsByType<Light>())
             {
                 if((l.type==LightType.Rectangle && l.name!="Utility bounce") ||
                     l.name is "Floor bounce" or "Soil bounce" or "Bath transom")
                     windows.Add((l,l.intensity,l.color));
+                else if(l.name is "Amber glass" or "Reading lamp" or "Bedside" or "Den" or "Kitchen"
+                    or "Hall" or "Laundry" or "Vanity" or "Utility" or "Closet")
+                    practicals.Add((l,l.intensity,l.color,false,false));
             }
+            // The local volumes only contribute where HDRP shadows let the sun
+            // in. Their edges end inside the walls, before the next room.
+            Dust("Living",new(.02f,1.56f,.48f),new(5.52f,2.85f,9.89f),275);
+            Dust("Kitchen",new(7.4f,1.59f,4.87f),new(5.52f,2.7f,3.54f),318);
+            Dust("Bedroom",new(13.45f,1.57f,4.78f),new(4.31f,2.67f,3.72f),320);
             foreach(var surface in Object.FindObjectsByType<MeshRenderer>())
             {
                 Color day=Color.black,night;
@@ -92,7 +104,10 @@ namespace ABQ
                 glass.Add((surface,props,day,night));
             }
             // Existing porch lantern, patio sconce and four lights along the path.
-            Fixture("Piermont streetlight",new Vector3(14.095f,7.12f,-18.58f),230,15,true);
+            Fixture("Piermont streetlight",new Vector3(14.095f,7.12f,-18.58f),StreetCandela,16,true);
+            streetLamp=fixtures[0].light;
+            streetLamp.shapeRadius=.23f;
+            Dust("Street lamp",new(14.095f,3.64f,-19.2f),new(11,7.8f,10.5f),198,true);
             Fixture("Porch lamp",new Vector3(3.43f,1.88f,-4.42f),19,3.8f);
             Fixture("Patio lamp",new Vector3(11.22f,2.01f,7.48f),24,4.2f);
             Fixture("Garage downlight",new Vector3(7.33f,2.45f,-8.04f),40,5.8f,true);
@@ -112,7 +127,9 @@ namespace ABQ
                 l.spotAngle=124;
                 l.innerSpotAngle=76;
             }
-            obj.AddComponent<HDAdditionalLightData>().EnableShadows(false);
+            var hd=obj.AddComponent<HDAdditionalLightData>();
+            hd.EnableShadows(false);
+            hd.volumetricDimmer=spot?1:.36f;
             l.color=Warm;
             l.lightUnit=LightUnit.Candela;
             l.range=radius;
@@ -126,10 +143,24 @@ namespace ABQ
 
         internal void Advance(double minutes,Vector3 pos,float dt)
         {
-            bool yard=HousePlan.Outside(pos.x,pos.z);
-            float oldOutside=outside;
-            outside=Mathf.MoveTowards(outside,yard?1:0,dt*1.45f);
-            if(minutes==last && oldOutside==outside)return;
+            var budget=player.menu.Budget;
+            if(lastBudget!=budget.Key)ConfigureScattering(budget);
+            if(!foundSite && player.Interior!=null)BindJesseLights();
+            var room=player.Interior?.At(pos)??(HousePlan.Outside(pos.x,pos.z)?InteriorKind.Outside:InteriorKind.Walter);
+            // HousePlan is a plan view, so a car crossing the roof in flight
+            // must still meter the sky rather than the lounge below it.
+            if(room==InteriorKind.Walter && pos.y>3.1f)room=InteriorKind.Outside;
+            bool yard=room!=InteriorKind.Walter;
+            bool cut=last<0 || dt>=.95f || (pos-lastPosition).sqrMagnitude>48*48;
+            lastPosition=pos;
+            outside=Respond(outside,yard?1:0,dt,cut,3.5f,5.5f);
+            float cover=room switch {
+                InteriorKind.Jesse=>.48f,
+                InteriorKind.School or InteriorKind.Saul or InteriorKind.CarWash=>.32f,
+                InteriorKind.Market or InteriorKind.Pollos=>.14f,
+                _=>0
+            };
+            shelter=Respond(shelter,cover,dt,cut,3.9f,4.7f);
             last=minutes;
             // East is +X. Use separate arcs so noon and midnight lighting
             // respect the long playable day and the compressed night.
@@ -143,6 +174,12 @@ namespace ABQ
             float golden=Ramp(-.18f,.00f,s)*(1-Ramp(.00f,.39f,s));
             float dark=1-Ramp(-.17f,-.008f,s);
             float lamps=1-Ramp(-.022f,.21f,s);
+            // Living rooms come on before sunset, then some of the neighbourhood
+            // goes to sleep. The fade also works across midnight / a clock skip.
+            float evening=1-Ramp(.02f,.26f,s);
+            float occupied=evening*(1-.44f*Ramp(.18f,.83f,-s));
+            PiermontDistrict.Homes?.UpdateLights(pos,occupied,cut?1:dt,budget);
+            ScatterRooms(pos,lamps,budget);
             float sunLight=Ramp(-.035f,.09f,s);
             float moonLight=Ramp(.0f,.19f,-s);
             sky.solar.value=new Vector4(sun.x,sun.y,sun.z,sunLight);
@@ -150,7 +187,7 @@ namespace ABQ
             sky.climate.value=new Vector4(blue,golden,dark,s);
 
             key.transform.rotation=Quaternion.LookRotation(day?-sun:-moon);
-            key.color=day?Color.Lerp(new Color(1,.46f,.19f),new Color(1,.935f,.843f),Ramp(0,.82f,s)):Cool;
+            key.color=day?Color.Lerp(new Color(1,.48f,.23f),new Color(1,.935f,.843f),Ramp(-.02f,.69f,s)):Cool;
             key.intensity=day?Ramp(.0f,.12f,s)*(255+1180*Mathf.Max(0,s)):
                 moonLight*(4+6*Mathf.Max(0,-s));
 
@@ -158,7 +195,7 @@ namespace ABQ
 
             // Window fill lights and the remaining luminous fixtures fade with the
             // sky. Tungsten fixtures in occupied rooms stay independently lit.
-            float direct=blue+.14f*golden;
+            float direct=Mathf.Min(1,blue+.14f*golden);
             Color tint=Color.Lerp(Cool,Color.Lerp(Color.white,Warm,golden),Ramp(-.14f,.025f,s));
             // The ramps plateau during full daylight and night. Only the fixture,
             // window and glass outputs depend exclusively on these three values.
@@ -170,11 +207,17 @@ namespace ABQ
                 Color daylight=tint.linear*direct;
                 foreach(var (light,intensity,color) in windows)
                 {
-                    light.intensity=intensity*(.058f+.942f*direct);
-                    light.color=color*tint;
+                    // Ceiling bounce changes source at dusk. Windows themselves
+                    // keep the cooler moonlight rather than glowing like bulbs.
+                    bool bounce=light.type==LightType.Rectangle && light.transform.forward.y<-.65f;
+                    light.intensity=intensity*Mathf.Lerp(bounce?.39f:.078f,1,direct);
+                    light.color=color*(bounce?Color.Lerp(new Color(1,.82f,.66f),tint,direct):tint);
                 }
+                AdjustPracticals(direct,lamps);
+                SetStreetLight(lamps);
                 foreach(var (light,intensity) in fixtures)
                 {
+                    if(light==streetLamp)continue;
                     if(light.enabled!=(lamps>0))light.enabled=lamps>0;
                     light.intensity=intensity*lamps;
                 }
@@ -197,17 +240,18 @@ namespace ABQ
             tones.highlights.Override(new Vector4(1.018f+.029f*amber,1.002f,.987f-.035f*amber,0));
             haze.color.Override(Color.Lerp(new Color(.19f,.26f,.39f),new Color(33,36,43),blue)
                 +new Color(6.6f,3.8f,3.2f,0)*golden);
-            haze.meanFreePath.Override(5850f-1400f*golden+1500f*dark);
-            float gain=Mathf.Lerp(.066f,1,yardWeight);
+            haze.meanFreePath.Override(5850f-2010f*golden+1280f*dark);
+            // Less sky leaks under a roof. Recover some indirect fill at
+            // night so stair edges and unlit corners remain readable.
+            float gain=Mathf.Lerp(.066f,1,yardWeight)*(1-shelter*(1-.63f*dark));
             // A small diffuse fill in shadow. As the original window bounce
             // dies out, keep the rooms readable without lifting the bright sky.
             float nightFill=1-Ramp(-.17f,-.015f,s);
             indirect.indirectDiffuseLightingMultiplier.value=gain+nightFill*Mathf.Lerp(1.05f,.37f,yardWeight);
             indirect.reflectionLightingMultiplier.value=gain;
-            float ev=Mathf.Lerp(indoorEV-.81f,indoorEV,blue+.35f*golden);
+            float ev=Mathf.Lerp(indoorEV-1.10f,indoorEV,blue+.35f*golden);
             float yardEV=Mathf.Lerp(3.24f,indoorEV+1.56f,blue+.53f*golden);
-            exposure.fixedExposure.value=Mathf.Lerp(ev,yardEV,yardWeight)-
-                (yard?0:1.42f*Mathf.InverseLerp(.08f,-1.34f,pos.y));
+            Adapt(room,pos,dt,cut,ev,yardEV,sun,blue,golden);
 
             // Refresh reflections during a fast-forward without baking a
             // cubemap on every rendered frame. Normal play uses the HDRP timer.
@@ -221,6 +265,10 @@ namespace ABQ
 
         public void Dispose()
         {
+            if(active==this)active=null;
+            foreach(var (light,intensity,color,_,_) in practicals)
+                if(light){light.intensity=intensity;light.color=color;}
+            foreach(var (volume,_) in motes)if(volume)Object.Destroy(volume.gameObject);
             if(distanceMist)Object.Destroy(distanceMist);
             foreach(var (light,_) in fixtures)if(light)Object.Destroy(light.gameObject);
             foreach(var (light,intensity,color) in windows)

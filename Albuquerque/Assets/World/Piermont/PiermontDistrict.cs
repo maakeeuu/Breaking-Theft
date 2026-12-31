@@ -17,6 +17,7 @@ namespace ABQ
         internal static int ActiveCells {get; private set;}
         static PiermontDistrict current;
         readonly List<Cell> cells=new();
+        StreetDamage furniture;
         readonly List<Mesh> owned=new();
         int sourceSections,renderSections,triangleCorners,uploadedVertices;
         readonly Dictionary<string,Material> palette=new();
@@ -24,6 +25,8 @@ namespace ABQ
         readonly Dictionary<string,(string name,bool cutout)> casterKeys=new();
         int shadowSource,shadowGroups,shadowCorners,shadowVertices;
         Texture2D paintColors,paintFinish;
+        readonly PiermontWindows homes=new();
+        internal static PiermontWindows Homes=>current?current.homes:null;
         // Only opaque FtTrim variants with constant color/smoothness and no maps.
         // Keep this table on the CPU so the worker can project UVs without Unity objects.
         static readonly string[] PaintSlots={"trim","joint","slateTrim","oxblood","shadow","glass","metal","bronze"};
@@ -87,6 +90,8 @@ namespace ABQ
             reader.BaseStream.Position+=grade.Length*4;
             surfaces=reader.ReadBytes(grade.Length);
             Materials();
+            furniture=gameObject.AddComponent<StreetDamage>();
+            furniture.Read(palette);
             if(!Probe.Active || Array.IndexOf(Environment.GetCommandLineArgs(),"-piermontOriginalCasters")<0)
                 CollectCasterKeys();
             TrimBackdrop();
@@ -98,13 +103,19 @@ namespace ABQ
                 {
                     int length=reader.ReadInt32();
                     cell.packet[j]=(int)reader.BaseStream.Position;
+                    furniture.Bind(source,x,z,j,cell.packet[j],length);
                     reader.BaseStream.Position+=length;
                 }
+                cells.Add(cell);
+            }
+            // Validate every layer before removing a single static face.
+            furniture.Install();
+            foreach(var cell in cells)
+            {
                 CreateMesh(cell,0);
                 CreateMesh(cell,1);
                 CreateMesh(cell,2);
                 cell.far=CreateMesh(cell,Far);
-                cells.Add(cell);
             }
             focus=FindAnyObjectByType<Walk>()?.transform;
             Stream(focus?focus.position:Vector3.zero,true);
@@ -261,11 +272,14 @@ namespace ABQ
                 paintFinish.SetPixel(i,0,new Color(0,1,1,src.GetFloat("_Smoothness")));
             }
             paintColors.Apply(false,true);paintFinish.Apply(false,true);
-            var paint=new Material(plain){name="Piermont paint"};
+            // The Resources template retains the Lit mask + emission variant in
+            // stripped players. The atlas and lighting are per-world instances.
+            var paint=new Material(Resources.Load<Material>("PiermontPaint")){name="Piermont paint"};
             paint.SetColor("_BaseColor",Color.white);
             paint.SetTexture("_BaseColorMap",paintColors);
             paint.SetTexture("_MaskMap",paintFinish);
             paint.EnableKeyword("_MASKMAP");
+            homes.Initialize(transform,paint,Array.IndexOf(PaintSlots,"glass"),width);
             palette["paint"]=paint;
         }
 
@@ -344,9 +358,10 @@ namespace ABQ
             public Vector3[] normals;
             public Vector4[] tangents;
             public Packet strip;
+            public List<PiermontWindows.Opening> openings;
             public ShadowGeometry shadows;
 
-            public static Packet Read(byte[] bytes,int offset,int band,Vector3 centre,
+            public static Packet Read(byte[] bytes,int offset,int band,Vector3 centre,StreetDamage.Cut[] cuts,
                                       Dictionary<string,(string name,bool cutout)> casters)
             {
                 // Each section is one length-prefixed gzip member. ISIZE gives
@@ -362,6 +377,7 @@ namespace ABQ
                 int count=data.ReadInt32();
                 var result=new Packet{materials=new string[count],ends=new int[count+1]};
                 result.vertices.Capacity=length/12;
+                int corner=0,cut=0;
                 for(int i=0;i<count;i++)
                 {
                     result.materials[i]=data.ReadString();
@@ -370,7 +386,14 @@ namespace ABQ
                     var block=data.ReadBytes(n*12);
                     if(block.Length!=n*12)throw new InvalidDataException("Piermont triangle packet");
                     var positions=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Vector3>(block.AsSpan());
-                    for(int j=0;j<positions.Length;j++)result.vertices.Add(positions[j]);
+                    if(cuts==null)
+                        for(int j=0;j<positions.Length;j++)result.vertices.Add(positions[j]);
+                    else
+                        for(int j=0;j<positions.Length;j++,corner++)
+                        {
+                            while(cut<cuts.Length && corner>=cuts[cut].End)cut++;
+                            if(cut==cuts.Length || corner<cuts[cut].Start)result.vertices.Add(positions[j]);
+                        }
                     result.ends[i+1]=result.vertices.Count;
                 }
                 result.indices=new int[result.vertices.Count];
@@ -378,7 +401,7 @@ namespace ABQ
                 if(count>0 && band!=1)
                 {
                     result.Project();
-                    result.GroupPaint();
+                    result.GroupPaint(band,centre);
                     // The four L-shaped batches around the original lot used
                     // to cover all three interior point lights with their AABBs.
                     // Split after normal generation so leaf smoothing crosses
@@ -406,7 +429,7 @@ namespace ABQ
                 return result;
             }
 
-            void GroupPaint()
+            void GroupPaint(int band,Vector3 centre)
             {
                 originalSections=materials.Length;
                 int groups=0;
@@ -416,7 +439,9 @@ namespace ABQ
                     int slot=Array.IndexOf(PaintSlots,name);
                     if(slot>=0)
                     {
-                        Array.Fill(uv,new Vector2((slot+.5f)/PaintSlots.Length,.5f),ends[i],ends[i+1]-ends[i]);
+                        if(name!="glass" || !PiermontWindows.Project(vertices,uv,ends[i],ends[i+1],centre,
+                            band==Far,slot,PaintSlots.Length,ref openings))
+                            Array.Fill(uv,new Vector2((slot+.5f)/PaintSlots.Length,0),ends[i],ends[i+1]-ends[i]);
                         name="paint";
                         if(groups>0 && materials[groups-1]==name)continue;
                     }
@@ -733,7 +758,8 @@ namespace ABQ
 
         GameObject CreateMesh(Cell cell,int band,Packet packet=null)
         {
-            packet??=Packet.Read(source,cell.packet[band],band,cell.centre,casterKeys);
+            packet??=Packet.Read(source,cell.packet[band],band,cell.centre,furniture.Cuts(cell.packet[band]),casterKeys);
+            if(packet.openings!=null)homes.Register(packet.openings);
             int count=packet.materials.Length;
             if(count==0)return null;
             string label=cell.name+" / "+band;
@@ -877,7 +903,8 @@ namespace ABQ
                 int offset=best.packet[desired];
                 var bytes=source;
                 var centre=best.centre;
-                best.loading=Task.Run(()=>Packet.Read(bytes,offset,desired,centre,casterKeys));
+                var cuts=furniture.Cuts(offset);
+                best.loading=Task.Run(()=>Packet.Read(bytes,offset,desired,centre,cuts,casterKeys));
                 loading++;
             }
         }
@@ -890,6 +917,7 @@ namespace ABQ
             foreach(var m in palette.Values)if(m && m.name.StartsWith("Piermont "))Destroy(m);
             if(paintColors)Destroy(paintColors);
             if(paintFinish)Destroy(paintFinish);
+            homes.Dispose();
             foreach(var mesh in owned)if(mesh)Destroy(mesh);
             foreach(var c in cells)if(c.detail)ReleaseDetail(c.detail);
         }

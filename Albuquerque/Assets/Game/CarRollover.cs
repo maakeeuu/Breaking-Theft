@@ -405,7 +405,7 @@ namespace ABQ
             point.y-=.5f*Gravity*h*h;
             velocity.y-=Gravity*h;
             if(street.BlocksCar(model.Hulls,model.Wheelbase,model.HalfTrack,Position,rotation,point,next,
-                out var hit,out var normal,out var vehicle))
+                out var hit,out var normal,out var vehicle,mover:this))
             {
                 Impact(Position,rotation,point,next,hit,normal,h,vehicle,out _);
                 if(vehicle && walk.RoadImpact(Root,vehicle,hit,normal,velocity))
