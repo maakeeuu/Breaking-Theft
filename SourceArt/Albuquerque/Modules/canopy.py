@@ -40,8 +40,10 @@ def branch(slot):
         tip.z += .011*sin(5.1*seed)
         rib = root.lerp(tip,.46)+Vector((0,0,.0027))
         normal = unit(angle+1.5708)*width
-        v = .73+.17*sin(seed*4.9)+.11*sin(seed*.58)+.23*root.y+.77*root.z
-        base = (.071+.032*sin(seed),.124+.044*sin(seed),.035+.016*cos(seed))
+        # Bake local occlusion into the cluster, preserving deep interior values
+        # even after the whole spray resolves to a few pixels.
+        v = (.55+.22*sin(seed*4.9)+.12*sin(seed*.58)+.44*root.y+.68*root.z)
+        base = (.064+.029*sin(seed),.112+.039*sin(seed),.031+.014*cos(seed))
         for sign in (-1,1):
             wing=normal*sign
             mid=(rib+wing).copy()
@@ -54,7 +56,7 @@ def branch(slot):
     needle=slot==3
     prev=Vector((0,0,0))
     phi=slot*2.7
-    tiers=12 if needle else 10
+    tiers=11 if needle else (8,9,7)[slot]
     for level in range(tiers):
         t=(level+1)/tiers
         p=Vector((.052*sin(t*4+phi)-.052*sin(phi),t*.85,.016*sin(t*5)))
@@ -62,9 +64,11 @@ def branch(slot):
         prev=p
         for sign in (-1,1):
             key=level*3.47+phi+sign
-            extent=.404*sqrt(1-(1.64*t-.67)**2)*(.91+.14*sin(key))
+            extent=.429*sqrt(1-(1.64*t-.67)**2)*(.80+.23*sin(key)+.12*cos(key*.53))
+            if level not in (0,tiers-1) and sin(key*3.47)>.87:
+                extent*=.35
             angle=1.5708-sign*(1.32-.47*t+.18*cos(key))
-            count=9 if needle else 7
+            count=8 if needle else 6
             a=p
             for j in range(1,count+1):
                 u=j/count
@@ -73,21 +77,23 @@ def branch(slot):
                 stem(a,b,.0045*(1.2-u))
                 a=b
                 side=1 if j%2 else -1
-                az=angle+side*(1.14-.35*u+.29*sin(key+j))
-                length=(.146+.051*sin(j*2.1+key))*(1.07-u*.35)
+                if j==1 or (j!=count and sin(key+j*2.24)>.83):
+                    continue
+                az=angle+side*(1.19-.38*u+.33*sin(key+j))
+                length=(.161+.069*sin(j*2.1+key))*(1.07-u*.35)
                 c=b+unit(az)*length
                 c.z+=.04*cos(j+key)
                 stem(b,c,.0022)
                 # Separate sprays at the base instead of overlapping each
                 # blade with its neighbour. Keep more individual tips.
-                leaf_count=12 if needle else 9
+                leaf_count=11 if needle else 8
                 for k in range(leaf_count):
                     s=(k+1)/leaf_count
                     root=b.lerp(c,s)
                     seed=key+j*9.3+k*3.1
-                    size=(.057+.018*cos(seed))*(1-.20*s)*(.92+.115*cos(key+j))
+                    size=(.067+.022*cos(seed))*(1-.26*s)*(.92+.145*cos(key+j))
                     d=az+(-1 if k%2 else 1)*(.97-.55*s+.27*sin(seed))
-                    blade(root,d,size,size*(.093 if needle else (.253-.024*slot)),seed)
+                    blade(root,d,size,size*(.105 if needle else (.265-.024*slot)),seed)
     # Reserve a transparent margin in every quadrant, even on smaller mips.
     lo = [min(v[i] for v in verts) for i in range(2)]
     hi = [max(v[i] for v in verts) for i in range(2)]
@@ -132,5 +138,7 @@ scene.render.image_settings.file_format='PNG'
 scene.render.image_settings.color_mode='RGBA'
 scene.view_settings.view_transform='Standard'
 scene.render.filepath=str(out)
+if len(args)>2:
+    bpy.ops.wm.save_as_mainfile(filepath=str(Path(args[2]).resolve()))
 bpy.ops.render.render(write_still=True)
 print(json.dumps(dict(output=str(out),faces=sizes,size=resolution)))

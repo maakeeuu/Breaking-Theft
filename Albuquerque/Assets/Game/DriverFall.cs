@@ -18,6 +18,7 @@ namespace ABQ
         MotionBlur blur;
         PhysicsMaterial roadContact;
         Vector3 startEye,cameraInitial,lastCameraFocus;
+        Vector3 tumbleRate;
         bool roadCandidateLogged,supportLogged;
         Quaternion startRotation;
         bool grounded,faceUp,crashSlow;
@@ -359,7 +360,7 @@ namespace ABQ
                 }
             }
             InitialForwardVelocity=Vector3.Dot(parts[0].Body.linearVelocity,footFall?travel:walk.Car.ReleaseForward);
-            StartFocus=parts[0].Body.position;lastCameraFocus=StartFocus;
+            StartFocus=parts[0].Body.position;lastCameraFocus=StartFocus;tumbleRate=Vector3.zero;
             StartCarLead=footFall?0:Vector3.Dot(walk.Car.Position-StartFocus,walk.Car.ReleaseForward);
             if(Probe.Active && !StartedInSeat && !footFall)
                 Debug.Log($"ABQ EJECTION RELEASE car={walk.Car.Position} pelvis={StartFocus} carSpeed={walk.Car.ReleaseSpeed:F2} pelvisSpeed={InitialForwardVelocity:F2} initialLead={StartCarLead:F2}");
@@ -1170,6 +1171,11 @@ namespace ABQ
             // Never leap to a different azimuth/radius on the first rendered frame.
             // Unscaled transition is independent of the short physics accent.
             float frame=Mathf.Min(dt,.05f);
+            if(footFall)
+            {
+                var filtered=Vector3.SmoothDamp(lastCameraFocus,focus,ref tumbleRate,.103f,28,frame);
+                focus+=Vector3.ClampMagnitude(filtered-focus,GettingUp?.08f:.22f);
+            }
             float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(cameraAge/(StartedInSeat?.38f:.56f)));
             var back=Vector3.Slerp(cameraInitial,cameraBack,blend);
             float accent=StartedInSeat?Mathf.SmoothStep(0,1,Mathf.Clamp01(crashRead/.85f)):0;
@@ -1201,6 +1207,13 @@ namespace ABQ
             lastCameraFocus=focus;
             var smooth=Vector3.Lerp(cam.position,target,1-Mathf.Exp(-17f*frame));
             cam.position=Vector3.MoveTowards(cam.position,smooth,(crashSlow?22f:32f)*frame);
+            if(footFall)
+            {
+                Vector3 ray=cam.position-pivot;
+                float len=ray.magnitude;
+                if(len>.1f && Physics.SphereCast(pivot,.126f,ray/len,out var wallHit,len,mask,QueryTriggerInteraction.Ignore))
+                    cam.position=pivot+ray/len*Mathf.Max(.048f,wallHit.distance-.034f);
+            }
             if((pivot-cam.position).sqrMagnitude>.001f)
             {
                 var rot=Quaternion.Slerp(startRotation,Quaternion.LookRotation(pivot-cam.position),blend);

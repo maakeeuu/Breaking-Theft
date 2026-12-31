@@ -6,9 +6,9 @@ using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
 
-// Keep two cached point lights, but cache the expensive dining room instead
-// of the lamp by the front window. This only touches the Windows build copy.
-[BuildCallbackVersion(1)]
+// Three cubemaps take 18 slots at the authored 1024 px per face.
+// The remaining slots hold cached lights at the other landmarks.
+[BuildCallbackVersion(2)]
 public sealed class PiermontLampCache : IProcessSceneWithReport
 {
     public int callbackOrder => -190;
@@ -35,12 +35,10 @@ public sealed class PiermontLampCache : IProcessSceneWithReport
             foreach(var r in root.GetComponentsInChildren<MeshRenderer>(true))
                 if(r.sharedMaterial && r.sharedMaterial.name=="WindowFilm")r.staticShadowCaster=false;
 
-        front.SetShadowUpdateMode(ShadowUpdateMode.EveryFrame);
-        front.alwaysDrawDynamicShadows=false;
         dining.alwaysDrawDynamicShadows=true;
         foreach(var light in lights)
         {
-            if(light!=dining && (light.name!="Reading lamp" || light==front ||
+            if(light!=dining && (light.name!="Reading lamp" ||
                 light.shadowUpdateMode!=ShadowUpdateMode.OnEnable))continue;
             light.SetShadowUpdateMode(ShadowUpdateMode.OnDemand);
             light.gameObject.AddComponent<ABQ.PiermontRoomShadows>();

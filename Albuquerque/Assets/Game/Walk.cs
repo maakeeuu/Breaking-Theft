@@ -964,6 +964,7 @@ namespace ABQ
             if(!windowActive&&!NpcSandbox)pivot=TraversalOrbitPivot(pivot,dt);
             else ResetTraversalOrbit();
             float range=access.Below ? Mathf.Min(distance,1.42f) : Mathf.Lerp(distance,.86f,raised);
+            bool follow=FollowOnFoot(ref pivot,ref range,raised,dt);
             Vector3 ray=rot*new Vector3(access.Below?.25f:.38f+.075f*raised,0,-range);
             float desiredReach=ray.magnitude;
             float reach=desiredReach;
@@ -972,14 +973,15 @@ namespace ABQ
                 reach=Mathf.Max(.048f,hit.distance-.034f);
             float boomTarget=TraversalOrbitReach(pivot,ray.normalized,reach,desiredReach,dt);
             float boomSpeed=(WorldTraversalActive||traversalOrbitFollowing||traversalCameraSettling)&&boomTarget<boom?4.8f:3.3f;
-            boom=Mathf.Min(reach,Mathf.MoveTowards(boom,boomTarget,dt*boomSpeed));
+            if(follow)SetShoulderClearance(reach,desiredReach,dt);
+            else boom=Mathf.Min(reach,Mathf.MoveTowards(boom,boomTarget,dt*boomSpeed));
             Vector3 cameraPosition=TraversalSafeCameraPosition(pivot,pivot+ray.normalized*boom,dt);
             view.transform.SetPositionAndRotation(cameraPosition,rot);
-            view.cullingMask=boom<.45f?~(1<<8):~0;
+            view.cullingMask=(follow?shoulderHidden:boom<.45f)?~(1<<8):~0;
         }
         public void SetOrbit(float horizontal,float vertical,float range)
         {
-            yaw=horizontal;pitch=vertical;distance=range;boom=range;ResetTraversalOrbit();
+            yaw=horizontal;pitch=vertical;distance=range;boom=range;ResetTraversalOrbit();ResetFollow();
         }
     }
 }

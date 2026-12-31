@@ -5,7 +5,7 @@ using UnityEngine.Rendering.HighDefinition;
 
 namespace ABQ
 {
-    // Installed on the two mixed lights by the Windows scene build callback.
+    // Installed on the three mixed lights by the Windows scene build callback.
     // Outside their reach a settled room needs neither the six-face copy
     // into the dynamic atlas nor the extra pass over its moving casters.
     [DefaultExecutionOrder(1200)]
@@ -52,7 +52,9 @@ namespace ABQ
         {
             if(!walker || lamp.shadowUpdateMode!=ShadowUpdateMode.OnDemand)return;
             var centre=transform.position;
-            float radius=reach+(lamp.alwaysDrawDynamicShadows?9:7);
+            // A carried item can reach beyond the player's root. Only blend
+            // moving shadows when a caster can actually enter the light.
+            float radius=reach+(lamp.alwaysDrawDynamicShadows?2.45f:1.75f);
             bool live=(walker.transform.position-centre).sqrMagnitude<radius*radius;
             int hits=walker.Weapon?.Hits??0;
             if(hits!=previousHits)activeUntil=Time.unscaledTime+2;
@@ -62,7 +64,7 @@ namespace ABQ
                 foreach(var c in movable)
                 {
                     var r=c.renderer;
-                    bool active=r && r.enabled && r.gameObject.activeInHierarchy &&
+                    bool active=r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy &&
                         r.bounds.SqrDistance(centre)<=(reach+.25f)*(reach+.25f);
                     if(active!=c.active || (active && (r is SkinnedMeshRenderer ||
                         !r.localToWorldMatrix.Equals(c.pose))))

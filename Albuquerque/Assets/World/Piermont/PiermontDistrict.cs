@@ -133,7 +133,7 @@ namespace ABQ
         internal static void SetCanopySun(float illuminance,Color tint)
         {
             if(!current)return;
-            float scatter=.224f*illuminance/Mathf.PI;
+            float scatter=.092f*illuminance/Mathf.PI;
             if(scatter>0 && Mathf.Abs(current.previousScatter-scatter)<.14f)return;
             if(scatter==current.previousScatter)return;
             current.previousScatter=scatter;
@@ -242,7 +242,10 @@ namespace ABQ
                 var m=palette[key];
                 foliageGroups[leafIndex++]=m;
                 m.SetTexture("_BaseColorMap",finishes.boughs);
-                m.SetFloat("_AlbedoAffectEmissive",.933f);
+                m.SetFloat("_AlbedoAffectEmissive",1f);
+                m.SetFloat("_AlphaCutoff",.48f);
+                m.SetFloat("_AlphaCutoffPrepass",.48f);
+                m.SetFloat("_AlphaCutoffPostpass",.48f);
                 // A filtered edge transmits light. Avoid opaque shadows
                 // where several partly covered mip texels overlap.
                 m.SetFloat("_UseShadowThreshold",1);
@@ -252,8 +255,8 @@ namespace ABQ
                 m.SetFloat("_DoubleSidedNormalMode",2);
                 m.SetVector("_DoubleSidedConstants",Vector4.one);
             }
-            Bough("bough","9AB793");Bough("boughSage","C5C6A0");
-            Bough("boughNeedle","88A39B");Bough("boughRed","FF734F");
+            Bough("bough","98AC83");Bough("boughSage","BFBC93");
+            Bough("boughNeedle","789B91");Bough("boughRed","EE704F");
             Tint("copper",foliage,"924637");
             Tint("leaf",foliage,"5E7744");Tint("sage",foliage,"94A15C");Tint("pine",foliage,"384D30");
             Tint("twig",Find("FtBark"),"614D3E");Tint("olive",foliage,"778B43");Tint("needles",foliage,"4D6238");
@@ -594,7 +597,7 @@ namespace ABQ
                     {
                         bool right=j==1 || j==2 || j==4;
                         bool tip=j==2 || j==4 || j==5;
-                        var n=(Vector3.up*.95f+axis*(tip ? .78f : .37f)+across*(right ? .39f : -.39f)).normalized;
+                        var n=(Vector3.up*.49f+axis*(tip ? 1f : .54f)+across*(right ? .52f : -.52f)).normalized;
                         var tangent=Vector3.ProjectOnPlane(across,n).normalized;
                         normals[i+j]=n;
                         tangents[i+j]=new Vector4(tangent.x,tangent.y,tangent.z,1);
