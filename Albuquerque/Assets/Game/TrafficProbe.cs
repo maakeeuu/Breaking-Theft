@@ -32,6 +32,8 @@ namespace ABQ
     {
         IEnumerator TrafficRoute()
         {
+            walker.Crowd.Manual=true;
+            walker.Crowd.Reset();
             var flow=walker.Flow;
             var cars=flow.actors;
             var lanes=flow.Plan.Lanes;

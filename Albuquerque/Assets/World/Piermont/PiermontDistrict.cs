@@ -55,6 +55,14 @@ namespace ABQ
             current=owner;
             return owner;
         }
+        static byte SurfaceCode(Vector3 p)
+        {
+            if(!current||Mathf.Abs(p.x)>=Extent||Mathf.Abs(p.z)>=Extent)return 0;
+            return current.surfaces[Mathf.RoundToInt((p.z+Extent)*2)*Size+Mathf.RoundToInt((p.x+Extent)*2)];
+        }
+        internal static bool Footpath(Vector3 p)=>SurfaceCode(p)==2;
+        internal static bool Roadway(Vector3 p)=>SurfaceCode(p)==1;
+
         internal static bool Sample(Vector3 p,out float h,out bool paved)
         {
             h=0;paved=false;

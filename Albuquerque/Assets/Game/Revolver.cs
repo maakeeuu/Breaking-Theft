@@ -202,6 +202,7 @@ namespace ABQ
             cooldown=.28f;
             settle=.6f;
             Loaded--;
+            walk.Crowd?.Alarm(walk.transform.position,65,true);
             LastSurface=null;
             var barrel=model.transform;
             Vector3 muzzle=barrel.TransformPoint(0,.06765f,.1411f);

@@ -213,6 +213,13 @@ namespace ABQ
                 }
                 foreach(var o in town.obstacles)
                     if(o.valid)Observe(o.at,o.speed,o.dir,o.length,o.width,o.parked,o.isPlayer);
+                var crowd=town.walk.Crowd;
+                if(crowd!=null)
+                foreach(var person in crowd.People)
+                {
+                    if(person==null || !person.Live)continue;
+                    Observe(person.At,person.Velocity,person.Root.forward,.31f,.31f,false,true);
+                }
 
                 if(range<92)
                 {

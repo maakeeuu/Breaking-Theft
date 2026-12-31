@@ -171,6 +171,7 @@ namespace ABQ
             ambience=new CityAmbience();
             Streets=menu.StreetPlan();
             Flow=new Traffic(this,Streets);
+            Crowd=new Passers(this);
             flight=new SwitchFlight(this,actorCast);
             menu.rayTracingAvailable=SystemInfo.supportsRayTracing && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D12
                 && GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset && asset.currentPlatformRenderPipelineSettings.supportRayTracing;
@@ -190,6 +191,7 @@ namespace ABQ
 
         void OnDestroy()
         {
+            Crowd?.Dispose();
             Flow?.Dispose();
             Televisions?.Dispose();
             DisposeTraversalAudio();
@@ -467,6 +469,7 @@ namespace ABQ
             {
                 ambience.Advance(this,elapsed);
                 Flow.Advance(elapsed);
+                Crowd.Advance(elapsed);
                 ambienceActive=true;
                 MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);

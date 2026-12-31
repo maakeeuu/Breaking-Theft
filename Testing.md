@@ -1,5 +1,9 @@
 # Проверка сборки Windows
 
+## Пешеходы · 31 декабря 2026 года
+
+`-abqTest -abqFootTraffic -force-d3d12 -screen-width 1920 -screen-height 1080 -abqOutput <каталог>`. Проверить `ABQ WALKERS complete. Passed = True`, отсутствие `Array index` и исключений, кадры `Grip6`, `Grip13`, `Coffee`, `Profile2`, `Startle`. Для проверки водителя на месте сценарий останавливает шаг человека, затем отдельно проверяет уклонение в движении. `-abqTraffic` изолирует транспорт от прохожих.
+
 ## Уличный транспорт · 31 декабря 2026 года
 
 В настройках есть «Плотность трафика». Доступны «Выкл.», «Низкая», «Обычная» и «Высокая». В час пик верхние границы равны 0, 8, 15 и 22. При обычной настройке запустить Windows-плеер с `-abqTest -abqTraffic -force-d3d12 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -abqOutput <папка> -logFile <лог>`. Проверить строку `ABQ TRAFFIC complete. Passed = True`, отсутствие исключений до выключения и снимки Nose, Tail, Night, Impact, ElCaminoScale и Flow.

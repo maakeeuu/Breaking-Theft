@@ -1,5 +1,9 @@
 # Передача проекта другу и GPT-6.3 Astra
 
+## Пешеходы · 31 декабря 2026 года
+
+`SourceArt/StreetLife/streetwear.py` запускается фоновым Blender 5.3 через `--factory-startup -b --python ... -- <путь к .blend>`. Аксессуары сохраняются в `Streetwear.abqset`, геометрия щетины учитывает базовую сетку NPCMale. `Pavement` строит дорожки с учётом маски Пирмонта и габарита капсулы. `Passers` по одному готовит до 16 ригов из `NM/NPCMale` и `NM/NPCFemale`, `NeighbourLook` ставит вещи и анимирует позы. Удалённые персонажи реже обновляют скелет.
+
 ## Уличный транспорт · 31 декабря 2026 года
 
 Сначала запустить `pwsh -File SourceArt/StreetLife/PrintShop.ps1`. Затем `blender -b --factory-startup --python-exit-code 1 -P SourceArt/StreetLife/fleet.py -- <путь к Fleet.blend>`. Без дополнительных аргументов создаются три уровня детализации в Fleet.abqset, карты материалов и редактируемая сцена. Если добавить имя кузова и driver, сохраняется только сцена для осмотра. StreetSetImporter распаковывает меши и карты HDRP в редакторе. Контактные объёмы и оси берутся из той же выгрузки.

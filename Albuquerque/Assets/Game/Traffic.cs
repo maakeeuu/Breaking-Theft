@@ -242,25 +242,6 @@ namespace ABQ
             PassingBeams(walk.view.transform.position);
         }
 
-        internal void ActorsNearby(Vector3 p,out float danger,out Vector3 escape)
-        {
-            danger=0;escape=Vector3.zero;
-            foreach(var a in actors)
-            {
-                if(!a.Live)continue;
-                Vector3 v=a.Motion;
-                if(v.sqrMagnitude<4)continue;
-                Vector3 delta=p-a.Position;
-                float t=Mathf.Clamp(Vector3.Dot(delta,v)/v.sqrMagnitude,0,1.55f);
-                float gap=(delta-t*v).magnitude;
-                if(gap>3.74f)continue;
-                float risk=Mathf.InverseLerp(3.74f,1.12f,gap)*Mathf.InverseLerp(1.63f,.44f,t);
-                if(risk<=danger)continue;
-                danger=risk;
-                escape=a.Root.right*Mathf.Sign(Vector3.Dot(delta,a.Root.right));
-            }
-        }
-
         public void Dispose()
         {
             // Scene unload may destroy the traffic hierarchy before the owner.

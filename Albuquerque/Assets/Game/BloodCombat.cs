@@ -84,6 +84,7 @@ namespace ABQ
                 buffer = 0;
                 hold = 1.65f;
                 fist.Start(bat ? .885f : fist.Left ? .56f : .48f,bat);
+                walk.Crowd?.Alarm(actor.position,bat?15:9,false);
             }
             if (fist.Tick(elapsed)) play?.Invoke(bat ? "BatSwing" : "FistSwing",actor.position + Vector3.up);
             bool cover = canMove && !Stunned && !fist.Busy && !Probe.Active && Input.GetMouseButton(1);
