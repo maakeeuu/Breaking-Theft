@@ -45,6 +45,8 @@ namespace ABQ
         static bool BusyBlock(Vector3 p)
         {
             if(District(p))return true;
+            foreach(var store in Outfitters.Sites)if((p-store).sqrMagnitude<121*121)return true;
+            if((p-BloodCargoProps.Shop).sqrMagnitude<128*128)return true;
             if((p-CityBuildings.SaulOfficeCentre).sqrMagnitude<260*260 ||
                (p-CityBuildings.SchoolCentre).sqrMagnitude<240*240 ||
                (p-CityBuildings.CarWashCentre).sqrMagnitude<174*174 ||

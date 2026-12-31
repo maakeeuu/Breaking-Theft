@@ -1,5 +1,11 @@
 # Передача проекта другу и GPT-6.3 Astra
 
+## 31 декабря · Canyon Outfitters и торговый зал
+
+Из корня репозитория запустить `py SourceArt/StreetLife/canyon_textures.py <директория кэша>`, затем Blender 5.3 `-b --factory-startup --python-exit-code 1 --python SourceArt/StreetLife/canyon.py -- <путь к сцене.blend>`, после импорта в Unity выполнить `ABQ.StreetAtlasBake.Canyon`. Этот вызов обновляет подложку и обе версии горизонта без изменения общей палитры. Проверенные текстуры и Canyon.abqset уже включены, сети в игре не требуется.
+
+Фактура и исходные карты нормалей с [Poly Haven](https://polyhaven.com/license), CC0. Материалы american_walnut_veneer и walnut_veneer от Jenelle van Heerden, wood_table_worn от Dimitrios Savva и Rico Cilliers, wood_floor_worn и ceiling_interior от Dimitrios Savva, brown_leather от Rob Tuytel, denim_fabric_04 от colormass и Rico Cilliers, tiled_floor_001 от Rob Tuytel и Dimitrios Savva, asphalt_04 от Jenelle van Heerden и Sergej Majboroda. Маски HDRP собраны в canyon_textures.py. Печать, шнуровка, постер и узоры ткани рисуются локально в canyon_textures.py и yardage.py.
+
 ## Цельный козырёк и ткань · 31 декабря 2026 года
 
 В Blender 5.3 `SourceArt/StreetLife/streetwear.py` вызывает `mill.py` для единого атласа деталей головных уборов. При экспорте у всех трёх кепок проверяется замкнутость сетки и согласованность направления полигонов. Мелкий рисунок ткани, вышивка, прострочка и рельеф одежды проектируются в альбедо, нормали и маске. Геометрия отвечает за силуэт и форму.

@@ -27,6 +27,7 @@ namespace ABQ
                     "Jesse Pinkman house site"=>"JesseHouse",
                     "Walter White school site"=>"WalterSchool",
                     "Sol Mesa"=>"SolMesa",
+                    Outfitters.Name=>"Canyon",
                     "Walter White exterior site"=>"WalterExterior",
                     _=>null
                 };
@@ -68,7 +69,7 @@ namespace ABQ
         sealed class Site
         {
             readonly Bounds area;
-            readonly bool school;
+            readonly bool school,clothes;
             readonly List<Renderer> building=new(), fittings=new(), stock=new(), interior=new();
             readonly Vector3 origin;
             readonly List<Light> lights=new();
@@ -86,7 +87,7 @@ namespace ABQ
                 this.requests=requests;
                 origin=address.position;
                 area=new Bounds(origin,Vector3.zero);
-                bool station=key=="SolMesa";school=key=="WalterSchool";
+                bool station=key=="SolMesa";school=key=="WalterSchool";clothes=key=="Canyon";
                 var seen=new HashSet<Material>();
                 var slots=new List<Material>(8);
                 foreach(var surface in address.GetComponentsInChildren<Renderer>(true))
@@ -100,7 +101,8 @@ namespace ABQ
                             if(mat.HasProperty(id) && mat.GetTexture(id) is Texture2D t && t.streamingMipmaps)
                                 maps.Add(t);
                     var name=surface.name;
-                    if(station && name.StartsWith("SM_Mercado_",System.StringComparison.Ordinal))stock.Add(surface);
+                    if(clothes && name.StartsWith("Interior_",System.StringComparison.Ordinal))stock.Add(surface);
+                    else if(station && name.StartsWith("SM_Mercado_",System.StringComparison.Ordinal))stock.Add(surface);
                     else if(station && CloseDetail(name))fittings.Add(surface);
                     else if(name.StartsWith("Interior_",System.StringComparison.Ordinal) ||
                             school && SchoolFitting(name,surface.bounds))interior.Add(surface);
@@ -127,7 +129,7 @@ namespace ABQ
                     }
                 }
                 // FuelStations owns the switches and day/night dimming of its fixtures.
-                if(station || school)return; // SchoolPracticalLights exclusively owns its bounded fixture set.
+                if(station || school || clothes)return; // Each site controls its own bounded fixtures.
                 foreach(var lamp in address.GetComponentsInChildren<Light>())
                 {
                     if(!lamp.enabled || lamp.type==LightType.Directional)continue;
@@ -214,7 +216,8 @@ namespace ABQ
                 // Only solid shop walls occlude stock. Retain the near GI contribution
                 // in standard mode. A camera on the glazed side always sees through.
                 var local=eye-origin;
-                bool blocked=local.z>15.5f || (local.z>8 && Mathf.Abs(local.x)>12.5f);
+                bool blocked=clothes ? (local.z>14.72f || local.z>1.46f && Mathf.Abs(local.x)>11.65f)
+                    : local.z>15.5f || (local.z>8 && Mathf.Abs(local.x)>12.5f);
                 Display(stock,detail && (!blocked || (!highFps && distance<32*32)),ref stockVisible);
             }
 

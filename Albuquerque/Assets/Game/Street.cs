@@ -91,6 +91,7 @@ namespace ABQ
         readonly RoadNetwork roads;
         readonly CityBuildings buildings;
         internal FuelStations Stations=>buildings.Stations;
+        internal Outfitters Clothes=>buildings.Clothes;
         internal System.Collections.Generic.IReadOnlyList<VendingMachine> VendingMachines=>buildings.VendingMachines;
         readonly DistrictVisibility districts;
         internal void UpdateDistricts(Camera view,Vector3 feet,bool highFps,bool inFlight)
@@ -123,6 +124,7 @@ namespace ABQ
                         n.StartsWith("COL_PeriodStop") || n.StartsWith("COL_DetailStop") ||
                         n.StartsWith("COL_GarageDrive_") || n.StartsWith("COL_A1A_LotSlab_") ||
                         n.StartsWith("COL_School_") ||
+                        n is "COL_Canyon_Walk" or "COL_Canyon_Floor" or "COL_Canyon_Island" ||
                         n is "COL_Walk" or "COL_Apron" or "COL_RearApron" or "COL_LobbyWalkway" or "COL_TunnelSlab"))continue;
                     if(boxes.Count==0)region=bounds;else region.Encapsulate(bounds);
                     boxes.Add((box,bounds));
@@ -265,6 +267,7 @@ namespace ABQ
         {
             district=false;
             if(FuelStations.OnLot(p))return -.039f;
+            if(Outfitters.OnLot(p))return Outfitters.Ground;
             if(SchoolGround.TryGrade(p,out var schoolGrade))return schoolGrade;
             if(PiermontDistrict.Sample(p,out var land,out _)){district=true;return land;}
             if(RoadNetwork.TryHeight(p,out var roadHeight))return roadHeight;

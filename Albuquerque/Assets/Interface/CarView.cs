@@ -58,7 +58,7 @@ namespace ABQ
         }
         // World-space placements are shared with the landmark spawners. The
         // parcel is for names and framing only. Surfaces use full plan geometry.
-        enum PlaceKind { Home, School, Fuel, Service, Law, Diner, Sport, Salvage, Ramp }
+        enum PlaceKind { Home, School, Fuel, Service, Law, Diner, Sport, Salvage, Clothes, Ramp }
         readonly struct MapBuilding
         {
             internal readonly Vector2 centre,size,anchor,entry;
@@ -91,6 +91,9 @@ namespace ABQ
                 new(new Vector3(Street.LaunchStart,0,Street.LaunchZ),PlaceKind.Ramp,"Трамплин",null,0,
                     Street.LaunchEnd-Street.LaunchStart,2*Street.LaunchHalfWidth,-7,0,(Street.LaunchEnd-Street.LaunchStart)/2)
             };
+            for(int i=0;i<Outfitters.Sites.Length;i++)
+                sites.Add(new MapBuilding(Outfitters.Sites[i],PlaceKind.Clothes,i==0?"Canyon · Пирмонт":"Canyon · Южная долина",
+                    "Canyon",64,Outfitters.Width,Outfitters.Depth,8.2f,-16.8f));
             for(int i=0;i<FuelStations.SiteCount;i++)
             {
                 sites.Add(new MapBuilding(FuelStations.CentreAt(i),PlaceKind.Fuel,"Sol Mesa","SolMesa",64,

@@ -68,6 +68,32 @@ public static class HorizonBake
         finally {fixedAtlas=null;swatch.Clear();}
     }
 
+    // Reuse the shipped palette so one location can be rebaked independently.
+    internal static void StreetSet(ABQ.StreetSet kit,string name)
+    {
+        var atlas=AssetDatabase.LoadAssetAtPath<Texture2D>(Dir+"Palette.asset");
+        if(!kit || !atlas)throw new InvalidOperationException("Missing street set or city palette");
+        var preview=EditorSceneManager.NewPreviewScene();
+        try
+        {
+            swatch.Clear();fixedAtlas=atlas.GetPixels32();
+            var root=new GameObject(name);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,preview);
+            foreach(var part in kit.models)
+            {
+                if(!Exterior(name,part.mesh.name))continue;
+                var obj=new GameObject(part.mesh.name);
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,preview);
+                obj.transform.SetParent(root.transform,false);
+                obj.AddComponent<MeshFilter>().sharedMesh=part.mesh;
+                obj.AddComponent<MeshRenderer>().sharedMaterials=part.materials;
+            }
+            Build(name,root.transform);
+            AssetDatabase.SaveAssets();
+        }
+        finally {fixedAtlas=null;swatch.Clear();EditorSceneManager.ClosePreviewScene(preview);}
+    }
+
     static int NearestAtlas(Color32 c)
     {
         int best=-1;float score=float.PositiveInfinity;

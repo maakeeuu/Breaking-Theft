@@ -161,7 +161,13 @@ namespace ABQ
             t.maxTextureSize=4096;
             t.textureCompression=TextureImporterCompression.CompressedHQ;
             t.sRGBTexture=!assetPath.EndsWith("_Mask.png",StringComparison.Ordinal);
-            if(assetPath.EndsWith("_Normal.png",StringComparison.Ordinal))t.textureType=TextureImporterType.NormalMap;
+            if(Path.GetFileNameWithoutExtension(assetPath).EndsWith("_Normal",StringComparison.Ordinal))
+            {
+                t.textureType=TextureImporterType.NormalMap;
+                t.sRGBTexture=false;
+            }
+            if(assetPath.Contains("/CO_") || assetPath.Contains("/Selvedge"))
+                t.streamingMipmaps=true;
             if(assetPath.EndsWith("_Cutout.png",StringComparison.Ordinal))
             {
                 t.alphaIsTransparency=true;

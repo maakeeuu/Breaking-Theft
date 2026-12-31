@@ -156,6 +156,7 @@ namespace ABQ
             outside=Respond(outside,yard?1:0,dt,cut,3.5f,5.5f);
             float cover=room switch {
                 InteriorKind.Jesse=>.48f,
+                InteriorKind.Clothing=>.29f,
                 InteriorKind.School or InteriorKind.Saul or InteriorKind.CarWash=>.32f,
                 InteriorKind.Market or InteriorKind.Pollos=>.14f,
                 _=>0

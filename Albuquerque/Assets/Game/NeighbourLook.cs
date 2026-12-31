@@ -55,7 +55,7 @@ namespace ABQ
             new(.896f,.804f,.717f),new(.63f,.485f,.405f),new(.89f,.83f,.78f)};
         static readonly Color[] hair={new(.39f,.3f,.23f),new(.89f,.68f,.48f),new(.55f,.49f,.43f),new(1,.972f,.83f)};
 
-        internal NeighbourLook(int id,GameObject prefab,StreetSet stock,Transform root)
+        internal NeighbourLook(int id,GameObject prefab,StreetSet stock,Transform root,bool indoor=false)
         {
             Woman=id%2==1;
             Job=(Errand)((id*5+1)%7);
@@ -135,7 +135,7 @@ namespace ABQ
             string hat=(id%12) switch{1=>"Sage",2=>"Slate",4=>"Brim",6=>"Clay",9=>"Knit",11=>"Brim",_=>null};
             if(whiskers)Wear(id is 0 or 10?"Trim":"Chin",head,new Vector3(0,1.6f,0),1);
             if(hat!=null)Wear(hat,head,Woman?new Vector3(0,1.616f,.048f):new Vector3(0,1.711f,.059f),Woman?.988f:1.04f);
-            if(id%5==1 || id%5==3 || id%5==4)Wear(id%3==0?"Sport":"Aviator",head,
+            if(!indoor && (id%5==1 || id%5==3 || id%5==4))Wear(id%3==0?"Sport":"Aviator",head,
                 Woman?new Vector3(0,1.574f,.143f):new Vector3(0,1.668f,.164f),Woman?.914f:1.042f);
             if(Job==Errand.Hike || id%8==2)Wear(Woman?"RucksackS":"Rucksack",chest,
                 Woman?new Vector3(0,1.237f,-.056f):new Vector3(0,1.308f,-.098f),Woman?.936f:1);

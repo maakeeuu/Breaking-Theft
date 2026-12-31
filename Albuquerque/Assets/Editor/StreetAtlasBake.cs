@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Unity.Collections;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
@@ -99,6 +100,36 @@ namespace ABQ
                 var rotation=reverse?Matrix4x4.Rotate(Quaternion.Euler(0,180,0)):Matrix4x4.identity;
                 foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))
                     Draw(f,rotation*f.transform.localToWorldMatrix,path=="BloodCargo/Salvage");
+            }
+            public void SiteSet(string name)
+            {
+                var kit=AssetDatabase.LoadAssetAtPath<StreetSet>("Assets/Game/Resources/StreetLife/"+name+".abqset");
+                if(!kit)throw new FileNotFoundException(name);
+                foreach(var part in kit.models)
+                {
+                    if(part.mesh.name.StartsWith("Interior_",StringComparison.Ordinal))continue;
+                    using var data=UnityEditor.MeshUtility.AcquireReadOnlyMeshData(part.mesh);
+                    var m=data[0];
+                    using var vertices=new NativeArray<Vector3>(m.vertexCount,Allocator.TempJob);
+                    m.GetVertices(vertices);
+                    for(int j=0;j<m.subMeshCount;j++)
+                    {
+                        using var indices=new NativeArray<int>(m.GetSubMesh(j).indexCount,Allocator.TempJob);
+                        m.GetIndices(indices,j);
+                        string material=part.materials[j].name;
+                        for(int k=0;k<indices.Length;k+=3)
+                        {
+                            var a=vertices[indices[k]];var b=vertices[indices[k+1]];var c=vertices[indices[k+2]];
+                            float h=(a.y+b.y+c.y)/3;
+                            Surface t=material switch{
+                                "CanyonAsphalt"=>Surface.Pavement,"Roof"=>Surface.Roof,
+                                "Agave" or "Reed"=>Surface.Tree,"Dust"=>Surface.Soil,
+                                "Chalk" or "Stripe" when h<.08f=>Surface.Stripe,
+                                _=>h>=3.9f?Surface.Roof:h>2.8f?Surface.Canopy:h>.47f?Surface.Wall:Surface.Concrete};
+                            Triangle(a,b,c,t);
+                        }
+                    }
+                }
             }
             public void Home()
             {
@@ -237,6 +268,15 @@ namespace ABQ
                 Debug.Log($"ATLAS BAKE {key} {painted} pixels, {ppm:F2} px/m");
             }
         }
+        public static void Canyon()
+        {
+            Directory.CreateDirectory(Output);
+            var sheet=new Sheet(1024,64);
+            sheet.SiteSet("Canyon");
+            sheet.Save("Canyon");
+            HorizonBake.StreetSet(AssetDatabase.LoadAssetAtPath<StreetSet>(
+                "Assets/Game/Resources/StreetLife/Canyon.abqset"),"Canyon");
+        }
         public static void Run()
         {
             Directory.CreateDirectory(Output);
@@ -253,6 +293,7 @@ namespace ABQ
             Site("A1ACarWash",1024,96);
             Site("LosPollos",1024,64);
             Site("Sports",1024,96);
+            Canyon();
             Site("Salvage",2048,256);
             var district=new Sheet(4096,600);
             district.Piermont();district.Home();district.Save("Piermont");

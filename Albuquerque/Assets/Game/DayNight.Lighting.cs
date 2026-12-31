@@ -142,6 +142,13 @@ namespace ABQ
                 case InteriorKind.Jesse:
                     target=Mathf.Lerp(3.55f,4.96f,day+.26f*golden);
                     break;
+                case InteriorKind.Clothing:
+                    // The clerk and fitting bays are a full room behind the shopfront.
+                    // Meter the interior progressively as the customer leaves the glazing.
+                    var entrance=pos-Outfitters.Sites[Outfitters.Inside(pos)];
+                    float depth=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.05f,4.05f,entrance.z));
+                    target=Mathf.Lerp(street-.4f,Mathf.Lerp(2.84f,4.47f,day+.32f*golden),.36f+.64f*depth);
+                    break;
                 case InteriorKind.School:
                 case InteriorKind.Saul:
                 case InteriorKind.CarWash:

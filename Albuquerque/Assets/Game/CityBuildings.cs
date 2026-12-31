@@ -11,6 +11,7 @@ namespace ABQ
         readonly GameObject root = new("Albuquerque landmarks");
         internal Transform Root => root.transform;
         internal readonly FuelStations Stations;
+        internal readonly Outfitters Clothes;
         internal readonly List<VendingMachine> VendingMachines=new();
         readonly List<GameObject> generated = new();
         readonly List<Material> materials = new();
@@ -48,6 +49,7 @@ namespace ABQ
         internal static bool IsPavedLandmark(Vector3 point) =>
             Within(point,BloodCargoProps.Shop,-39,39,-32,32) ||
             FuelStations.OnLot(point) ||
+            Outfitters.OnLot(point) ||
             LosPollosParking(point) ||
             CarWashLot(point) ||
             SchoolLot(point) ||
@@ -77,6 +79,7 @@ namespace ABQ
             LosPollos(LosPollosCentre);
             School(SchoolCentre);
             Stations=new FuelStations(root.transform);
+            Clothes=new Outfitters(root.transform);
             VendingMachines.AddRange(Stations.DrinkMachines);
         }
 

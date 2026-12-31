@@ -472,6 +472,7 @@ namespace ABQ
                 Crowd.Advance(elapsed);
                 ambienceActive=true;
                 MesaCar.World.Stations.Advance(transform.position,Sky.Sun.y,elapsed);
+                MesaCar.World.Clothes.Advance(this,elapsed);
                 foreach(var vehicle in vehicles)vehicle.Coast(elapsed);
                 foreach(var vehicle in vehicles)vehicle.AdvanceSlide(elapsed);
                 Rv?.Drive.AdvanceSlide(elapsed);

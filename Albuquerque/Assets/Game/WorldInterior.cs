@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ABQ
 {
-    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market, School, Pollos }
+    internal enum InteriorKind { Outside, Walter, Jesse, Saul, CarWash, Market, School, Pollos, Clothing }
 
     // Classification of the player's position, not whole landmark parcels.
     // Derive the horizontal footprint from the existing static floor colliders.
@@ -103,6 +103,7 @@ namespace ABQ
         {
             if(!HousePlan.Outside(position.x,position.z))return InteriorKind.Walter;
             if(FuelStations.InShop(position))return InteriorKind.Market;
+            if(Outfitters.Inside(position)>=0)return InteriorKind.Clothing;
             // Do not classify the parcel's continuous foundation collider as
             // indoors: it also carries the two recessed entry porches and walks.
             if(pollos && (position-pollos.position).sqrMagnitude<35f*35f)

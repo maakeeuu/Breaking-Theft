@@ -1,5 +1,9 @@
 # Проверка сборки Windows
 
+## 31 декабря · Canyon Outfitters и торговый зал
+
+Для отдельного каталога проверки запустить игрок с `-abqTest -abqOutfitters -force-d3d12 -screen-width 1920 -screen-height 1080 -abqOutput <dir>`. Признак успеха `ABQ RETAIL complete. Passed = True`. Проверяются буфер от прижатия дверью с обеих сторон, закрытие, доступ по центральному проходу к кассе и обоим местам примерки, напольная коллизия. Снимки Arrival, Inside, Register, Boots, Stock, Bay, Late и Night проверять также визуально.
+
 ## Цельный козырёк и ткань · 31 декабря 2026 года
 
 У `-abqFootTraffic` добавлены макрокадры `Seam1`, `Seam2`, `Seam6`, `Reverse1`, `Reverse2`, `Reverse6`. Проверять стык козырька с тульей, вылет волос и видимость строчек.
