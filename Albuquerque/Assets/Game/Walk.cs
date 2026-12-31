@@ -452,6 +452,7 @@ namespace ABQ
         void Update()
         {
             Quality();
+            if(menu.FittingOpen)return;
             Televisions?.Advance();
             if(SwitchInputLocked || menu.DevelopmentTeleportClosedThisFrame || menu.BatchClosedThisFrame || menu.FilmReleased)
             {
@@ -899,6 +900,12 @@ namespace ABQ
         }
         void LateUpdate()
         {
+            if(menu.FittingOpen)
+            {
+                menu.FittingPose();
+                MesaCar.World.UpdateDistricts(view,transform.position,menu.HighFps,false);
+                return;
+            }
             Televisions?.Interact();
             bool flying=SwitchFlightRunning;
             if(menu.HasCase && !menu.Paused)motion.HoldCase();

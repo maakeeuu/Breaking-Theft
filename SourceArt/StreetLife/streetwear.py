@@ -5,7 +5,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from kiln import *
 from occupant import polish
 from press import corners,sweep
-from mill import sewing,cap,warmer
+from mill import sewing,cap,warmer,straw,fedora
 
 def palette(kit):
     for k,color,metallic,smooth in (
@@ -17,19 +17,6 @@ def palette(kit):
         ('Suede','57493C',0,.26),('Coffee','4C2B22',0,.19)):
         kit.material(k,color,metallic,smooth)
     kit.material('Polarised','27242A',.15,.844,alpha=.83)
-
-
-def ranger(g):
-    dirs=circle(48)
-    ring=lambda a,b,h,dz=0:[V((x*a,y*b,h+dz*x**4-.007*y)) for x,y in dirs]
-    g.shell('Straw',[ring(.099,.109,0),ring(.096,.108,.044),ring(.086,.098,.098),ring(.076,.085,.108),ring(.056,.067,.089)])
-    brim=[ring(.091,.102,.007),ring(.123,.14,.006,.007),ring(.166,.184,-.011,.036),ring(.182,.208,-.02,.057),ring(.183,.208,-.024,.057)]
-    g.shell('Straw',brim,False,flip=True)
-    g.path('Welt',brim[-1],.0023,6,True)
-    g.shell('Leather',[ring(.0995,.1095,.012),ring(.0985,.109,.039)],False)
-    g.path('Welt',ring(.099,.109,.036),.001,5,True)
-    g.block('Zip',(-.098,0,.028),(.006,.042,.024),.002)
-    g.block('Leather',(-.101,0,.028),(.003,.032,.016),.001)
 
 
 def shades(g,sport):
@@ -167,11 +154,12 @@ def build():
     kit=Kit('Streetwear')
     palette(kit)
     sewing(kit)
+    straw(kit)
     kit.material('Whiskers','312520',0,.17)
     kit.material('Taupe','59443A',0,.19)
     for i,(name,make) in enumerate((
         ('Slate',lambda g:cap(g,'Midnight')),('Clay',lambda g:cap(g,'CanyonRed')),
-        ('Sage',lambda g:cap(g,'Joshua')),('Brim',ranger),('Knit',lambda g:warmer(g,'Midnight')),
+        ('Sage',lambda g:cap(g,'Joshua')),('Brim',fedora),('Knit',lambda g:warmer(g,'Midnight')),
         ('Sport',lambda g:shades(g,True)),('Aviator',lambda g:shades(g,False)),
         ('Rucksack',pack),('ToGo',cup),('Kraft',tote),('Flip',mobile),('RucksackS',lambda g: pack(g,True)),
         ('Trim',lambda g:groom(g,0)),('Chin',lambda g:groom(g,1)))):

@@ -182,3 +182,72 @@ def warmer(g,key):
     rows=[hoop(*q)for q in profile]
     patch(g,key,rows,True)
     g.face(key,[p for p,t in rows[-1][:-1]],[t for p,t in rows[-1][:-1]],True)
+
+def straw(kit):
+    # The crown, outer fold and leather sweatband use their own strips on
+    # one chart. Angle is continuous at the back seam. No stitch geometry.
+    n=1024
+    rng=np.random.default_rng(9071)
+    u,v=np.meshgrid(arr(n),arr(n))
+    edge=fade((v-.769)*1700)
+    leather=fade((v-.824)*488)
+    pitch=.39*np.sin(2*pi*u*9)+.2*np.sin(2*pi*u*21)+.53*np.sin(2*pi*u*4)
+    t=v*95+.11*pitch
+    x=u*224+.12*np.sin(2*pi*t)+.18*np.sin(2*pi*u*6)
+    fiber=np.sin(2*pi*x+np.pi*t)*np.sin(2*pi*t)
+    crossing=.5+.5*np.cos(2*pi*(x*.5+np.floor(t)*.5))
+    ridge=np.maximum(.0,np.cos(2*pi*t))
+    grain=rng.normal(size=u.shape).astype('f')
+    straw=.87+.074*fiber+.054*crossing+.051*ridge+.036*grain+.039*pitch
+    shade=fade(1-.24*np.exp(-((v-.385)/.04)**2)-.14*np.exp(-((v-.428)/.051)**2))
+    straw*=shade*(1-.094*edge)
+    base=straw[:,:,None]*rgb('CAA374')
+    h=1.09*fiber+.98*crossing+.6*ridge+.08*grain
+    lines=fade((.003-abs(np.abs(v-.911)-.052))*520)*fade(1.09+np.cos(2*pi*u*172))
+    stamp=fade((.006-abs(np.abs(v-.911)-.063))*456)
+    diamond=fade((.095-abs(np.abs((u*22)%1-.5)+np.abs(v-.911)*11-.38))*13)
+    lid=rgb('59372B')*(.85+.053*grain-.187*stamp+.38*diamond)[:,:,None]
+    lid+=rgb('B88046')*lines[:,:,None]*.61
+    base+=leather[:,:,None]*(lid-base)
+    h+=leather*(.23*grain-.83*stamp+1.24*lines-.45*diamond-h)
+    normal,mask=write_surface('Cerrillos',h,.23+.084*leather+.028*grain,shade,0,.62)
+    textile(kit,'Mesa straw',png('Cerrillos',rgba(base)),normal,mask,.85)
+
+def fedora(g):
+    n=88
+    # Perimeter in the same orientation as the six-panel crown.
+    def row(x,y,z,cv,sweep=0,turn=0):
+        points=[]
+        for i,a in enumerate(steps(n,-pi,pi)):
+            h,k=sin(a),cos(a)
+            rise=sweep*h**4-.007*k+.0011*sin(3*a+1.3)+.0007*cos(5*a)
+            # Front indentations and a shallow crease in the crown top.
+            pinch=1-turn*math.exp(-((abs(a)-.656)/.427)**2)
+            points.append((V((x*h*pinch,y*k*pinch,z+rise)),(i/n,cv)))
+        return points
+    key='Mesa straw'
+    crown=[row(*spec) for spec in [
+        (.098,.112,.002,.023),(.097,.111,.014,.049),(.095,.111,.042,.131,0,.025),
+        (.094,.108,.073,.214,0,.118),(.089,.101,.092,.267,0,.198),
+        (.082,.095,.102,.308,0,.186),(.071,.088,.106,.335,0,.122),
+        (.061,.078,.099,.355,0,.054),(.049,.073,.081,.376),
+        (.019,.058,.078,.394),(.003,.012,.077,.398)]]
+    patch(g,key,crown,True)
+    g.face(key,[p for p,t in crown[-1][:-1]],[t for p,t in crown[-1][:-1]],True)
+    brim=[row(*spec)for spec in [
+        (.092,.104,.007,.416),(.109,.122,.0075,.481,.0003),
+        (.124,.14,.006,.531,.007),(.149,.162,-.002,.61,.019),
+        (.166,.184,-.011,.687,.036),(.18,.206,-.02,.739,.057),
+        (.181,.207,-.019,.748,.057),(.183,.208,-.02,.759,.057),
+        (.1835,.208,-.023,.774,.057),(.182,.207,-.025,.793,.057),
+        (.179,.205,-.024,.803,.057)]]
+    patch(g,key,brim)
+    band=[row(*spec)for spec in [(.098,.112,.01,.834),(.1,.113,.012,.846),(.099,.113,.014,.852),
+        (.0975,.113,.037,.97),(.097,.113,.039,.978),(.096,.111,.04,.983)]]
+    patch(g,key,band,True)
+    for h in (.014,.036):
+        g.rod('Zip',(-.103,-.022,h),(-.103,.022,h),.0019,8)
+    for y in (-.022,.022):
+        g.rod('Zip',(-.103,y,.014),(-.103,y,.036),.0019,8)
+    g.rod('Zip',(-.104,-.022,.026),(-.104,.001,.025),.0013,6)
+    g.oval('Zip',(-.103,.038,.024),(.003,.004,.004),10,5)

@@ -110,6 +110,7 @@ namespace ABQ
             }
             jesseActing.Bind(actor.transform);
             jesse = surfaces;
+            PrepareWardrobe(joints["WW_Head"]);
             if (face.Count != 2) Debug.LogError("Missing Jesse skin or facial hair poses.", actor);
             if (!eyes || left < 0 || right < 0)
             {
@@ -133,6 +134,7 @@ namespace ABQ
             foreach (var surface in walter) surface.enabled = !jesse;
             foreach (var surface in this.jesse) surface.enabled = jesse;
             IsJesse = jesse; Anatomy?.Select(jesse);
+            ApplyOutfit(ClosetNow.wearing);
             walk.CompleteHeroSwitch(destination,!cinematic);
             PoseEyes(0,0);
             PoseFace(0,0);

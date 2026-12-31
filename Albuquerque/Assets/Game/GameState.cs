@@ -18,6 +18,7 @@ namespace ABQ
         public bool hasOther;
         public SavedVitals walterHealth,jesseHealth;
         public SavedAccount walterMoney,jesseMoney;
+        public SavedCloset walterCloset,jesseCloset;
         public SavedItems items;
         public SavedCar mesa,camino;
         public SavedCoach coach;
@@ -36,6 +37,7 @@ namespace ABQ
                 !active.Valid() || hasOther && !other.Valid() ||
                 !walterHealth.Valid(100) || !jesseHealth.Valid(115) ||
                 walterMoney==null || !walterMoney.Valid() || jesseMoney==null || !jesseMoney.Valid() ||
+                walterCloset!=null && !walterCloset.Valid(false) || jesseCloset!=null && !jesseCloset.Valid(true) ||
                 !ducati.Valid() || mesa==null || !mesa.Valid() || camino==null || !camino.Valid() || !coach.Valid() ||
                 items==null || !items.Valid(mesa.trunk,camino.trunk) ||
                 phones==null || phones.Length!=2 || phones[0]==null || !phones[0].Valid(PhoneBook.Walter.Length) ||
@@ -205,6 +207,7 @@ namespace ABQ
                 jesse=cast.IsJesse,activeSeconds=Clock.ActiveSeconds,clockTicks=Clock.Now.Ticks,
                 cash=wallet.Cash,bank=wallet.Bank,objective=SaveObjective,
                 walterMoney=Ledger.For(false).Capture(),jesseMoney=Ledger.For(true).Capture(),
+                walterCloset=cast.Closet(false).Copy(),jesseCloset=cast.Closet(true).Copy(),
                 walterHealth=Health.Capture(false),jesseHealth=Health.Capture(true),
                 items=Wheel.CaptureItems(),phones=Phone.CapturePhones(),
                 televisions=walker.Televisions.Capture(),
@@ -235,6 +238,7 @@ namespace ABQ
             walker.Rv.RestoreCoach(data.coach);
             if(walker.Ducati && data.ducati.present)walker.Ducati.RestoreParked(data.ducati);
             Physics.SyncTransforms();
+            cast.RestoreClosets(data.walterCloset,data.jesseCloset);
             walker.RestoreHeroes(data);
             // ApplyPrepared resets the new actor's passive healing delay on a normal switch.
             Health.RestoreRest((data.jesse?data.jesseHealth:data.walterHealth).rest);

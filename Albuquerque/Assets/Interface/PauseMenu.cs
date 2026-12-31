@@ -44,7 +44,7 @@ namespace ABQ
         internal CastSelector Selector { get; private set; }
         internal HouseKeys Keys { get; private set; }
         internal InventoryWheel Wheel { get; private set; }
-        internal bool Choosing => AppearanceChoosing || Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
+        internal bool Choosing => Dressing || AppearanceChoosing || Selector?.Choosing == true || Wheel?.Choosing == true || walker && walker.SwitchInputLocked;
         internal bool BeginSwitchFlight(bool jesse)
         {
             if(jesse&&!JesseUnlocked){StoryNotice("Джесси станет доступен после школьной смены");return false;}
@@ -306,7 +306,7 @@ namespace ABQ
         public void SetPaused(bool value)
         {
             if(!value){workshopOpen=false;workshopVehicle=null;workshopBike=null;EndBatch();}
-            if (value) { CloseAppearanceMenu(); if(walker)walker.ExitNpcSandbox(); Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
+            if (value) { EndFitting(); CloseAppearanceMenu(); if(walker)walker.ExitNpcSandbox(); Wheel?.Cancel(); Selector?.Cancel(); if(walker)walker.SkipSwitchFlight(); }
             if(value!=Paused){ if(value)cues.Open();else cues.Close(); }
             if(value&&!Paused){ tab=0;ResetMapViewport(); }
             // Keep an active road route when the pause map closes. The route
@@ -338,6 +338,7 @@ namespace ABQ
         void OnDisable()
         {
             if(batch!=null)SetPaused(false);
+            EndFitting(false);
             CloseAppearanceMenu();
             if(walker){walker.ExitNpcSandbox();walker.AbortSwitchFlight();}
             Wheel?.Cancel();
@@ -541,9 +542,11 @@ namespace ABQ
                 return;
             }
             if(batch!=null){UpdateBatch();return;}
+            if(FittingOpen){FittingInput(probeKey);return;}
             if(HandleSwitchInput(probeKey))return;
             if(HandleAppearanceInput(probeKey))return;
             if(AdvanceDevelopmentTeleport(probeKey))return;
+            if(FittingInput(probeKey))return;
             if(!Paused&&player)
             {
                 string next=Location;
@@ -721,6 +724,12 @@ namespace ABQ
         void OnGUI()
         {
             if (Probe.CapturingHead) return;
+            if(FittingOpen && Event.current.type==EventType.Repaint)
+            {
+                Measure();style??=new GUIStyle {alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip};
+                var previous=GUI.color;
+                DrawFitting();GUI.color=previous;return;
+            }
             if(!Paused && walker && walker.SwitchFlightRunning){walker.DrawSwitchFlight();return;}
             if(!Paused && walker && Event.current.type==EventType.Repaint && (AppearanceMenuOpen || walker.NpcSandbox))
             {
@@ -760,6 +769,8 @@ namespace ABQ
                 }
                 if(showFuelPayment)FuelPrompt(sw-354,sh-157,filling?walker.Fuel.Offer:car.FuelOffer);
                 if(StoryVisible && !Phone.Visible && !BloodPhone)DrawStory();
+                if(atWardrobe && HudVisible && !Phone.Visible && !FilmPlaying)
+                    FieldHint(atHome?"Чтобы открыть гардероб,":"Чтобы примерить одежду,","F");
                 if(!Phone.Visible && HudVisible)DrawRvHud();
                 if (Phone.Visible) Phone.Draw();
                 if(BloodPhone)DrawPete();

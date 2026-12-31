@@ -166,7 +166,7 @@ namespace ABQ
                 t.textureType=TextureImporterType.NormalMap;
                 t.sRGBTexture=false;
             }
-            if(assetPath.Contains("/CO_") || assetPath.Contains("/Selvedge"))
+            if(assetPath.Contains("/CO_") || assetPath.Contains("/Selvedge") || assetPath.Contains("/Cut"))
                 t.streamingMipmaps=true;
             if(assetPath.EndsWith("_Cutout.png",StringComparison.Ordinal))
             {

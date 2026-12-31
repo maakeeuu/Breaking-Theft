@@ -88,6 +88,7 @@ namespace ABQ
             foreach(var surface in walter) if(surface)surface.enabled=false;
             foreach(var surface in jesse) if(surface)surface.enabled=false;
             npcIndex=id;model.SetActive(true);
+            ApplyOutfit(0);
             npcMotion=model.GetComponent<WalterMotion>();
             npcDefinition=model.GetComponent<NpcRigDefinition>();
             npcMotion.ResetLocomotion();
@@ -101,6 +102,7 @@ namespace ABQ
             npcIndex=-1;npcMotion=null;npcDefinition=null;
             foreach(var surface in walter)if(surface)surface.enabled=!IsJesse;
             foreach(var surface in jesse)if(surface)surface.enabled=IsJesse;
+            ApplyOutfit(ClosetNow.wearing);
         }
     }
 }

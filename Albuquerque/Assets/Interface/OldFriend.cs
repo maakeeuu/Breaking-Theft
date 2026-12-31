@@ -29,7 +29,7 @@ namespace ABQ
         Vector2? priorRoute, jobRoute;
         bool manualRoute;
         internal static readonly bool StoryTest = Probe.Active &&
-            System.Array.Exists(System.Environment.GetCommandLineArgs(), a=>a is "-abqOldFriend" or "-abqState" or "-abqCargo" or "-abqTitle" or "-abqSchoolRepair" or "-abqStreetDamage");
+            System.Array.Exists(System.Environment.GetCommandLineArgs(), a=>a is "-abqOldFriend" or "-abqState" or "-abqCargo" or "-abqTitle" or "-abqSchoolRepair" or "-abqStreetDamage" or "-abqWardrobe");
         bool OnJob => (job!=Job.Bill && job!=Job.Done) || scene.HasValue;
         internal bool HasCase => CarryingRecovery || job is Job.Carry or Job.Load && !scene.HasValue;
         internal bool FilmPlaying => scene.HasValue || BloodFilm;

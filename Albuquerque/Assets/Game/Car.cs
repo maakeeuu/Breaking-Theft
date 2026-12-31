@@ -129,6 +129,7 @@ namespace ABQ
             {
                 if(inside==value)return;
                 inside=value;
+                if(actorCast)actorCast.HideHeadwear(value);
                 if(IsJesse)SetCabinHeadHidden(value);
             }
         }

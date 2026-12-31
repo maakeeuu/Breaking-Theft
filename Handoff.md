@@ -1,5 +1,9 @@
 # Передача проекта другу и GPT-6.3 Astra
 
+## Canyon Outfitters · покупки и домашние гардеробы
+
+Запустить Blender 5.3 в фоне с `--factory-startup --python SourceArt/StreetLife/tailor.py -- <путь.blend>`. Программа считывает исходную футболку и скелет из CharacterAnimationPhaseII, кроит жилет по поверхности и экспортирует FieldVest.fbx, Fabrics.abqset и текстуры Cut*. Для головных уборов аналогично вызвать streetwear.py. Плетение полевой шляпы, стёжка и вышивка запечены в цвете, нормалях и масках. Unity импортирует FBX с OutfitImport, перепривязывает к 10 суставам рубашки. Для принудительного импорта вызвать `ABQ.OutfitImport.Refresh`. Порядок вещей в Wardrobe.cs хранится в сохранениях, новые вещи добавлять только в конец своего списка.
+
 ## 31 декабря · Canyon Outfitters и торговый зал
 
 Из корня репозитория запустить `py SourceArt/StreetLife/canyon_textures.py <директория кэша>`, затем Blender 5.3 `-b --factory-startup --python-exit-code 1 --python SourceArt/StreetLife/canyon.py -- <путь к сцене.blend>`, после импорта в Unity выполнить `ABQ.StreetAtlasBake.Canyon`. Этот вызов обновляет подложку и обе версии горизонта без изменения общей палитры. Проверенные текстуры и Canyon.abqset уже включены, сети в игре не требуется.
