@@ -5,6 +5,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from kiln import *
 from occupant import polish
 from press import corners,sweep
+from mill import sewing,cap,warmer
 
 def palette(kit):
     for k,color,metallic,smooth in (
@@ -17,36 +18,6 @@ def palette(kit):
         kit.material(k,color,metallic,smooth)
     kit.material('Polarised','27242A',.15,.844,alpha=.83)
 
-def baseball(g,key):
-    # Low-profile six panel crown, matching dart lines, eyelets and curved peak.
-    angles=circle(40)
-    def ring(x,y,t):
-        r=cos(t)**.74
-        dip=.0043*sin(t*.71)*cos(6*math.atan2(y,x))
-        return V((x*(.096*r+dip),y*(.111*r+dip)+.002*max(0,y),.109*sin(t)+.005*y*r))
-    rows=[[ring(x,y,t)for x,y in angles]for t in steps(11,0,1.56)]
-    g.shell(key,rows,False)
-    for i in range(6):
-        a=i*pi/3
-        g.path('Welt' if key!='Indigo' else 'Lining',[ring(cos(a),sin(a),t)for t in steps(12,.004,1.516)],.0014,5)
-        d=a+pi/6
-        centre=ring(cos(d),sin(d),.568)
-        normal=V((cos(d),sin(d),.41))
-        g.rod('Zip',centre-normal*.002,centre+normal*.002,.0041,10)
-        g.rod('Shadow',centre,centre+normal*.0022,.0023,9)
-    g.oval(key,(0,0,.108),(.012,.012,.007),12,5)
-    g.path('Lining',rows[0],.0034,7,True)
-    def peak(t,q):
-        return V((.092*t,.057+.045*(1-t*t)+q*(.042+.045*(1-t**4)),.009-.021*t*t-.024*q**1.73))
-    brim=[[peak(t,q)for t in steps(26,-1,1)]for q in steps(7)]
-    g.grid(key,brim)
-    g.grid('Lining',[[v-Z*.004 for v in row]for row in brim],flip=True)
-    g.path(key,brim[-1],.003,7)
-    for s in (1,-1):g.path(key,[row[s if s==-1 else 0]for row in brim],.003,6)
-    for q in (.813,.915):g.path('Welt',[peak(t,q)+Z*.0008 for t in steps(25,-.973,.973)],.00058,5)
-    # Embroidered mountain with a small sunset.
-    g.path('Ecru',[(-.033,.104,.042),(-.009,.095,.073),(.005,.109,.049),(.014,.098,.064),(.033,.104,.042)],.0024,6)
-    g.oval('Russet',(.024,.097,.068),(.006,.003,.006),10,5)
 
 def ranger(g):
     dirs=circle(48)
@@ -59,19 +30,7 @@ def ranger(g):
     g.path('Welt',ring(.099,.109,.036),.001,5,True)
     g.block('Zip',(-.098,0,.028),(.006,.042,.024),.002)
     g.block('Leather',(-.101,0,.028),(.003,.032,.016),.001)
-    for i in range(8):
-        t=i/8
-        g.path('Canvas',ring(.125+t*.054,.14+t*.062,.005-.023*t,.008+.044*t),.0006,4,True)
 
-def knit_cap(g):
-    def hoop(h,r):return [V((x*.096*r,y*.109*r,h))for x,y in circle(36)]
-    rings=[hoop(z,r) for z,r in ((-.014,1),(.029,1.029),(.073,.989),(.11,.891),(.136,.654),(.148,.354),(.15,.077))]
-    g.shell('Indigo',rings,False)
-    g.shell('Indigo',[hoop(-.016,1.018),hoop(-.008,1.067),hoop(.044,1.054),hoop(.048,1.033)],False)
-    for x,y in circle(64):
-        g.rod('Lining',(x*.102,y*.116,-.011),(x*.101,y*.114,.043),.001,5)
-    g.block('Leather',(-.025,.112,.014),(.045,.005,.033),.002,(0,0,14))
-    g.rod('Ecru',(-.029,.113,.012),(-.029,.117,.012),.009,10)
 
 def shades(g,sport):
     key='Rubber' if sport else 'Zip'
@@ -207,11 +166,12 @@ def groom(g,style):
 def build():
     kit=Kit('Streetwear')
     palette(kit)
+    sewing(kit)
     kit.material('Whiskers','312520',0,.17)
     kit.material('Taupe','59443A',0,.19)
     for i,(name,make) in enumerate((
-        ('Slate',lambda g:baseball(g,'Indigo')),('Clay',lambda g:baseball(g,'Russet')),
-        ('Sage',lambda g:baseball(g,'Olive')),('Brim',ranger),('Knit',knit_cap),
+        ('Slate',lambda g:cap(g,'Midnight')),('Clay',lambda g:cap(g,'CanyonRed')),
+        ('Sage',lambda g:cap(g,'Joshua')),('Brim',ranger),('Knit',lambda g:warmer(g,'Midnight')),
         ('Sport',lambda g:shades(g,True)),('Aviator',lambda g:shades(g,False)),
         ('Rucksack',pack),('ToGo',cup),('Kraft',tote),('Flip',mobile),('RucksackS',lambda g: pack(g,True)),
         ('Trim',lambda g:groom(g,0)),('Chin',lambda g:groom(g,1)))):
@@ -219,6 +179,14 @@ def build():
         make(g)
         ob=kit.put(name,g,((i%4)*.861,(i//4)*.717,.408))
         polish(ob.data,41)
+        if i<3:
+            import bmesh
+            bm=bmesh.new()
+            bm.from_mesh(ob.data)
+            errors=[e for e in bm.edges if not e.is_manifold or not e.is_contiguous]
+            assert not errors,(name,len(errors),[tuple(e.verts[0].co) for e in errors[:3]])
+            print(name,'cap and peak share closed edges. Triangles',len(ob.data.loop_triangles))
+            bm.free()
     kit.save(file_arg())
 
 if __name__=='__main__':build()

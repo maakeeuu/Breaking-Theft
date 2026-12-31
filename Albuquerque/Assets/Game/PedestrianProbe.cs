@@ -85,6 +85,13 @@ namespace ABQ
                 if(i==2 || i==5 || i==6 || i==9)yield return Photo("Back"+i,p-fwd*2.39f+street*1.74f+Vector3.up*1.31f,p+Vector3.up*1.235f,29);
                 if(i==2 || i==6 || i==9 || i==0 || i==13)yield return Photo("Profile"+i,p-fwd*.26f+street*2.32f+Vector3.up*1.58f,p+Vector3.up*(h.Look.Height-.36f),24);
                 if(i==6 || i==13 || i==3)yield return Photo("Grip"+i,p+fwd*.72f-street*2.1f+Vector3.up*1.51f,p+Vector3.up*(h.Look.Height-(i==3?.76f:.36f)),27);
+                if(i==6 || i==1 || i==2)
+                {
+                    var head=h.Root.GetComponentsInChildren<Transform>().First(node=>node.name=="NPC_WW_Head");
+                    var point=head.position+Vector3.up*.116f+h.Root.forward*.089f;
+                    yield return Photo("Seam"+i,point+h.Root.forward*.405f+street*.605f-Vector3.up*.057f,point,13);
+                    yield return Photo("Reverse"+i,point+h.Root.forward*.425f-street*.599f+Vector3.up*.036f,point,15);
+                }
                 h.Rest();
             }
             var a=crowd.People[0];var b=crowd.People[1];

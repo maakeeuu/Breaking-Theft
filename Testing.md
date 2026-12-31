@@ -1,5 +1,9 @@
 # Проверка сборки Windows
 
+## Цельный козырёк и ткань · 31 декабря 2026 года
+
+У `-abqFootTraffic` добавлены макрокадры `Seam1`, `Seam2`, `Seam6`, `Reverse1`, `Reverse2`, `Reverse6`. Проверять стык козырька с тульей, вылет волос и видимость строчек.
+
 ## Пешеходы · 31 декабря 2026 года
 
 `-abqTest -abqFootTraffic -force-d3d12 -screen-width 1920 -screen-height 1080 -abqOutput <каталог>`. Проверить `ABQ WALKERS complete. Passed = True`, отсутствие `Array index` и исключений, кадры `Grip6`, `Grip13`, `Coffee`, `Profile2`, `Startle`. Для проверки водителя на месте сценарий останавливает шаг человека, затем отдельно проверяет уклонение в движении. `-abqTraffic` изолирует транспорт от прохожих.
