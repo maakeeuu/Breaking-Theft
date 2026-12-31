@@ -88,17 +88,19 @@ namespace ABQ
             (1500, "1,5 км"), (2000, "2 км"), (3000, "3 км"),
             (5000, "5 км"), (10000, "10 км"), (36000, "Без ограничений")
         };
-        enum Row { Sound, Look, Quality, DrawDistance, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, HighFps, Shadows, Lighting, Antialias, Anisotropy, SpeedBlur, Play, WriteSave, LoadSave, MainMenu, Quit }
+        enum Row { Sound, Look, Quality, DrawDistance, Upscaler, Trace, VSync, Resolution, Full, Hud, Fps, Traffic, HighFps, Shadows, Lighting, Antialias, Anisotropy, SpeedBlur, Play, WriteSave, LoadSave, MainMenu, Quit }
+        static readonly string[] TrafficOptions={"Выкл.","Низкая","Обычная","Высокая"};
+        internal int TrafficLevel { get; private set; }=2;
         static readonly string[] Labels = {
             "Громкость звука", "Чувствительность мыши", "Качество графики", "Дальность прорисовки", "Масштабирование",
             "Трассировка лучей", "Вертикальная синхронизация", "Разрешение",
-            "Полный экран", "Мини-карта", "Счётчик FPS", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "Размытие при движении", "Продолжить", "Сохранить игру", "Загрузить игру", "Главное меню", "Выйти из игры"
+            "Полный экран", "Мини-карта", "Счётчик FPS", "Плотность трафика", "Высокий ФПС", "Тени", "Отражения и свет", "Сглаживание", "Анизотропная фильтрация", "Размытие при движении", "Продолжить", "Сохранить игру", "Загрузить игру", "Главное меню", "Выйти из игры"
         };
         static readonly string[] SettingInfo = {
             "Общая громкость игры", "Скорость поворота камеры", "Тени, отражения и освещение", "Как далеко видны дороги и здания",
             "Исходное разрешение или доступное масштабирование FSR / DLSS", "Затенение контактов через DXR",
             "Синхронизация с монитором", "Размер изображения в пикселях", "Режим без рамки или окно",
-            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Меньше мелких деталей вдали",
+            "Карта, подсказки, прицел и патроны", "Текущая частота кадров и время кадра", "Сколько машин на дорогах", "Меньше мелких деталей вдали",
             "Тени солнца и луны", "Отражения и непрямой свет",
             "Сглаживание краёв объектов", "Чёткость текстур под углом","\u041c\u044f\u0433\u043a\u043e\u0435 \u0440\u0430\u0437\u043c\u044b\u0442\u0438\u0435 \u043f\u043e \u043a\u0440\u0430\u044f\u043c \u043a\u0430\u0434\u0440\u0430 \u043d\u0430 \u0432\u044b\u0441\u043e\u043a\u043e\u0439 \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u0438 \u0442\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442\u0430"
         };
@@ -150,6 +152,7 @@ namespace ABQ
             volume = Get("volume", 80, 0, 100);
             sensitivity = Get("sensitivity", 100, 25, 200);
             speedBlurPercent = Get("speedBlur",45,0,100);
+            TrafficLevel = Get("traffic",2,0,3);
             GraphicsLevel = Get("quality", useHigh ? 1 : 2, 0, 2);
             distanceStep = Get("drawDistance", 3, 0, DistanceSteps.Length - 1);
             vsync = Get("sync", Probe.Active ? 0 : 1, 0, 1) != 0;
@@ -282,6 +285,7 @@ namespace ABQ
             PlayerPrefs.SetInt(Prefix + "volume", volume);
             PlayerPrefs.SetInt(Prefix + "sensitivity", sensitivity);
             PlayerPrefs.SetInt(Prefix + "speedBlur", speedBlurPercent);
+            PlayerPrefs.SetInt(Prefix + "traffic", TrafficLevel);
             PlayerPrefs.SetInt(Prefix + "quality", GraphicsLevel);
             PlayerPrefs.SetInt(Prefix + "drawDistance", distanceStep);
             PlayerPrefs.SetInt(Prefix + "sync", vsync ? 1 : 0);
@@ -442,6 +446,7 @@ namespace ABQ
                 case Row.Hud: HudVisible = !HudVisible; break;
                 case Row.Fps: fpsVisible = !fpsVisible; break;
                 case Row.HighFps: highFps = !highFps; break;
+                case Row.Traffic: TrafficLevel=(TrafficLevel+dir+4)%4;break;
                 case Row.Shadows: lighterShadows = !lighterShadows; break;
                 case Row.Lighting: lighterLighting = !lighterLighting; break;
                 case Row.Resolution:
@@ -1036,6 +1041,7 @@ namespace ABQ
                 }
                 case Row.Fps: return OnOff(fpsVisible);
                 case Row.HighFps: return OnOff(highFps);
+                case Row.Traffic: return TrafficOptions[TrafficLevel];
                 case Row.Shadows: return Budget.CheapShadows ? "Упрощённые" : "По профилю";
                 case Row.Lighting: return Budget.CheapLighting ? "Упрощённые" : "По профилю";
                 case Row.Antialias: return Upscaler.OwnsAntialiasing ? "В масштабировании" : GraphicsSampling.AaLabel;

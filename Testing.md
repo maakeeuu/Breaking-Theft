@@ -1,5 +1,9 @@
 # Проверка сборки Windows
 
+## Уличный транспорт · 31 декабря 2026 года
+
+В настройках есть «Плотность трафика». Доступны «Выкл.», «Низкая», «Обычная» и «Высокая». В час пик верхние границы равны 0, 8, 15 и 22. При обычной настройке запустить Windows-плеер с `-abqTest -abqTraffic -force-d3d12 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -abqOutput <папка> -logFile <лог>`. Проверить строку `ABQ TRAFFIC complete. Passed = True`, отсутствие исключений до выключения и снимки Nose, Tail, Night, Impact, ElCaminoScale и Flow.
+
 ## Камера пешком и стоимость кадра
 
 В видимом Windows-плеере добавьте к обычным аргументам проверки `-abqTest -force-d3d12 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -abqOutput <новая папка> -logFile <лог>` один набор флагов.

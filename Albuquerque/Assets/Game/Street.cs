@@ -583,7 +583,8 @@ namespace ABQ
             float radius=Mathf.Sqrt(halfWidth*halfWidth+halfLength*halfLength+top*top);
             foreach(var otherVehicle in vehicleHulls)
             {
-                if(otherVehicle.Length==0 || !otherVehicle[0] || otherVehicle[0].transform==hulls[0].transform)continue;
+                if(otherVehicle.Length==0 || !otherVehicle[0] || !otherVehicle[0].gameObject.activeInHierarchy ||
+                   otherVehicle[0].transform==hulls[0].transform)continue;
                 // Include the RV's tall roof when either vehicle is on its side.
                 if((otherVehicle[0].transform.position-to).sqrMagnitude>(radius+6.5f)*(radius+6.5f))continue;
                 foreach(var other in otherVehicle)

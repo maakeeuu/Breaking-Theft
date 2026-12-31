@@ -192,6 +192,27 @@ namespace ABQ
             Car ca=null,cb=null;
             foreach(var c in Vehicles){if(c.Root==mover)ca=c;else if(c.Root==target)cb=c;}
             bool ar=Rv!=null && Rv.Root==mover,br=Rv!=null && Rv.Root==target;
+            if((ca!=null || ar) && target.TryGetComponent<TrafficContact>(out var streetCar))
+            {
+                var agent=streetCar.Car;
+                Vector3 axis=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
+                Vector3 travel=Vector3.ProjectOnPlane(incoming,Vector3.up);
+                Vector3 centre=ar?Rv.Drive.AxleCentre:mover.position;
+                var mass=ar?VehicleMass.Coach:ca.RoadMass;
+                float yaw=ar?Rv.Drive.RoadYaw:ca.RoadYaw;
+                float offset=Vector3.Cross(point-centre,axis).y;
+                float lever=Vector3.Cross(point-target.position,axis).y;
+                float closingSpeed=Vector3.Dot(agent.VelocityAt(point)-travel,axis)-yaw*offset;
+                if(closingSpeed<=.38f)return false;
+                bool loose=ca!=null && ca.FreeContact;
+                float response=loose?ca.NormalResponse(point,axis):1/mass.Kg+offset*offset/mass.YawMoment;
+                float impulse=closingSpeed/(response+(1+lever*lever*.49f)/agent.Mass);
+                agent.ReleaseBody(agent.Motion,point,-axis*impulse);
+                if(loose)ca.PushBody(point,axis*impulse);
+                else if(ar)Rv.Drive.Slide.Start(travel+axis*(impulse/mass.Kg),yaw+impulse*offset/mass.YawMoment,target);
+                else ca.Slide.Start(travel+axis*(impulse/mass.Kg),yaw+impulse*offset/mass.YawMoment,target);
+                return true;
+            }
             if((ca==null && !ar) || (cb==null && !br) ||
                 (ar || br) && Rv.Drive.Airborne || ca!=null && ca.Airborne && !ca.FreeContact ||
                 cb!=null && cb.Airborne && !cb.FreeContact)return false;

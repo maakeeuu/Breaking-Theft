@@ -1183,6 +1183,7 @@ namespace ABQ
                 Application.Quit(failed?1:0);yield break;
             }
             if(Array.IndexOf(args,"-abqPiermont")>=0){yield return PiermontTour();yield break;}
+            if(Array.IndexOf(args,"-abqTraffic")>=0){yield return TrafficRoute();yield break;}
             if(Array.IndexOf(args,"-abqFollow")>=0){yield return FollowRoute();yield break;}
             if(Array.IndexOf(args,"-abqStreetCost")>=0){yield return StreetCost();yield break;}
             if(Array.IndexOf(args,"-abqPerfFixed")>=0)

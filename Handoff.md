@@ -1,5 +1,11 @@
 # Передача проекта другу и GPT-6.3 Astra
 
+## Уличный транспорт · 31 декабря 2026 года
+
+Сначала запустить `pwsh -File SourceArt/StreetLife/PrintShop.ps1`. Затем `blender -b --factory-startup --python-exit-code 1 -P SourceArt/StreetLife/fleet.py -- <путь к Fleet.blend>`. Без дополнительных аргументов создаются три уровня детализации в Fleet.abqset, карты материалов и редактируемая сцена. Если добавить имя кузова и driver, сохраняется только сцена для осмотра. StreetSetImporter распаковывает меши и карты HDRP в редакторе. Контактные объёмы и оси берутся из той же выгрузки.
+
+За основу взяты размеры и фотографии [Ford F-150 SuperCab](https://en.wikipedia.org/wiki/Ford_F-Series_(eleventh_generation)), [Chevrolet Tahoe GMT900](https://en.wikipedia.org/wiki/Chevrolet_Tahoe), [Camry XV40](https://en.wikipedia.org/wiki/Toyota_Camry_(XV40)), [Civic Coupé](https://en.wikipedia.org/wiki/Honda_Civic_(eighth_generation)) и [Grand Caravan 2008](https://en.wikipedia.org/wiki/Dodge_Caravan). Марки, отделка и мелкие детали адаптированы для игры. Фотографии и чужие модели в набор не входят.
+
 ## Кроны и локальные тени
 
 Для пересборки четырёх ветвей в Blender 5.3 запустите `blender -b --factory-startup --python-exit-code 1 -P SourceArt/Albuquerque/Modules/canopy.py -- Albuquerque/Assets/World/Piermont/PiermontBoughs.png 2048 <путь.blend>`. Последний аргумент необязателен. Сохраняйте совпадение порога импорта и альфа-теста 0,48. Не уменьшайте атлас кэшированных точечных теней до 4096 без пересмотра раскладки. Три источника по шесть граней требуют 18 мест, при стороне 4096 помещается 16.

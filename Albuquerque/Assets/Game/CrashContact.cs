@@ -118,6 +118,7 @@ namespace ABQ
             if(!target)return null;
             if(Rv!=null && Rv.Root==target)return Rv.Drive;
             if(Vehicles!=null)foreach(var car in Vehicles)if(car.Root==target)return other=car;
+            if(target.TryGetComponent<TrafficContact>(out var road))return road.Car;
             return null;
         }
     }
