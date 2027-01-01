@@ -28,18 +28,18 @@ namespace ABQ
         readonly struct MapRoad
         {
             internal readonly float coordinate,start,end,width;
-            internal readonly bool vertical,major,surveyed;
+            internal readonly bool vertical,major,surveyed,course;
             internal readonly Vector2 a,b;
-            internal MapRoad(float coordinate,float start,float end,float width,bool vertical,bool major)
+            internal MapRoad(float coordinate,float start,float end,float width,bool vertical,bool major,bool course=false)
             {
                 this.coordinate=coordinate;this.start=start;this.end=end;this.width=width;
-                this.vertical=vertical;this.major=major;surveyed=false;
+                this.vertical=vertical;this.major=major;surveyed=false;this.course=course;
                 a=vertical?new Vector2(coordinate,start):new Vector2(start,coordinate);
                 b=vertical?new Vector2(coordinate,end):new Vector2(end,coordinate);
             }
             internal MapRoad(Vector2 a,Vector2 b,float width)
             {
-                this.a=a;this.b=b;this.width=width;surveyed=true;
+                this.a=a;this.b=b;this.width=width;surveyed=true;course=false;
                 vertical=Mathf.Abs(b.y-a.y)>Mathf.Abs(b.x-a.x);
                 major=false;coordinate=start=end=0;
             }
@@ -54,6 +54,19 @@ namespace ABQ
                 roads.Add(new MapRoad(segment.coordinate,segment.start,segment.end,segment.width,segment.vertical,segment.major));
             AddPiermontRoads(roads);
             roads.Add(new MapRoad(-34.506f,284f,300f,10.1f,false,false));
+            // These edges terminate on the apron. Through traffic and GPS
+            // routes between unrelated addresses stay on public roads.
+            for(int i=0;i<LaunchRamp.Sites.Length;i++)
+            {
+                var s=LaunchRamp.Sites[i];
+                var e=LaunchRamp.Entry(i);
+                if(i==0)roads.Add(new MapRoad(e.y,330,e.x,12,false,false,true));
+                roads.Add(new MapRoad(e.y,e.x,s.Start-9,11,false,false,true));
+                roads.Add(new MapRoad(e.x,e.y,e.y+(i==0?13.5f:33),9,true,false,true));
+                roads.Add(new MapRoad(e.y+13.5f,e.x,s.Start+222,8,false,false,true));
+                roads.Add(new MapRoad(s.Start+222,e.y,e.y+13.5f,11,true,false,true));
+                roads.Add(new MapRoad(e.y,s.Start+61,s.Start+222,12,false,false,true));
+            }
             return roads.ToArray();
         }
         // World-space placements are shared with the landmark spawners. The
@@ -87,10 +100,10 @@ namespace ABQ
                 new(CityBuildings.SaulOfficeCentre,PlaceKind.Law,"Офис Сола","SaulOffice",64,41.8f,30.7f,11,-14,0,-3.55f),
                 new(CityBuildings.LosPollosCentre,PlaceKind.Diner,"Los Pollos Hermanos","LosPollos",64,46,44.8f,0,-14,0,5.4f),
                 new(BloodCargoProps.Shop,PlaceKind.Sport,"Good Sport Dick","Sports",96,78,64,0,-31),
-                new(BloodCargoProps.Yard,PlaceKind.Salvage,"South Valley Auto Salvage","Salvage",256,210,170,0,-85),
-                new(new Vector3(Street.LaunchStart,0,Street.LaunchZ),PlaceKind.Ramp,"Трамплин",null,0,
-                    Street.LaunchEnd-Street.LaunchStart,2*Street.LaunchHalfWidth,-7,0,(Street.LaunchEnd-Street.LaunchStart)/2)
+                new(BloodCargoProps.Yard,PlaceKind.Salvage,"South Valley Auto Salvage","Salvage",256,210,170,0,-85)
             };
+            foreach(var s in LaunchRamp.Sites)
+                sites.Add(new MapBuilding(s.World(),PlaceKind.Ramp,s.Name,null,0,541,37.5f,-251,0,-7.5f,8));
             for(int i=0;i<Outfitters.Sites.Length;i++)
                 sites.Add(new MapBuilding(Outfitters.Sites[i],PlaceKind.Clothes,i==0?"Canyon · Пирмонт":"Canyon · Южная долина",
                     "Canyon",64,Outfitters.Width,Outfitters.Depth,8.2f,-16.8f));
@@ -239,7 +252,7 @@ namespace ABQ
             Box(viewport,new Color32(30,44,41,large?(byte)245:(byte)224));
             foreach(var road in MapRoads)
             {
-                if(road.surveyed)continue;
+                if(road.surveyed || road.course)continue;
                 Vector2 a,b;
                 if(road.vertical)
                 {
@@ -282,14 +295,7 @@ namespace ABQ
                 }
             }
             bool districtVisible=DrawAtlasGround(viewport,origin,size);
-            if(size>.48f)
-            {
-                float x=origin.x+Street.LaunchStart*size, y=origin.y-Street.LaunchZ*size;
-                float length=(Street.LaunchEnd-Street.LaunchStart)*size;
-                Box(x,y-Street.LaunchHalfWidth*size,length,Street.LaunchHalfWidth*2*size,Muted);
-                for(int stripe=1;stripe<4;stripe++)
-                    Box(x+length*stripe/4,y-2*size,Mathf.Max(1f,size*.25f),4*size,Ink);
-            }
+            DrawJumpPlans(viewport,origin,size);
             float u=large?1.25f:.94f;
             if(size>.46f)
             {

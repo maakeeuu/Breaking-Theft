@@ -70,8 +70,7 @@ namespace ABQ
         // over paving or roofs. Reject the entire ramp, including its sides.
         static bool Allowed(Vector3 p,bool paper)
         {
-            if(p.x>Street.LaunchStart-1 && p.x<Street.LaunchEnd+1 &&
-                Mathf.Abs(p.z-Street.LaunchZ)<Street.LaunchHalfWidth+1)return false;
+            if(LaunchRamp.OnPad(p))return false;
             if(!paper)return Street.IsDustSurface(p);
             if(CityBuildings.IsPavedLandmark(p) || JesseHouseSite.AuthoredParcel(p))return false;
             return (p.x>=-55 && p.x<=60 && p.z>=-27.9f && p.z<=-18) || RoadNetwork.IsPaved(p);

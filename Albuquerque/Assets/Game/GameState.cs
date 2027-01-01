@@ -59,7 +59,7 @@ namespace ABQ
 
         // A checkpoint is a separate GameState and passes through this same
         // migration on restore. Do not shift the surrounding city or the roads.
-        internal const int PiermontLayout=1;
+        internal const int CurrentLayout=2;
         internal static Vector3 FromOldLayout(Vector3 p)
         {
             var school=p+CityBuildings.SchoolCentre-new Vector3(240f,.652f,279.9f);
@@ -74,16 +74,28 @@ namespace ABQ
 
         internal void RestoreLayout()
         {
-            if(mapRevision>=PiermontLayout)return;
-            static void Move(ref SavedPose pose)=>pose.position=FromOldLayout(pose.position);
-            static void MovePin(ref Vector2 pin)
+            if(mapRevision>=CurrentLayout)return;
+            Vector3 Relocate(Vector3 p)
             {
-                var point=FromOldLayout(new Vector3(pin.x,0,pin.y));
+                if(mapRevision==0)return FromOldLayout(p);
+                // Revision 1 had the launcher beside the school. Move the
+                // deck occupants only, preserving heights and lateral offset.
+                if(p.x>=385 && p.x<=405 && Mathf.Abs(p.z-316.1f)<=Street.LaunchHalfWidth)
+                    return p+new Vector3(Street.LaunchStart-385,0,Street.LaunchZ-316.1f);
+                return p;
+            }
+            void Move(ref SavedPose pose)=>pose.position=Relocate(pose.position);
+            void MovePin(ref Vector2 pin)
+            {
+                var legacy=mapRevision==0?new Vector2(158,-27.1f):new Vector2(378,316.1f);
+                if((pin-legacy).sqrMagnitude<.01f){pin=LaunchRamp.Entry(0);return;}
+                var point=Relocate(new Vector3(pin.x,0,pin.y));
                 pin=new Vector2(point.x,point.z);
             }
             Move(ref active.pose);
             if(hasOther)Move(ref other.pose);
             Move(ref mesa.pose);Move(ref camino.pose);Move(ref coach.pose);
+            if(ducati.present)Move(ref ducati.pose);
             Move(ref items.keyPose);Move(ref items.gunPose);
             for(int i=0;i<items.loose.Length;i++)Move(ref items.loose[i].pose);
             Move(ref story.truckOrigin);
@@ -91,7 +103,7 @@ namespace ABQ
             if(story.hasPrior)MovePin(ref story.prior);
             if(story.hasJobRoute)MovePin(ref story.jobRoute);
             if(story.otherHasTarget)MovePin(ref story.otherTarget);
-            mapRevision=PiermontLayout;
+            mapRevision=CurrentLayout;
         }
 
         internal static bool TimeValid(long ticks)=>ticks>0 && ticks<=DateTime.MaxValue.Ticks;
@@ -202,7 +214,7 @@ namespace ABQ
             var wallet=Ledger.For(cast.IsJesse);
             var data=new GameState
             {
-                mapRevision=GameState.PiermontLayout,
+                mapRevision=GameState.CurrentLayout,
                 ducati=walker.Ducati?walker.Ducati.CaptureParked():default,
                 jesse=cast.IsJesse,activeSeconds=Clock.ActiveSeconds,clockTicks=Clock.Now.Ticks,
                 cash=wallet.Cash,bank=wallet.Bank,objective=SaveObjective,

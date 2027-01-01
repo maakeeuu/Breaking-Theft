@@ -1,5 +1,9 @@
 # Передача проекта другу и GPT-6.3 Astra
 
+## 01.01.2027 · Четыре площадки для прыжков
+
+Исходники площадок в SourceArt/StreetLife. Запустить StripSigns.ps1, затем Blender 5.3 с `-b --factory-startup --python-exit-code 1 --python SourceArt/StreetLife/causeway.py -- <путь к .blend>`. Course.abqset содержит 57 мешей и 61 физическую форму. ABQ.LaunchRampCheck.Run сверяет высоты. Сохранения ревизии 0 и 1 учитывают перенос трамплина через CurrentLayout=2.
+
 ## Canyon Outfitters · покупки и домашние гардеробы
 
 Запустить Blender 5.3 в фоне с `--factory-startup --python SourceArt/StreetLife/tailor.py -- <путь.blend>`. Программа считывает исходную футболку и скелет из CharacterAnimationPhaseII, кроит жилет по поверхности и экспортирует FieldVest.fbx, Fabrics.abqset и текстуры Cut*. Для головных уборов аналогично вызвать streetwear.py. Плетение полевой шляпы, стёжка и вышивка запечены в цвете, нормалях и масках. Unity импортирует FBX с OutfitImport, перепривязывает к 10 суставам рубашки. Для принудительного импорта вызвать `ABQ.OutfitImport.Refresh`. Порядок вещей в Wardrobe.cs хранится в сохранениях, новые вещи добавлять только в конец своего списка.

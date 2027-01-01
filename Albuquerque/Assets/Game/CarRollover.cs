@@ -195,7 +195,7 @@ namespace ABQ
         float DepartureRoll(Vector3 point,Quaternion heading)
         {
             // At the outer edge only one row of tyres receives the ramp impulse.
-            float side=point.z-Street.LaunchZ;
+            float side=point.z-LaunchRamp.Sites[LaunchRamp.Region(point.x)].Z;
             float beyond=Mathf.Abs(side)+model.HalfTrack-Street.LaunchHalfWidth;
             float overhang=Mathf.InverseLerp(.06f,.70f,beyond);
             float outside=Mathf.Sign(side)*(heading*Vector3.right).z;

@@ -1,48 +1,83 @@
 using System.Collections.Generic;
 using UnityEngine;
-using Object=UnityEngine.Object;
 
 namespace ABQ
 {
-    // Eastbound shoulder on the collector; the main road stays open both ways.
-    // The deck, pedestrian collider and wheel contacts share the same 0.5 m spans.
-    internal sealed class LaunchRamp : System.IDisposable
+    // The exported surface, physical deck and contact solver share 0.5 m spans.
+    // Positions refer to the entry seam. The separated service lane leads back
+    // to the start, clear of the landing line and public traffic.
+    internal sealed class LaunchRamp
     {
-        const float Start=Street.LaunchStart,End=Street.LaunchEnd,Z=Street.LaunchZ,Half=Street.LaunchHalfWidth,Step=.5f,Base=-.04f;
-        const float North=Z+Half,South=Z-Half;
-        readonly List<Mesh> meshes=new();
-        readonly List<Material> finishes=new();
-        internal readonly MeshCollider Deck;
+        internal const float Base=-.04f,Length=20,Half=2.7f;
+        const float Step=.5f;
+        internal readonly struct Site
+        {
+            internal readonly string Name;
+            internal readonly float Start,Z,Gain,Last;
+            internal float End=>Start+Length;
+            internal Site(string name,float x,float z,float gain,float last)
+            {Name=name;Start=x;Z=z;Gain=gain;Last=last;}
+            internal Vector3 World(float x=0,float z=0)=>new(Start+x,Base,Z+z);
+            internal float Rise(float x)=>Gain*(x<10?.017f*x*x:.34f*(x-5));
+            // Preserve a half-millimetre tolerance at the distant strip edges.
+            internal bool Covers(Vector3 p)=>p.x>=Start && p.x<=End && Mathf.Abs(p.z-Z)<=Half+.0005f;
+        }
 
-        // Ease the entry over 10 m, then hold a constant 34% grade until takeoff.
-        static float Rise(float run)=>run<10 ? .017f*run*run : .34f*(run-5);
+        internal static readonly Site[] Sites={
+            new("Прыжок · Бетонный завод",Street.LaunchStart,Street.LaunchZ,1,38.415f),
+            new("Прыжок · Кабельный двор",-1760,-1833,.841f,36.025f),
+            new("Прыжок · Терминал",-5856,-3888,1.077f,44.795f),
+            new("Прыжок · Товарная станция",-11858,-7933,1.146f,55.375f)
+        };
+        // Map sectors do not overlap even with the longest approaches included.
+        internal static int Region(float x)=>x>0?0:x> -3700?1:x> -8500?2:3;
+        internal static Vector2 Entry(int index)
+        {
+            var s=Sites[index];
+            return new Vector2(s.Start-251,s.Z);
+        }
+        internal static bool IsDeck(Vector3 p)=>Sites[Region(p.x)].Covers(p);
+        internal static bool OnPad(Vector3 p)
+        {
+            int id=Region(p.x);
+            var site=Sites[id];
+            float x=p.x-site.Start;
+            if(x< -278 || x>263)return false;
+            float z=p.z-site.Z;
+            if(z< -10.7f || z>26.8f)return false;
+            if(z< -6.8f)return x>=16 && x<=242;
+            if(z<=6.8f || z>=9.3f && z<=17.7f)return true;
+            if(z<9.3f)return x<=-224 || x>=188 || x>=-14 && x<=57;
+            return id!=0 && (Mathf.Abs(x+251)<=27-(z-17.7f)*1.097f || Mathf.Abs(x-222)<=27-(z-17.7f)*1.097f);
+        }
+
         internal static bool Surface(Vector3 p,out float height,out Vector3 uphill)
         {
-            if(!Street.IsRamp(p)){height=0;uphill=Vector3.zero;return false;}
-            float run=p.x-Start;
+            var site=Sites[Region(p.x)];
+            if(!site.Covers(p)){height=0;uphill=Vector3.zero;return false;}
+            float run=p.x-site.Start;
             float a=Mathf.Floor(run/Step)*Step;
-            float rise=Rise(a),grade=(Rise(a+Step)-rise)/Step;
+            float rise=site.Rise(a),grade=(site.Rise(a+Step)-rise)/Step;
             height=Base+rise+(run-a)*grade;
             uphill=new Vector3(grade,0,0);
             return true;
         }
 
-        // Only traffic approaching the vertical faces from below can strike
-        // them. The ramp itself supports the wheels, including the exit lip.
         internal static bool ApproachingWall(Vector3 from,Vector3 to)
         {
-            if(from.x>End && to.x<from.x && from.y<Base+Rise(End-Start)-.18f)return true;
-            if(Mathf.Abs(from.z-Z)<=Half || Mathf.Abs(to.z-Z)>=Mathf.Abs(from.z-Z))return false;
-            return from.y+.18f<Base+Rise(Mathf.Clamp(from.x-Start,0,End-Start));
+            var site=Sites[Region(from.x)];
+            if(from.x>site.End && to.x<from.x && from.y<Base+site.Rise(Length)-.18f)return true;
+            float side=Mathf.Abs(from.z-site.Z);
+            return side>Half+.0005f && Mathf.Abs(to.z-site.Z)<side &&
+                from.y+.18f<Base+site.Rise(Mathf.Clamp(from.x-site.Start,0,Length));
         }
 
-        // A slow car settles onto its underbody as the leading tyres clear
-        // the edge. Keep the trailing axle on the deck until the centre tips.
         internal static float Overhang(Vector3 p,Quaternion heading,float halfBase,float speed)
         {
+            var site=Sites[Region(p.x)];
             float span=halfBase*Mathf.Abs((heading*Vector3.forward).x);
-            if(span<.3f || p.x<=End-span)return 0;
-            float over=Mathf.SmoothStep(0,1,1-(End-p.x)/span);
+            if(span<.3f || p.x<=site.End-span)return 0;
+            float over=Mathf.SmoothStep(0,1,1-(site.End-p.x)/span);
             return .09f*over*(1-Mathf.SmoothStep(0,1,Mathf.Abs(speed)/6));
         }
 
@@ -52,11 +87,14 @@ namespace ABQ
         internal struct Edge
         {
             Vector3 outward;
+            readonly int region;
             float angle,angularSpeed,settle;
 
             internal Edge(Vector3 point,Vector3 grade,float sag,float span)
             {
-                outward=point.x>End?Vector3.right:Vector3.forward*Mathf.Sign(point.z-Z);
+                region=Region(point.x);
+                var site=Sites[region];
+                outward=point.x>site.End?Vector3.right:Vector3.forward*Mathf.Sign(point.z-site.Z);
                 settle=outward.x>0?sag:0;
                 angle=-Mathf.Atan(Vector3.Dot(outward,grade)-settle/Mathf.Max(.3f,span));
                 angularSpeed=0;
@@ -67,18 +105,19 @@ namespace ABQ
             {
                 slope=default;
                 if(outward==Vector3.zero)return false;
-                float d=outward.x>0?point.x-End:Mathf.Abs(point.z-Z)-Half;
+                var site=Sites[region];
+                float d=outward.x>0?point.x-site.End:outward.z*(point.z-(site.Z+Half*outward.z));
                 float reach=Mathf.Abs(Vector3.Dot(rotation*Vector3.forward,outward))*length+
                             Mathf.Abs(Vector3.Dot(rotation*Vector3.right,outward))*width;
-                if(d>=reach || point.x>End+length+width)
+                if(d>=reach || point.x>site.End+length+width)
                 {
                     outward=Vector3.zero;
                     return false;
                 }
 
-                float run=Mathf.Clamp(point.x-Start,0,End-Start);
-                float height=Base+Rise(run)-settle*(1-Mathf.SmoothStep(0,1,d/reach*2));
-                float grade=outward.x>0?0:Mathf.Min(.34f,.034f*run);
+                float run=Mathf.Clamp(point.x-site.Start,0,Length);
+                float height=Base+site.Rise(run)-settle*(1-Mathf.SmoothStep(0,1,d/reach*2));
+                float grade=outward.x>0?0:site.Gain*Mathf.Min(.34f,.034f*run);
                 // At speed the free trajectory already clears the obstacle.
                 // Let the axle plane follow it without imparting any impulse.
                 if(Vector3.Dot(velocity,outward)>=6f && d>0)
@@ -112,120 +151,121 @@ namespace ABQ
             }
         }
 
-        sealed class Panels
+        readonly MeshCollider[] decks=new MeshCollider[Sites.Length];
+        readonly ViewBand[] bands=new ViewBand[Sites.Length];
+        Vector3 lastEye=new(0,2000,0);
+        internal bool IsDeckCollider(Collider surface,Vector3 from)=>decks[Region(from.x)]==surface;
+
+        sealed class ViewBand
         {
-            readonly List<Vector3> v=new();
-            readonly List<Vector2> uv=new();
-            readonly List<int> indices=new();
-
-            internal void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+            internal Transform site;
+            internal MeshRenderer core,far;
+            internal readonly List<Renderer> near=new();
+            internal readonly List<Renderer> props=new();
+            internal int state=-1;
+            internal void Select(Vector3 eye)
             {
-                int i=v.Count;
-                v.Add(a);v.Add(b);v.Add(c);v.Add(d);
-                float across=(b-a).magnitude,along=(d-a).magnitude;
-                uv.Add(Vector2.zero);uv.Add(new Vector2(0,across));
-                uv.Add(new Vector2(along,across));uv.Add(new Vector2(along,0));
-                indices.Add(i);indices.Add(i+1);indices.Add(i+2);
-                indices.Add(i);indices.Add(i+2);indices.Add(i+3);
-            }
-
-            internal Mesh Mesh(string name)
-            {
-                Mesh m=new(){name=name};
-                m.SetVertices(v);m.SetUVs(0,uv);m.SetTriangles(indices,0);
-                m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
-                return m;
+                var off=eye-site.position-Vector3.right*24;
+                float d=off.sqrMagnitude;
+                int next=d< (state==0?215*215:186*186)?0:d<(state<=1?430*430:386*386)?1:2;
+                if(state==next)return;
+                state=next;
+                if(far){core.enabled=state<2;far.enabled=state>=2;}
+                foreach(var renderer in near)renderer.forceRenderingOff=state!=0;
+                foreach(var renderer in props)renderer.forceRenderingOff=state==2;
             }
         }
 
-        internal LaunchRamp(Transform parent)
+        internal void UpdateVisibility(Camera view)
         {
-            var steel=new Panels();var yellow=new Panels();var black=new Panels();
-            Vector3 At(float x,float z,float lift=0)
-            {
-                var p=new Vector3(x,0,z);
-                if(!Surface(p,out float y,out _))y=Street.Height(p);
-                p.y=y+lift;
-                return p;
-            }
-            void Band(Panels target,float x,float end,float z,float width,float lift)=>
-                target.Quad(At(x,z,lift),At(x,z+width,lift),At(end,z+width,lift),At(end,z,lift));
-
-            for(float x=Start;x<End;x+=Step)
-            {
-                float b=x+Step;
-                Band(steel,x,b,South,North-South,0);
-                steel.Quad(new Vector3(x,-.1f,North),new Vector3(b,-.1f,North),At(b,North),At(x,North));
-                steel.Quad(new Vector3(b,-.1f,South),new Vector3(x,-.1f,South),At(x,South),At(b,South));
-                // Inlaid expansion joints and alternating edge paint.
-                if((x-Start)%2==0)Band(black,x,x+.045f,South,North-South,.009f);
-                var edge=(x-Start)%1==0?yellow:black;
-                Band(edge,x,b,South,.25f,.015f);
-                Band(edge,x,b,North-.25f,.25f,.015f);
-                Band(yellow,x,b,South+.32f,.06f,.012f);
-                Band(yellow,x,b,North-.38f,.06f,.012f);
-            }
-            steel.Quad(new Vector3(End,-.1f,South),At(End,South),At(End,North),new Vector3(End,-.1f,North));
-            // Uprights, diagonal braces and a hazard stripe beneath the lip.
-            for(int side=-1;side<=1;side+=2)
-            {
-                float z=Z+side*Half;
-                void Web(Panels group,Vector3 a,Vector3 b,Vector3 c,Vector3 d)
-                {
-                    Vector3 offset=Vector3.forward*(side*.015f);
-                    if(side>0)group.Quad(a+offset,b+offset,c+offset,d+offset);
-                    else group.Quad(d+offset,c+offset,b+offset,a+offset);
-                }
-                for(float x=Start+4;x<End;x+=2)
-                {
-                    var a=new Vector3(x,0,z);var b=new Vector3(x+.12f,0,z);
-                    Web(black,a,b,At(x+.12f,z,-.11f),At(x,z,-.11f));
-                    Web(black,b,b+Vector3.right*.16f,At(x+2,z,-.11f),At(x+1.84f,z,-.11f));
-                    Web(yellow,At(x,z,-.11f),At(x+2,z,-.11f),At(x+2,z),At(x,z));
-                }
-            }
-            for(int i=0;i<12;i++)
-            {
-                float z=South+.45f*i;
-                var top=new Vector3(End+.012f,Base+Rise(End-Start),z);
-                (i%2==0?yellow:black).Quad(top-Vector3.up*.32f,top,top+Vector3.forward*.45f,top+new Vector3(0,-.32f,.45f));
-            }
-            // Guide the right-hand lane onto the shoulder. Each chevron sits
-            // on a flat span or a constant grade, never through the entry arc.
-            foreach(float offset in new[]{-83f,-63f,-43f,-28f,-17f,-9f,-4f,10f,13f,16f})
-            {
-                float x=Start+offset;
-                float z=Mathf.Lerp(Z+2.1f,Z,Mathf.InverseLerp(-83,-17,offset));
-                Vector3 V(float dx,float dz)=>At(x+dx,z+dz,.023f);
-                yellow.Quad(V(0,-1.55f),V(1.3f,0),V(1.83f,0),V(.53f,-1.55f));
-                yellow.Quad(V(1.3f,0),V(0,1.55f),V(.53f,1.55f),V(1.83f,0));
-            }
-
-            var template=GameObject.Find("Street__FtCement").GetComponent<Renderer>().sharedMaterial;
-            GameObject Build(string name,Panels panels,Color tint,float metallic)
-            {
-                var obj=new GameObject(name);obj.transform.SetParent(parent,false);
-                var mesh=panels.Mesh(name);meshes.Add(mesh);
-                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var mat=new Material(template){name=name};
-                mat.SetColor("_BaseColor",tint);
-                mat.SetFloat("_Metallic",metallic);
-                mat.SetFloat("_Smoothness",.34f);
-                finishes.Add(mat);
-                obj.AddComponent<MeshRenderer>().sharedMaterial=mat;
-                return obj;
-            }
-            var deck=Build("Launch ramp deck",steel,new Color(.28f,.33f,.37f),.58f);
-            Deck=deck.AddComponent<MeshCollider>();
-            Deck.sharedMesh=meshes[0];
-            Build("Launch ramp safety yellow",yellow,new Color(1.6f,.68f,.012f),0);
-            Build("Launch ramp joints",black,new Color(.045f,.055f,.07f),.25f);
+            var eye=view.transform.position;
+            if((eye-lastEye).sqrMagnitude<25)return;
+            lastEye=eye;
+            foreach(var group in bands)group.Select(eye);
         }
 
-        public void Dispose()
+        internal static MeshCollider Shape(Transform root,StreetSet set,string key,string title)
         {
-            foreach(var m in meshes)Object.Destroy(m);
-            foreach(var mat in finishes)Object.Destroy(mat);
+            var go=new GameObject(title);
+            go.transform.SetParent(root,false);
+            var col=go.AddComponent<MeshCollider>();
+            col.sharedMesh=set["Collision_"+key].mesh;
+            return col;
+        }
+
+        // All meshes, lighting sockets and physics proxies come from Course.abqset.
+        // No local copies of the shared meshes or HDRP materials are allocated.
+        internal LaunchRamp(Transform parent,StreetDamage damage=null)
+        {
+            var set=StreetSet.Load("Course");
+            for(int i=0;i<Sites.Length;i++)
+            {
+                var site=Sites[i];
+                var root=new GameObject(site.Name).transform;
+                root.SetParent(parent,false);
+                root.localPosition=site.World();
+                if(Mathf.Abs(set.Point("Lip"+i).Centre.y-site.Rise(Length))>.0005f ||
+                   Mathf.Abs(set.Point("Clear"+i).Centre.x-site.Last)>.0005f)
+                    throw new System.IO.InvalidDataException("Stale course export at "+site.Name);
+                var band=bands[i]=new ViewBand{site=root};
+                set.Place("Apron",root,shadows:false);
+                if(i!=0)set.Place("Links",root,shadows:false);
+                set.Place("Deck"+i,root);
+                band.near.Add(set.Place("Rivets"+i,root));
+                band.core=set.Place("Cargo"+i,root);
+                if(set.Has("Far"+i))band.far=set.Place("Far"+i,root);
+                band.near.Add(set.Place("Detail"+i,root));
+                decks[i]=Shape(root,set,"Deck"+i,"Launch ramp deck");
+                if(set.Has("Collision_Cargo"+i))Shape(root,set,"Cargo"+i,"Course obstacle "+i);
+                string prefix="S"+i+"_";
+                foreach(var d in set.proxies)
+                {
+                    if(d.key.StartsWith("Pad",System.StringComparison.Ordinal) ||
+                       d.key.StartsWith(prefix,System.StringComparison.Ordinal) ||
+                       i!=0 && d.key.StartsWith("Link",System.StringComparison.Ordinal))
+                        StreetSet.Solid(d,root);
+                }
+                string exclusive="Only"+i+"_";
+                foreach(var marker in set.points)
+                {
+                    if(!marker.key.StartsWith("Both_",System.StringComparison.Ordinal) &&
+                       !marker.key.StartsWith(exclusive,System.StringComparison.Ordinal))continue;
+                    var id=marker.key.Split('_')[1];
+                    var prop=Furniture(set,root,damage,id,marker.Centre,marker.yaw);
+                    band.props.Add(prop);
+                }
+                band.Select(Vector3.zero);
+            }
+        }
+
+        internal static MeshRenderer Furniture(StreetSet set,Transform root,StreetDamage damage,string key,Vector3 position,float yaw)
+        {
+            var renderer=set.Place(key,root,position,yaw);
+            string proxy="Prop_"+key;
+            foreach(var shape in set.proxies)
+            {
+                if(shape.key!=proxy)continue;
+                if(damage)damage.MountTrial(renderer,shape);
+                else StreetSet.Solid(shape,renderer.transform);
+                return renderer;
+            }
+            throw new System.IO.InvalidDataException("Missing physical course prop "+key);
+        }
+    }
+
+    internal sealed partial class StreetDamage
+    {
+        internal void MountTrial(MeshRenderer surface,StreetSet.Datum shape)
+        {
+            string key=surface.name;
+            bool small=key.StartsWith("Cone",System.StringComparison.Ordinal) || key=="Drum";
+            bool panel=key.StartsWith("Board",System.StringComparison.Ordinal);
+            var item=small?Mounted("course marker",surface.transform,key=="Drum"?6:2,.36f,.61f,6.6f):
+                panel?Mounted("course barrier",surface.transform,24,1.51f,.54f,3.98f):
+                key=="Radar"?Mounted("radar",surface.transform,69,4.2f,.37f,2.1f):
+                Mounted("distance sign",surface.transform,8,.66f,.62f,5.2f);
+            item.originals=new Renderer[]{surface};
+            Hull(item,shape.Centre,shape.Size);
         }
     }
 }

@@ -194,7 +194,7 @@ namespace ABQ
             switch(prop.kind)
             {
                 case "post":case "boards":case "mail":Noise(point,timber,.78f,loud);break;
-                case "bin":case "smCan":case "service bin":case "refuse cart":case "cartons":
+                case "bin":case "smCan":case "service bin":case "refuse cart":case "cartons":case "course marker":
                     Noise(point,rattle,.81f,loud);break;
                 case "wood fence":Noise(point,timber,.81f,loud);break;
                 default:Noise(point,metal,.65f,loud);break;

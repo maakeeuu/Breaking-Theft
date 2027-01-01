@@ -20,7 +20,31 @@ namespace ABQ
                 }
                 return best>0?best:10.1f;
             }
-            return new StreetPlan(navigationNodes,navigationEdges,Width);
+            // GPS can reach a trial start. Do not send through traffic or
+            // sidewalk walkers down a runway or its return lane.
+            bool Closed(Vector2 a,Vector2 b)
+            {
+                foreach(var road in MapRoads)
+                {
+                    if(!road.course)continue;
+                    var axis=road.vertical?Vector2.up:Vector2.right;
+                    var side=road.vertical?Vector2.right:Vector2.up;
+                    if(Mathf.Abs(Vector2.Dot(a,side)-road.coordinate)>.21f ||
+                       Mathf.Abs(Vector2.Dot(b,side)-road.coordinate)>.21f)continue;
+                    float x=Vector2.Dot(a,axis),y=Vector2.Dot(b,axis);
+                    if(Mathf.Min(x,y)>=road.start-.21f && Mathf.Max(x,y)<=road.end+.21f)return true;
+                }
+                return false;
+            }
+            var streets=new List<List<int>>(navigationEdges.Count);
+            for(int i=0;i<navigationEdges.Count;i++)
+            {
+                var open=new List<int>(navigationEdges[i].Count);
+                foreach(int j in navigationEdges[i])
+                    if(!Closed(navigationNodes[i],navigationNodes[j]))open.Add(j);
+                streets.Add(open);
+            }
+            return new StreetPlan(navigationNodes,streets,Width);
         }
     }
 

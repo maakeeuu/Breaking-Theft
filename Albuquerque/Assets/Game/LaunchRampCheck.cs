@@ -21,7 +21,7 @@ namespace ABQ
                 var lip=new Vector3(Street.LaunchEnd-(side?2:0),0,
                     Street.LaunchZ+(side?Street.LaunchHalfWidth:0));
                 if(!LaunchRamp.Surface(lip,out float top,out var grade))
-                    throw new Exception("Missing edge surface");
+                    throw new Exception($"Missing edge surface {lip:F6} side={side} region={LaunchRamp.Region(lip.x)} expected {LaunchRamp.Sites[0].World(20):F6}");
                 lip.y=top;
                 float length=pickup?2.63f:2.45f;
                 float halfBase=pickup?1.49f:1.375f;
@@ -66,25 +66,28 @@ namespace ABQ
             var world = new Street(test.transform);
             var hull = new[] { box };
             Physics.SyncTransforms();
-            var deck = GameObject.Find("Launch ramp deck").GetComponent<MeshCollider>();
             var pump = new Vector3(267, -.039f, 338);
             if (!FuelStations.OnLot(pump) || !FuelStations.NearPump(pump) ||
                 Mathf.Abs(Street.WheelHeight(pump)-pump.y)>.005f ||
                 PiermontDistrict.Sample(pump,out _,out _) || !RoadNetwork.IsPaved(pump+Vector3.back*13))
                 throw new Exception("Sol Mesa approach or fuel interaction is disconnected");
-            foreach (float x in new[]{ Street.LaunchStart-1, Street.LaunchEnd+15 })
+            foreach(var site in LaunchRamp.Sites)
             {
-                var point = new Vector3(x,0,Street.LaunchZ);
-                if (PiermontDistrict.Sample(point,out _,out _) ||
-                    !RoadNetwork.TryHeight(point,out float road) || Mathf.Abs(Street.WheelHeight(point)-road)>.005f)
-                    throw new Exception("Ramp is disconnected from the frontage road at "+point);
-            }
-            for (int i=0; i<=38; ++i)
-            {
-                var point = new Vector3(Street.LaunchStart+.25f+.5f*i, 0, Street.LaunchZ);
-                if (!deck.Raycast(new Ray(point + Vector3.up*8,Vector3.down),out var hit,10) ||
-                    Mathf.Abs(hit.point.y-Street.Height(point))>.003f)
-                    throw new Exception("Ramp collider mismatch at "+point);
+                var deck=GameObject.Find(site.Name+"/Launch ramp deck").GetComponent<MeshCollider>();
+                foreach(float x in new[]{-245f,-1,site.Last+12})
+                {
+                    var point=site.World(x);
+                    if(PiermontDistrict.Sample(point,out _,out _) || !LaunchRamp.OnPad(point) ||
+                        Mathf.Abs(Street.WheelHeight(point)-LaunchRamp.Base)>.005f)
+                        throw new Exception("Ramp is disconnected from the apron at "+point);
+                }
+                for(int i=0;i<40;i++)foreach(float side in new[]{-2.45f,0,2.45f})
+                {
+                    var point=site.World(.25f+.5f*i,side);
+                    if(!deck.Raycast(new Ray(point+Vector3.up*8,Vector3.down),out var hit,10) ||
+                        Mathf.Abs(hit.point.y-Street.Height(point))>.003f)
+                        throw new Exception("Ramp collider mismatch at "+point);
+                }
             }
             foreach (bool pickup in new[]{ false, true })
             {
@@ -105,11 +108,15 @@ namespace ABQ
                         before=after;
                     }
                 }
-                Sweep(new Vector3(Street.LaunchStart-83,0,Street.LaunchZ),Vector3.right*.2f,515,90);
-                Sweep(new Vector3(Street.LaunchEnd+15,0,Street.LaunchZ),Vector3.right*.25f,276,90);
+                foreach(var site in LaunchRamp.Sites)
+                {
+                    Sweep(site.World(-251),Vector3.right*.2f,1355,90);
+                    Sweep(site.World(site.Last+4),Vector3.right*.25f,684,90);
+                    Sweep(site.World(224,13.4f),Vector3.left*.5f,948,270);
+                }
                 Sweep(new Vector3(16,0,-22),Vector3.forward*.05f,100,0);
             }
-            foreach (var group in new[]{("Vehicle",22),("Steps",32),("LCR",7)})
+            foreach (var group in new[]{("Vehicle",23),("Steps",32),("LCR",7)})
             {
                 var clips=Resources.LoadAll<AudioClip>(group.Item1);
                 if (clips.Length!=group.Item2) throw new Exception("Unexpected clip count for "+group.Item1);
@@ -117,7 +124,7 @@ namespace ABQ
                     if(clip.frequency!=48000 || clip.channels!=1 || clip.samples<1000)
                         throw new Exception("Invalid import "+clip.name);
             }
-            Debug.Log("ABQ CHECK passed: ramp mesh, both lower hulls at approach, landing and house curb, 61 mono clips");
+            Debug.Log("ABQ CHECK passed: 480 ramp samples, both lower hulls at four approaches, landings, return lanes and house curb, 62 mono clips");
         }
     }
 }

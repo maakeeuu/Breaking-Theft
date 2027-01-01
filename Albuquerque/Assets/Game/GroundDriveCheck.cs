@@ -59,7 +59,7 @@ namespace ABQ
             Need(Street.TyreSurface(Start(-3845.9f))==RoadCompound.Gravel,"gravel");
             Need(Street.TyreSurface(Start(-3825))==RoadCompound.Sand,"sand");
             Need(Street.TyreSurface(JesseHouseSite.Centre+new Vector3(8,0,6))==RoadCompound.Grass,"lawn");
-            Need(Street.TyreSurface(new Vector3(178,0,Street.LaunchZ))==RoadCompound.Pavement,"launch ramp");
+            Need(Street.TyreSurface(new Vector3(Street.LaunchStart+13,0,Street.LaunchZ))==RoadCompound.Pavement,"launch ramp");
             GroundRide ride=default;
             var mixed=ride.Footprint(Start(-3846.9f),East,2.75f,.794f,VehicleMass.Mesa,0,0,H);
             var split=ride.Feedback(VehicleMass.Mesa,1,1,0,true);

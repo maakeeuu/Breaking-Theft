@@ -663,6 +663,14 @@ namespace ABQ
             {
                 Rect mapRect=MapViewportRect();
                 if(ChoosePlace(mapRect,mouse,click,Input.GetMouseButtonDown(1),Hit(KeyCode.G)))return;
+                if(placeIndex)
+                {
+                    int page=Hit(KeyCode.PageDown)?1:Hit(KeyCode.PageUp)?-1:0;
+                    if(page!=0 && ScrollPlaces(mapRect,page*VisiblePlaces(mapRect)))return;
+                    float wheel=Input.mouseScrollDelta.y;
+                    if(wheel!=0 && new Rect(mapRect.x+22,mapRect.y+117,325,mapRect.height-117).Contains(mouse) &&
+                       ScrollPlaces(mapRect,wheel<0?2:-2))return;
+                }
                 if(Hit(KeyCode.R) && SelectMissionPin(mapRect,mouse,true))return;
                 float zoomDelta=mapRect.Contains(mouse)?Input.mouseScrollDelta.y:0f;
                 if(Hit(KeyCode.Equals)||Hit(KeyCode.KeypadPlus)||Hit(KeyCode.PageUp))zoomDelta+=1f;

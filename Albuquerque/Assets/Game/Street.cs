@@ -13,7 +13,7 @@ namespace ABQ
         internal const float Limit=12500f;
         const float Desert=-.05f,WalkFront=-15.65f;
         const float LotW=-5.85f,LotE=21.4f,LotN=20.5f;
-        internal const float LaunchStart=385,LaunchEnd=LaunchStart+20,LaunchZ=316.1f,LaunchHalfWidth=2.7f;
+        internal const float LaunchStart=616,LaunchEnd=LaunchStart+LaunchRamp.Length,LaunchZ=-636,LaunchHalfWidth=LaunchRamp.Half;
         const float TerrainTileSize=2500f;
         static readonly bool OriginalTerrainBatch=Probe.Active &&
             System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-abqOriginalTerrain")>=0;
@@ -97,6 +97,7 @@ namespace ABQ
         internal void UpdateDistricts(Camera view,Vector3 feet,bool highFps,bool inFlight)
         {
             roads.UpdateVisibility(view);
+            launch.UpdateVisibility(view);
             districts.Update(view,feet,highFps,inFlight);
         }
         readonly LaunchRamp launch;
@@ -159,7 +160,7 @@ namespace ABQ
         static bool In(float value,float low,float high)=>value>=low && value<=high;
         readonly PiermontDistrict district;
 
-        internal static bool IsRamp(Vector3 p)=>In(p.x,LaunchStart,LaunchEnd) && In(p.z,LaunchZ-LaunchHalfWidth,LaunchZ+LaunchHalfWidth);
+        internal static bool IsRamp(Vector3 p)=>LaunchRamp.IsDeck(p);
         internal static bool RampSurface(Vector3 p,out float height,out Vector3 uphill)=>LaunchRamp.Surface(p,out height,out uphill);
         const float StepLimit=.235f;
         static RaycastHit[] supportHits=new RaycastHit[12];
@@ -266,6 +267,7 @@ namespace ABQ
         static float RoadHeight(Vector3 p,out bool district)
         {
             district=false;
+            if(LaunchRamp.OnPad(p))return LaunchRamp.Base;
             if(FuelStations.OnLot(p))return -.039f;
             if(Outfitters.OnLot(p))return Outfitters.Ground;
             if(SchoolGround.TryGrade(p,out var schoolGrade))return schoolGrade;
@@ -278,7 +280,7 @@ namespace ABQ
         // crossing or a forecourt takes precedence over an adjacent verge.
         internal static RoadCompound TyreSurface(Vector3 p)
         {
-            if(IsRamp(p) || RoadNetwork.IsPaved(p) || CityBuildings.IsPavedLandmark(p))
+            if(LaunchRamp.OnPad(p) || RoadNetwork.IsPaved(p) || CityBuildings.IsPavedLandmark(p))
                 return RoadCompound.Pavement;
             if(JesseHouseSite.AuthoredParcel(p))
                 return JesseLawn(JesseHouseSite.Centre-p)?RoadCompound.Grass:RoadCompound.Pavement;
@@ -336,7 +338,7 @@ namespace ABQ
 
         internal static bool IsDustSurface(Vector3 p,bool includeShoulders)
         {
-            if(IsRamp(p))return false;
+            if(LaunchRamp.OnPad(p))return false;
             if(!In(p.x,-Limit,Limit) || !In(p.z,-Limit,Limit))return false;
             if(CityBuildings.IsPavedLandmark(p))return false;
             if(includeShoulders?RoadNetwork.TryHeight(p,out _):RoadNetwork.IsPaved(p))return false;
@@ -382,7 +384,7 @@ namespace ABQ
             district.GetComponent<StreetDamage>().InstallCity(buildings.Root);
             CachePavement(buildings.Root);
             districts=new DistrictVisibility(buildings.Root);
-            launch=new LaunchRamp(ground.transform);
+            launch=new LaunchRamp(ground.transform,district.GetComponent<StreetDamage>());
 
             var chunks=new Dictionary<(int x,int z),DesertChunk>();
             void Slab(float x0,float x1,float z0,float z1,float y)
@@ -562,7 +564,7 @@ namespace ABQ
                 // Another hull can already have released a compound street prop.
                 if(!other.enabled)continue;
                 if(other.gameObject==ground || CanClimb(other.bounds,road) || other.TryGetComponent<PiermontGround>(out _))continue;
-                if(other==launch.Deck && !LaunchRamp.ApproachingWall(from,to))continue;
+                if(launch.IsDeckCollider(other,from) && !LaunchRamp.ApproachingWall(from,to))continue;
                 other.transform.GetPositionAndRotation(out var pos,out var rot);
                 foreach(var hull in hulls)
                 {
@@ -615,7 +617,6 @@ namespace ABQ
         {
             pavements.Clear();
             districts?.Dispose();
-            launch?.Dispose();
             if(district)Object.Destroy(district.gameObject);
             buildings?.Dispose();
             roads?.Dispose();

@@ -20,7 +20,7 @@ namespace ABQ
         static readonly string[] categories={"Все","Дома","Места","Авто","АЗС"};
         readonly int[] placesByDistance=new int[MapBuildings.Length];
         readonly float[] travelMetres=new float[MapBuildings.Length];
-        int placeGroup;
+        int placeGroup,placeOffset;
         bool placeIndex;
         int selectedPlace=-1;
         static Vector2 PlanPoint(Vector2 origin,Vector2 world,float size)=>origin+new Vector2(world.x,-world.y)*size;
@@ -146,6 +146,21 @@ namespace ABQ
         static Rect PlaceToggle(Rect r)=>new(r.x+22,r.y+80,167,37);
         static Rect PlaceRow(Rect r,int i)=>new(r.x+22,r.y+152+i*34,325,34);
         static Rect CategoryButton(Rect r,int i)=>new(r.x+22+i*65,r.y+117,65,35);
+        static int VisiblePlaces(Rect r)=>Mathf.Max(1,Mathf.FloorToInt((r.height-196)/34));
+        int FilteredPlaces()
+        {
+            int total=0;
+            foreach(var place in MapBuildings)if(InGroup(place.kind))total++;
+            return total;
+        }
+        bool ScrollPlaces(Rect r,int delta)
+        {
+            if(!placeIndex)return false;
+            int limit=Mathf.Max(0,FilteredPlaces()-VisiblePlaces(r));
+            int next=Mathf.Clamp(placeOffset+delta,0,limit);
+            if(next!=placeOffset){placeOffset=next;cues.Tick();}
+            return limit>0;
+        }
         bool InGroup(PlaceKind kind)=>placeGroup==0 || placeGroup==(kind switch {
             PlaceKind.Home=>1,PlaceKind.Fuel=>4,PlaceKind.Ramp or PlaceKind.Service or PlaceKind.Salvage=>3,_=>2
         });
@@ -160,7 +175,7 @@ namespace ABQ
             if(placeIndex)
             {
                 var p=MapPlayerPosition;var here=new Vector2(p.x,p.z);
-                placeGroup=0;
+                placeOffset=placeGroup=0;
                 for(int i=0;i<MapBuildings.Length;i++)
                 {
                     var end=MapBuildings[i].entry;
@@ -205,10 +220,16 @@ namespace ABQ
             if(placeIndex)
             {
                 for(int i=0;i<categories.Length;i++)
-                    if(CategoryButton(r,i).Contains(at)){placeGroup=i;cues.Tick();return true;}
-                int line=0;
+                    if(CategoryButton(r,i).Contains(at)){placeGroup=i;placeOffset=0;cues.Tick();return true;}
+                int line=-placeOffset,visible=VisiblePlaces(r);
                 foreach(int i in placesByDistance)
-                    if(InGroup(MapBuildings[i].kind) && PlaceRow(r,line++).Contains(at)){FocusPlace(i,r);return true;}
+                {
+                    if(!InGroup(MapBuildings[i].kind))continue;
+                    if(line>=0 && line<visible && PlaceRow(r,line).Contains(at)){FocusPlace(i,r);return true;}
+                    line++;
+                }
+                var pages=PlaceRow(r,visible);
+                if(pages.Contains(at) && ScrollPlaces(r,at.x<pages.center.x?-visible:visible))return true;
                 placeIndex=false;
             }
             if(!StreetMapFor(true))return false;
@@ -242,11 +263,13 @@ namespace ABQ
                 Box(tab,active?Lime:tab.Contains(mouse)?Muted:Ink);
                 Text(tab.x,tab.y,tab.width,tab.height,categories[i],16,active?Ink:Ivory,true,Centre);
             }
-            int slot=0;
+            int slot=-placeOffset,visible=VisiblePlaces(r);
             foreach(int i in placesByDistance)
             {
                 var site=MapBuildings[i];
                 if(!InGroup(site.kind))continue;
+                if(slot<0){slot++;continue;}
+                if(slot>=visible)break;
                 Rect row=PlaceRow(r,slot++);
                 bool hot=row.Contains(mouse);
                 Color line=hot?Ink:PlaceHue(site.kind);
@@ -254,6 +277,15 @@ namespace ABQ
                 Box(new Rect(row.x+9,row.y+7,20,20),line,siteIcons[(int)site.kind]);
                 Text(row.x+37,row.y,208,34,site.label,15,hot?Ink:Ivory);
                 Text(row.x+245,row.y,70,34,placeDistances[i],15,hot?Ink:Muted,false,Right);
+            }
+            int total=FilteredPlaces();
+            if(total>visible)
+            {
+                var row=PlaceRow(r,visible);
+                Box(row,Ink);
+                Text(row.x+10,row.y,70,34,"‹  Назад",15,placeOffset>0?Ivory:Muted);
+                Text(row.x+79,row.y,167,34,(placeOffset+1)+"–"+(placeOffset+visible)+" из "+total,15,Muted,false,Centre);
+                Text(row.x+243,row.y,72,34,"Далее  ›",15,placeOffset+visible<total?Ivory:Muted,false,Right);
             }
         }
 
